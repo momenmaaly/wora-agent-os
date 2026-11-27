@@ -22,7 +22,7 @@ const { createMission, executeMission, getMissionDetail, buildPlan } = await imp
 const { understandProblem } = await import('./problem.js');
 const { selectAdaptiveMethod, methodHistoryFor } = await import('./adaptive-intelligence.js');
 const { planAdaptation, alternativeForTask } = await import('./adaptive-replan.js');
-const { saveDecisionRecord } = await import('./decision.js');
+const { recordMethodEvidence, listMethodEvidence } = await import('./method-evidence.js');
 const { getOsDb, newId, nowIso } = await import('./db.js');
 const { ensureSeedAgents } = await import('./registry.js');
 const { setExecutionLimits } = await import('./task-queue.js');
@@ -64,20 +64,23 @@ const vrp = `Design delivery routes for four customers with two capacity-limited
   ],
   vehicles: [{ id: 'truck-1', capacity: 4 }, { id: 'truck-2', capacity: 4 }],
 })}`;
-const lp = 'Allocate a budget with a linear program. Test data: {"sense":"minimize","objective":[{"var":"x","coeff":2},{"var":"y","coeff":3}],"constraints":[{"name":"budget","terms":[{"var":"x","coeff":1},{"var":"y","coeff":1}],"op":"<=","rhs":10},{"name":"demand","terms":[{"var":"x","coeff":1}],"op":">=","rhs":2}],"bounds":[{"var":"x","lower":0},{"var":"y","lower":0}]}';
+const lp = 'Allocate a budget with a linear program. Test data: {"sense":"minimize","objective":[{"var":"x","coeff":2},{"var":"y","coeff":3}],"constraints":[{"name":"budget","terms":[{"var":"x","coeff":1},{"var":"y","coeff":1}],"op":"<=","rhs":10},{"name":"demand","terms":[{"var":"x","coeff":1}],"op":">=","rhs":2}],"bounds":{"x":{"lower":0},"y":{"lower":0}}}';
 const schedule = 'Schedule employees across shifts. Test data: {"employees":[{"id":"e1","name":"A","hourlyCost":10,"availability":["s1","s2"],"maxAssignments":1},{"id":"e2","name":"B","hourlyCost":12,"availability":["s1","s2"],"maxAssignments":1}],"shifts":[{"id":"s1","name":"S1","demand":1},{"id":"s2","name":"S2","demand":1}]}';
 const multi = `Update the probability that demand is high and compare three demand/cost scenarios. Test data: ${JSON.stringify({ type: 'beta_binomial', prior: { alpha: 2, beta: 2 }, successes: 7, trials: 10 })} ${JSON.stringify({ trials: 500, seed: 3, scenarios: [{ name: 'premium', items: [{ name: 'demand', optimistic: 80, likely: 60, pessimistic: 40 }] }, { name: 'balanced', items: [{ name: 'demand', optimistic: 70, likely: 55, pessimistic: 35 }] }] })}`;
 
-test('known problems — assignment compares Hungarian and an exact MIP translation and selects the stronger fit', () => {
+test('known problems — side-constrained assignment prefers the exact MIP translation and keeps Hungarian visible but ineligible', () => {
   const { decision } = decisionFor(assignment);
   assert.equal(decision.scientificRequired, true);
   assert.equal(decision.structureKinds[0], 'assignment');
-  assert.equal(decision.selected?.toolId, 'or.assignment');
-  assert.ok(decision.candidates.some((candidate) => candidate.toolId === 'or.solve_lp'));
+  assert.equal(decision.selected?.toolId, 'or.solve_lp');
+  const hungarian = decision.candidates.find((candidate) => candidate.toolId === 'or.assignment');
+  assert.equal(hungarian?.eligible, false);
+  assert.ok((hungarian?.inputCompatibility ?? 1) < 1);
+  assert.match(hungarian?.rejectionReason ?? '', /tool contract rejects/u);
   assert.ok(decision.candidates.some((candidate) => candidate.toolId === 'or.solve_lp' && candidate.eligible));
-  assert.match(decision.rationale, /Selected Hungarian Assignment/u);
+  assert.match(decision.rationale, /Selected HiGHS LP/u);
   const plan = buildPlan(assignment, undefined, WS);
-  assert.equal(plan[1]?.tool, 'or.assignment');
+  assert.equal(plan[1]?.tool, 'or.solve_lp');
   assert.match(plan[0]?.detail ?? '', /Adaptive method selection/u);
 });
 
@@ -208,6 +211,16 @@ test('outcome record — mission creation persists candidates, selection and a m
   assert.equal(executed.status, 'completed');
   assert.equal(executed.outcomeStatus, 'verified');
   assert.ok(executed.decisions.some((decision) => decision.kind === 'method-outcome' && (decision.payload as { tool?: string }).tool === 'routing.vrp'));
+  const evidence = listMethodEvidence(WS, { toolId: 'routing.vrp', status: 'active' });
+  const recorded = evidence.find((entry) => entry.missionId === missionId);
+  assert.ok(recorded, 'the orchestrator must persist contextual evidence for the real tool run');
+  assert.equal(recorded?.outcome, 'verified_feasible');
+  assert.ok(recorded?.runId);
+  assert.equal(recorded?.context.structureKind, 'vrp');
+  const serialized = JSON.stringify(recorded);
+  assert.equal(serialized.includes('depots'), false);
+  assert.equal(serialized.includes('customers'), false);
+  assert.equal(serialized.includes('vehicles'), false);
 });
 
 test('adaptation planner — infeasible stops, missing data asks, no alternative stops, LP translates to assignment', () => {
@@ -234,9 +247,19 @@ test('adaptation planner — infeasible stops, missing data asks, no alternative
 });
 
 test('method history — verified outcomes are read back per workspace and tool', () => {
-  const missionId = createMission({ workspaceId: WS, objective: 'Record a method outcome for learning.', actor: 'test' });
-  saveDecisionRecord({ workspaceId: WS, missionId, kind: 'method-outcome', comparison: { tool: 'or.solve_lp', verificationPassed: true, durationMs: 12 }, reason: 'test', actor: 'test' });
-  saveDecisionRecord({ workspaceId: WS, missionId, kind: 'method-outcome', comparison: { tool: 'or.solve_lp', verificationPassed: false, durationMs: 8 }, reason: 'test', actor: 'test' });
+  const objective = 'Record a method outcome for learning.';
+  const missionId = createMission({ workspaceId: WS, objective, actor: 'test' });
+  const profile = understandProblem({ objective });
+  const toolInput = { sense: 'minimize', objective: [{ var: 'x', coeff: 1 }], constraints: [{ name: 'c', terms: [{ var: 'x', coeff: 1 }], op: '>=', rhs: 2 }] };
+  recordMethodEvidence({
+    workspaceId: WS, missionId, toolId: 'or.solve_lp', objective, profile, toolInput,
+    resultStatus: 'optimal', reviewPassed: true, independentChecks: [{ id: 'cost', status: 'passed' }], durationMs: 12, actor: 'test',
+  });
+  recordMethodEvidence({
+    workspaceId: WS, missionId, toolId: 'or.solve_lp', objective, profile, toolInput,
+    resultStatus: 'not_verified', reviewPassed: false, independentChecks: [{ id: 'cost', status: 'passed' }, { id: 'validity', status: 'failed' }],
+    durationMs: 8, failureCategory: 'verification_failed', issues: ['invalid result'], actor: 'test',
+  });
   const history = methodHistoryFor(WS, 'or.solve_lp');
   assert.ok(history.attempts >= 2);
   assert.ok(history.verified >= 1);
@@ -252,7 +275,7 @@ test('API — adaptive preview exposes candidates and never returns a secret', a
   assert.equal(response.status, 200);
   const body = await response.json() as Record<string, unknown>;
   const adaptive = body['adaptive'] as Record<string, unknown>;
-  assert.equal(adaptive['selected'] && (adaptive['selected'] as Record<string, unknown>)['toolId'], 'or.assignment');
+  assert.equal(adaptive['selected'] && (adaptive['selected'] as Record<string, unknown>)['toolId'], 'or.solve_lp');
   assert.ok(Array.isArray(adaptive['candidates']));
   const serialized = JSON.stringify(body);
   assert.doesNotMatch(serialized, /api[_-]?key|secret|password|token/iu);

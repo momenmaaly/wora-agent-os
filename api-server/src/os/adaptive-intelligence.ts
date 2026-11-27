@@ -11,7 +11,6 @@ import { createHash } from 'node:crypto';
 import type { ProblemProfile } from './problem.js';
 import { listAlgorithms, type AlgorithmDefinition } from './algorithms.js';
 import { getTool } from './tools.js';
-import { getOsDb, parseJson } from './db.js';
 import { formulateScientificProblem, type FormulationKind } from './scientific-formulation.js';
 import { extractStructuredJsonBlocks } from './structured-input.js';
 import {
@@ -20,16 +19,11 @@ import {
 } from './scientific-routing.js';
 import { researchUnresolvedMethod, type MethodResearch } from './method-research.js';
 import { assignmentToLp, employeeScheduleToLp } from './adaptive-replan.js';
+import { buildMethodEvidenceContext, contextualHistoryFor, type ContextualMethodHistory, type MethodEvidenceContext } from './method-evidence.js';
 
 export const ADAPTIVE_INTELLIGENCE_SCHEMA_VERSION = '1.0';
 
-export interface MethodHistory {
-  attempts: number;
-  verified: number;
-  failed: number;
-  successRate: number;
-  averageDurationMs: number | null;
-}
+export interface MethodHistory extends ContextualMethodHistory {}
 
 export interface MethodCandidate {
   toolId: string;
@@ -47,6 +41,10 @@ export interface MethodCandidate {
   historyFit: number;
   costFit: number;
   history: MethodHistory;
+  evidenceConfidence: number;
+  selectionConfidence: number;
+  inputCompatibility: number;
+  historicalInfluence: string | null;
   reasons: string[];
   rejectionReason: string | null;
   requiredInputs: string[];
@@ -81,6 +79,8 @@ export interface AdaptiveMethodDecision {
   missingInformation: string[];
   research: MethodResearch | null;
   confidence: number;
+  evidenceConfidence: number;
+  policy: 'contextual-adaptive-v2.3';
 }
 
 const clamp = (value: number): number => Math.max(0, Math.min(1, value));
@@ -89,30 +89,8 @@ const unique = <T>(values: T[]): T[] => [...new Set(values)];
 
 const COST_FIT: Record<'low' | 'medium' | 'high', number> = { low: 1, medium: 0.7, high: 0.4 };
 
-function historyFor(workspaceId: string, toolId: string): MethodHistory {
-  const rows = getOsDb().prepare("SELECT payload FROM os_decision_records WHERE workspace_id = ? AND kind = 'method-outcome' ORDER BY created_at DESC LIMIT 400")
-    .all(workspaceId) as Array<{ payload?: string }>;
-  let attempts = 0;
-  let verified = 0;
-  let failed = 0;
-  let durationSum = 0;
-  let durationCount = 0;
-  for (const row of rows) {
-    const payload = parseJson<Record<string, unknown> | null>(row.payload ?? '{}', null);
-    if (!payload || payload['tool'] !== toolId) continue;
-    if (typeof payload['verificationPassed'] !== 'boolean') continue;
-    attempts += 1;
-    if (payload['verificationPassed'] === true) verified += 1; else failed += 1;
-    if (typeof payload['durationMs'] === 'number' && Number.isFinite(payload['durationMs'])) {
-      durationSum += payload['durationMs'];
-      durationCount += 1;
-    }
-  }
-  return {
-    attempts, verified, failed,
-    successRate: attempts ? verified / attempts : 0.5,
-    averageDurationMs: durationCount ? Math.round(durationSum / durationCount) : null,
-  };
+function historyFor(workspaceId: string, toolId: string, context: MethodEvidenceContext | null): MethodHistory {
+  return contextualHistoryFor(workspaceId, toolId, context);
 }
 
 function scientificRequired(profile: ProblemProfile, shapeKinds: FormulationKind[]): boolean {
@@ -228,7 +206,9 @@ function candidateFor(input: {
   profile: ProblemProfile;
   objective: string;
   workspaceId: string;
+  context: MethodEvidenceContext | null;
   provenAlternative?: boolean;
+  exactTranslation?: boolean;
   extraReason?: string;
 }): MethodCandidate {
   const toolId = scientificToolForKind(input.kind);
@@ -236,33 +216,44 @@ function candidateFor(input: {
   const tool = getTool(toolId, input.workspaceId);
   const model = input.block ? modelForScientificKind(input.kind, input.block) : null;
   const formulation = formulateScientificProblem({ kind: input.kind, model: model ?? undefined, objective: input.objective });
-  const history = historyFor(input.workspaceId, toolId);
-  const shapeMatch = compatible(input.shapeKind, input.kind) ? (input.shapeKind === input.kind ? 1 : 0.75) : 0;
+  const history = historyFor(input.workspaceId, toolId, input.context);
+  const shapeMatch = input.exactTranslation
+    ? 1
+    : compatible(input.shapeKind, input.kind)
+      ? (input.shapeKind === input.kind ? 1 : 0.75)
+      : 0;
   const selectedMatch = input.selectedKind === input.kind ? 1 : 0;
   const text = textFit(input.kind, input.profile, input.objective);
   const hasBlock = Boolean(input.block);
   const advanced = ADVANCED_SCIENTIFIC_KINDS.has(input.kind);
+  const directCheck = hasBlock && model && tool ? tool.schema.safeParse(model) : null;
+  const wrappedCheck = hasBlock && model && tool ? tool.schema.safeParse({ model }) : null;
+  const schemaCompatible = !directCheck || !wrappedCheck || directCheck.success || wrappedCheck.success;
+  const failedCheck = directCheck && !directCheck.success && wrappedCheck && !wrappedCheck.success ? directCheck : null;
+  const schemaIssue = failedCheck
+    ? failedCheck.error.issues.slice(0, 3).map((issue) => `${issue.path.join('.') || 'model'}: ${issue.message}`).join('; ')
+    : null;
+  const inputCompatibility = schemaCompatible ? 1 : 0.35;
   const inputFit = hasBlock
-    ? (formulation.executable ? 1 : model ? 0.35 : 0.15)
+    ? (formulation.executable ? inputCompatibility : model ? 0.35 : 0.15)
     : (selectedMatch ? (advanced ? 0.15 : 0.6) : (advanced ? 0.15 : 0.4));
   const dataQuality = formulation.executable ? 1 : hasBlock ? 0.2 : selectedMatch ? 0.45 : 0.3;
   const verificationFit = clamp((formulation.verification.length || algorithm?.verification.length || 0) / 3);
-  const historyFit = history.attempts >= 2 ? history.successRate : 0.5;
+  const historyFit = history.historyFit;
   const costFit = COST_FIT[algorithm?.costClass ?? 'medium'];
   const structureFit = shapeMatch || selectedMatch * 0.65 || text * 0.5;
   const score = Math.round((
-    0.30 * structureFit + 0.22 * inputFit + 0.15 * dataQuality + 0.10 * verificationFit
-    + 0.08 * text + 0.08 * historyFit + 0.04 * costFit + 0.03 * (algorithm?.deterministic ? 1 : 0.5)
+    0.20 * structureFit + 0.15 * inputFit + 0.10 * dataQuality + 0.07 * verificationFit
+    + 0.05 * text + 0.35 * historyFit + 0.03 * costFit + 0.05 * (algorithm?.deterministic ? 1 : 0.5)
   ) * 1000) / 1000;
   const toolAvailable = Boolean(tool && algorithm);
   const unsupported = unsupportedRequirement(input.kind, input.objective);
-  const historyRejected = input.provenAlternative === true && history.failed > 0 && history.verified === 0;
-  const executablePlan = toolAvailable && !unsupported && !historyRejected && (hasBlock ? formulation.executable : Boolean(selectedMatch) && !advanced);
-  const eligible = executablePlan;
+  const executablePlan = toolAvailable && !unsupported && (hasBlock ? formulation.executable : Boolean(selectedMatch) && !advanced);
+  const eligible = executablePlan && schemaCompatible;
   const rejectionReason = !toolAvailable ? `The ${toolId} tool or its tested catalog entry is unavailable.`
     : unsupported ? unsupported
-      : historyRejected ? `Workspace history: ${history.failed} failed and 0 verified outcomes for this method; a proven equivalent translation exists.`
-        : hasBlock && !formulation.executable ? `Missing required inputs: ${(formulation.missingInputs.length ? formulation.missingInputs : ['a valid structured model']).join('; ')}.`
+      : hasBlock && !formulation.executable ? `Missing required inputs: ${(formulation.missingInputs.length ? formulation.missingInputs : ['a valid structured model']).join('; ')}.`
+        : schemaIssue ? `The ${toolId} tool contract rejects this model: ${schemaIssue}. A compatible translation is required.`
           : !hasBlock && advanced ? 'This method requires a complete structured model; no sample data is invented.'
             : !hasBlock && !selectedMatch ? 'The objective does not provide enough structure to execute this method.'
               : null;
@@ -272,12 +263,18 @@ function candidateFor(input: {
     text >= 0.7 ? 'The objective contains strong domain signals for this class.' : '',
     formulation.executable ? 'The formulation is executable with the supplied inputs.' : '',
     input.extraReason ?? '',
-    history.failed > 0 && history.verified === 0 ? `Workspace history: ${history.failed} failed and 0 verified outcomes.` : history.attempts >= 2 ? `Workspace history: ${history.verified}/${history.attempts} verified outcomes.` : '',
+    schemaIssue ? `The native tool contract rejects part of this model (${schemaIssue}); the formulation is still scored but a compatible translation is preferred.` : '',
+    history.attempts ? history.explanation[0] ?? '' : '',
   ].filter(Boolean);
+  const selectionConfidence = Math.round((score * (0.55 + 0.45 * inputFit)) * 1000) / 1000;
+  const historicalInfluence = history.attempts && Math.abs(history.historyFit - 0.5) > 0.001
+    ? history.explanation.join(' ')
+    : null;
   return {
     toolId, algorithmId: algorithm?.id ?? 'unknown', kind: input.kind, name: algorithm?.name ?? kindLabel(input.kind),
     eligible, executablePlan, score, structureFit, inputFit, dataQuality, verificationFit, textFit: text, historyFit, costFit,
-    history, reasons: reasons.slice(0, 5), rejectionReason,
+    history, evidenceConfidence: history.evidenceConfidence, selectionConfidence, inputCompatibility, historicalInfluence,
+    reasons: reasons.slice(0, 6), rejectionReason,
     requiredInputs: formulation.missingInputs.length ? formulation.missingInputs : [...(algorithm?.inputs ?? [])],
     verification: formulation.verification.length ? formulation.verification : [...(algorithm?.verification ?? [])],
     guarantee: algorithm?.guarantee ?? 'No tested guarantee is available.', limitations: [...(algorithm?.limitations ?? [])].slice(0, 4),
@@ -292,6 +289,7 @@ function decideBranch(input: {
   index: number;
 }): AdaptiveBranchDecision {
   const shapeKind = structuredScientificKind(input.block);
+  const evidenceContext = buildMethodEvidenceContext({ objective: input.objective, profile: input.profile, toolInput: input.block });
   const selectedKind = scientificKindForTool(input.profile.scientific.method?.toolId ?? null);
   const kinds = unique([
     ...(shapeKind ? [shapeKind, ...alternativeKinds(shapeKind)] : []),
@@ -309,12 +307,13 @@ function decideBranch(input: {
   }
   const direct = kinds.map((kind) => candidateFor({
     kind, shapeKind, selectedKind, block: input.block, profile: input.profile,
-    objective: input.objective, workspaceId: input.workspaceId,
+    objective: input.objective, workspaceId: input.workspaceId, context: evidenceContext,
     provenAlternative: translations.some((translation) => translation.source === kind),
   }));
   const translatedCandidates = translations.map((translation) => candidateFor({
     kind: translation.kind, shapeKind, selectedKind, block: translation.block, profile: input.profile,
-    objective: input.objective, workspaceId: input.workspaceId, extraReason: translation.reason,
+    objective: input.objective, workspaceId: input.workspaceId, context: evidenceContext,
+    exactTranslation: true, extraReason: translation.reason,
   }));
   const byTool = new Map<string, MethodCandidate>();
   for (const candidate of [...translatedCandidates, ...direct]) {
@@ -382,14 +381,17 @@ export function selectAdaptiveMethod(input: {
       'Method scores are explicit deterministic policy scores, not learned probabilities or guarantees.',
       'A method is executable only when its tool exists and its formulation has the supplied inputs.',
       'A different formulation is rejected unless an equivalent translation exists.',
-      'Workspace method history adjusts scores after at least two outcomes; a single failure can reject a method only when a proven equivalent translation exists.',
+      'Workspace evidence is scoped by problem structure and input traits, weighted by verification strength, and smoothed with a Beta(1,1) prior; a single outcome cannot eliminate a method.',
+      'Runtime, timeout and authorization failures are excluded from method suitability; model infeasibility is neutral evidence about the method.',
     ],
     missingInformation,
     research,
-    confidence: selected ? selected.score : branches.length ? Math.max(0.2, 1 - missingInformation.length * 0.08) : 0.4,
+    confidence: selected ? selected.selectionConfidence : branches.length ? Math.max(0.2, 1 - missingInformation.length * 0.08) : 0.4,
+    evidenceConfidence: selected?.evidenceConfidence ?? 0,
+    policy: 'contextual-adaptive-v2.3',
   };
 }
 
-export function methodHistoryFor(workspaceId: string, toolId: string): MethodHistory {
-  return historyFor(workspaceId, toolId);
+export function methodHistoryFor(workspaceId: string, toolId: string, context: MethodEvidenceContext | null = null): MethodHistory {
+  return historyFor(workspaceId, toolId, context);
 }

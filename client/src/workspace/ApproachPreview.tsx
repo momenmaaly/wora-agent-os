@@ -56,11 +56,23 @@ export function ApproachPreviewPanel({ preview, advanced }: { preview: ApproachP
       {preview.adaptive && preview.adaptive.scientificRequired && <section className="op-approach-advanced">
         <h4>{t('op.experience.candidates')}</h4>
         <p className="op-muted">{preview.adaptive.rationale}</p>
+        {preview.adaptive.selected && <p className="op-muted">
+          {t('op.experience.selectionConfidence')}: {Math.round(preview.adaptive.confidence * 100)}% · {t('op.experience.evidenceConfidence')}: {Math.round((preview.adaptive.evidenceConfidence ?? 0) * 100)}% · {t('op.experience.policy')}: {preview.adaptive.policy ?? '—'}
+        </p>}
         <ul className="op-list">{preview.adaptive.candidates.slice(0, 8).map((candidate) => <li key={`${candidate.toolId}-${candidate.kind}`}>
           <strong>{candidate.name}</strong> · {t('op.experience.score')} {candidate.score.toFixed(3)} · {candidate.eligible ? t('op.experience.selectedMethod') : t('op.experience.notEligible')}
           {candidate.reasons.length > 0 && <small> — {candidate.reasons[0]}</small>}
           {candidate.rejectionReason && <small> — {candidate.rejectionReason}</small>}
+          {candidate.inputCompatibility !== undefined && candidate.inputCompatibility < 1 && <small> — {t('op.experience.inputCompatibility')}: {Math.round(candidate.inputCompatibility * 100)}%</small>}
+          {candidate.history?.matchingAttempts ? <small> — {t('op.experience.contextMatches')}: {candidate.history.matchingVerified ?? 0}/{candidate.history.matchingAttempts} · {t('op.experience.evidenceConfidence')}: {Math.round((candidate.evidenceConfidence ?? 0) * 100)}%</small> : null}
         </li>)}</ul>
+        {preview.adaptive.selected?.historicalInfluence && <details className="op-evidence">
+          <summary>{t('op.experience.learningEvidence')}</summary>
+          <p>{preview.adaptive.selected.historicalInfluence}</p>
+          {Object.keys(preview.adaptive.selected.history?.failureBreakdown ?? {}).length > 0 && <p className="op-muted">
+            {t('op.experience.failureBreakdown')}: {Object.entries(preview.adaptive.selected.history.failureBreakdown ?? {}).map(([key, value]) => `${key}: ${value}`).join(' · ')}
+          </p>}
+        </details>}
         {preview.adaptive.research && preview.adaptive.research.status === 'research-required' && <div className="op-alert" role="status">
           {preview.adaptive.research.requirement}: {preview.adaptive.research.candidates.map((candidate) => `${candidate.name} (${candidate.implementation})`).join('; ')}
         </div>}

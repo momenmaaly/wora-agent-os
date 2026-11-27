@@ -28,7 +28,7 @@ const WS = 'wora-adaptive-benchmark';
 const cases: Array<{ id: string; objective: string; expected: string | null; research?: string; ordinary?: boolean }> = [
   { id: 'assignment', expected: 'or.assignment', objective: 'Assign three candidates to three options. Test data: {"costMatrix":[[12,7,9],[8,14,5],[6,9,11]]}' },
   { id: 'vrp', expected: 'routing.vrp', objective: `Route two capacity-limited vehicles to four customers. Test data: ${JSON.stringify({ depots: [{ id: 'd', x: 0, y: 0 }], customers: [{ id: 'a', x: 1, y: 1, demand: 2 }, { id: 'b', x: 2, y: 2, demand: 2 }], vehicles: [{ id: 'v', capacity: 4 }] })}` },
-  { id: 'lp', expected: 'or.solve_lp', objective: 'Minimize a linear program. Test data: {"sense":"minimize","objective":[{"var":"x","coeff":1}],"constraints":[{"name":"c","terms":[{"var":"x","coeff":1}],"op":">=","rhs":2}],"bounds":[{"var":"x","lower":0}]}' },
+  { id: 'lp', expected: 'or.solve_lp', objective: 'Minimize a linear program. Test data: {"sense":"minimize","objective":[{"var":"x","coeff":1}],"constraints":[{"name":"c","terms":[{"var":"x","coeff":1}],"op":">=","rhs":2}],"bounds":{"x":{"lower":0}}}' },
   { id: 'schedule', expected: 'or.employee_schedule', objective: 'Schedule employees across shifts. Test data: {"employees":[{"id":"e","name":"E","hourlyCost":10,"availability":["s"],"maxAssignments":1}],"shifts":[{"id":"s","name":"S","demand":1}]}' },
   { id: 'bayes', expected: 'stats.bayes_update', objective: 'Update a Bayesian belief. Test data: {"type":"beta_binomial","prior":{"alpha":2,"beta":2},"successes":7,"trials":10}' },
   { id: 'tsp', expected: 'routing.tsp', objective: 'Plan the shortest tour. Test data: {"points":[{"id":"a","x":0,"y":0},{"id":"b","x":1,"y":0},{"id":"c","x":1,"y":1}]}' },

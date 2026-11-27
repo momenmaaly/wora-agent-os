@@ -26,6 +26,15 @@ Verified on this branch before the first implementation unit:
 
 The local branch is based on `main` through `a1ca08c → e7f9939 → b488832 → a5a4e0a`. The reviewed remote main is `a1ca08c`; the local branch is not yet pushed because the available GitHub token has read-only repository access (documented in the prior delivery).
 
+## 1a. Contextual method intelligence (working tree, 2026-11-27)
+
+- Migration 20 adds `os_method_evidence`, a workspace-scoped contextual ledger with outcome classification, trust, relevance, revocation and supersession.
+- Adaptive selection now scopes history by problem structure and input traits, uses a Beta prior, separates selection confidence from evidence confidence, and makes schema-incompatible native methods ineligible while keeping them visible.
+- Orchestrator records real tool outcomes with independent verification; runtime/authorization failures are excluded from method suitability.
+- Added `GET/POST /api/os/method-evidence` read/admin routes and `POST /api/os/benchmarks/decision-quality`.
+- Advanced approach preview shows selection/evidence confidence, context matches, input compatibility and failure breakdown.
+- Verified: API 551 tests (547 pass, 4 skipped, 0 fail), client 71 tests, API/client typecheck and build, decision-quality 12-case suite, concurrency/lease/recovery measurements. Details: `WORA_CONTEXTUAL_INTELLIGENCE.md`.
+
 ## 2. Existing capability inventory
 
 These capabilities were found in source and tests, not inferred from UI labels:

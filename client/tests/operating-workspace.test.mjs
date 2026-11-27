@@ -75,3 +75,15 @@ test('operating workspace: components consume i18n and carry no hardcoded Arabic
   ok(extensions.includes("variant === 'capabilities'"), 'capability route must use the capability variant');
   ok(extensions.includes("tab === 'agents'"), 'agents must be exposed inside capabilities');
 });
+
+test('advanced approach exposes contextual method evidence without a generic dashboard', () => {
+  const source = read('workspace/ApproachPreview.tsx');
+  ok(source.includes('preview.adaptive.evidenceConfidence'), 'advanced mode must separate evidence confidence');
+  ok(source.includes('preview.adaptive.selected.historicalInfluence'), 'advanced mode must expose the contextual explanation');
+  ok(source.includes("t('op.experience.learningEvidence')"), 'learning evidence must use a bilingual label');
+  ok(source.includes("t('op.experience.inputCompatibility')"), 'input compatibility must be visible when below 100%');
+  const advancedIndex = source.indexOf('{advanced && <>');
+  ok(advancedIndex >= 0, 'advanced block must remain explicit');
+  ok(source.indexOf('learningEvidence') > advancedIndex, 'learning evidence must stay inside the advanced block');
+  ok(!source.includes('op-analytics'), 'no generic analytics dashboard is added');
+});

@@ -370,11 +370,21 @@ export interface ClarificationPlan {
 export interface ClarificationAnswer { questionId: string; answer: string }
 
 
+export interface AdaptiveMethodHistory {
+  attempts: number; verified: number; failed: number; neutral?: number; successRate: number; averageDurationMs: number | null;
+  trustedAttempts?: number; untrustedAttempts?: number; operationalAttempts?: number;
+  matchingAttempts?: number; matchingVerified?: number; matchingFailed?: number;
+  successWeight?: number; failureWeight?: number; smoothedSuccess?: number;
+  evidenceConfidence?: number; historyFit?: number;
+  failureBreakdown?: Record<string, number>; explanation?: string[];
+  recent?: Array<{ id: string; outcome: string; trusted: boolean; confidence: number; contextDigest: string; createdAt: string; status: string }>;
+}
 export interface AdaptiveMethodCandidate {
   toolId: string; algorithmId: string; kind: string; name: string; eligible: boolean; executablePlan: boolean;
   score: number; structureFit: number; inputFit: number; dataQuality: number; verificationFit: number;
   textFit: number; historyFit: number; costFit: number;
-  history: { attempts: number; verified: number; failed: number; successRate: number; averageDurationMs: number | null };
+  history: AdaptiveMethodHistory;
+  evidenceConfidence: number; selectionConfidence: number; inputCompatibility: number; historicalInfluence: string | null;
   reasons: string[]; rejectionReason: string | null; requiredInputs: string[]; verification: string[];
   guarantee: string; limitations: string[];
 }
@@ -383,7 +393,7 @@ export interface AdaptiveMethodDecision {
   branches: Array<{ index: number; modelDigest: string | null; shapeKind: string | null; candidates: AdaptiveMethodCandidate[]; selected: AdaptiveMethodCandidate | null; rejected: AdaptiveMethodCandidate[]; rationale: string; missingInformation: string[]; research: unknown | null }>;
   candidates: AdaptiveMethodCandidate[]; selected: AdaptiveMethodCandidate | null; rejected: AdaptiveMethodCandidate[];
   rationale: string; assumptions: string[]; missingInformation: string[]; research: { status: string; requirement: string | null; candidates: Array<{ name: string; implementation: string; theoreticalFit: number; rationale: string; limitations: string[]; evidenceNeeded: string[]; benchmarkBaseline: string }>; benchmarkPlan: string[]; limitations: string[]; inventedAlgorithmClaim: false } | null;
-  confidence: number;
+  confidence: number; evidenceConfidence: number; policy: string;
 }
 
 export interface ApproachPreview {

@@ -84,3 +84,9 @@ A separate deterministic evaluation now covers the end-to-end path:
 - structured selection accuracy vs a real keyword-only baseline.
 
 Current measured result: structured **1.00**, keyword baseline **0.75** on four disambiguating fixtures; scenarios **8/8 passed**. See `WORA_SCIENTIFIC_EVALUATION.md` for dataset, assumptions and limitations. The original 14-fixture suite remains unchanged and passing.
+
+## 15. Decision-quality benchmark (v2.3)
+
+`POST /api/os/benchmarks/decision-quality` runs 12 fixed selection/execution cases against three policies: fixed mapping, first-compatible and contextual adaptive. It executes real tools and the independent verifier, then reports selection accuracy, constraint preservation, candidate coverage, execution attempts/success, verified rate, average quality and Brier score.
+
+Measured on the development container: fixed 0.917 selection / 0.857 execution success / 0.068 Brier; first-compatible and adaptive both 1.000 / 1.000 / 0.038. The adaptive policy improves over fixed but ties the strong first-compatible baseline on this small suite. See `WORA_CONTEXTUAL_INTELLIGENCE.md` for the full table, concurrency measurements and limitations.

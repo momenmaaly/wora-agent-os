@@ -586,6 +586,52 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 20,
+    name: 'contextual-method-evidence-ledger',
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS os_method_evidence (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        mission_id TEXT NOT NULL REFERENCES os_missions(id) ON DELETE CASCADE,
+        task_id TEXT,
+        run_id TEXT,
+        tool_id TEXT NOT NULL,
+        algorithm_id TEXT,
+        context TEXT NOT NULL DEFAULT '{}',
+        context_digest TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        result_status TEXT NOT NULL DEFAULT '',
+        failure_category TEXT,
+        trusted INTEGER NOT NULL DEFAULT 0,
+        lesson_eligible INTEGER NOT NULL DEFAULT 0,
+        method_relevant INTEGER NOT NULL DEFAULT 1,
+        operational INTEGER NOT NULL DEFAULT 0,
+        verification_strength REAL NOT NULL DEFAULT 0,
+        quality REAL NOT NULL DEFAULT 0,
+        confidence REAL NOT NULL DEFAULT 0,
+        duration_ms INTEGER,
+        provenance TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'superseded', 'revoked')),
+        superseded_by TEXT REFERENCES os_method_evidence(id) ON DELETE SET NULL,
+        revoked_by TEXT,
+        revoked_at TEXT,
+        revocation_reason TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (outcome IN ('verified_optimal', 'verified_feasible', 'verified_approximate', 'invalid_result',
+          'input_incompatibility', 'model_infeasible', 'runtime_failure', 'runtime_timeout',
+          'authorization_denied', 'untrusted_failure', 'untrusted_success')),
+        CHECK (trusted IN (0, 1) AND lesson_eligible IN (0, 1) AND method_relevant IN (0, 1) AND operational IN (0, 1)),
+        CHECK (verification_strength BETWEEN 0 AND 1 AND quality BETWEEN 0 AND 1 AND confidence BETWEEN 0 AND 1),
+        CHECK (duration_ms IS NULL OR duration_ms >= 0)
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_method_evidence_tool ON os_method_evidence(workspace_id, tool_id, context_digest, created_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_method_evidence_active ON os_method_evidence(workspace_id, tool_id, status, context_digest, created_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_method_evidence_status ON os_method_evidence(workspace_id, status, created_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_method_evidence_mission ON os_method_evidence(workspace_id, mission_id, created_at)');
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {

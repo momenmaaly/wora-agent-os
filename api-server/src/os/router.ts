@@ -35,6 +35,8 @@ import { previewTeam, getTeamPlan, listSelectionDecisions, performanceReport, re
 import { listLessons, getLesson, collectCandidateLessons, evaluateLesson, promoteLesson, rejectLesson, revokeLesson, recordLessonOutcome, listLessonEvents, recordLessonApplication, listLessonApplications } from './lessons.js';
 import { redactSecrets } from './secrets.js';
 import { runBenchmarkSuite, listBenchmarkRuns } from './benchmarks.js';
+import { listMethodEvidence, getMethodEvidence, revokeMethodEvidence, supersedeMethodEvidence } from './method-evidence.js';
+import { runDecisionQualityBenchmark } from './decision-quality.js';
 import { listScientificDomains, scientificCatalogSummary, selectScientificMethod } from './science.js';
 import { compareSolutionStrategies, assessReplan, listDecisionRecords, saveDecisionRecord } from './decision.js';
 import { selectAdaptiveMethod } from './adaptive-intelligence.js';
@@ -198,6 +200,8 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
       { method: 'POST', pattern: /^\/lessons\/[^/]+\/promote$/ },
       { method: 'POST', pattern: /^\/lessons\/[^/]+\/revoke$/ },
       { method: 'POST', pattern: /^\/lessons\/[^/]+\/outcomes$/ },
+      { method: 'POST', pattern: /^\/method-evidence\/[^/]+\/revoke$/ },
+      { method: 'POST', pattern: /^\/method-evidence\/[^/]+\/supersede$/ },
       { method: 'POST', pattern: /^\/code-repair$/ },
       { method: 'POST', pattern: /^\/recovery$/ },
       { method: 'POST', pattern: /^\/code-repair\/inspect$/ },
@@ -708,6 +712,47 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
 
   router.get('/benchmarks/runs', asyncWrap((req, res) => {
     res.json(listBenchmarkRuns(workspace(res), 20));
+  }));
+
+  router.post('/benchmarks/decision-quality', asyncWrap(async (_req, res) => {
+    if (!rateLimit(workspace(res), 5, _req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    res.json(await runDecisionQualityBenchmark({ workspaceId: workspace(res), actor: actor(res) }));
+  }));
+
+  router.get('/method-evidence', asyncWrap((req, res) => {
+    const status = typeof req.query['status'] === 'string' ? req.query['status'] : 'active';
+    const allowed = new Set(['active', 'superseded', 'revoked', 'all']);
+    if (!allowed.has(status)) { res.status(400).json({ error: 'Invalid evidence status' }); return; }
+    const toolId = typeof req.query['toolId'] === 'string' ? req.query['toolId'].slice(0, 120) : undefined;
+    const limit = typeof req.query['limit'] === 'string' ? Number.parseInt(req.query['limit'], 10) : 100;
+    res.json(listMethodEvidence(workspace(res), {
+      toolId, status: status as 'active' | 'superseded' | 'revoked' | 'all',
+      limit: Number.isFinite(limit) ? limit : 100,
+    }));
+  }));
+
+  router.get('/method-evidence/:id', asyncWrap((req, res) => {
+    const evidence = getMethodEvidence(workspace(res), param(req, 'id'));
+    if (!evidence) { res.status(404).json({ error: 'Method evidence not found' }); return; }
+    res.json(evidence);
+  }));
+
+  router.post('/method-evidence/:id/revoke', asyncWrap((req, res) => {
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ reason: z.string().trim().min(3).max(500) }).strict().parse(req.body ?? {});
+    if (!getMethodEvidence(workspace(res), param(req, 'id'))) { res.status(404).json({ error: 'Method evidence not found' }); return; }
+    res.json(revokeMethodEvidence(workspace(res), param(req, 'id'), actor(res), body.reason));
+  }));
+
+  router.post('/method-evidence/:id/supersede', asyncWrap((req, res) => {
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ supersededBy: z.string().trim().min(1).max(120), reason: z.string().trim().min(3).max(500) }).strict().parse(req.body ?? {});
+    const evidence = getMethodEvidence(workspace(res), param(req, 'id'));
+    if (!evidence) { res.status(404).json({ error: 'Method evidence not found' }); return; }
+    const replacement = getMethodEvidence(workspace(res), body.supersededBy);
+    if (!replacement || replacement.status !== 'active') { res.status(400).json({ error: 'Replacement method evidence must be active' }); return; }
+    if (replacement.toolId !== evidence.toolId) { res.status(400).json({ error: 'Replacement method evidence must use the same tool' }); return; }
+    res.json(supersedeMethodEvidence(workspace(res), param(req, 'id'), body.supersededBy, actor(res), body.reason));
   }));
 
   router.get('/lessons', asyncWrap((req, res) => {

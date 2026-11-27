@@ -51,6 +51,7 @@ import { assessToolResult } from './result-semantics.js';
 import { extractStructuredJsonBlocks } from './structured-input.js';
 import { ADVANCED_SCIENTIFIC_KINDS, modelForScientificKind, scientificKindForTool, scientificToolForKind, structuredScientificKind } from './scientific-routing.js';
 import { selectAdaptiveMethod, type AdaptiveMethodDecision } from './adaptive-intelligence.js';
+import { recordMethodEvidence } from './method-evidence.js';
 import { researchUnresolvedMethod } from './method-research.js';
 
 export type MissionStatus = 'planning' | 'running' | 'awaiting_approval' | 'paused' | 'cancelled' | 'completed' | 'failed';
@@ -1473,13 +1474,31 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
         result: reviewPassed ? 'passed' : 'failed', durationMs: lastDuration,
       });
       if (task.tool) {
+        const failureCategory = reviewPassed ? null : classifyFailure(lastIssues);
+        let evidence: ReturnType<typeof recordMethodEvidence> | null = null;
+        try {
+          evidence = recordMethodEvidence({
+            workspaceId: mission.workspace_id, missionId, taskId: task.id, runId,
+            toolId: task.tool, objective: mission.objective,
+            profile: getProblemProfile(mission.workspace_id, missionId),
+            toolInput: taskInput, resultStatus: resultSemantics.status,
+            reviewPassed, independentChecks: independent.checks,
+            durationMs: lastDuration, failureCategory, issues: lastIssues,
+            actor: 'orchestrator',
+          });
+        } catch (error) {
+          logger.warn({ err: error, missionId, taskId: task.id, tool: task.tool }, 'method evidence could not be recorded');
+        }
         saveDecisionRecord({
           workspaceId: mission.workspace_id, missionId, kind: 'method-outcome',
           comparison: {
             tool: task.tool, taskId: task.id, status: resultSemantics.status,
             verificationPassed: reviewPassed, reviewPassed,
-            durationMs: lastDuration, failureCategory: reviewPassed ? null : classifyFailure(lastIssues),
+            durationMs: lastDuration, failureCategory,
             issues: lastIssues.slice(0, 8),
+            evidenceId: evidence?.id ?? null, contextDigest: evidence?.contextDigest ?? null,
+            evidenceOutcome: evidence?.outcome ?? null, evidenceTrusted: evidence?.trusted ?? false,
+            evidenceConfidence: evidence?.confidence ?? null,
           },
           reason: `${task.tool} outcome: ${resultSemantics.status}; verification ${reviewPassed ? 'passed' : 'failed'}.`,
           actor: 'orchestrator',

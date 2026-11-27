@@ -20,7 +20,7 @@ mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true });
 const { createMission, executeMission, getMissionDetail } = await import('./orchestrator.js');
 const { ensureSeedAgents } = await import('./registry.js');
 const { setExecutionLimits } = await import('./task-queue.js');
-const { getOsDb, parseJson } = await import('./db.js');
+const { getOsDb, newId, nowIso, parseJson } = await import('./db.js');
 const { verifyIndependently } = await import('./independent-verification.js');
 
 const WS = 'wora-v22-recovery';
@@ -36,9 +36,22 @@ function runEvidence(missionId: string, taskId: string): Array<Record<string, un
   return parseJson<Array<Record<string, unknown>>>(row?.evidence ?? '[]', []);
 }
 
-test('A — an invalid but detectable formulation fails, is diagnosed, adapts to an equivalent MIP and is independently verified', async () => {
+test('A — a task whose native tool contract rejects its model is diagnosed, adapted to an equivalent MIP and independently verified', async () => {
   const objective = 'Assign three candidates to three options with one forbidden pair. Test data: {"costMatrix":[[12,7,9],[8,14,5],[6,9,11]],"forbidden":[{"row":0,"col":1}]}';
   const missionId = createMission({ workspaceId: WS, objective, actor: 'test' });
+  // Force the legacy/failed-task shape: adaptive planning now prefers the MIP
+  // translation before execution, but existing tasks and plugin calls may still
+  // arrive with a native tool whose contract rejects the model.
+  const db = getOsDb();
+  db.prepare('DELETE FROM os_tasks WHERE mission_id = ?').run(missionId);
+  const taskId = newId('tsk');
+  const ts = nowIso();
+  db.prepare(`INSERT INTO os_tasks
+    (id, mission_id, workspace_id, order_index, title, objective, specialization, status, agent_id, depends_on, acceptance, tool, tool_input, detail, created_at, updated_at)
+    VALUES (?, ?, ?, 0, ?, ?, ?, 'planned', NULL, '[]', ?, ?, ?, 'recovery fixture', ?, ?)`)
+    .run(taskId, missionId, WS, 'Assignment with a forbidden pair', 'Assignment with a forbidden pair', 'operations_research',
+      JSON.stringify(['Optimal assignment found', 'Forbidden pair respected']), 'or.assignment',
+      JSON.stringify({ costMatrix: [[12, 7, 9], [8, 14, 5], [6, 9, 11]], forbidden: [{ row: 0, col: 1 }] }), ts, ts);
   const initial = getMissionDetail(WS, missionId)!;
   assert.equal(initial.tasks.find((task) => task.tool?.startsWith('or.'))?.tool, 'or.assignment');
 
@@ -57,6 +70,12 @@ test('A — an invalid but detectable formulation fails, is diagnosed, adapts to
   const lpOutcome = outcomes.find((entry) => entry.payload?.['tool'] === 'or.solve_lp');
   assert.equal(assignmentOutcome?.payload?.['verificationPassed'], false);
   assert.equal(lpOutcome?.payload?.['verificationPassed'], true);
+  assert.ok(assignmentOutcome?.payload?.['evidenceId']);
+  const evidence = db.prepare('SELECT outcome, trusted, context_digest, provenance FROM os_method_evidence WHERE workspace_id = ? AND mission_id = ? AND tool_id = ?').get(WS, missionId, 'or.assignment') as Record<string, unknown> | undefined;
+  assert.ok(evidence);
+  assert.equal(evidence?.['outcome'], 'input_incompatibility');
+  assert.equal(Number(evidence?.['trusted']), 1);
+  assert.ok(String(evidence?.['context_digest'] ?? '').length >= 16);
   const replan = decisions(missionId).find((entry) => entry.kind === 'adaptive-replan');
   assert.equal(replan?.payload?.['fromTool'], 'or.assignment');
   assert.equal(replan?.payload?.['toTool'], 'or.solve_lp');
@@ -104,7 +123,7 @@ test('D — a feasible approximate TSP result is accepted without being promoted
   assert.notEqual(output?.['status'], 'optimal');
 });
 
-test('E — two applicable methods are compared; the exact assignment shape wins before evidence, and its stronger MIP alternative is available', () => {
+test('E — two applicable methods are compared; the exact MIP translation wins for side-constrained assignment while Hungarian remains visible and ineligible', () => {
   const competingWs = 'wora-v22-competing';
   ensureSeedAgents(competingWs);
   setExecutionLimits(competingWs, { maxAttempts: 1 }, 'test');
@@ -114,7 +133,8 @@ test('E — two applicable methods are compared; the exact assignment shape wins
   const candidates = comparison?.candidates ?? [];
   const assignment = candidates.find((candidate) => candidate['toolId'] === 'or.assignment');
   const lp = candidates.find((candidate) => candidate['toolId'] === 'or.solve_lp');
-  assert.equal(assignment?.['eligible'], true);
+  assert.equal(assignment?.['eligible'], false);
   assert.equal(lp?.['eligible'], true);
-  assert.ok(Number(assignment?.['score']) > Number(lp?.['score']));
+  assert.ok(Number(lp?.['score']) > Number(assignment?.['score']));
+  assert.ok(Number(assignment?.['inputCompatibility'] ?? 1) < 1);
 });
