@@ -15,7 +15,7 @@ import {
   listSessionFiles, readSessionFile, runtimeStatus, stopComputerSession, writeSessionFile, type RuntimeSession,
 } from './cloud.js';
 import {
-  browserClick, browserInspect, browserOpen, browserResearch, browserScroll, browserSelect, browserScreenshot,
+  browserAvailability, browserClick, browserInspect, browserOpen, browserResearch, browserScroll, browserSelect, browserScreenshot,
   browserType, browserWait, closeBrowserSession, createBrowserSession, getBrowserSession, listBrowserSessions,
 } from './browser.js';
 import { commandFinancialIntent, financialIntent } from './financial.js';
@@ -115,15 +115,35 @@ const writeSchema = z.object({ path: z.string().min(1).max(500), content: z.stri
 const readSchema = z.object({ path: z.string().min(1).max(500), sessionId: z.string().max(120).optional(), maxBytes: z.number().int().min(1).max(1_000_000).optional(), ...targetSchema.shape }).strict();
 const listSchema = z.object({ dir: z.string().max(500).optional(), sessionId: z.string().max(120).optional(), ...targetSchema.shape }).strict();
 const stopSchema = z.object({ sessionId: z.string().min(1).max(120), reason: z.string().max(500).optional() }).strict();
-const openSchema = z.object({ url: z.string().url().max(2000), sessionId: z.string().max(120).optional() }).strict();
-const browserSessionSchema = z.object({ sessionId: z.string().min(1).max(120) }).strict();
-const clickSchema = z.object({ selector: z.string().max(500).optional(), text: z.string().max(300).optional(), sessionId: z.string().min(1).max(120) }).strict().refine((value) => Boolean(value.selector || value.text), 'selector or text is required');
-const typeSchema = z.object({ selector: z.string().min(1).max(500), text: z.string().max(10_000), submit: z.boolean().optional(), sessionId: z.string().min(1).max(120) }).strict();
-const selectSchema = z.object({ selector: z.string().min(1).max(500), value: z.string().min(1).max(500), sessionId: z.string().min(1).max(120) }).strict();
-const scrollSchema = z.object({ delta: z.number().int().min(-10_000).max(10_000).optional(), sessionId: z.string().min(1).max(120) }).strict();
-const waitSchema = z.object({ timeoutMs: z.number().int().min(100).max(30_000).optional(), sessionId: z.string().min(1).max(120) }).strict();
-const screenshotSchema = z.object({ fullPage: z.boolean().optional(), name: z.string().max(200).optional(), sessionId: z.string().min(1).max(120) }).strict();
+const openSchema = z.object({ url: z.string().url().max(2000), sessionId: z.string().max(120).optional(), ...targetSchema.shape }).strict();
+const browserSessionSchema = z.object({ sessionId: z.string().min(1).max(120), ...targetSchema.shape }).strict();
+const clickSchema = z.object({ selector: z.string().max(500).optional(), text: z.string().max(300).optional(), sessionId: z.string().min(1).max(120), ...targetSchema.shape }).strict().refine((value) => Boolean(value.selector || value.text), 'selector or text is required');
+const typeSchema = z.object({ selector: z.string().min(1).max(500), text: z.string().max(10_000), submit: z.boolean().optional(), sessionId: z.string().min(1).max(120), ...targetSchema.shape }).strict();
+const selectSchema = z.object({ selector: z.string().min(1).max(500), value: z.string().min(1).max(500), sessionId: z.string().min(1).max(120), ...targetSchema.shape }).strict();
+const scrollSchema = z.object({ delta: z.number().int().min(-10_000).max(10_000).optional(), sessionId: z.string().min(1).max(120), ...targetSchema.shape }).strict();
+const waitSchema = z.object({ timeoutMs: z.number().int().min(100).max(30_000).optional(), sessionId: z.string().min(1).max(120), ...targetSchema.shape }).strict();
+const screenshotSchema = z.object({ fullPage: z.boolean().optional(), name: z.string().max(200).optional(), sessionId: z.string().min(1).max(120), ...targetSchema.shape }).strict();
 const researchSchema = z.object({ url: z.string().url().max(2000), filename: z.string().max(200).optional(), sessionId: z.string().max(120).optional() }).strict();
+const browserCloseSchema = z.object({ sessionId: z.string().min(1).max(120), reason: z.string().max(500).optional(), ...targetSchema.shape }).strict();
+
+
+async function browserRouteLocal(ctx: ToolContext, target: 'auto' | 'cloud' | 'local' | undefined, required: string[] | undefined): Promise<boolean> {
+  const route = routeRequest(target, required, ['browser']);
+  if (route.localOnly) return true;
+  if (target === 'cloud') return false;
+  try {
+    const availability = await browserAvailability();
+    if (availability.available !== false) return false;
+  } catch { /* fall through only when local capacity exists */ }
+  return Boolean(findLocalWorker(ctx.workspaceId, ['browser']));
+}
+
+async function runLocalBrowserTool(ctx: ToolContext, tool: string, input: Record<string, unknown>, timeoutMs: number): Promise<LocalDispatchResult> {
+  return dispatchLocalJob({
+    workspaceId: ctx.workspaceId, tool, input: { ...input, financialApproved: ctx.financialApproved === true },
+    requiredCapabilities: ['browser'], missionId: ctx.missionId, taskId: ctx.taskId, timeoutMs,
+  });
+}
 
 const startTool: ToolDefinition = {
   id: 'cloud.computer_start', name: 'Start Cloud Computer', description: 'Starts a real isolated cloud computer session using the configured runtime provider. Returns a session ID for shell and file tools.',
@@ -227,9 +247,13 @@ const openTool: ToolDefinition = {
   inputSchema: { type: 'object', properties: { url: { type: 'string' }, sessionId: { type: 'string' } }, required: ['url'], additionalProperties: false },
   schema: openSchema, permission: 'browser:read', risk: 'medium', environment: 'host', timeoutMs: 55_000,
   async execute(input: z.infer<typeof openSchema>, ctx) {
+    if (await browserRouteLocal(ctx, input.target, input.requiredCapabilities)) {
+      const local = await runLocalBrowserTool(ctx, 'browser.open', { url: input.url, sessionId: input.sessionId, timeoutMs: 20_000 }, 55_000);
+      return { ...(local.output as Record<string, unknown>), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, isolated: false };
+    }
     assertSafeOutboundUrl(input.url);
     const session = await ensureBrowser(ctx, input.sessionId);
-    return { ...(await browserOpen(ctx.workspaceId, session.id, input.url, principal(ctx))), sessionId: session.id };
+    return { ...(await browserOpen(ctx.workspaceId, session.id, input.url, principal(ctx))), sessionId: session.id, environment: 'cloud' };
   },
 };
 
@@ -238,7 +262,11 @@ const inspectTool: ToolDefinition = {
   inputSchema: { type: 'object', properties: { sessionId: { type: 'string' } }, required: ['sessionId'], additionalProperties: false },
   schema: browserSessionSchema, permission: 'browser:read', risk: 'low', environment: 'host', timeoutMs: 30_000,
   async execute(input: z.infer<typeof browserSessionSchema>, ctx) {
-    return { ...(await browserInspect(ctx.workspaceId, input.sessionId, principal(ctx))), sessionId: input.sessionId };
+    if (await browserRouteLocal(ctx, input.target, input.requiredCapabilities)) {
+      const local = await runLocalBrowserTool(ctx, 'browser.inspect', { sessionId: input.sessionId }, 30_000);
+      return { ...(local.output as Record<string, unknown>), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, isolated: false };
+    }
+    return { ...(await browserInspect(ctx.workspaceId, input.sessionId, principal(ctx))), sessionId: input.sessionId, environment: 'cloud' };
   },
 };
 
@@ -248,7 +276,11 @@ const clickTool: ToolDefinition = {
   schema: clickSchema, permission: 'browser:interact', risk: 'medium', environment: 'host', timeoutMs: 40_000,
   riskForInput: (input) => { const intent = financialIntent('click', (input ?? {}) as Record<string, unknown>); return intent.required ? { risk: 'high', spendsMoney: true, ...(intent.amountUsd !== undefined ? { amountUsd: intent.amountUsd } : {}), reason: intent.reason } : { risk: 'medium' }; },
   async execute(input: z.infer<typeof clickSchema>, ctx) {
-    return { ...(await browserClick(ctx.workspaceId, input.sessionId, { selector: input.selector, text: input.text }, principal(ctx), ctx.financialApproved === true)), sessionId: input.sessionId };
+    if (await browserRouteLocal(ctx, input.target, input.requiredCapabilities)) {
+      const local = await runLocalBrowserTool(ctx, 'browser.click', { selector: input.selector, text: input.text, sessionId: input.sessionId }, 40_000);
+      return { ...(local.output as Record<string, unknown>), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, isolated: false };
+    }
+    return { ...(await browserClick(ctx.workspaceId, input.sessionId, { selector: input.selector, text: input.text }, principal(ctx), ctx.financialApproved === true)), sessionId: input.sessionId, environment: 'cloud' };
   },
 };
 
@@ -258,7 +290,11 @@ const typeTool: ToolDefinition = {
   schema: typeSchema, permission: 'browser:interact', risk: 'medium', environment: 'host', timeoutMs: 40_000,
   riskForInput: (input) => { const intent = financialIntent('type', (input ?? {}) as Record<string, unknown>); return intent.required ? { risk: 'high', spendsMoney: true, ...(intent.amountUsd !== undefined ? { amountUsd: intent.amountUsd } : {}), reason: intent.reason } : { risk: 'medium' }; },
   async execute(input: z.infer<typeof typeSchema>, ctx) {
-    return { ...(await browserType(ctx.workspaceId, input.sessionId, { selector: input.selector, text: input.text, submit: input.submit }, principal(ctx), ctx.financialApproved === true)), sessionId: input.sessionId };
+    if (await browserRouteLocal(ctx, input.target, input.requiredCapabilities)) {
+      const local = await runLocalBrowserTool(ctx, 'browser.type', { selector: input.selector, text: input.text, submit: input.submit, sessionId: input.sessionId }, 40_000);
+      return { ...(local.output as Record<string, unknown>), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, isolated: false };
+    }
+    return { ...(await browserType(ctx.workspaceId, input.sessionId, { selector: input.selector, text: input.text, submit: input.submit }, principal(ctx), ctx.financialApproved === true)), sessionId: input.sessionId, environment: 'cloud' };
   },
 };
 
@@ -268,7 +304,11 @@ const selectTool: ToolDefinition = {
   schema: selectSchema, permission: 'browser:interact', risk: 'medium', environment: 'host', timeoutMs: 30_000,
   riskForInput: (input) => { const intent = financialIntent('select', (input ?? {}) as Record<string, unknown>); return intent.required ? { risk: 'high', spendsMoney: true, ...(intent.amountUsd !== undefined ? { amountUsd: intent.amountUsd } : {}), reason: intent.reason } : { risk: 'medium' }; },
   async execute(input: z.infer<typeof selectSchema>, ctx) {
-    return { ...(await browserSelect(ctx.workspaceId, input.sessionId, { selector: input.selector, value: input.value }, principal(ctx), ctx.financialApproved === true)), sessionId: input.sessionId };
+    if (await browserRouteLocal(ctx, input.target, input.requiredCapabilities)) {
+      const local = await runLocalBrowserTool(ctx, 'browser.select', { selector: input.selector, value: input.value, sessionId: input.sessionId }, 30_000);
+      return { ...(local.output as Record<string, unknown>), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, isolated: false };
+    }
+    return { ...(await browserSelect(ctx.workspaceId, input.sessionId, { selector: input.selector, value: input.value }, principal(ctx), ctx.financialApproved === true)), sessionId: input.sessionId, environment: 'cloud' };
   },
 };
 
@@ -277,7 +317,11 @@ const scrollTool: ToolDefinition = {
   inputSchema: { type: 'object', properties: { delta: { type: 'number' }, sessionId: { type: 'string' } }, required: ['sessionId'], additionalProperties: false },
   schema: scrollSchema, permission: 'browser:interact', risk: 'low', environment: 'host', timeoutMs: 30_000,
   async execute(input: z.infer<typeof scrollSchema>, ctx) {
-    return { ...(await browserScroll(ctx.workspaceId, input.sessionId, input.delta, principal(ctx))), sessionId: input.sessionId };
+    if (await browserRouteLocal(ctx, input.target, input.requiredCapabilities)) {
+      const local = await runLocalBrowserTool(ctx, 'browser.scroll', { delta: input.delta, sessionId: input.sessionId }, 30_000);
+      return { ...(local.output as Record<string, unknown>), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, isolated: false };
+    }
+    return { ...(await browserScroll(ctx.workspaceId, input.sessionId, input.delta, principal(ctx))), sessionId: input.sessionId, environment: 'cloud' };
   },
 };
 
@@ -286,7 +330,11 @@ const waitTool: ToolDefinition = {
   inputSchema: { type: 'object', properties: { timeoutMs: { type: 'number' }, sessionId: { type: 'string' } }, required: ['sessionId'], additionalProperties: false },
   schema: waitSchema, permission: 'browser:read', risk: 'low', environment: 'host', timeoutMs: 40_000,
   async execute(input: z.infer<typeof waitSchema>, ctx) {
-    return { ...(await browserWait(ctx.workspaceId, input.sessionId, input.timeoutMs, principal(ctx))), sessionId: input.sessionId };
+    if (await browserRouteLocal(ctx, input.target, input.requiredCapabilities)) {
+      const local = await runLocalBrowserTool(ctx, 'browser.wait', { timeoutMs: input.timeoutMs, sessionId: input.sessionId }, 40_000);
+      return { ...(local.output as Record<string, unknown>), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, isolated: false };
+    }
+    return { ...(await browserWait(ctx.workspaceId, input.sessionId, input.timeoutMs, principal(ctx))), sessionId: input.sessionId, environment: 'cloud' };
   },
 };
 
@@ -295,7 +343,13 @@ const screenshotTool: ToolDefinition = {
   inputSchema: { type: 'object', properties: { fullPage: { type: 'boolean' }, name: { type: 'string' }, sessionId: { type: 'string' } }, required: ['sessionId'], additionalProperties: false },
   schema: screenshotSchema, permission: 'browser:read', risk: 'low', environment: 'host', timeoutMs: 40_000,
   async execute(input: z.infer<typeof screenshotSchema>, ctx) {
-    return { ...(await browserScreenshot(ctx.workspaceId, input.sessionId, { fullPage: input.fullPage, name: input.name }, principal(ctx))), sessionId: input.sessionId };
+    if (await browserRouteLocal(ctx, input.target, input.requiredCapabilities)) {
+      const name = input.name ?? 'local-screenshot.png';
+      const artifactPath = path.posix.join('.wora-browser', name.replace(/[^A-Za-z0-9_.-]/g, '_'));
+      const local = await runLocalBrowserTool(ctx, 'browser.screenshot', { fullPage: input.fullPage, name, sessionId: input.sessionId, artifactPaths: [artifactPath] }, 40_000);
+      return { ...(local.output as Record<string, unknown>), artifactIds: local.artifactIds, environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, isolated: false };
+    }
+    return { ...(await browserScreenshot(ctx.workspaceId, input.sessionId, { fullPage: input.fullPage, name: input.name }, principal(ctx))), sessionId: input.sessionId, environment: 'cloud' };
   },
 };
 
@@ -315,15 +369,68 @@ const researchTool: ToolDefinition = {
 const closeTool: ToolDefinition = {
   id: 'browser.close', name: 'Close Browser Session', description: 'Closes the Chromium child process and marks the browser session stopped. Artifacts remain downloadable.',
   inputSchema: { type: 'object', properties: { sessionId: { type: 'string' }, reason: { type: 'string' } }, required: ['sessionId'], additionalProperties: false },
-  schema: stopSchema, permission: 'browser:read', risk: 'low', environment: 'host', timeoutMs: 30_000,
-  async execute(input: z.infer<typeof stopSchema>, ctx) {
+  schema: browserCloseSchema, permission: 'browser:read', risk: 'low', environment: 'host', timeoutMs: 30_000,
+  async execute(input: z.infer<typeof browserCloseSchema>, ctx) {
+    if (input.sessionId === 'local-browser' || await browserRouteLocal(ctx, input.target, input.requiredCapabilities)) {
+      const local = await runLocalBrowserTool(ctx, 'browser.close', { sessionId: input.sessionId, reason: input.reason }, 30_000);
+      return { ...(local.output as Record<string, unknown>), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, isolated: false };
+    }
     return publicSession(await closeBrowserSession({ workspaceId: ctx.workspaceId, sessionId: input.sessionId, actor: principal(ctx), reason: input.reason }));
   },
 };
 
+
+const desktopListSchema = z.object({}).strict();
+const desktopFocusSchema = z.object({ window: z.string().min(1).max(300) }).strict();
+const desktopTypeSchema = z.object({ text: z.string().min(1).max(10_000) }).strict();
+const desktopKeySchema = z.object({ key: z.string().min(1).max(100) }).strict();
+const desktopClickSchema = z.object({ x: z.number().int().min(0).max(100_000), y: z.number().int().min(0).max(100_000), button: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional() }).strict();
+
+async function runLocalDesktopTool(ctx: ToolContext, tool: string, input: Record<string, unknown>, timeoutMs: number): Promise<Record<string, unknown>> {
+  const local = await dispatchLocalJob({
+    workspaceId: ctx.workspaceId, tool, input, requiredCapabilities: ['desktop'],
+    missionId: ctx.missionId, taskId: ctx.taskId, timeoutMs,
+  });
+  return { ...(local.output as Record<string, unknown>), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, isolated: false };
+}
+
+const desktopTools: ToolDefinition[] = [
+  {
+    id: 'desktop.list_windows', name: 'List Desktop Windows', description: 'Lists visible windows on the owner local desktop through xdotool or wmctrl. Requires a granted local desktop capability.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    schema: desktopListSchema, permission: 'desktop:read', risk: 'low', environment: 'host', timeoutMs: 25_000,
+    async execute(_input, ctx) { return runLocalDesktopTool(ctx, 'desktop.list_windows', {}, 20_000); },
+  },
+  {
+    id: 'desktop.focus', name: 'Focus Desktop Window', description: 'Focuses a local desktop window by title through the owner granted desktop capability.',
+    inputSchema: { type: 'object', properties: { window: { type: 'string' } }, required: ['window'], additionalProperties: false },
+    schema: desktopFocusSchema, permission: 'desktop:control', risk: 'medium', environment: 'host', timeoutMs: 25_000,
+    async execute(input, ctx) { return runLocalDesktopTool(ctx, 'desktop.focus', { window: input.window }, 20_000); },
+  },
+  {
+    id: 'desktop.type', name: 'Type on Desktop', description: 'Types text into the focused local desktop window through xdotool. No cloud equivalent is fabricated.',
+    inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
+    schema: desktopTypeSchema, permission: 'desktop:control', risk: 'medium', environment: 'host', timeoutMs: 25_000,
+    async execute(input, ctx) { return runLocalDesktopTool(ctx, 'desktop.type', { text: input.text }, 20_000); },
+  },
+  {
+    id: 'desktop.key', name: 'Press Desktop Key', description: 'Presses a key or key chord (for example ctrl+l) on the owner local desktop through xdotool.',
+    inputSchema: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'], additionalProperties: false },
+    schema: desktopKeySchema, permission: 'desktop:control', risk: 'medium', environment: 'host', timeoutMs: 25_000,
+    async execute(input, ctx) { return runLocalDesktopTool(ctx, 'desktop.key', { key: input.key }, 20_000); },
+  },
+  {
+    id: 'desktop.click', name: 'Click on Desktop', description: 'Moves the owner local desktop pointer and clicks a screen coordinate through xdotool.',
+    inputSchema: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' }, button: { type: 'number' } }, required: ['x', 'y'], additionalProperties: false },
+    schema: desktopClickSchema, permission: 'desktop:control', risk: 'medium', environment: 'host', timeoutMs: 25_000,
+    async execute(input, ctx) { return runLocalDesktopTool(ctx, 'desktop.click', { x: input.x, y: input.y, button: input.button }, 20_000); },
+  },
+];
+
 export const RUNTIME_TOOLS: ToolDefinition[] = [
   startTool, execTool, writeTool, readTool, listTool, stopTool,
   openTool, inspectTool, clickTool, typeTool, selectTool, scrollTool, waitTool, screenshotTool, researchTool, closeTool,
+  ...desktopTools,
 ];
 
 export function runtimeSessionsForWorkspace(workspaceId: string, missionId: string | undefined, actor: string) {

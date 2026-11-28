@@ -116,6 +116,13 @@ test('the local executor runs a real command and rejects path traversal', async 
   await assert.rejects(() => executeLocalJob(ROOT, 'fs.read', { path: '../../etc/passwd' }), /escapes the local workspace/);
 });
 
+test('desktop automation is implemented but fails closed when no display is available', async () => {
+  const { listTools } = await import('./tools.js');
+  const ids = listTools().map((tool) => tool.id);
+  for (const id of ['desktop.list_windows', 'desktop.focus', 'desktop.type', 'desktop.key', 'desktop.click']) assert.ok(ids.includes(id), id);
+  await assert.rejects(() => executeLocalJob(ROOT, 'desktop.list_windows', {}), /unavailable|DISPLAY|WAYLAND/iu);
+});
+
 test('authenticated pairing exposes live cloud and local capabilities without leaking the token', async () => {
   const environments = await jsonRequest('/environments', { headers: ADMIN });
   assert.equal(environments.status, 200);
@@ -217,14 +224,21 @@ test('a financial shell command pauses for approval and a denial never executes 
 });
 
 test('auto routes to local when cloud is unavailable, and cloud continues when local is revoked', async () => {
+  const previousProvider = process.env['WORA_CLOUD_PROVIDER'];
+  const previousImage = process.env['WORA_CLOUD_IMAGE'];
+  const previousPull = process.env['WORA_CLOUD_DOCKER_PULL'];
   process.env['WORA_CLOUD_PROVIDER'] = 'docker';
+  process.env['WORA_CLOUD_IMAGE'] = 'wora-cloud-missing-for-fallback-test:1.0.0';
+  delete process.env['WORA_CLOUD_DOCKER_PULL'];
   const fallback = await post('/environments/exec', { tool: 'cloud.exec', input: { command: 'printf "fallback-ok"', target: 'auto' } });
   assert.equal(fallback.status, 200, JSON.stringify(fallback.body));
   assert.equal((fallback.body['output'] as Record<string, unknown>)['environment'], 'local');
 
   stopWorker = true;
   await workerDone;
-  process.env['WORA_CLOUD_PROVIDER'] = 'process';
+  process.env['WORA_CLOUD_PROVIDER'] = previousProvider ?? 'process';
+  if (previousImage === undefined) delete process.env['WORA_CLOUD_IMAGE']; else process.env['WORA_CLOUD_IMAGE'] = previousImage;
+  if (previousPull === undefined) delete process.env['WORA_CLOUD_DOCKER_PULL']; else process.env['WORA_CLOUD_DOCKER_PULL'] = previousPull;
   const revoked = await post(`/devices/${deviceId}/revoke`, {});
   assert.equal(revoked.status, 200);
   const localOnly = await post('/environments/exec', { tool: 'cloud.exec', input: { command: 'printf "must-not-run"', target: 'local' } });

@@ -40,7 +40,7 @@ function localEnvironment(device: DeviceRecord): EnvironmentRecord {
     label: device.name,
     online: device.online,
     operational: device.status === 'paired' && device.online,
-    capabilities: (['shell', 'fs.read', 'fs.write', 'fs.list'] as LocalCapability[]).map((id) => ({
+    capabilities: (['shell', 'fs.read', 'fs.write', 'fs.list', 'browser', 'desktop'] as LocalCapability[]).map((id) => ({
       id,
       available: effective.includes(id),
       grant: device.grantedCapabilities,

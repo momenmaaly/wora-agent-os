@@ -14,12 +14,18 @@ if [[ ! -f "$ROOT/dist/local-worker.mjs" ]]; then
   (cd "$ROOT" && npm run build)
 fi
 install -m 700 "$ROOT/dist/local-worker.mjs" "$DEST/local-worker.mjs"
+if [[ -d "$ROOT/node_modules/playwright-core" ]]; then
+  mkdir -p "$DEST/node_modules"
+  rm -rf "$DEST/node_modules/playwright-core"
+  cp -R "$ROOT/node_modules/playwright-core" "$DEST/node_modules/playwright-core"
+fi
 cat > "$DEST/local-worker.env.example" <<ENV
 WORA_API_URL=http://127.0.0.1:4000
 WORA_DEVICE_ID=
 WORA_DEVICE_TOKEN=
 WORA_LOCAL_ROOT=$HOME/wora-local
-WORA_LOCAL_CAPABILITIES=shell,fs.read,fs.write,fs.list
+WORA_LOCAL_CAPABILITIES=shell,fs.read,fs.write,fs.list,browser,desktop
+WORA_BROWSER_EXECUTABLE_PATH=
 WORA_LOCAL_POLL_MS=1000
 ENV
 chmod 600 "$DEST/local-worker.env.example"

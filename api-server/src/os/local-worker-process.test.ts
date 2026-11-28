@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Server } from 'node:http';
+import { createServer, type Server } from 'node:http';
 
 const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-local-process-'));
 const LOCAL_ROOT = path.join(TMP, 'local');
@@ -20,14 +20,17 @@ mkdirSync(LOCAL_ROOT, { recursive: true });
 mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true });
 
 const { createOsRouter } = await import('./router.js');
+const { runTool } = await import('./tools.js');
 const express = (await import('express')).default;
 const WS = 'wora-local-process-test';
 const ADMIN = { Authorization: 'Bearer test-admin-local-process', 'x-workspace': WS, 'Content-Type': 'application/json' };
-const CAPS = ['shell', 'fs.read', 'fs.write', 'fs.list'];
+const CAPS = ['shell', 'fs.read', 'fs.write', 'fs.list', 'browser'];
 let server: Server;
 let baseUrl = '';
 let origin = '';
 let child: ChildProcess | null = null;
+let pageServer: Server | null = null;
+let pageUrl = '';
 let childLog = '';
 let deviceId = '';
 let deviceToken = '';
@@ -45,6 +48,13 @@ async function post(route: string, body: unknown, headers: Record<string, string
 }
 
 before(async () => {
+  pageServer = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><title>Local Browser Proof</title><h1>Local browser automation</h1><button id="next">Next page</button>');
+  });
+  await new Promise<void>((resolve) => pageServer!.listen(0, '127.0.0.1', () => resolve()));
+  const pageAddress = pageServer.address();
+  pageUrl = `http://127.0.0.1:${typeof pageAddress === 'object' && pageAddress ? pageAddress.port : 0}/`;
   const app = express();
   app.use('/api/os', createOsRouter({ production: false }));
   server = app.listen(0, '127.0.0.1');
@@ -71,6 +81,7 @@ before(async () => {
       WORA_DEVICE_TOKEN: deviceToken,
       WORA_LOCAL_ROOT: LOCAL_ROOT,
       WORA_LOCAL_CAPABILITIES: CAPS.join(','),
+      WORA_BROWSER_EXECUTABLE_PATH: process.env['WORA_BROWSER_EXECUTABLE_PATH'] ?? '/usr/bin/chromium',
       WORA_LOCAL_POLL_MS: '100',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -97,6 +108,7 @@ after(async () => {
     await new Promise<void>((resolve) => { child!.once('exit', () => resolve()); setTimeout(resolve, 2_000); });
   }
   server?.close();
+  pageServer?.close();
   rmSync(TMP, { recursive: true, force: true });
 });
 
@@ -117,4 +129,38 @@ test('the actual local-worker process executes a routed job and returns a persis
   assert.equal(artifactIds.length, 1);
   const artifact = await request(`/artifacts/${artifactIds[0]}`, { headers: ADMIN });
   assert.equal(artifact.body['content'], 'process-worker-ok');
+});
+
+test('the actual local worker executes real browser actions and stores a screenshot artifact', { timeout: 90_000 }, async () => {
+  const ctx = {
+    workspaceId: WS, actor: 'test', requestedBy: 'test',
+    permissions: new Set(['browser:read', 'browser:interact']),
+    toolAllowlist: new Set(['browser.open', 'browser.inspect', 'browser.screenshot', 'browser.click', 'browser.close']),
+  };
+  const opened = await runTool('browser.open', { url: pageUrl, target: 'local' }, ctx);
+  assert.equal(opened.ok, true, JSON.stringify(opened));
+  const openOutput = opened.output as Record<string, unknown>;
+  assert.equal(openOutput['environment'], 'local');
+  assert.equal(openOutput['title'], 'Local Browser Proof');
+  assert.match(String(openOutput['text']), /Local browser automation/u);
+
+  const inspected = await runTool('browser.inspect', { sessionId: 'local-browser', target: 'local' }, ctx);
+  assert.equal(inspected.ok, true, JSON.stringify(inspected));
+  assert.match(String((inspected.output as Record<string, unknown>)['text']), /Local browser automation/u);
+
+  const shot = await runTool('browser.screenshot', { sessionId: 'local-browser', target: 'local', name: 'local-proof.png' }, ctx);
+  assert.equal(shot.ok, true, JSON.stringify(shot));
+  const shotOutput = shot.output as Record<string, unknown>;
+  assert.equal(shotOutput['environment'], 'local');
+  assert.ok(Number(shotOutput['bytes']) > 0);
+  const artifactIds = shotOutput['artifactIds'] as string[];
+  assert.equal(artifactIds.length, 1);
+  const artifact = await request(`/artifacts/${artifactIds[0]}`, { headers: ADMIN });
+  assert.equal(artifact.status, 200);
+  assert.match(String(artifact.body['name']), /local-proof\.png/u);
+  assert.ok(String(artifact.body['content']).length > 0);
+  const closed = await runTool('browser.close', { sessionId: 'local-browser', target: 'local', reason: 'test complete' }, ctx);
+  assert.equal(closed.ok, true, JSON.stringify(closed));
+  assert.equal((closed.output as Record<string, unknown>)['environment'], 'local');
+  assert.equal((closed.output as Record<string, unknown>)['closed'], true);
 });

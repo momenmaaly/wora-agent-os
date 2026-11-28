@@ -6,6 +6,7 @@
  * hard timeout. This module contains no network or cloud fallback.
  */
 import { spawn } from 'node:child_process';
+import { financialIntent } from '../runtime/financial.js';
 import { closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -93,6 +94,200 @@ export function readLocalArtifact(root: string, relative: string, maxBytes = 1_0
   return { name: path.basename(target), content: raw.toString('utf8') };
 }
 
+
+
+/* ─── Local browser automation ─────────────────────────── */
+type LocalBrowserHandle = { browser: any; context: any; page: any; root: string };
+let localBrowser: LocalBrowserHandle | null = null;
+
+function browserExecutable(): string | undefined {
+  const candidates = [
+    process.env['WORA_BROWSER_EXECUTABLE_PATH'],
+    '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  ].filter((entry): entry is string => typeof entry === 'string' && entry.length > 0);
+  return candidates.find((candidate) => existsSync(candidate));
+}
+
+function localBrowserUrl(raw: string): URL {
+  const url = new URL(raw);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Local browser only supports http(s) URLs');
+  return url;
+}
+
+async function localBrowserPage(root: string): Promise<LocalBrowserHandle> {
+  if (localBrowser) {
+    if (localBrowser.root !== root) throw new Error('Local browser session belongs to a different workspace');
+    return localBrowser;
+  }
+  const executablePath = browserExecutable();
+  if (!executablePath) throw new Error('No local Chromium/Chrome executable is available; set WORA_BROWSER_EXECUTABLE_PATH');
+  const { chromium } = await import('playwright-core');
+  const browser = await chromium.launch({ headless: true, executablePath, args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', locale: 'en-US', serviceWorkers: 'block' });
+  await context.route('**/*', async (route: any) => {
+    try { localBrowserUrl(route.request().url()); await route.continue(); }
+    catch { await route.abort('blockedbyclient'); }
+  });
+  const page = await context.newPage();
+  localBrowser = { browser, context, page, root };
+  return localBrowser;
+}
+
+async function inspectLocalPage(page: any): Promise<Record<string, unknown>> {
+  const data = await page.evaluate(() => {
+    const text = (document.body?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 20_000);
+    const headings = Array.from(document.querySelectorAll('h1,h2,h3')).slice(0, 40).map((node) => ({
+      level: node.tagName.toLowerCase(), text: (node.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 300),
+    })).filter((entry) => entry.text);
+    const navigation = Array.from(document.querySelectorAll('nav a, header a, [role="navigation"] a')).slice(0, 60).map((node) => ({
+      text: (node.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 200), href: (node as HTMLAnchorElement).href,
+    })).filter((entry) => entry.text);
+    return { title: document.title.slice(0, 300), url: location.href, headings, navigation, text };
+  });
+  return { ...data, markdown: `# ${String(data.title || 'Untitled page')}\n\n- Source: ${data.url}\n- Inspected: ${new Date().toISOString()}\n\n${data.text || '_No visible text._'}\n` };
+}
+
+function localFinancialCheck(action: 'click' | 'type' | 'select', input: Record<string, unknown>): void {
+  if (input['financialApproved'] === true) return;
+  const intent = financialIntent(action, input);
+  if (intent.required) throw new Error(`FINANCIAL_APPROVAL_REQUIRED: ${intent.reason}`);
+}
+
+async function executeLocalBrowser(root: string, tool: string, input: Record<string, unknown>): Promise<unknown> {
+  const handle = await localBrowserPage(root);
+  const page = handle.page;
+  if (tool === 'browser.open') {
+    const url = localBrowserUrl(String(input['url'] ?? ''));
+    const response = await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: Math.min(Number(input['timeoutMs'] ?? 20_000), 60_000) });
+    await page.waitForTimeout(200);
+    return { closed: false, sessionId: 'local-browser', status: response?.status() ?? null, ...(await inspectLocalPage(page)) };
+  }
+  if (tool === 'browser.inspect') return { sessionId: 'local-browser', ...(await inspectLocalPage(page)) };
+  if (tool === 'browser.click') {
+    localFinancialCheck('click', input);
+    const selector = typeof input['selector'] === 'string' ? input['selector'] : '';
+    const text = typeof input['text'] === 'string' ? input['text'] : '';
+    if (!selector && !text) throw new Error('click requires selector or text');
+    const locator = selector ? page.locator(selector).first() : page.getByText(text, { exact: false }).first();
+    await locator.click({ timeout: Math.min(Number(input['timeoutMs'] ?? 15_000), 60_000) });
+    return { clicked: true, sessionId: 'local-browser', ...(await inspectLocalPage(page)) };
+  }
+  if (tool === 'browser.type') {
+    localFinancialCheck('type', input);
+    const selector = String(input['selector'] ?? '');
+    if (!selector) throw new Error('type requires selector');
+    const text = String(input['text'] ?? '');
+    await page.locator(selector).first().fill(text);
+    if (input['submit'] === true) await page.locator(selector).first().press('Enter');
+    return { typed: true, submit: input['submit'] === true, sessionId: 'local-browser', ...(await inspectLocalPage(page)) };
+  }
+  if (tool === 'browser.select') {
+    localFinancialCheck('select', input);
+    const selector = String(input['selector'] ?? '');
+    const value = String(input['value'] ?? '');
+    if (!selector || !value) throw new Error('select requires selector and value');
+    await page.locator(selector).first().selectOption(value);
+    return { selected: true, sessionId: 'local-browser', ...(await inspectLocalPage(page)) };
+  }
+  if (tool === 'browser.scroll') {
+    await page.mouse.wheel(0, Number(input['delta'] ?? 400));
+    return { scrolled: true, delta: Number(input['delta'] ?? 400), sessionId: 'local-browser' };
+  }
+  if (tool === 'browser.wait') {
+    const timeoutMs = Math.min(Math.max(Number(input['timeoutMs'] ?? 1_000), 100), 30_000);
+    await page.waitForTimeout(timeoutMs);
+    return { waitedMs: timeoutMs, sessionId: 'local-browser' };
+  }
+  if (tool === 'browser.screenshot') {
+    const dir = path.join(root, '.wora-browser');
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const relative = path.join('.wora-browser', input['name'] ? String(input['name']).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 100) : 'local-screenshot.png');
+    const target = path.join(root, relative);
+    await page.screenshot({ path: target, fullPage: input['fullPage'] !== false });
+    return { path: relative, bytes: statSync(target).size, url: page.url(), title: await page.title(), sessionId: 'local-browser' };
+  }
+  if (tool === 'browser.close') {
+    await handle.browser.close().catch(() => undefined);
+    localBrowser = null;
+    return { closed: true, sessionId: 'local-browser' };
+  }
+  throw new Error(`Unsupported local browser tool: ${tool}`);
+}
+
+
+
+/* ─── Local desktop automation ─────────────────────────── */
+const DESKTOP_TOOLS = ['xdotool', 'wmctrl'];
+
+function desktopBinary(name: string): string | null {
+  const candidates = [`/usr/bin/${name}`, `/usr/local/bin/${name}`, `/bin/${name}`];
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
+}
+
+async function runDesktopCommand(file: string, args: string[], timeoutMs = 15_000): Promise<{ stdout: string; stderr: string; exitCode: number | null }> {
+  const child = spawn(file, args, { env: { ...safeEnv(process.env['HOME'] ?? '/tmp'), DISPLAY: process.env['DISPLAY'] ?? '', WAYLAND_DISPLAY: process.env['WAYLAND_DISPLAY'] ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const stdout: Buffer[] = [];
+  const stderr: Buffer[] = [];
+  const outState = { total: 0 };
+  const errState = { total: 0 };
+  child.stdout?.on('data', (chunk: Buffer) => appendCapped(stdout, chunk, outState));
+  child.stderr?.on('data', (chunk: Buffer) => appendCapped(stderr, chunk, errState));
+  const timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* exited */ } }, timeoutMs);
+  timer.unref?.();
+  const result = await new Promise<{ code: number | null }>((resolve) => {
+    child.once('error', () => resolve({ code: null }));
+    child.once('exit', (code) => resolve({ code }));
+  });
+  clearTimeout(timer);
+  return { stdout: Buffer.concat(stdout).toString('utf8'), stderr: Buffer.concat(stderr).toString('utf8'), exitCode: result.code };
+}
+
+async function executeLocalDesktop(tool: string, input: Record<string, unknown>): Promise<unknown> {
+  if (!process.env['DISPLAY'] && !process.env['WAYLAND_DISPLAY']) throw new Error('Desktop automation is unavailable: no DISPLAY or WAYLAND_DISPLAY');
+  const xdotool = desktopBinary('xdotool');
+  const wmctrl = desktopBinary('wmctrl');
+  if (!xdotool && !wmctrl) throw new Error(`Desktop automation is unavailable: install xdotool or wmctrl (found: ${DESKTOP_TOOLS.join(', ')})`);
+  if (tool === 'desktop.list_windows') {
+    const result = wmctrl ? await runDesktopCommand(wmctrl, ['-l']) : await runDesktopCommand(xdotool!, ['search', '--onlyvisible', '--name', '.']);
+    if (result.exitCode !== 0) throw new Error(`Desktop window listing failed: ${result.stderr.slice(0, 500)}`);
+    const windows = result.stdout.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 200);
+    return { windows, count: windows.length, backend: wmctrl ? 'wmctrl' : 'xdotool' };
+  }
+  if (tool === 'desktop.focus') {
+    const window = String(input['window'] ?? '').trim();
+    if (!window) throw new Error('window is required');
+    const result = wmctrl ? await runDesktopCommand(wmctrl, ['-a', window]) : await runDesktopCommand(xdotool!, ['search', '--name', window, 'windowactivate', '--sync']);
+    if (result.exitCode !== 0) throw new Error(`Desktop focus failed: ${result.stderr.slice(0, 500)}`);
+    return { focused: window, backend: wmctrl ? 'wmctrl' : 'xdotool' };
+  }
+  if (!xdotool) throw new Error('Desktop keyboard/mouse actions require xdotool');
+  if (tool === 'desktop.type') {
+    const text = String(input['text'] ?? '');
+    if (!text) throw new Error('text is required');
+    const result = await runDesktopCommand(xdotool, ['type', '--clearmodifiers', '--delay', '20', '--', text.slice(0, 10_000)]);
+    if (result.exitCode !== 0) throw new Error(`Desktop type failed: ${result.stderr.slice(0, 500)}`);
+    return { typed: text.length, backend: 'xdotool' };
+  }
+  if (tool === 'desktop.key') {
+    const key = String(input['key'] ?? '').trim();
+    if (!key) throw new Error('key is required');
+    const result = await runDesktopCommand(xdotool, ['key', '--clearmodifiers', '--', key.slice(0, 100)]);
+    if (result.exitCode !== 0) throw new Error(`Desktop key failed: ${result.stderr.slice(0, 500)}`);
+    return { key, backend: 'xdotool' };
+  }
+  if (tool === 'desktop.click') {
+    const x = Math.min(Math.max(Number(input['x'] ?? 0), 0), 100_000);
+    const y = Math.min(Math.max(Number(input['y'] ?? 0), 0), 100_000);
+    const button = [1, 2, 3].includes(Number(input['button'])) ? Number(input['button']) : 1;
+    const result = await runDesktopCommand(xdotool, ['mousemove', String(x), String(y), 'click', String(button)]);
+    if (result.exitCode !== 0) throw new Error(`Desktop click failed: ${result.stderr.slice(0, 500)}`);
+    return { clicked: true, x, y, button, backend: 'xdotool' };
+  }
+  throw new Error(`Unsupported local desktop tool: ${tool}`);
+}
+
 export async function executeLocalJob(root: string, tool: string, input: Record<string, unknown>): Promise<{ output: unknown }> {
   if (tool === 'shell') {
     if (typeof input['command'] !== 'string' || !input['command'].trim()) throw new Error('command is required');
@@ -127,6 +322,8 @@ export async function executeLocalJob(root: string, tool: string, input: Record<
     try { writeFileSync(fd, content, 'utf8'); } finally { closeSync(fd); }
     return { output: { path: String(input['path']), bytes: statSync(target).size } };
   }
+  if (tool.startsWith('browser.')) return { output: await executeLocalBrowser(root, tool, input) };
+  if (tool.startsWith('desktop.')) return { output: await executeLocalDesktop(tool, input) };
   if (tool === 'fs.list') {
     const target = confinedExisting(root, String(input['dir'] ?? '.'));
     if (!statSync(target).isDirectory()) throw new Error('Path is not a directory');

@@ -11,7 +11,7 @@
  * Pair first through POST /api/os/devices/pair, then redeem with the one-time
  * code. The returned deviceToken is the only credential this worker stores.
  */
-import { accessSync, constants, mkdirSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { executeLocalJob, readLocalArtifact } from '../os/local-executor.js';
 
@@ -34,6 +34,10 @@ function supportedCapabilities(): string[] {
   if (process.platform !== 'win32') capabilities.push('shell');
   capabilities.push('fs.read', 'fs.list');
   try { accessSync(root, constants.W_OK); capabilities.push('fs.write'); } catch { /* read-only root */ }
+  const browser = [process.env['WORA_BROWSER_EXECUTABLE_PATH'], '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe']
+    .find((candidate): candidate is string => Boolean(candidate && existsSync(candidate)));
+  if (browser) capabilities.push('browser');
+  if ((process.env['DISPLAY'] || process.env['WAYLAND_DISPLAY']) && ['/usr/bin/xdotool', '/usr/bin/wmctrl'].some((candidate) => existsSync(candidate))) capabilities.push('desktop');
   const requested = (process.env['WORA_LOCAL_CAPABILITIES'] ?? capabilities.join(',')).split(',').map((entry) => entry.trim()).filter(Boolean);
   return capabilities.filter((capability) => requested.includes(capability));
 }
@@ -53,7 +57,7 @@ async function post(endpoint: string, body: unknown): Promise<{ status: number; 
 async function heartbeat(): Promise<void> {
   const result = await post(`/devices/${encodeURIComponent(deviceId)}/heartbeat`, {
     capabilities: supportedCapabilities(),
-    resources: { platform: process.platform, arch: process.arch, root, pid: process.pid },
+    resources: { platform: process.platform, arch: process.arch, root, pid: process.pid, browserExecutable: process.env['WORA_BROWSER_EXECUTABLE_PATH'] ?? null, desktop: Boolean((process.env['DISPLAY'] || process.env['WAYLAND_DISPLAY']) && ['/usr/bin/xdotool', '/usr/bin/wmctrl'].some((candidate) => existsSync(candidate))) },
     protocolVersion: 1,
   });
   if (result.status === 409 || result.status === 401) throw Object.assign(new Error(`device heartbeat rejected: ${result.status}`), { terminal: true });

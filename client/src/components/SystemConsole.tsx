@@ -351,7 +351,7 @@ export function SystemConsole() {
               <button type="submit" className="button primary" disabled={govBusy || !pairName.trim()}>{govBusy ? 'جارٍ الإنشاء…' : 'طلب اقتران'}</button>
             </form>
             <div className="subtle" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }} aria-label="صلاحيات العامل المحلي">
-              {['shell', 'fs.read', 'fs.write', 'fs.list'].map((capability) => (
+              {['shell', 'fs.read', 'fs.write', 'fs.list', 'browser', 'desktop'].map((capability) => (
                 <label key={capability} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                   <input type="checkbox" checked={pairCapabilities.includes(capability)} onChange={(event) => setPairCapabilities((current) => event.target.checked ? [...current, capability] : current.filter((entry) => entry !== capability))} />
                   <code dir="ltr">{capability}</code>

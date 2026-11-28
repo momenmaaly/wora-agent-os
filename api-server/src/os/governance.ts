@@ -312,7 +312,7 @@ export function consumeApproval(workspaceId: string, approvalId: string, input: 
 
 /* ─── Revocable device connections ──────────────────────── */
 export type DeviceStatus = 'pending' | 'paired' | 'revoked';
-export const LOCAL_CAPABILITIES = ['shell', 'fs.read', 'fs.write', 'fs.list'] as const;
+export const LOCAL_CAPABILITIES = ['shell', 'fs.read', 'fs.write', 'fs.list', 'browser', 'desktop'] as const;
 export type LocalCapability = (typeof LOCAL_CAPABILITIES)[number];
 export const LOCAL_PROTOCOL_VERSION = 1;
 

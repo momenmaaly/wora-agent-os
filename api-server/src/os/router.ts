@@ -32,7 +32,7 @@ import { addReasoningEvidence, getReasoningModel, listReasoningVersions } from '
 import { reasoningProviderStatus } from './reasoning-provider.js';
 import { listPlanVersions, replanMission } from './planning.js';
 import { previewTeam, getTeamPlan, listSelectionDecisions, performanceReport, requirementsForPlan } from './selection.js';
-import { listLessons, getLesson, collectCandidateLessons, evaluateLesson, promoteLesson, rejectLesson, revokeLesson, recordLessonOutcome, listLessonEvents, recordLessonApplication, listLessonApplications } from './lessons.js';
+import { listLessons, getLesson, collectCandidateLessons, evaluateLesson, promoteLesson, rejectLesson, revokeLesson, recordLessonOutcome, listLessonEvents, recordLessonApplication, listLessonApplications, evolveLessonCandidate, rollbackLessonCandidate } from './lessons.js';
 import { redactSecrets } from './secrets.js';
 import { createResearchProgram, getResearchProgram, listResearchPrograms, updateResearchProgram, addResearchWorkstream, updateResearchWorkstream, linkMissionToWorkstream } from './research-program.js';
 import { runBenchmarkSuite, listBenchmarkRuns } from './benchmarks.js';
@@ -208,6 +208,8 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
       { method: 'POST', pattern: /^\/settings\/action-budget$/ },
       { method: 'POST', pattern: /^\/settings\/execution-limits$/ },
       { method: 'POST', pattern: /^\/lessons\/[^/]+\/promote$/ },
+      { method: 'POST', pattern: /^\/lessons\/[^/]+\/evolve$/ },
+      { method: 'POST', pattern: /^\/lessons\/[^/]+\/rollback$/ },
       { method: 'POST', pattern: /^\/lessons\/[^/]+\/revoke$/ },
       { method: 'POST', pattern: /^\/lessons\/[^/]+\/outcomes$/ },
       { method: 'POST', pattern: /^\/method-evidence\/[^/]+\/revoke$/ },
@@ -815,6 +817,17 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     res.json(rejectLesson(workspace(res), param(req, 'id'), actor(res), body.reason));
   }));
 
+  router.post('/lessons/:id/evolve', asyncWrap(async (req, res) => {
+    if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    res.json(await evolveLessonCandidate(workspace(res), param(req, 'id'), actor(res)));
+  }));
+
+  router.post('/lessons/:id/rollback', asyncWrap((req, res) => {
+    if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ reason: z.string().trim().min(3).max(500) }).strict().parse(req.body ?? {});
+    res.json(rollbackLessonCandidate(workspace(res), param(req, 'id'), actor(res), body.reason));
+  }));
+
   router.post('/lessons/:id/revoke', asyncWrap((req, res) => {
     if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
     const body = z.object({ reason: z.string().trim().min(3).max(500) }).strict().parse(req.body ?? {});
@@ -1149,7 +1162,7 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     const body = z.object({
       name: z.string().trim().min(1).max(80),
       platform: z.string().trim().min(1).max(40),
-      capabilities: z.array(z.enum(['shell', 'fs.read', 'fs.write', 'fs.list'])).max(10).optional(),
+      capabilities: z.array(z.enum(['shell', 'fs.read', 'fs.write', 'fs.list', 'browser', 'desktop'])).max(10).optional(),
     }).strict().parse(req.body ?? {});
     const { device, pairingCode } = requestDevicePairing(workspace(res), body, actor(res));
     // pairingCode is returned ONLY here, once; it is stored hashed and single-use.
