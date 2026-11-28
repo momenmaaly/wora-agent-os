@@ -4,6 +4,7 @@
  * Tools are thin wrappers around the durable runtime managers. Authorization,
  * approval, audit, redaction and timeout enforcement remain in runTool().
  */
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { assertSafeOutboundUrl } from '../lib/safe-fetch.js';
@@ -181,7 +182,19 @@ const execTool: ToolDefinition = {
     }
     const session = await ensureComputer(ctx, input.sessionId);
     const result = await execComputer({ workspaceId: ctx.workspaceId, actor: principal(ctx), sessionId: session.id, command: input.command, cwd: input.cwd, timeoutMs: input.timeoutMs });
-    return { ...result, sessionId: session.id, provider: session.provider, isolated: session.provider === 'docker', environment: 'cloud', stdout: redactSecrets(result.stdout).value, stderr: redactSecrets(result.stderr).value };
+    const artifactIds: string[] = [];
+    const base = path.resolve(session.workspaceDir);
+    for (const relative of input.artifactPaths ?? []) {
+      const absolute = path.resolve(base, relative);
+      if (absolute !== base && !absolute.startsWith(base + path.sep)) throw new Error(`Artifact path escapes the runtime session: ${relative}`);
+      if (!existsSync(absolute) || !statSync(absolute).isFile()) continue;
+      const extension = path.extname(absolute).toLowerCase();
+      const kind = extension === '.md' ? 'markdown' : extension === '.json' ? 'json' : 'file';
+      const mimeType = kind === 'markdown' ? 'text/markdown; charset=utf-8' : kind === 'json' ? 'application/json' : 'application/octet-stream';
+      const artifact = addRuntimeArtifact({ workspaceId: ctx.workspaceId, sessionId: session.id, missionId: ctx.missionId, name: path.basename(absolute), kind, mimeType, storagePath: absolute });
+      artifactIds.push(artifact.id);
+    }
+    return { ...result, sessionId: session.id, provider: session.provider, isolated: session.provider === 'docker', environment: 'cloud', artifactIds, stdout: redactSecrets(result.stdout).value, stderr: redactSecrets(result.stderr).value };
   },
 };
 

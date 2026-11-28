@@ -1,5 +1,12 @@
 # WORA Personal — cloud-first Alpha with local fallback
 
+> **Operational entry point:** use `scripts/alpha-start.sh`, `alpha-stop.sh`,
+> `alpha-status.sh` and `alpha-smoke.sh`. See
+> [WORA_PERSONAL_ALPHA_OPERATIONS.md](WORA_PERSONAL_ALPHA_OPERATIONS.md) for the
+> verified runbook, backup/restore, restart recovery and known limits. The
+> `ADMIN_API_KEY` examples below are the local bootstrap credential; day-to-day
+> owner access uses `scripts/alpha-owner-token.sh`.
+
 This is the working command path for the first WORA Personal Alpha. It is not a
 claim that the full autonomous R&D product is finished. It is the durable
 execution substrate the rest of the product can now use.
@@ -67,7 +74,7 @@ It builds `dist/local-worker.mjs` if needed and installs it under
 
 ```bash
 curl -sS -X POST http://127.0.0.1:4000/api/os/devices/pair \
-  -H "Authorization: Bearer $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $OWNER_TOKEN" \
   -H "x-workspace: $WORA_WORKSPACE_ID" \
   -H 'content-type: application/json' \
   -d '{"name":"My laptop","platform":"linux","capabilities":["shell","fs.read","fs.write","fs.list","browser"]}'
@@ -118,7 +125,7 @@ List live environments:
 
 ```bash
 curl -sS http://127.0.0.1:4000/api/os/environments \
-  -H "Authorization: Bearer $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $OWNER_TOKEN" \
   -H "x-workspace: $WORA_WORKSPACE_ID"
 ```
 
@@ -126,7 +133,7 @@ Cloud-first command:
 
 ```bash
 curl -sS -X POST http://127.0.0.1:4000/api/os/environments/exec \
-  -H "Authorization: Bearer $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $OWNER_TOKEN" \
   -H "x-workspace: $WORA_WORKSPACE_ID" \
   -H 'content-type: application/json' \
   -d '{"tool":"cloud.exec","input":{"command":"printf cloud-ok"}}'
@@ -136,7 +143,7 @@ Explicit local command that creates a returned artifact:
 
 ```bash
 curl -sS -X POST http://127.0.0.1:4000/api/os/environments/exec \
-  -H "Authorization: Bearer $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $OWNER_TOKEN" \
   -H "x-workspace: $WORA_WORKSPACE_ID" \
   -H 'content-type: application/json' \
   -d '{"tool":"cloud.exec","input":{"target":"local","command":"printf local > proof.txt","artifactPaths":["proof.txt"]}}'

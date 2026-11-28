@@ -27,6 +27,7 @@ import { extractUrls, planResearch } from './research.js';
 import { FORMULATION_KINDS, formulateScientificProblem } from './scientific-formulation.js';
 import { composeMissionPlan, getComposition } from './capability-composition.js';
 import { getMissionOutcome } from './outcome-verification.js';
+import { runAlphaSmoke } from '../scripts/alpha-smoke.js';
 import { analyzeProblemReasoning, buildDeterministicReasoning, filterReasoningForActor } from './reasoning-engine.js';
 import { addReasoningEvidence, getReasoningModel, listReasoningVersions } from './reasoning-store.js';
 import { reasoningProviderStatus } from './reasoning-provider.js';
@@ -653,6 +654,16 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     const body = z.object({ concurrency: z.number().int().min(1).max(8).optional() }).strict().parse(req.body ?? {});
     await executeMission(detail.id, actor(res), { concurrency: body.concurrency });
     res.json(getMissionDetail(workspace(res), detail.id, actor(res)));
+  }));
+
+  router.post('/system/alpha-smoke', asyncWrap(async (req, res) => {
+    if (!rateLimit(workspace(res), 3, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ missionId: z.string().trim().min(1).max(120).optional() }).strict().parse(req.body ?? {});
+    try {
+      res.json(await runAlphaSmoke(workspace(res), body.missionId ?? '', actor(res)));
+    } catch (err) {
+      res.status(422).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
   }));
 
   router.post('/missions/:id/tasks/:taskId/replan', asyncWrap((req, res) => {
