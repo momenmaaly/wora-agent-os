@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight, Bot, CheckCircle2, ChevronDown, ChevronLeft, Circle, CircleAlert,
+  ArrowRight, Ban, Bot, Brain, CheckCircle2, ChevronDown, ChevronLeft, Circle, CircleAlert,
   Check, Download, FileText, FlaskConical, LoaderCircle, Play, RefreshCw, Rocket, ScrollText, ShieldAlert, ShieldCheck, Wrench, X, XCircle,
 } from 'lucide-react';
 import { OsApiError, osApi, type ApprovalRecord, type MissionDetail, type MissionSummary, type OsTask } from '../os/api.js';
 
 const STATUS_LABEL: Record<MissionSummary['status'], string> = {
-  planning: 'يخطط', running: 'قيد التنفيذ', awaiting_approval: 'بانتظار موافقتك', completed: 'مكتملة', failed: 'متعثرة',
+  planning: 'يخطط', running: 'قيد التنفيذ', awaiting_approval: 'بانتظار موافقتك', completed: 'مكتملة', failed: 'متعثرة', cancelled: 'ملغاة',
 };
 const TASK_STATUS_LABEL: Record<OsTask['status'], string> = {
   created: 'منشأة', planned: 'مخططة', assigned: 'مُسندة', running: 'قيد التنفيذ', reviewing: 'قيد المراجعة', completed: 'مكتملة', failed: 'فشلت', blocked: 'محظورة',
@@ -120,6 +120,7 @@ export function ExecutionCenter() {
   const [objective, setObjective] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [plannerStatus, setPlannerStatus] = useState<Awaited<ReturnType<typeof osApi.planner>> | null>(null);
 
   const refreshMissions = useCallback(async () => {
     try {
@@ -142,6 +143,7 @@ export function ExecutionCenter() {
       if (pending) { setError(pending); sessionStorage.removeItem('wora:os:launchError'); }
     } catch { /* ignore */ }
     void refreshMissions();
+    void osApi.planner().then(setPlannerStatus).catch(() => setPlannerStatus(null));
   }, [refreshMissions]);
   useEffect(() => {
     if (selectedId) void refreshDetail(selectedId);
@@ -171,6 +173,21 @@ export function ExecutionCenter() {
       await refreshMissions();
     } catch (err) {
       setError(err instanceof OsApiError ? err.message : 'تعذر إطلاق المهمة.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelSelected() {
+    if (!selectedId || busy) return;
+    if (!window.confirm('إلغاء المهمة؟ المهام غير المكتملة ستُعلَّم غير مُتحقَّق منها.')) return;
+    setBusy(true);
+    try {
+      const updated = await osApi.cancelMission(selectedId);
+      setDetail(updated);
+      await refreshMissions();
+    } catch (err) {
+      setError(err instanceof OsApiError ? err.message : 'تعذر إلغاء المهمة.');
     } finally {
       setBusy(false);
     }
@@ -229,9 +246,15 @@ export function ExecutionCenter() {
           <h1><Rocket size={20} aria-hidden="true" /> مركز التنفيذ</h1>
           <p className="subtle">اكتب الهدف كما تفكر فيه. WORA يحلل، يخطط، يوجه للوكيل المناسب، ينفذ، يراجع بلا ادعاء، ويسلم بتسليم فعلي.</p>
         </div>
-        <button type="button" className="button ghost small" onClick={() => void refreshMissions()} aria-label="تحديث">
-          <RefreshCw size={15} aria-hidden="true" /> تحديث
-        </button>
+        <div className="os-head-actions">
+          <span className={`os-plan-badge ${plannerStatus?.configured ? 'model' : 'deterministic'}`} title={plannerStatus?.reason ?? undefined}>
+            <Brain size={13} aria-hidden="true" />
+            {plannerStatus?.configured ? `تخطيط بالنموذج · ${plannerStatus.provider}/${plannerStatus.model}` : 'تخطيط حتمي — لا نموذج مهيأ'}
+          </span>
+          <button type="button" className="button ghost small" onClick={() => void refreshMissions()} aria-label="تحديث">
+            <RefreshCw size={15} aria-hidden="true" /> تحديث
+          </button>
+        </div>
       </header>
 
       {error && <div role="alert" className="os-alert"><CircleAlert size={16} aria-hidden="true" />{error}</div>}
@@ -285,10 +308,39 @@ export function ExecutionCenter() {
                       <Play size={12} aria-hidden="true" /> استئناف
                     </button>
                   )}
+                  {(detail.status === 'planning' || detail.status === 'running' || detail.status === 'awaiting_approval') && (
+                    <button type="button" className="button ghost small danger" onClick={() => void cancelSelected()} disabled={busy}>
+                      <Ban size={12} aria-hidden="true" /> إلغاء
+                    </button>
+                  )}
                   {taskProgress && <span className="subtle">{taskProgress.done}/{taskProgress.total} مهام مكتملة</span>}
                   <small className="subtle mono">{detail.id}</small>
                 </div>
                 {detail.summary && <p className="subtle">{detail.summary}</p>}
+                {detail.plan && (
+                  <div className="os-plan">
+                    <span className={`os-plan-badge ${detail.plan.source}`}>
+                      <Brain size={13} aria-hidden="true" />
+                      {detail.plan.source === 'model' ? 'خطة من النموذج' : 'خطة حتمية'}
+                      {detail.plan.provider ? ` · ${detail.plan.provider}/${detail.plan.model}` : ''}
+                    </span>
+                    {detail.plan.fallbackReason && (
+                      <span className="subtle">لم تُستخدم خطة النموذج ({detail.plan.fallbackReason}) — خطة احتياطية حتمية.</span>
+                    )}
+                    {detail.plan.modelPlanAccepted && detail.plan.latencyMs > 0 && (
+                      <span className="subtle">{detail.plan.latencyMs} ms · تحقق من كتالوج الأدوات</span>
+                    )}
+                    {detail.plan.assumptions.length > 0 && (
+                      <span className="subtle">الافتراضات: {detail.plan.assumptions.join(' | ')}</span>
+                    )}
+                    {detail.plan.risks.length > 0 && (
+                      <span className="subtle">المخاطر: {detail.plan.risks.join(' | ')}</span>
+                    )}
+                    {detail.plan.validationErrors.length > 0 && (
+                      <span className="subtle">رُفضت خطة النموذج: {detail.plan.validationErrors.slice(0, 3).join(' | ')}</span>
+                    )}
+                  </div>
+                )}
                 {detail.artifacts.length > 0 && (
                   <div className="os-artifacts">
                     {detail.artifacts.map((artifact) => (

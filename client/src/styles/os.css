@@ -260,3 +260,10 @@
 .os-role-badge { padding: 2px 10px; border-radius: 999px; background: rgba(139, 112, 232, 0.15); border: 1px solid rgba(139, 112, 232, 0.4); color: #c4b5fd; }
 .os-role-list { display: grid; gap: 8px; margin-bottom: 12px; }
 .os-role-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.14); background: rgba(148, 163, 184, 0.04); }
+
+.os-head-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.os-plan { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--panel) 88%, transparent); }
+.os-plan-badge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.78rem; line-height: 1.5; }
+.os-plan-badge.model { color: var(--accent); border-color: var(--accent-line); background: var(--accent-wash); }
+.os-plan-badge.deterministic { color: var(--subtle, #8b95a5); background: transparent; }
+.os-pill-cancelled { color: var(--subtle, #8b95a5); border-color: var(--line); background: transparent; }

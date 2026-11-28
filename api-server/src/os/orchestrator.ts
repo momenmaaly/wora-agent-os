@@ -17,11 +17,12 @@ import { listAgents, pickAgent, ensureSeedAgents, type AgentRecord } from './reg
 import { addMemory } from './memory.js';
 import { workspacePath } from './workspace.js';
 import { logger } from '../lib/logger.js';
+import { runModelPlanner, recordMissionPlan, getMissionPlan, type PlannerOutcome, type PlannerRecord } from './planner.js';
 
-export type MissionStatus = 'planning' | 'running' | 'awaiting_approval' | 'completed' | 'failed';
+export type MissionStatus = 'planning' | 'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled';
 export type TaskStatus = 'created' | 'planned' | 'assigned' | 'running' | 'reviewing' | 'completed' | 'failed' | 'blocked';
 
-interface PlanTask {
+export interface PlanTask {
   title: string;
   objective: string;
   specialization: string;
@@ -289,18 +290,49 @@ export function buildPlan(objective: string, track?: string, workspaceId = 'wora
 }
 
 /* ─── Mission lifecycle ─────────────────────────────────── */
-export function createMission(input: { workspaceId: string; objective: string; actor?: string; track?: string; requestedBy?: string }): string {
+export interface CreateMissionInput {
+  workspaceId: string;
+  objective: string;
+  actor?: string;
+  track?: string;
+  requestedBy?: string;
+  /** Pre-computed plan (model or deterministic). Defaults to the deterministic planner. */
+  plan?: PlanTask[];
+  /** Planning provenance to persist alongside the mission. */
+  planner?: PlannerOutcome;
+}
+
+function missionTimeoutMs(): number {
+  const raw = Number(process.env['WORA_MISSION_TIMEOUT_MS'] ?? 900_000);
+  return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 24 * 60 * 60 * 1000) : 0;
+}
+
+export function createMission(input: CreateMissionInput): string {
   const objective = input.objective.trim().slice(0, 4000);
   if (!objective) throw new Error('Objective is required');
   ensureSeedAgents(input.workspaceId);
   const db = getOsDb();
-  const plan = buildPlan(objective, input.track, input.workspaceId);
+  const plan = input.plan ?? buildPlan(objective, input.track, input.workspaceId);
+  const planner = input.planner ?? {
+    source: 'deterministic' as const,
+    tasks: plan,
+    provider: null,
+    model: null,
+    latencyMs: 0,
+    fallbackReason: null,
+    validationErrors: [],
+    promptHash: null,
+    modelPlanAccepted: false,
+    usage: null,
+  };
   const missionId = newId('msn');
   const ts = nowIso();
+  const timeoutMs = missionTimeoutMs();
+  const deadlineAt = timeoutMs ? new Date(Date.now() + timeoutMs).toISOString() : null;
   db.exec('BEGIN');
   try {
-    db.prepare('INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(missionId, input.workspaceId, objective, 'planning', input.requestedBy ?? 'user', ts, ts);
+    db.prepare('INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, deadline_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(missionId, input.workspaceId, objective, 'planning', input.requestedBy ?? 'user', deadlineAt, ts, ts);
     const taskIds: string[] = [];
     const insertTask = db.prepare(
       `INSERT INTO os_tasks (id, mission_id, workspace_id, order_index, title, objective, specialization, status, depends_on, acceptance, tool, tool_input, detail, created_at, updated_at)
@@ -316,13 +348,55 @@ export function createMission(input: { workspaceId: string; objective: string; a
     for (const [index, task] of plan.entries()) {
       if (task.dependsOn.length) updateDeps.run(JSON.stringify(task.dependsOn.map((i) => taskIds[i]!)), taskIds[index]!);
     }
+    recordMissionPlan(input.workspaceId, missionId, { ...planner, tasks: plan });
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');
     throw err;
   }
-  audit(db, { workspaceId: input.workspaceId, actor: input.actor ?? 'user', action: 'mission.create', subject: missionId, detail: { objective: objective.slice(0, 300), tasks: plan.length } });
+  audit(db, {
+    workspaceId: input.workspaceId,
+    actor: input.actor ?? 'user',
+    action: 'mission.create',
+    subject: missionId,
+    detail: {
+      objective: objective.slice(0, 300),
+      tasks: plan.length,
+      plannerSource: planner.source,
+      plannerProvider: planner.provider,
+      plannerModel: planner.model,
+      plannerFallback: planner.fallbackReason,
+      deadlineAt,
+    },
+  });
   return missionId;
+}
+
+/** Plan (model when configured, deterministic otherwise), then persist and return the mission. */
+export async function createPlannedMission(input: Omit<CreateMissionInput, 'plan' | 'planner'> & { plannerMode?: 'auto' | 'deterministic' }): Promise<{ missionId: string; planner: PlannerRecord }> {
+  const objective = input.objective.trim().slice(0, 4000);
+  if (!objective) throw new Error('Objective is required');
+  const deterministic = () => buildPlan(objective, input.track, input.workspaceId);
+  const outcome: PlannerOutcome = input.plannerMode === 'deterministic'
+    ? {
+        source: 'deterministic', tasks: deterministic(), provider: null, model: null, latencyMs: 0,
+        fallbackReason: null, validationErrors: [], promptHash: null, modelPlanAccepted: false, usage: null,
+      }
+    : await runModelPlanner({ objective, workspaceId: input.workspaceId, track: input.track, deterministic });
+  const missionId = createMission({ ...input, objective, plan: outcome.tasks, planner: outcome });
+  return {
+    missionId,
+    planner: {
+      source: outcome.source,
+      provider: outcome.provider,
+      model: outcome.model,
+      latencyMs: outcome.latencyMs,
+      fallbackReason: outcome.fallbackReason,
+      validationErrors: outcome.validationErrors,
+      promptHash: outcome.promptHash,
+      modelPlanAccepted: outcome.modelPlanAccepted,
+    },
+  };
 }
 
 interface TaskRow {
@@ -373,18 +447,38 @@ const digest = (value: unknown, cap = 6000): string => {
 
 export async function executeMission(missionId: string, actor = 'orchestrator'): Promise<void> {
   const db = getOsDb();
-  const mission = db.prepare('SELECT * FROM os_missions WHERE id = ?').get(missionId) as { id: string; workspace_id: string; objective: string; status: string } | undefined;
+  const mission = db.prepare('SELECT * FROM os_missions WHERE id = ?').get(missionId) as { id: string; workspace_id: string; objective: string; status: string; deadline_at: string | null } | undefined;
   if (!mission) throw new Error(`Mission ${missionId} not found`);
   // Completed missions never re-run. Failed/awaiting missions re-enter: completed tasks are skipped,
   // the failed/blocked ones re-plan from their stored objective (retry after a fix or a restart).
   if (mission.status === 'completed') return;
+  if (mission.status === 'cancelled') { finalizeMission(missionId, actor); return; }
   db.prepare('UPDATE os_missions SET status = ?, updated_at = ? WHERE id = ?').run('running', nowIso(), missionId);
+
+  const haltReason = (): 'cancelled' | 'timeout' | null => {
+    const current = db.prepare('SELECT status, deadline_at FROM os_missions WHERE id = ?').get(missionId) as { status: string; deadline_at: string | null } | undefined;
+    if (current?.status === 'cancelled') return 'cancelled';
+    if (current?.deadline_at && Date.parse(current.deadline_at) <= Date.now()) return 'timeout';
+    return null;
+  };
+  const haltRemaining = (reason: 'cancelled' | 'timeout') => {
+    const pending = db.prepare("SELECT id FROM os_tasks WHERE mission_id = ? AND status != 'completed'").all(missionId) as Array<{ id: string }>;
+    const status = reason === 'cancelled' ? 'blocked' : 'failed';
+    const detail = reason === 'cancelled' ? 'cancelled_by_operator — not executed' : 'mission_timeout — the mission deadline elapsed before this task ran';
+    for (const task of pending) {
+      db.prepare('UPDATE os_tasks SET status = ?, detail = CASE WHEN detail = ? THEN ? ELSE detail || ? END, updated_at = ? WHERE id = ?')
+        .run(status, '', ` ${detail}`, ` | ${detail}`, nowIso(), task.id);
+    }
+    audit(db, { workspaceId: mission.workspace_id, actor, action: `mission.${reason}`, subject: missionId, detail: { pendingTasks: pending.length } });
+  };
 
   const tasks = db.prepare('SELECT * FROM os_tasks WHERE mission_id = ? ORDER BY order_index ASC').all(missionId) as unknown as TaskRow[];
   const completed = new Set<string>();
   let failed = false;
 
   for (const task of tasks) {
+    const halt = haltReason();
+    if (halt) { haltRemaining(halt); failed = true; break; }
     const deps = parseJson<string[]>(task.depends_on, []);
     const blockedBy = deps.filter((id) => !completed.has(id));
     const depRows = deps.map((id) => tasks.find((t) => t.id === id));
@@ -540,53 +634,95 @@ function summarizeDeliverables(tool: string | null, output: unknown): string[] {
 
 function finalizeMission(missionId: string, actor: string): void {
   const db = getOsDb();
-  const mission = db.prepare('SELECT * FROM os_missions WHERE id = ?').get(missionId) as { id: string; workspace_id: string; objective: string; created_at: string };
+  const mission = db.prepare('SELECT * FROM os_missions WHERE id = ?').get(missionId) as { id: string; workspace_id: string; objective: string; status: string; deadline_at: string | null; artifact_id: string | null; created_at: string };
   const tasks = db.prepare('SELECT * FROM os_tasks WHERE mission_id = ? ORDER BY order_index').all(missionId) as unknown as TaskRow[];
+  const plan = getMissionPlan(mission.workspace_id, missionId);
   const allDone = tasks.every((t) => t.status === 'completed');
   const anyFailed = tasks.some((t) => t.status === 'failed' || t.status === 'blocked');
   const anyAwaiting = tasks.some((t) => t.status === 'blocked' && t.detail.startsWith('awaiting_approval:'));
-  const status: MissionStatus = allDone ? 'completed' : anyAwaiting ? 'awaiting_approval' : 'failed';
+  const cancelled = mission.status === 'cancelled' && !allDone;
+  const timedOut = tasks.some((t) => /mission_timeout/.test(t.detail));
+  const status: MissionStatus = allDone ? 'completed' : cancelled ? 'cancelled' : anyAwaiting ? 'awaiting_approval' : 'failed';
   // Ensure any never-run tasks are blocked rather than dangling
-  if (!allDone && !anyFailed) {
+  if (!allDone && !anyFailed && status !== 'cancelled') {
     for (const t of tasks) if (t.status !== 'completed') db.prepare('UPDATE os_tasks SET status = ?, updated_at = ? WHERE id = ?').run('blocked', nowIso(), t.id);
   }
+  const runs = db.prepare('SELECT * FROM os_runs WHERE mission_id = ? ORDER BY started_at').all(missionId) as Array<Record<string, unknown>>;
+  const unresolved = tasks.filter((t) => t.status !== 'completed');
   const lines: string[] = [
     `# WORA Mission Deliverable`,
     ``,
     `- Mission: ${mission.id}`,
     `- Objective: ${mission.objective}`,
-    `- Status: ${status}`,
+    `- Status: ${status}${timedOut ? ' (mission deadline elapsed)' : ''}`,
     `- Generated: ${new Date().toISOString()}`,
-    `- Sample-data missions (optimization without embedded rosters) use clearly labeled sample inputs.`,
+    `- Deadline: ${mission.deadline_at ?? 'none'}`,
+    `- Planner: ${plan ? `${plan.source}${plan.provider ? ` · ${plan.provider}/${plan.model}` : ''}${plan.fallbackReason ? ` · fallback: ${plan.fallbackReason}` : ''}` : 'not recorded'}`,
+    ...(plan?.modelPlanAccepted
+      ? [`- Model planning: accepted after validation against the real tool/specialization catalog (prompt hash ${plan.promptHash ?? 'n/a'}, ${plan.latencyMs} ms).`]
+      : [`- Model planning: not used${plan?.fallbackReason ? ` (${plan.fallbackReason})` : ''}. The plan below is deterministic.`]),
+    ...(plan?.assumptions?.length ? [`- Assumptions: ${plan.assumptions.join(' | ')}`] : []),
+    ...(plan?.risks?.length ? [`- Risks: ${plan.risks.join(' | ')}`] : []),
     ``,
-    `## Tasks`,
-    ...tasks.map((t, i) => `${i + 1}. [${t.status}] ${t.title} — ${t.specialization}`),
+    `## Tasks and evidence`,
+    ...tasks.map((t, i) => {
+      const taskRuns = runs.filter((r) => r['task_id'] === t.id);
+      const evidence = taskRuns.flatMap((r) => parseJson<Array<Record<string, unknown>>>(String(r['evidence'] ?? '[]'), []));
+      const summary = t.status === 'completed'
+        ? summarizeDeliverables(t.tool, (evidence[evidence.length - 1]?.['output'] as unknown) ?? null).join(' ')
+        : `Not verified — ${t.detail || 'no detail recorded'}`;
+      return `${i + 1}. [${t.status}] ${t.title} — ${t.specialization}${t.tool ? ` · ${t.tool}` : ''}. ${summary}`;
+    }),
     ``,
-    `## Handoffs`,
-    `See the "Handoff Contract" section per run in the Execution view; full contracts are stored in os_handoffs.`,
+    ...(unresolved.length
+      ? [
+          `## Unresolved / unverified`,
+          ...unresolved.map((t) => `- [${t.status}] ${t.title}: ${t.detail || 'no detail'}${runs.filter((r) => r['task_id'] === t.id).flatMap((r) => parseJson<string[]>(String(r['issues'] ?? '[]'), [])).length ? ` (review issues: ${runs.filter((r) => r['task_id'] === t.id).flatMap((r) => parseJson<string[]>(String(r['issues'] ?? '[]'), [])).join('; ')})` : ''}`),
+          ``,
+        ]
+      : []),
+    `## Artifacts and effects`,
+    `- Artifacts are stored in os_artifacts and under the workspace reports/apps directories.`,
+    `- Tool executions were limited to the agents' granted permissions; every execution is in the audit trail.`,
     ``,
     `## Honest notes`,
     `- Completion reflects passing deterministic acceptance checks on attached evidence, not agent self-report.`,
-    `- No external side effects were performed beyond sandboxed file writes and allowlisted node --test executions.`,
+    `- Sample-data missions (optimization without embedded rosters) use clearly labeled sample inputs.`,
+    `- No web search is claimed when no fetch tool actually ran; no model planning is claimed when the planner fell back.`,
   ];
   const content = lines.join('\n');
-  let artifactId: string | null = null;
+  let artifactId: string | null = mission.artifact_id;
   try {
     const dir = path.join(workspacePath(mission.workspace_id), 'reports');
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, `mission-${mission.id}.md`), content, 'utf8');
-    artifactId = newId('art');
-    db.prepare('INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(artifactId, missionId, mission.workspace_id, `mission-${mission.id}.md`, 'report', content, nowIso());
+    if (artifactId) {
+      db.prepare('UPDATE os_artifacts SET content = ?, created_at = ? WHERE id = ? AND mission_id = ?').run(content, nowIso(), artifactId, missionId);
+    } else {
+      artifactId = newId('art');
+      db.prepare('INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(artifactId, missionId, mission.workspace_id, `mission-${mission.id}.md`, 'report', content, nowIso());
+    }
   } catch {
     // Deliverable still recorded in DB even if the workspace file cannot be written.
-    artifactId = newId('art');
-    db.prepare('INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(artifactId, missionId, mission.workspace_id, `mission-${mission.id}.md`, 'report', content, nowIso());
+    if (!artifactId) {
+      artifactId = newId('art');
+      db.prepare('INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(artifactId, missionId, mission.workspace_id, `mission-${mission.id}.md`, 'report', content, nowIso());
+    } else {
+      db.prepare('UPDATE os_artifacts SET content = ?, created_at = ? WHERE id = ?').run(content, nowIso(), artifactId);
+    }
   }
+  const summary = allDone
+    ? `${tasks.length} task(s) completed with evidence.`
+    : status === 'cancelled'
+      ? 'Cancelled by the operator — incomplete tasks are listed as blocked/unverified.'
+      : timedOut
+        ? 'Mission deadline elapsed — incomplete tasks are listed as unverified.'
+        : `Finished with unresolved tasks — see failed/blocked below.`;
   db.prepare('UPDATE os_missions SET status = ?, summary = ?, artifact_id = ?, updated_at = ? WHERE id = ?')
-    .run(status, allDone ? `${tasks.length} task(s) completed with evidence.` : `Finished with unresolved tasks — see failed/blocked below.`, artifactId, nowIso(), missionId);
-  audit(db, { workspaceId: mission.workspace_id, actor, action: 'mission.finalize', subject: missionId, detail: { status, tasks: tasks.length } });
+    .run(status, summary, artifactId, nowIso(), missionId);
+  audit(db, { workspaceId: mission.workspace_id, actor, action: 'mission.finalize', subject: missionId, detail: { status, tasks: tasks.length, timedOut } });
 }
 
 /**
@@ -608,6 +744,36 @@ export function markInterruptedMissions(): number {
     audit(db, { workspaceId: mission.workspace_id, actor: 'system', action: 'mission.interrupted', subject: mission.id, detail: { reason: 'process restart' } });
   }
   return stale.length;
+}
+
+/**
+ * Operator cancellation. In-flight tool calls are bounded by their own
+ * timeouts; the executor observes the cancelled status at the next task
+ * boundary and marks every unfinished task blocked/unverified.
+ */
+export function cancelMission(workspaceId: string, missionId: string, actor: string): { id: string; status: string } {
+  const db = getOsDb();
+  const mission = db.prepare('SELECT id, status FROM os_missions WHERE workspace_id = ? AND id = ?').get(workspaceId, missionId) as { id: string; status: string } | undefined;
+  if (!mission) throw new Error('Mission not found');
+  if (mission.status === 'completed') throw new Error('Mission already completed');
+  if (mission.status === 'cancelled') return { id: missionId, status: 'cancelled' };
+  const ts = nowIso();
+  db.exec('BEGIN');
+  try {
+    db.prepare("UPDATE os_missions SET status = 'cancelled', summary = ?, updated_at = ? WHERE id = ?")
+      .run('Cancelled by the operator — incomplete tasks are unverified.', ts, missionId);
+    db.prepare("UPDATE os_tasks SET status = 'blocked', detail = CASE WHEN detail = '' THEN 'cancelled_by_operator — not executed' ELSE detail || ' | cancelled_by_operator — not executed' END, updated_at = ? WHERE mission_id = ? AND status != 'completed'")
+      .run(ts, missionId);
+    db.prepare("UPDATE os_approvals SET status = 'denied', decision_note = 'mission cancelled', decided_by = ?, decided_at = ? WHERE mission_id = ? AND status = 'pending'")
+      .run(actor, ts, missionId);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  audit(db, { workspaceId, actor, action: 'mission.cancel', subject: missionId, detail: { previousStatus: mission.status } });
+  finalizeMission(missionId, actor);
+  return { id: missionId, status: 'cancelled' };
 }
 
 /* ─── Read models ───────────────────────────────────────── */
@@ -632,14 +798,14 @@ export function listMissions(workspaceId: string, limit = 30) {
   const db = getOsDb();
   const missions = db.prepare('SELECT * FROM os_missions WHERE workspace_id = ? ORDER BY created_at DESC LIMIT ?').all(workspaceId, Math.min(limit, 100)) as Array<Record<string, string>>;
   return missions.map((m) => ({
-    id: m['id'], objective: m['objective'], status: m['status'], summary: m['summary'], requestedBy: m['requested_by'], artifactId: m['artifact_id'], createdAt: m['created_at'], updatedAt: m['updated_at'],
+    id: m['id'], objective: m['objective'], status: m['status'], summary: m['summary'], requestedBy: m['requested_by'], artifactId: m['artifact_id'], deadlineAt: m['deadline_at'] ?? null, createdAt: m['created_at'], updatedAt: m['updated_at'],
   }));
 }
 
 export function getMissionDetail(workspaceId: string, missionId: string) {
   const db = getOsDb();
   const mission = db.prepare('SELECT * FROM os_missions WHERE workspace_id = ? AND id = ?').get(workspaceId, missionId) as
-    | { id: string; workspace_id: string; objective: string; status: string; summary: string; requested_by: string; artifact_id: string | null; created_at: string; updated_at: string }
+    | { id: string; workspace_id: string; objective: string; status: string; summary: string; requested_by: string; artifact_id: string | null; deadline_at: string | null; created_at: string; updated_at: string }
     | undefined;
   if (!mission) return null;
   const tasks = db.prepare('SELECT * FROM os_tasks WHERE mission_id = ? ORDER BY order_index').all(missionId) as unknown as TaskRow[];
@@ -650,12 +816,14 @@ export function getMissionDetail(workspaceId: string, missionId: string) {
   const approvals = listMissionApprovals(workspaceId, missionId);
   return {
     approvals,
+    plan: getMissionPlan(workspaceId, missionId),
     id: mission.id,
     objective: mission.objective,
     status: mission.status,
     summary: mission.summary,
     requestedBy: mission.requested_by,
     artifactId: mission.artifact_id,
+    deadlineAt: mission.deadline_at ?? null,
     createdAt: mission.created_at,
     updatedAt: mission.updated_at,
     tasks: tasks.map((t) => ({
@@ -683,6 +851,7 @@ export function getOsState(workspaceId: string) {
       awaitingApproval: count("SELECT COUNT(*) c FROM os_missions WHERE workspace_id = ? AND status = 'awaiting_approval'", workspaceId),
       completed: count("SELECT COUNT(*) c FROM os_missions WHERE workspace_id = ? AND status = 'completed'", workspaceId),
       failed: count("SELECT COUNT(*) c FROM os_missions WHERE workspace_id = ? AND status = 'failed'", workspaceId),
+      cancelled: count("SELECT COUNT(*) c FROM os_missions WHERE workspace_id = ? AND status = 'cancelled'", workspaceId),
     },
     approvals: {
       pending: count("SELECT COUNT(*) c FROM os_approvals WHERE workspace_id = ? AND status = 'pending'", workspaceId),

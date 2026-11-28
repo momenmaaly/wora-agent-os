@@ -45,10 +45,29 @@ CREATE TABLE IF NOT EXISTS os_missions (
   requested_by TEXT NOT NULL DEFAULT 'user',
   summary TEXT NOT NULL DEFAULT '',
   artifact_id TEXT,
+  deadline_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_os_missions_ws ON os_missions(workspace_id, created_at);
+
+CREATE TABLE IF NOT EXISTS os_mission_plans (
+  id TEXT PRIMARY KEY,
+  mission_id TEXT NOT NULL,
+  workspace_id TEXT NOT NULL,
+  source TEXT NOT NULL,
+  provider TEXT,
+  model TEXT,
+  latency_ms INTEGER NOT NULL DEFAULT 0,
+  fallback_reason TEXT,
+  validation_errors TEXT NOT NULL DEFAULT '[]',
+  prompt_hash TEXT,
+  model_plan_accepted INTEGER NOT NULL DEFAULT 0,
+  plan TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_os_mission_plans_mission ON os_mission_plans(mission_id);
+CREATE INDEX IF NOT EXISTS idx_os_mission_plans_ws ON os_mission_plans(workspace_id, created_at);
 
 CREATE TABLE IF NOT EXISTS os_tasks (
   id TEXT PRIMARY KEY,
@@ -291,6 +310,7 @@ function migrate(db: OsDatabase): void {
   if (!has('os_memory', 'owner_id')) db.exec("ALTER TABLE os_memory ADD COLUMN owner_id TEXT NOT NULL DEFAULT ''");
   if (!has('os_memory', 'expires_at')) db.exec('ALTER TABLE os_memory ADD COLUMN expires_at TEXT');
   if (!has('os_agents', 'version')) db.exec('ALTER TABLE os_agents ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+  if (!has('os_missions', 'deadline_at')) db.exec('ALTER TABLE os_missions ADD COLUMN deadline_at TEXT');
 }
 
 export function nowIso(): string {

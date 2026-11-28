@@ -21,8 +21,9 @@ import {
   createAgent, listAgents, getAgent, updateAgent, deleteAgent, ensureSeedAgents,
 } from './registry.js';
 import {
-  createMission, executeMission, getMissionDetail, listMissions, getOsState, markInterruptedMissions,
+  createPlannedMission, executeMission, getMissionDetail, listMissions, getOsState, markInterruptedMissions, cancelMission,
 } from './orchestrator.js';
+import { getPlannerStatus } from './planner.js';
 import { addMemory, listMemories, searchMemories, deleteMemory, listMemoryVersions, MEMORY_SCOPES, type MemoryScope } from './memory.js';
 import { getWorkspaceRole, roleRank, listWorkspaceRoles, setWorkspaceRole, removeWorkspaceRole, type WorkspaceRole } from './roles.js';
 import { getBoard, putBoard, clearBoard } from './boards.js';
@@ -252,15 +253,37 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
   const createMissionSchema = z.object({
     objective: z.string().trim().min(3).max(4000),
     track: z.string().trim().min(1).max(40).optional(),
+    plannerMode: z.enum(['auto', 'deterministic']).optional(),
   }).strict();
+
+  router.get('/planner', asyncWrap((_req, res) => {
+    res.json(getPlannerStatus());
+  }));
 
   router.post('/missions', asyncWrap(async (req, res) => {
     if (!rateLimit(workspace(res), 30)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
     const body = createMissionSchema.parse(req.body ?? {});
-    const missionId = createMission({ workspaceId: workspace(res), objective: body.objective, actor: actor(res), track: body.track });
+    const { missionId, planner } = await createPlannedMission({
+      workspaceId: workspace(res),
+      objective: body.objective,
+      actor: actor(res),
+      track: body.track,
+      plannerMode: body.plannerMode ?? 'auto',
+    });
     // Execute asynchronously; the client polls GET /missions/:id for lifecycle updates.
     void executeMission(missionId, actor(res)).catch((err) => logger.error({ err, missionId }, 'mission execution failed'));
-    res.status(202).json(getMissionDetail(workspace(res), missionId));
+    res.status(202).json({ ...getMissionDetail(workspace(res), missionId), plannerTrace: planner });
+  }));
+
+  router.post('/missions/:id/cancel', asyncWrap((req, res) => {
+    if (!rateLimit(workspace(res), 30)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    try {
+      cancelMission(workspace(res), param(req, 'id'), actor(res));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to cancel mission' });
+      return;
+    }
+    res.json(getMissionDetail(workspace(res), param(req, 'id')));
   }));
 
   router.get('/missions/:id', asyncWrap((req, res) => {

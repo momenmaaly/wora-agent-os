@@ -40,7 +40,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 /* ─── Types ─────────────────────────────────────────────── */
 export interface OsState {
   agents: number;
-  missions: { total: number; running: number; awaitingApproval: number; completed: number; failed: number };
+  missions: { total: number; running: number; awaitingApproval: number; completed: number; failed: number; cancelled?: number };
   tasks: { completed: number; failed: number; blocked: number };
   approvals: { pending: number };
   devices: { pending: number; paired: number };
@@ -124,9 +124,25 @@ export interface Handoff {
 
 export interface MissionSummary {
   id: string; objective: string;
-  status: 'planning' | 'running' | 'awaiting_approval' | 'completed' | 'failed';
+  status: 'planning' | 'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled';
   summary: string; requestedBy: string; artifactId: string | null;
+  deadlineAt?: string | null;
   createdAt: string; updatedAt: string;
+}
+
+export interface MissionPlanRecord {
+  source: 'model' | 'deterministic';
+  provider: string | null;
+  model: string | null;
+  latencyMs: number;
+  fallbackReason: string | null;
+  validationErrors: string[];
+  promptHash: string | null;
+  modelPlanAccepted: boolean;
+  tasks: Array<Record<string, unknown>>;
+  assumptions: string[];
+  risks: string[];
+  createdAt: string;
 }
 
 export interface MissionDetail extends MissionSummary {
@@ -134,6 +150,15 @@ export interface MissionDetail extends MissionSummary {
   handoffs: Handoff[];
   approvals: ApprovalRecord[];
   artifacts: Array<{ id: string; name: string; kind: string; created_at?: string; createdAt?: string }>;
+  plan?: MissionPlanRecord | null;
+}
+
+export interface PlannerStatus {
+  configured: boolean;
+  provider: string | null;
+  model: string | null;
+  baseUrlHost: string | null;
+  reason: string | null;
 }
 
 export interface ScheduleRequest {
@@ -197,8 +222,10 @@ export const osApi = {
   missions: () => request<MissionSummary[]>('/missions'),
   mission: (id: string) => request<MissionDetail>(`/missions/${encodeURIComponent(id)}`),
   resumeMission: (id: string) => request<MissionDetail>(`/missions/${encodeURIComponent(id)}/execute`, { method: 'POST', body: '{}' }),
-  launchMission: (objective: string) =>
-    request<MissionDetail>('/missions', { method: 'POST', body: JSON.stringify({ objective }) }),
+  cancelMission: (id: string) => request<MissionDetail>(`/missions/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: '{}' }),
+  planner: () => request<PlannerStatus>('/planner'),
+  launchMission: (objective: string, plannerMode: 'auto' | 'deterministic' = 'auto') =>
+    request<MissionDetail>('/missions', { method: 'POST', body: JSON.stringify({ objective, plannerMode }) }),
   artifact: (id: string) => request<{ id: string; name: string; kind: string; content: string }>(`/artifacts/${encodeURIComponent(id)}`),
 
   employeeSchedule: (body: ScheduleRequest) =>

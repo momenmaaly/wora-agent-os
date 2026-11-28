@@ -8,8 +8,16 @@ is **real and verified**, what is **real but awaiting external configuration**, 
 
 An in-process execution platform behind the product surface:
 
-- **Execution engine** (`api-server/src/os/orchestrator.ts`): objective → understand → decompose →
-  assign → execute → review → deliver. Every mission/task/run/handoff is persisted in SQLite.
+- **Execution engine** (`api-server/src/os/orchestrator.ts`): objective → plan → assign → execute → review →
+  deliver. Every mission/task/run/handoff and the accepted plan are persisted in SQLite. Missions carry a
+  deadline and can be cancelled by the owner; incomplete work is reported as unverified, never as success.
+- **Model mission planner** (`os/planner.ts`): when a provider is configured (`WORA_PLANNER_PROVIDER`
+  + key, or a keyless local `openai-compatible` endpoint), the model proposes a typed plan. The plan is
+  Zod-validated against the **real** tool and specialization catalog (tool ownership, input schema, forward
+  dependencies, bounded size) before anything runs. Invalid/unsafe plans are rejected and the deterministic
+  planner runs instead; the fallback reason and prompt hash are stored with the mission and shown in the UI
+  and report. Planner token usage lands in the existing usage ledger. The objective is fenced as untrusted
+  data in the prompt and provider keys never leave the server.
 - **Persistent agent registry** (`os/registry.ts`): 18 seeded specializations plus user-created and
   organization-created agents. Agents carry identity, role, skills, tools, permissions, model config,
   limits, instructions, status and evaluation criteria. They are executable entities, not profile cards.
@@ -101,7 +109,7 @@ The **Executive Command bar** at the bottom of every screen now launches a real 
 
 | Journey | Result |
 | ------- | ------ |
-| 1. "Inspect my computer and identify potential problems" | Mission completes; real `os.cpus`/memory/load/uptime/disk-path signals attached as evidence; scope of inspection stated |
+| 1. "Inspect my computer and identify potential problems" | Mission completes; real `os.cpus`/memory/load/uptime/disk-path signals attached as evidence; scope of inspection stated. With a configured planner, the plan is model-generated and validated (verified end-to-end against a local OpenAI-compatible provider) |
 | 2. "Create a software testing agent" | `Software Testing Agent` (qa_engineer specialization) persisted in the registry, reusable immediately |
 | 3. "Build an organization … online marketplace" | 8 departments, 9 agents created, reporting lines to a Managing Director, project persisted, kickoff mission executed to completion |
 | 4. "Build a working web application" | 4 tasks: scope → scaffold (6 files, `node --test` green) → security scan (0 criticals) → QA re-run. With default `balanced` autonomy the QA step **pauses for human approval** (`awaiting_approval`); approving resumes and completes the mission (verified over HTTP against the built client, and by the api-server test suite). App runs: `node server.mjs` → `GET /` HTML, `POST /api/tasks` works |
@@ -114,18 +122,23 @@ The **Executive Command bar** at the bottom of every screen now launches a real 
 - Rate limits: 60/min per workspace on `/api/os` mutations (30/min missions, 10/min org builds).
 - All tool executions audited (`os_audit`); memory writes/deletes audited; agent create/update/delete audited.
 - No secrets in the client; OS core never sees provider keys. `/api/os/tools/:id/execute` refuses high-risk tools.
+- Planner prompts fence the owner objective as untrusted data; model output is schema-checked and tool/specialization-checked before persistence. Provider status exposes only provider/model/base host — never a key.
+- Mission deadlines (`WORA_MISSION_TIMEOUT_MS`) and explicit cancellation mark unfinished tasks blocked/unverified and regenerate the report; they do not fabricate completion.
 - Sandboxed writes: generated apps and reports live under `WORA_WORKSPACE/<workspaceId>`; path traversal rejected.
 - Human approvals: high-risk tool executions require explicit approval in `balanced` mode; approvals carry the exact payload; decisions are audited; denials fail the task.
 - Device connections: pairing codes are single-use and stored hashed (SHA-256); revocation is terminal; both are audited. No device is ever marked inspected unless it redeemed a code.
 
 ## Test results (this branch)
 
-- `api-server`: 30 OS tests (solvers, tools, memory isolation + ACL + TTL + version snapshots, registry
-  including agent version snapshots, orchestrator journeys 1–5 + failure path + approval pause/approve/deny
-  paths + autonomy policy + device pairing lifecycle + RBAC bootstrap/rank/grant/remove/self-change guards
-  + board round-trip/oversize/clear + digital twin create/observe/scenario + playbook planner preference) —
-  full suite 57 pass / 1 skipped (Mongo integration, opt-in) — `npm test`.
-- `client`: 27/27 pass — `npm test`; typecheck + production build green.
+- `api-server`: 69 pass / 1 skipped (Mongo integration, opt-in) — `npm test`. This includes the OS suite
+  (solvers, tools, memory ACL/TTL/versions, registry versions, journeys 1–5, failures, approvals,
+  governance, devices, RBAC, board, twins, playbooks) plus 11 planner/mission tests: local
+  OpenAI-compatible HTTP round-trip, unsafe-plan rejection, provider 429 fallback, accepted-plan
+  persistence and execution, deadline enforcement, and cancellation with report regeneration.
+- `client`: 35/35 pass — `npm test`; typecheck + production build green.
+- End-to-end over HTTP (built preview server + local mock OpenAI-compatible provider): model plan accepted,
+  mission completed with real diagnostics evidence, plan survived an API restart, deterministic fallback
+  selected explicitly, cancellation denied the pending approval and rewrote the report as cancelled.
 - Production bundle builds: client `npm run build` (lazy chunks per world), api-server `npm run build`.
 
 ## Six worlds — mapping (honest)
@@ -156,8 +169,9 @@ The persistent **Executive Command** bar (bottom of every screen) launches `POST
   autonomously by design (they are the product's core actions); there is no per-action approval matrix.
 - **Temporal, BullMQ-backed mission execution**: missions execute in-process; queue-based execution is the
   documented scale-out path, not a current claim.
-- **Live LLM planning**: plan generation is deterministic (capability matchers). When `STUDIO_PROVIDER` +
-  key are set, the existing Studio path can enrich, but the orchestrator does not require any provider.
+- **Multi-step model replanning**: a single model plan is produced and validated up front; the orchestrator
+  does not ask the model to revise a plan mid-mission. Retries re-execute the stored task objective, and the
+  deterministic planner remains the offline fallback. No provider is required for the product to work.
 - **Multi-tenant production authZ beyond the four roles**: signed-session workspace isolation exists and
   RBAC v1 enforces owner/admin/member/viewer, but custom role definitions and per-tool permission matrices
   per workspace are not implemented.
