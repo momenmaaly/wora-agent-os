@@ -144,9 +144,11 @@ This warning is present in the release contract and was not changed by PR #20 or
 
 All PR #20 checks were green (`api (22)`, `api (24)`, `client (22)`, `client (24)`, `docker-runtime`, Vercel). Green CI did not cover D1 or D2; the regression tests in PR #22 were added specifically because the existing suite did not exercise implicit provider opt-in or provider-error redaction.
 
-### PR #22 CI at head `c587a72`
+### PR #22 CI
 
-All checks pass: `api (22)`, `api (24)`, `client (22)`, `client (24)`, `docker-runtime`, Vercel, and Vercel Preview Comments. The fixes and the report are both on `wora/personal-pr20-fixes`.
+All checks pass on the code head `c587a72` and the report-only head `80db0e4`: `api (22)`, `api (24)`, `client (22)`, `client (24)`, `docker-runtime`, Vercel, and Vercel Preview Comments.
+
+One first push run on Node 22 hit the pre-existing timing-sensitive test `sqlite: an expired owner cannot renew after another process takes over` (it waits 450 ms for a separate probe's lease to expire). The failed job was rerun and passed, as did the parallel Node 24 and pull-request runs. This is a CI timing flake in release test infrastructure, not a planner change; it is recorded here rather than hidden.
 
 ---
 
