@@ -28,6 +28,7 @@ import { FORMULATION_KINDS, formulateScientificProblem } from './scientific-form
 import { composeMissionPlan, getComposition } from './capability-composition.js';
 import { getMissionOutcome } from './outcome-verification.js';
 import { runAlphaSmoke } from '../scripts/alpha-smoke.js';
+import { runAlphaDemo } from '../scripts/alpha-demo.js';
 import { analyzeProblemReasoning, buildDeterministicReasoning, filterReasoningForActor } from './reasoning-engine.js';
 import { addReasoningEvidence, getReasoningModel, listReasoningVersions } from './reasoning-store.js';
 import { reasoningProviderStatus } from './reasoning-provider.js';
@@ -661,6 +662,16 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     const body = z.object({ missionId: z.string().trim().min(1).max(120).optional() }).strict().parse(req.body ?? {});
     try {
       res.json(await runAlphaSmoke(workspace(res), body.missionId ?? '', actor(res)));
+    } catch (err) {
+      res.status(422).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  }));
+
+  router.post('/system/alpha-demo', asyncWrap(async (req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    if (!rateLimit(workspace(res), 2, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    try {
+      res.json(await runAlphaDemo(workspace(res), actor(res)));
     } catch (err) {
       res.status(422).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
     }

@@ -72,6 +72,11 @@ function proxyRequest(url: string, handle: BrowserProxyHandle = proxy, hostHeade
   });
 }
 
+function restrictiveAddress(handle: BrowserProxyHandle): number {
+  const address = handle.server.address();
+  return typeof address === 'object' && address ? address.port : 0;
+}
+
 function connectRequest(host: string, port: number, handle: BrowserProxyHandle = restrictedProxy): Promise<string> {
   return new Promise((resolve, reject) => {
     const address = handle.server.address();
@@ -160,6 +165,21 @@ test('CONNECT refuses private destinations and accepts an explicitly allowed tes
   assert.match(denied, /^HTTP\/1\.1 403/u);
   const allowed = await connectRequest('127.0.0.1', targetPort);
   assert.match(allowed, /^HTTP\/1\.1 200/u);
+});
+
+test('CONNECT forwards a payload sent in the same packet after the request headers', async () => {
+  const address = restrictiveAddress(restrictedProxy);
+  const data = await new Promise<string>((resolve, reject) => {
+    const socket = net.connect(address, '127.0.0.1');
+    let text = '';
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk: string) => { text += chunk; });
+    socket.on('error', reject);
+    socket.on('close', () => resolve(text));
+    socket.on('connect', () => socket.write(`CONNECT 127.0.0.1:${targetPort} HTTP/1.1\r\nHost: 127.0.0.1:${targetPort}\r\n\r\nGET /early HTTP/1.1\r\nHost: 127.0.0.1:${targetPort}\r\nConnection: close\r\n\r\n`));
+  });
+  assert.match(data, /^HTTP\/1\.1 200/u);
+  assert.match(data, /real-target:\/early/u);
 });
 
 test('the isolated browser proxy works over a shared Unix socket', async () => {

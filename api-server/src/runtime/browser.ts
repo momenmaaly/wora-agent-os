@@ -326,7 +326,7 @@ async function action(workspaceId: string, sessionId: string, actionName: string
 
 export async function browserOpen(workspaceId: string, sessionId: string, url: string, actor = 'browser'): Promise<Record<string, unknown>> {
   const safe = assertSafeOutboundUrl(url).toString();
-  return action(workspaceId, sessionId, 'open', { url: safe }, 45_000, actor);
+  return action(workspaceId, sessionId, 'open', { url: safe, timeoutMs: 35_000 }, 45_000, actor);
 }
 
 export async function browserInspect(workspaceId: string, sessionId: string, actor = 'browser'): Promise<Record<string, unknown>> {
