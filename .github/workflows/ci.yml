@@ -74,9 +74,9 @@ jobs:
           cache-dependency-path: api-server/package-lock.json
       - run: npm ci
       - run: npm run build
-      - run: docker build -f docker/browser-runtime.Dockerfile -t wora-browser-runtime:1.0.0 .
+      - run: docker build -f docker/browser-runtime.Dockerfile -t wora-browser-runtime:1.0.1 .
       - run: docker pull node:22-alpine
       - run: npx tsx --test src/runtime/runtime-docker.test.ts
         env:
           WORA_DOCKER_INTEGRATION: '1'
-          WORA_TEST_BROWSER_IMAGE: wora-browser-runtime:1.0.0
+          WORA_TEST_BROWSER_IMAGE: wora-browser-runtime:1.0.1

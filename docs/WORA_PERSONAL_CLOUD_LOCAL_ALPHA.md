@@ -202,8 +202,8 @@ container; it is skipped unless `WORA_DOCKER_INTEGRATION=1`:
 
 ```bash
 cd api-server
-docker build -f docker/browser-runtime.Dockerfile -t wora-browser-runtime:1.0.0 .
-WORA_DOCKER_INTEGRATION=1 WORA_TEST_BROWSER_IMAGE=wora-browser-runtime:1.0.0 \
+docker build -f docker/browser-runtime.Dockerfile -t wora-browser-runtime:1.0.1 .
+WORA_DOCKER_INTEGRATION=1 WORA_TEST_BROWSER_IMAGE=wora-browser-runtime:1.0.1 \
   npx tsx --test src/runtime/runtime-docker.test.ts
 ```
 

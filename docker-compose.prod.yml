@@ -117,7 +117,7 @@ services:
       WORA_CLOUD_PROVIDER: docker
       WORA_BROWSER_PROVIDER: docker
       WORA_CLOUD_IMAGE: ${WORA_CLOUD_IMAGE:-node:22-alpine}
-      WORA_BROWSER_IMAGE: ${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.0}
+      WORA_BROWSER_IMAGE: ${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}
       WORA_BROWSER_SANDBOX: ${WORA_BROWSER_SANDBOX:-chromium}
       WORA_BROWSER_ALLOW_CONTAINER_SANDBOX: ${WORA_BROWSER_ALLOW_CONTAINER_SANDBOX:-0}
       WORA_SECRET_KEY_FILE: /app/data/.wora-secret-key
@@ -267,8 +267,8 @@ services:
         if ! docker image inspect "${WORA_CLOUD_IMAGE:-node:22-alpine}" >/dev/null 2>&1; then
           docker pull "${WORA_CLOUD_IMAGE:-node:22-alpine}"
         fi
-        if ! docker image inspect "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.0}" >/dev/null 2>&1; then
-          docker build -f /tmp/browser-context/browser-runtime.Dockerfile -t "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.0}" /tmp/browser-context
+        if ! docker image inspect "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}" >/dev/null 2>&1; then
+          docker build -f /tmp/browser-context/browser-runtime.Dockerfile -t "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}" /tmp/browser-context
         fi
 
   # One-shot: generate a 0600 keyring only when the volume has no key yet.
@@ -298,7 +298,7 @@ services:
       WORA_CLOUD_PROVIDER: docker
       WORA_BROWSER_PROVIDER: docker
       WORA_CLOUD_IMAGE: ${WORA_CLOUD_IMAGE:-node:22-alpine}
-      WORA_BROWSER_IMAGE: ${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.0}
+      WORA_BROWSER_IMAGE: ${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}
       WORA_BROWSER_SANDBOX: ${WORA_BROWSER_SANDBOX:-chromium}
       WORA_BROWSER_ALLOW_CONTAINER_SANDBOX: ${WORA_BROWSER_ALLOW_CONTAINER_SANDBOX:-0}
       WORA_SECRET_KEY_FILE: /app/data/.wora-secret-key

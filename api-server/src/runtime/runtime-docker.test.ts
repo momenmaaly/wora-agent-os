@@ -92,7 +92,7 @@ test('real Docker browser: internal network, proxy-only page access, screenshot 
   process.env['WORA_BROWSER_PROVIDER'] = 'docker';
   process.env['WORA_BROWSER_SANDBOX'] = 'container';
   process.env['WORA_BROWSER_ALLOW_CONTAINER_SANDBOX'] = '1';
-  process.env['WORA_BROWSER_IMAGE'] = process.env['WORA_TEST_BROWSER_IMAGE'] ?? 'wora-browser-runtime:1.0.0';
+  process.env['WORA_BROWSER_IMAGE'] = process.env['WORA_TEST_BROWSER_IMAGE'] ?? 'wora-browser-runtime:1.0.1';
   const { gateway } = await ensureBrowserNetwork();
   const url = `http://${gateway}:${docPort}/`;
   const session = await createBrowserSession({ workspaceId: WS, actor: 'docker-test', ttlMinutes: 5 });
@@ -117,7 +117,7 @@ test('real Docker browser: failure and action timeout remove the browser contain
   process.env['WORA_BROWSER_PROVIDER'] = 'docker';
   process.env['WORA_BROWSER_SANDBOX'] = 'container';
   process.env['WORA_BROWSER_ALLOW_CONTAINER_SANDBOX'] = '1';
-  process.env['WORA_BROWSER_IMAGE'] = process.env['WORA_TEST_BROWSER_IMAGE'] ?? 'wora-browser-runtime:1.0.0';
+  process.env['WORA_BROWSER_IMAGE'] = process.env['WORA_TEST_BROWSER_IMAGE'] ?? 'wora-browser-runtime:1.0.1';
 
   const failed = await createBrowserSession({ workspaceId: WS, actor: 'docker-test', ttlMinutes: 5 });
   const failedName = String(failed.metadata['containerName'] ?? '');
@@ -160,7 +160,7 @@ test('secure Chromium sandbox mode fails closed when the host cannot provide it'
   process.env['WORA_BROWSER_PROVIDER'] = 'docker';
   delete process.env['WORA_BROWSER_SANDBOX'];
   delete process.env['WORA_BROWSER_ALLOW_CONTAINER_SANDBOX'];
-  process.env['WORA_BROWSER_IMAGE'] = process.env['WORA_TEST_BROWSER_IMAGE'] ?? 'wora-browser-runtime:1.0.0';
+  process.env['WORA_BROWSER_IMAGE'] = process.env['WORA_TEST_BROWSER_IMAGE'] ?? 'wora-browser-runtime:1.0.1';
   const availability = await browserAvailability();
   if (!availability.available) {
     assert.match(availability.reason, /probe failed|not available|sandbox/iu);

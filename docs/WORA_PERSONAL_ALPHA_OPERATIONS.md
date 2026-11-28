@@ -83,6 +83,8 @@ Verified on 2026-11-28 on this host:
 - local worker, revocation and cloud fallback: PASS
 - durable worker executes an API-queued mission: PASS
 - browser session, real navigation and PNG screenshot: PASS
+- rebuilt `wora-browser-runtime:1.0.1` navigation to MDN and example.com with no
+  leaked browser container: PASS
 - backup, mutate, restore, verify old mission and confirm post-backup mission
   absent: PASS
 - owner Alpha demo: real browser research, cloud write, implementation, tests,

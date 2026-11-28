@@ -16,7 +16,7 @@ import { dockerCliEnv } from './providers.js';
 
 const execFileAsync = promisify(execFile);
 const NETWORK = 'wora-browser-egress';
-const DEFAULT_IMAGE = 'wora-browser-runtime:1.0.0';
+const DEFAULT_IMAGE = 'wora-browser-runtime:1.0.1';
 const probeCache = new Map<string, { available: boolean; reason: string; checkedAt: number }>();
 
 export type BrowserSandboxMode = 'chromium' | 'container';

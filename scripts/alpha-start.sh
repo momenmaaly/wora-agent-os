@@ -25,7 +25,7 @@ for attempt in $(seq 1 30); do
   sleep 1
 done
 DIND_CONTAINER="${COMPOSE_PROJECT_NAME:-wora-personal}-runtime-docker-1"
-for image in "${WORA_CLOUD_IMAGE:-node:22-alpine}" "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.0}"; do
+for image in "${WORA_CLOUD_IMAGE:-node:22-alpine}" "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}"; do
   if docker image inspect "$image" >/dev/null 2>&1; then
     docker save "$image" | docker exec -i "$DIND_CONTAINER" docker load >/dev/null 2>&1 || true
   fi
