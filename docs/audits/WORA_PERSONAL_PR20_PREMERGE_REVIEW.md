@@ -144,6 +144,10 @@ This warning is present in the release contract and was not changed by PR #20 or
 
 All PR #20 checks were green (`api (22)`, `api (24)`, `client (22)`, `client (24)`, `docker-runtime`, Vercel). Green CI did not cover D1 or D2; the regression tests in PR #22 were added specifically because the existing suite did not exercise implicit provider opt-in or provider-error redaction.
 
+### PR #22 CI at head `c587a72`
+
+All checks pass: `api (22)`, `api (24)`, `client (22)`, `client (24)`, `docker-runtime`, Vercel, and Vercel Preview Comments. The fixes and the report are both on `wora/personal-pr20-fixes`.
+
 ---
 
 ## 6. Alpha deployment comparison
