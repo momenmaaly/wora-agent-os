@@ -632,6 +632,13 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS idx_os_method_evidence_mission ON os_method_evidence(workspace_id, mission_id, created_at)');
     },
   },
+  {
+    version: 21,
+    name: 'planner-provenance-on-plan-versions',
+    up(db) {
+      addColumn(db, 'os_plan_versions', 'planner', "TEXT NOT NULL DEFAULT '{}'");
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {
