@@ -46,7 +46,7 @@ async function stop(processHandle) {
   if (!processHandle.child.killed) processHandle.child.kill('SIGKILL');
 }
 
-test('browser journeys: mission, plan, workers, pause/resume/cancel, approval, evidence, lessons, benchmarks', { timeout: 180_000 }, async (t) => {
+test('browser journeys: mission, plan, workers, autonomous completion, evidence, lessons, benchmarks', { timeout: 180_000 }, async (t) => {
   if (!existsSync(CHROMIUM)) { t.skip(`Chromium not found at ${CHROMIUM}`); return; }
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'wora-browser-e2e-'));
   let api;
@@ -91,34 +91,22 @@ test('browser journeys: mission, plan, workers, pause/resume/cancel, approval, e
     await page.getByText(/لا يوجد عامل يحمل عقد مهمة الآن|worker/).first().waitFor({ timeout: 10_000 });
     await page.getByText('مكتملة', { exact: true }).first().waitFor({ timeout: 20_000 });
 
-    // 2) Pause, resume and cancel a mission through real controls.
+    // 2) A normal application build completes autonomously, without a generic approval.
     await launch('Build a working web application');
-    await page.getByText('بانتظار موافقتك', { exact: true }).first().waitFor({ timeout: 20_000 });
-    const pause = page.getByRole('button', { name: /إيقاف مؤقت/ });
-    await pause.waitFor({ timeout: 10_000 });
-    await pause.click();
-    await page.getByText('متوقفة مؤقتًا', { exact: true }).first().waitFor({ timeout: 10_000 });
-    await page.getByRole('button', { name: /استئناف/ }).click();
-    await page.getByText('متوقفة مؤقتًا', { exact: true }).first().waitFor({ state: 'detached', timeout: 20_000 });
-    const missionListResponse = await fetch(`${API}/api/os/missions`);
-    assert.equal(missionListResponse.status, 200);
-    const missionList = await missionListResponse.json();
-    const resumedMission = (Array.isArray(missionList) ? missionList : [])
-      .filter((mission) => mission.objective === 'Build a working web application')
-      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
-    assert.ok(resumedMission, 'the resumed mission must be visible through the API');
-    assert.notEqual(resumedMission.status, 'paused', 'the UI resume action must change the persisted mission state');
-    await page.getByText('بانتظار موافقتك', { exact: true }).first().waitFor({ timeout: 20_000 });
-    page.once('dialog', (dialog) => void dialog.accept());
-    await page.getByRole('button', { name: /إلغاء/ }).click();
-    await page.getByText('ملغاة', { exact: true }).first().waitFor({ timeout: 10_000 });
-
-    // 3) Approval-gated application build: inspect the exact payload, approve, verify.
-    await launch('Build a working web application');
-    await page.getByText('بانتظار موافقتك', { exact: true }).first().waitFor({ timeout: 20_000 });
-    await page.getByText(/digest:/).first().waitFor({ timeout: 10_000 });
-    await page.getByRole('button', { name: /وافق ونفّذ/ }).click();
-    await page.getByText('مكتملة', { exact: true }).first().waitFor({ timeout: 60_000 });
+    let builtMission;
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      const missionListResponse = await fetch(`${API}/api/os/missions`);
+      assert.equal(missionListResponse.status, 200);
+      const missionList = await missionListResponse.json();
+      builtMission = (Array.isArray(missionList) ? missionList : [])
+        .filter((mission) => mission.objective === 'Build a working web application')
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+      if (builtMission?.status === 'completed' || builtMission?.status === 'failed') break;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    assert.ok(builtMission, 'the build mission must be visible through the API');
+    assert.equal(builtMission.status, 'completed', JSON.stringify(builtMission));
+    assert.equal(builtMission.approvals?.length ?? 0, 0, 'ordinary non-financial work must not request approval');
     await page.getByText('سجل التحقق المستقل').click();
     await page.getByText('acceptance-review').first().waitFor({ timeout: 20_000 });
 

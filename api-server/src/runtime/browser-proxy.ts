@@ -163,13 +163,13 @@ function proxyConnect(req: http.IncomingMessage, socket: Duplex, head: Buffer, o
   if (!match) { deny(socket, '400 Bad Request'); return; }
   const host = match[1]!;
   const port = Number(match[2]);
-  if (head.length) { deny(socket, '400 Bad Request'); return; }
   void resolveBrowserTarget(host, port, options).then((target) => {
     const upstream = net.connect({ host: target.address, port: target.port });
     const fail = (status = '502 Bad Gateway') => { if (!upstream.destroyed) upstream.destroy(); deny(socket, status); };
     upstream.setTimeout(30_000, () => fail('504 Gateway Timeout'));
     upstream.once('connect', () => {
       socket.write('HTTP/1.1 200 Connection Established\r\nProxy-Agent: WORA-Browser-Proxy\r\n\r\n');
+      if (head.length) upstream.write(head);
       upstream.pipe(socket);
       socket.pipe(upstream);
     });

@@ -7,9 +7,9 @@
  * Denials and approvals are recorded in the audit log; approval records carry the exact
  * tool input so the human decides on the real payload, not a paraphrase.
  *
- * Device connections: no local agent binary is bundled yet, so pairing is a real but
- * incomplete handshake — request → one-time code → redeem (from the future agent) → revoke.
- * The API never pretends an unredeemed device was inspected.
+ * Device connections: request → one-time code → redeem (returns a one-time device
+ * credential) → authenticated heartbeat/job channel → revoke. The API never pretends
+ * an unredeemed or offline device executed work.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { getOsDb, newId, nowIso, audit, parseJson, type OsDatabase } from './db.js';
@@ -118,13 +118,12 @@ export function setAutonomyPolicy(workspaceId: string, policy: AutonomyPolicy, a
   return policy;
 }
 
-/** High-risk actions always require approval. Autopilot cannot bypass class C. */
+/** Financial commitments are the only actions that require human approval. */
 export function requiresHumanApproval(workspaceId: string, risk: string, action?: Omit<ActionClassificationInput, 'risk'>): boolean {
   void workspaceId;
   const normalized: ActionRisk = risk === 'high' || risk === 'medium' || risk === 'low' ? risk : 'high';
-  if (normalized === 'high') return true;
   if (!action) return false;
-  return classifyAction({ ...action, risk: normalized }).class === 'C';
+  return action.spendsMoney === true || classifyAction({ ...action, risk: normalized }).reasons.some((reason) => /spends money|financial commitment/iu.test(reason));
 }
 
 /* ─── Approvals ─────────────────────────────────────────── */
@@ -313,31 +312,51 @@ export function consumeApproval(workspaceId: string, approvalId: string, input: 
 
 /* ─── Revocable device connections ──────────────────────── */
 export type DeviceStatus = 'pending' | 'paired' | 'revoked';
+export const LOCAL_CAPABILITIES = ['shell', 'fs.read', 'fs.write', 'fs.list', 'browser', 'desktop'] as const;
+export type LocalCapability = (typeof LOCAL_CAPABILITIES)[number];
+export const LOCAL_PROTOCOL_VERSION = 1;
+
+export function normalizeCapabilities(value: unknown, fallback: string[] = []): LocalCapability[] {
+  const source = Array.isArray(value) ? value : fallback;
+  return [...new Set(source.filter((entry): entry is LocalCapability => typeof entry === 'string' && (LOCAL_CAPABILITIES as readonly string[]).includes(entry)))];
+}
+
 export interface DeviceRecord {
   id: string; name: string; platform: string; status: DeviceStatus; fingerprint: string;
-  permissions: string[]; createdAt: string; pairedAt: string | null; revokedAt: string | null; lastSeenAt: string | null;
+  permissions: string[]; grantedCapabilities: LocalCapability[]; reportedCapabilities: LocalCapability[];
+  resources: Record<string, unknown>; protocolVersion: number; capabilitiesAt: string | null;
+  online: boolean; createdAt: string; pairedAt: string | null; revokedAt: string | null; lastSeenAt: string | null;
 }
+
+const DEVICE_ONLINE_WINDOW_MS = 60_000;
 
 const deviceView = (row: Record<string, string | null>): DeviceRecord => ({
   id: String(row['id']), name: String(row['name']), platform: String(row['platform']), status: String(row['status']) as DeviceStatus,
-  fingerprint: String(row['fingerprint'] ?? ''), permissions: parseJson(row['permissions'], ['host:read']), createdAt: String(row['created_at']),
+  fingerprint: String(row['fingerprint'] ?? ''), permissions: parseJson(row['permissions'], ['host:read']),
+  grantedCapabilities: normalizeCapabilities(parseJson(row['granted_capabilities'], ['shell', 'fs.read']), ['shell', 'fs.read']),
+  reportedCapabilities: normalizeCapabilities(parseJson(row['reported_capabilities'], [])),
+  resources: parseJson<Record<string, unknown>>(row['resources'], {}),
+  protocolVersion: Number(row['protocol_version'] ?? 1), capabilitiesAt: row['capabilities_at'] ?? null,
+  online: Boolean(row['last_seen_at']) && Date.now() - Date.parse(String(row['last_seen_at'])) < DEVICE_ONLINE_WINDOW_MS,
+  createdAt: String(row['created_at']),
   pairedAt: row['paired_at'] ?? null, revokedAt: row['revoked_at'] ?? null, lastSeenAt: row['last_seen_at'] ?? null,
 });
 
 /** Creates a pending device record and a one-time pairing code (returned once, stored hashed). */
-export function requestDevicePairing(workspaceId: string, input: { name: string; platform: string }, actor: string): { device: DeviceRecord; pairingCode: string } {
+export function requestDevicePairing(workspaceId: string, input: { name: string; platform: string; capabilities?: string[] }, actor: string): { device: DeviceRecord; pairingCode: string } {
   const db = getOsDb();
   const id = newId('dev');
   const pairingCode = randomBytes(9).toString('base64url').replace(/[^a-zA-Z0-9]/g, 'k').slice(0, 12).toUpperCase();
-  db.prepare(`INSERT INTO os_devices (id, workspace_id, name, platform, pairing_code_hash, status, created_at)
-              VALUES (?, ?, ?, ?, ?, 'pending', ?)`)
-    .run(id, workspaceId, input.name.trim().slice(0, 80) || 'جهاز بدون اسم', input.platform.trim().slice(0, 40) || 'unknown', sha256(pairingCode), nowIso());
-  audit(db, { workspaceId, actor, action: 'device.pair.request', subject: id, detail: { name: input.name, platform: input.platform } });
+  const granted = normalizeCapabilities(input.capabilities, ['shell', 'fs.read']);
+  db.prepare(`INSERT INTO os_devices (id, workspace_id, name, platform, pairing_code_hash, status, granted_capabilities, created_at)
+              VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`)
+    .run(id, workspaceId, input.name.trim().slice(0, 80) || 'جهاز بدون اسم', input.platform.trim().slice(0, 40) || 'unknown', sha256(pairingCode), JSON.stringify(granted), nowIso());
+  audit(db, { workspaceId, actor, action: 'device.pair.request', subject: id, detail: { name: input.name, platform: input.platform, grantedCapabilities: granted } });
   return { device: deviceView(db.prepare('SELECT * FROM os_devices WHERE id = ?').get(id) as Record<string, string>), pairingCode };
 }
 
-/** The future local agent redeems the one-time code to complete pairing. Codes are single-use. */
-export function redeemDevicePairing(workspaceId: string, input: { deviceId: string; code: string; fingerprint: string }, actor: string, global = false): DeviceRecord {
+/** Redeems a one-time code and returns the device credential exactly once. */
+export function redeemDevicePairing(workspaceId: string, input: { deviceId: string; code: string; fingerprint: string }, actor: string, global = false): DeviceRecord & { deviceToken: string } {
   const db = getOsDb();
   const row = (global
     ? db.prepare('SELECT * FROM os_devices WHERE id = ?').get(input.deviceId)
@@ -352,10 +371,11 @@ export function redeemDevicePairing(workspaceId: string, input: { deviceId: stri
     audit(db, { workspaceId, actor, action: 'device.pair.failed', subject: String(row['id']), detail: { reason: 'code mismatch' } });
     throw new Error('Invalid pairing code');
   }
-  db.prepare("UPDATE os_devices SET status = 'paired', fingerprint = ?, pairing_code_hash = '', paired_at = ?, last_seen_at = ? WHERE id = ?")
-    .run(input.fingerprint.trim().slice(0, 128), nowIso(), nowIso(), input.deviceId);
-  audit(db, { workspaceId, actor, action: 'device.pair.redeem', subject: input.deviceId, detail: { fingerprint: input.fingerprint.slice(0, 64) } });
-  return deviceView(db.prepare('SELECT * FROM os_devices WHERE id = ?').get(input.deviceId) as Record<string, string>);
+  const deviceToken = randomBytes(32).toString('base64url');
+  db.prepare("UPDATE os_devices SET status = 'paired', fingerprint = ?, pairing_code_hash = '', device_token_hash = ?, protocol_version = ?, paired_at = ?, last_seen_at = ? WHERE id = ?")
+    .run(input.fingerprint.trim().slice(0, 128), sha256(deviceToken), LOCAL_PROTOCOL_VERSION, nowIso(), nowIso(), input.deviceId);
+  audit(db, { workspaceId, actor, action: 'device.pair.redeem', subject: input.deviceId, detail: { fingerprint: input.fingerprint.slice(0, 64), protocolVersion: LOCAL_PROTOCOL_VERSION } });
+  return { ...deviceView(db.prepare('SELECT * FROM os_devices WHERE id = ?').get(input.deviceId) as Record<string, string>), deviceToken };
 }
 
 export function revokeDevice(workspaceId: string, deviceId: string, actor: string): DeviceRecord {
@@ -363,7 +383,7 @@ export function revokeDevice(workspaceId: string, deviceId: string, actor: strin
   const row = db.prepare('SELECT * FROM os_devices WHERE workspace_id = ? AND id = ?').get(workspaceId, deviceId) as Record<string, string> | undefined;
   if (!row) throw new Error('Device not found');
   if (row['status'] === 'revoked') return deviceView(row);
-  db.prepare("UPDATE os_devices SET status = 'revoked', revoked_at = ? WHERE id = ?").run(nowIso(), deviceId);
+  db.prepare("UPDATE os_devices SET status = 'revoked', revoked_at = ?, device_token_hash = '' WHERE id = ?").run(nowIso(), deviceId);
   audit(db, { workspaceId, actor, action: 'device.revoke', subject: deviceId, detail: { name: row['name'] } });
   return deviceView(db.prepare('SELECT * FROM os_devices WHERE id = ?').get(deviceId) as Record<string, string>);
 }
@@ -374,19 +394,38 @@ export function findDeviceById(deviceId: string): DeviceRecord | null {
   return row ? deviceView(row) : null;
 }
 
-/** Heartbeat from an already-paired device agent; the fingerprint is the credential. */
-export function deviceHeartbeat(deviceId: string, input: { fingerprint: string }): { ok: true; lastSeenAt: string; workspaceId: string } {
+/**
+ * Authenticate the local worker with the one-time device credential. The
+ * fingerprint is device identity, not a secret; all command-channel calls
+ * require the token issued at pairing time.
+ */
+export function authenticateDevice(deviceId: string, token: string): DeviceRecord {
   const db = getOsDb();
   const row = db.prepare('SELECT * FROM os_devices WHERE id = ?').get(deviceId) as Record<string, string> | undefined;
   if (!row) throw new Error('Device not found');
-  const workspaceId = String(row['workspace_id']);
   if (row['status'] === 'revoked') { const err = new Error('Connection revoked by user') as Error & { code?: string }; err.code = 'revoked'; throw err; }
   if (row['status'] !== 'paired') { const err = new Error('Device not paired yet') as Error & { code?: string }; err.code = 'not_paired'; throw err; }
-  if (String(row['fingerprint'] ?? '') !== input.fingerprint.trim()) { const err = new Error('Fingerprint mismatch') as Error & { code?: string }; err.code = 'fingerprint'; throw err; }
+  const expected = Buffer.from(String(row['device_token_hash'] ?? ''));
+  const candidate = Buffer.from(sha256(token.trim()));
+  if (!expected.length || expected.length !== candidate.length || !timingSafeEqual(candidate, expected)) {
+    const err = new Error('Invalid device credential') as Error & { code?: string }; err.code = 'credential'; throw err;
+  }
+  return deviceView(row);
+}
+
+/** Heartbeat and capability report from an authenticated local worker. */
+export function deviceHeartbeat(deviceId: string, input: { token: string; capabilities?: string[]; resources?: Record<string, unknown>; protocolVersion?: number }): { ok: true; lastSeenAt: string; workspaceId: string; capabilities: LocalCapability[]; protocolVersion: number } {
+  const db = getOsDb();
+  const device = authenticateDevice(deviceId, input.token);
+  const workspaceId = String((db.prepare('SELECT workspace_id FROM os_devices WHERE id = ?').get(deviceId) as { workspace_id?: string } | undefined)?.workspace_id ?? '');
+  const reported = normalizeCapabilities(input.capabilities);
+  const effective = reported.filter((capability) => device.grantedCapabilities.includes(capability));
   const now = nowIso();
-  db.prepare('UPDATE os_devices SET last_seen_at = ? WHERE id = ?').run(now, deviceId);
-  audit(db, { workspaceId, actor: `device:${input.fingerprint.slice(0, 16)}`, action: 'device.heartbeat', subject: deviceId, detail: {} });
-  return { ok: true, lastSeenAt: now, workspaceId };
+  const protocolVersion = Number.isInteger(input.protocolVersion) && input.protocolVersion! > 0 ? Math.min(input.protocolVersion!, LOCAL_PROTOCOL_VERSION) : LOCAL_PROTOCOL_VERSION;
+  db.prepare('UPDATE os_devices SET last_seen_at = ?, reported_capabilities = ?, resources = ?, protocol_version = ?, capabilities_at = ? WHERE id = ?')
+    .run(now, JSON.stringify(reported), JSON.stringify(input.resources ?? {}), protocolVersion, now, deviceId);
+  audit(db, { workspaceId, actor: `device:${device.id.slice(0, 16)}`, action: 'device.heartbeat', subject: deviceId, detail: { capabilities: effective, protocolVersion } });
+  return { ok: true, lastSeenAt: now, workspaceId, capabilities: effective, protocolVersion };
 }
 
 export function listDevices(workspaceId: string): DeviceRecord[] {

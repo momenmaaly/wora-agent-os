@@ -192,15 +192,11 @@ test('kill after the start checkpoint never repeats a non-idempotent tool', asyn
   }
 });
 
-test('kill while waiting for approval keeps one approval and resumes after a decision', async () => {
+test('kill while waiting for financial approval keeps one approval and resumes after a decision', async () => {
   const h = await startHarness();
   let worker: ChildProcess | null = null;
   try {
-    writeFileSync(path.join(h.workspace, WS, 'approval.test.mjs'), `import { test } from 'node:test';
-import assert from 'node:assert/strict';
-test('approval fixture passes', () => assert.equal(1, 1));
-`, 'utf8');
-    const missionId = await fixture(h, { tool: 'host.exec', input: { command: 'node', args: ['--test', 'approval.test.mjs'] } });
+    const missionId = await fixture(h, { tool: 'cloud.exec', input: { command: 'pay invoice 42', target: 'auto' } });
     worker = startWorker(h, { WORA_TEST_KILL_AT: 'after-approval-wait' });
     await waitFor('worker to die at approval boundary', async () => worker!.exitCode !== null || worker!.signalCode !== null ? true : null);
     const waiting = await mission(h, missionId);
@@ -216,11 +212,12 @@ test('approval fixture passes', () => assert.equal(1, 1));
     });
     const done = await waitFor('mission after approval', async () => {
       const value = await mission(h, missionId);
-      return value.status === 'completed' ? value : null;
+      return value.status === 'completed' || value.status === 'failed' ? value : null;
     }, 20_000).catch(async (error) => {
       throw new Error(`${error.message}\nfinal: ${JSON.stringify(await mission(h, missionId))}`);
     });
-    assert.equal(done.tasks[0]!.status, 'completed');
+    assert.equal(done.tasks[0]!.status, 'failed');
+    assert.match(String(done.tasks[0]!.detail), /cloud|local|approval/i);
     const db = new DatabaseSync(h.dbPath);
     try {
       const count = db.prepare('SELECT COUNT(*) AS c FROM os_approvals WHERE mission_id = ?').get(missionId) as { c: number };

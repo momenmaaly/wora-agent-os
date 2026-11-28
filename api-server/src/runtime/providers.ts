@@ -74,6 +74,14 @@ export interface RuntimeProvider {
 }
 
 const PRLIMIT = existsSync('/usr/bin/prlimit') ? '/usr/bin/prlimit' : '';
+export function dockerCliEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { PATH: process.env['PATH'] ?? '/usr/local/bin:/usr/bin:/bin' };
+  for (const key of ['DOCKER_HOST', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH', 'DOCKER_API_VERSION']) {
+    if (process.env[key]) env[key] = process.env[key];
+  }
+  return env;
+}
+
 const MAX_OUTPUT = 256 * 1024;
 const SAFE_ENV = (home: string): NodeJS.ProcessEnv => ({
   PATH: process.env['PATH'] ?? '/usr/local/bin:/usr/bin:/bin',
@@ -162,10 +170,10 @@ export const dockerProvider: RuntimeProvider = {
   id: 'docker',
   async detect() {
     try {
-      const { stdout } = await execFileAsync('docker', ['info', '--format', '{{.ServerVersion}}'], { timeout: 5_000 });
+      const { stdout } = await execFileAsync('docker', ['info', '--format', '{{.ServerVersion}}'], { timeout: 5_000, env: dockerCliEnv() });
       const server = stdout.trim();
       let image = false;
-      try { await execFileAsync('docker', ['image', 'inspect', process.env['WORA_CLOUD_IMAGE'] ?? 'node:22-alpine'], { timeout: 5_000 }); image = true; } catch { image = false; }
+      try { await execFileAsync('docker', ['image', 'inspect', process.env['WORA_CLOUD_IMAGE'] ?? 'node:22-alpine'], { timeout: 5_000, env: dockerCliEnv() }); image = true; } catch { image = false; }
       return {
         id: 'docker', label: 'Docker isolated container', available: Boolean(server), operational: Boolean(server) && image, isolated: true,
         reason: !server ? 'Docker daemon is not reachable.' : image ? 'Docker and the configured runtime image are available.' : 'Docker is available but the runtime image is missing; set WORA_CLOUD_IMAGE or enable WORA_CLOUD_DOCKER_PULL=1.',
@@ -181,10 +189,10 @@ export const dockerProvider: RuntimeProvider = {
     const name = `wora-cloud-${input.sessionId.replace(/[^A-Za-z0-9_.-]/g, '-')}`;
     const uid = typeof process.getuid === 'function' ? process.getuid() : 1000;
     const gid = typeof process.getgid === 'function' ? process.getgid() : 1000;
-    try { await execFileAsync('docker', ['image', 'inspect', image], { timeout: 5_000 }); }
+    try { await execFileAsync('docker', ['image', 'inspect', image], { timeout: 5_000, env: dockerCliEnv() }); }
     catch {
       if (process.env['WORA_CLOUD_DOCKER_PULL'] !== '1') throw new Error(`Docker image ${image} is not present; enable WORA_CLOUD_DOCKER_PULL=1`);
-      await execFileAsync('docker', ['pull', image], { timeout: 180_000, maxBuffer: 4 * 1024 * 1024 });
+      await execFileAsync('docker', ['pull', image], { timeout: 180_000, maxBuffer: 4 * 1024 * 1024, env: dockerCliEnv() });
     }
     const limits = input.limits;
     const network = input.allowNetwork === true ? 'bridge' : 'none';
@@ -204,7 +212,7 @@ export const dockerProvider: RuntimeProvider = {
       '-v', `${dir}:/workspace:rw`,
       '-w', '/workspace',
       image, 'sh', '-lc', 'while :; do sleep 3600; done',
-    ], { timeout: 60_000 });
+    ], { timeout: 60_000, env: dockerCliEnv() });
     return { workspaceDir: dir, container: name, isolated: true, network, image };
   },
   async exec(input) {
@@ -219,7 +227,7 @@ export const dockerProvider: RuntimeProvider = {
     try {
       const { stdout, stderr } = await execFileAsync('docker', [
         'exec', '-i', container, 'timeout', '-s', 'KILL', String(seconds), '/bin/sh', '-lc', `cd '${cwd.replace(/'/g, `'\\''`)}' && ${input.command}`,
-      ], { timeout: timeoutMs + 2_000, maxBuffer: MAX_OUTPUT, env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin' } });
+      ], { timeout: timeoutMs + 2_000, maxBuffer: MAX_OUTPUT, env: dockerCliEnv() });
       return {
         sessionId: input.sessionId, command: input.command, cwd: path.relative('/workspace', cwd) || '.',
         exitCode: 0, signal: null, stdout, stderr, durationMs: Date.now() - started, timedOut: false,
@@ -238,7 +246,7 @@ export const dockerProvider: RuntimeProvider = {
   },
   async stop(session) {
     const container = String(session.metadata?.['container'] ?? `wora-cloud-${session.sessionId.replace(/[^A-Za-z0-9_.-]/g, '-')}`);
-    try { await execFileAsync('docker', ['rm', '-f', container], { timeout: 20_000 }); } catch { /* already gone */ }
+    try { await execFileAsync('docker', ['rm', '-f', container], { timeout: 20_000, env: dockerCliEnv() }); } catch { /* already gone */ }
   },
 };
 

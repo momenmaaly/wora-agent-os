@@ -48,7 +48,7 @@ async function ensureBrowser(): Promise<Page> {
   const args = ['--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--disable-extensions'];
   if (process.env['WORA_BROWSER_NO_SANDBOX'] === '1') args.push('--no-sandbox');
   if (proxy) {
-    args.push(`--proxy-server=${proxy}`, '--proxy-bypass-list=<-loopback>', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp');
+    args.push(`--proxy-server=${proxy}`, '--force-webrtc-ip-handling-policy=disable_non_proxied_udp');
   }
   browser = await chromium.launch({ headless: true, executablePath: executablePath(), args });
   context = await browser.newContext({

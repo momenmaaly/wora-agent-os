@@ -1,10 +1,12 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm ci
+COPY client/package*.json ./client/
+RUN cd client && npm ci
 
-COPY . .
+COPY client ./client
+COPY .env.example docker-compose.prod.yml ./
+WORKDIR /app/client
 
 ARG VITE_API_URL=""
 ARG VITE_OS_API=""
@@ -19,8 +21,8 @@ FROM nginx:1.27-alpine AS runner
 ENV PORT=80
 ENV NGINX_ENVSUBST_FILTER=^PORT$
 
-COPY --from=builder /app/dist /usr/share/nginx/html
-COPY nginx-client.conf /etc/nginx/templates/default.conf.template
+COPY --from=builder /app/client/dist /usr/share/nginx/html
+COPY client/nginx-client.conf /etc/nginx/templates/default.conf.template
 
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \

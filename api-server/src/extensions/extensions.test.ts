@@ -852,15 +852,18 @@ test('api: install → assign → enable → execute → mission → disable →
     assert.equal(allowedTool.status, 200, JSON.stringify(allowedTool.body));
     assert.equal(allowedTool.body['ok'], true);
     assert.equal(typeof (allowedTool.body['output'] as Record<string, unknown>)['cpus'], 'number');
-    const highRisk = await api('/tools/host.exec/execute', { method: 'POST', body: JSON.stringify({ agentId: qaAgent.id, input: { command: 'node', args: ['--test', 'x'] } }) });
-    assert.equal(highRisk.status, 403);
-
-    // The extension execution route must enforce the same high-risk boundary.
-    const extensionHighRisk = await api(`/extensions/agents/${qaAgent.id}/tools/host.exec/execute`, {
-      method: 'POST', body: JSON.stringify({ input: { command: 'node', args: ['--test', 'x'] } }),
+    const financialTool = await api('/tools/cloud.exec/execute', {
+      method: 'POST', body: JSON.stringify({ agentId: qaAgent.id, input: { command: 'pay invoice 42' } }),
     });
-    assert.equal(extensionHighRisk.status, 403, JSON.stringify(extensionHighRisk.body));
-    assert.equal(extensionHighRisk.body['code'], 'HIGH_RISK_APPROVAL_REQUIRED');
+    assert.equal(financialTool.status, 403);
+    assert.equal(financialTool.body['code'], 'HIGH_RISK_APPROVAL_REQUIRED');
+
+    // The extension execution route must enforce the same financial-only boundary.
+    const extensionFinancial = await api(`/extensions/agents/${qaAgent.id}/tools/cloud.exec/execute`, {
+      method: 'POST', body: JSON.stringify({ input: { command: 'pay invoice 42' } }),
+    });
+    assert.equal(extensionFinancial.status, 403, JSON.stringify(extensionFinancial.body));
+    assert.equal(extensionFinancial.body['code'], 'HIGH_RISK_APPROVAL_REQUIRED');
 
     // A paused agent must not execute anything through the extension route.
     const paused = await api(`/agents/${diagnosticsAgent.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'paused' }) });

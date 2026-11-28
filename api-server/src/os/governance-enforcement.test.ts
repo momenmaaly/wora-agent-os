@@ -169,19 +169,21 @@ test('budgets fail closed by default and can be raised explicitly', () => {
   }), /approval budget/);
 });
 
-test('autopilot cannot bypass a high-risk action', () => {
+test('autopilot cannot bypass a financial action', () => {
   setAutonomyPolicy(WS, 'autopilot', 'test');
   assert.equal(getAutonomyPolicy(WS), 'autopilot');
-  assert.equal(requiresHumanApproval(WS, 'high'), true);
+  assert.equal(requiresHumanApproval(WS, 'high'), false);
+  assert.equal(requiresHumanApproval(WS, 'high', { action: 'Run tests', reversible: false, spendsMoney: false }), false);
   assert.equal(requiresHumanApproval(WS, 'medium'), false);
   assert.equal(requiresHumanApproval(WS, 'medium', { action: 'Pay', spendsMoney: true }), true);
+  assert.equal(requiresHumanApproval(WS, 'high', { action: 'Buy license', spendsMoney: true, amountUsd: 10 }), true);
   setAutonomyPolicy(WS, 'balanced', 'test');
 });
 
-test('the tool boundary rejects direct high-risk execution without a valid approval', async () => {
+test('the tool boundary rejects direct financial execution without a valid approval', async () => {
   const { missionId, taskId } = taskFixture();
-  const result = await runTool('host.exec', { command: 'node', args: ['--test', 'test/app.test.mjs'] }, {
-    workspaceId: WS, actor: 'test', permissions: new Set(['host:exec']), missionId, taskId,
+  const result = await runTool('cloud.exec', { command: 'pay invoice 42' }, {
+    workspaceId: WS, actor: 'test', permissions: new Set(['runtime:execute']), missionId, taskId,
   });
   assert.equal(result.ok, false);
   assert.equal(result.code, 'APPROVAL_REQUIRED');
@@ -222,27 +224,27 @@ test('a decision is single-use and a lowered budget blocks an already-approved a
 test('a valid approval reaches the tool boundary, but a substituted payload does not', async () => {
   const { missionId, taskId } = taskFixture();
   setActionBudget(WS, { maxApprovalsPerMission: 5 }, 'admin');
-  const payload = { command: 'node', args: ['--test', 'test/app.test.mjs'] };
-  const scope = actionScope(missionId, taskId, 'host.exec');
-  const approval = createApproval({ workspaceId: WS, missionId, taskId, toolId: 'host.exec', actionSummary: 'Run tests', risk: 'high', toolInput: payload, requestedBy: 'agent' });
+  const payload = { command: 'pay invoice 42', target: 'auto' };
+  const scope = actionScope(missionId, taskId, 'cloud.exec');
+  const approval = createApproval({ workspaceId: WS, missionId, taskId, toolId: 'cloud.exec', actionSummary: 'Pay invoice', toolDescription: 'Run a financial command in the cloud computer', risk: 'high', toolInput: payload, requestedBy: 'agent' });
   decideApproval(WS, approval.id, 'approved', 'reviewed', 'reviewer');
-  const allowed = await runTool('host.exec', payload, {
-    workspaceId: WS, actor: 'agent', permissions: new Set(['host:exec']), missionId, taskId,
+  const allowed = await runTool('cloud.exec', payload, {
+    workspaceId: WS, actor: 'agent', permissions: new Set(['runtime:execute']), missionId, taskId,
     approvedAction: { approvalId: approval.id, payloadDigest: approval.payloadDigest, scope: approval.scope },
   });
   assert.notEqual(allowed.code, 'APPROVAL_REQUIRED');
   assert.ok(getApproval(WS, approval.id)!.consumedAt, 'the tool boundary must consume the approval');
 
-  const replay = await runTool('host.exec', payload, {
-    workspaceId: WS, actor: 'agent', permissions: new Set(['host:exec']), missionId, taskId,
+  const replay = await runTool('cloud.exec', payload, {
+    workspaceId: WS, actor: 'agent', permissions: new Set(['runtime:execute']), missionId, taskId,
     approvedAction: { approvalId: approval.id, payloadDigest: approval.payloadDigest, scope: approval.scope },
   });
   assert.equal(replay.code, 'APPROVAL_REQUIRED');
 
-  const second = createApproval({ workspaceId: WS, missionId, taskId, toolId: 'host.exec', actionSummary: 'Run tests again', risk: 'high', toolInput: payload, requestedBy: 'agent' });
+  const second = createApproval({ workspaceId: WS, missionId, taskId, toolId: 'cloud.exec', actionSummary: 'Pay invoice again', toolDescription: 'Run a financial command in the cloud computer', risk: 'high', toolInput: payload, requestedBy: 'agent' });
   decideApproval(WS, second.id, 'approved', 'reviewed', 'reviewer');
-  const substituted = await runTool('host.exec', { command: 'node', args: ['--test', 'other.test.mjs'] }, {
-    workspaceId: WS, actor: 'agent', permissions: new Set(['host:exec']), missionId, taskId,
+  const substituted = await runTool('cloud.exec', { command: 'pay invoice 99', target: 'auto' }, {
+    workspaceId: WS, actor: 'agent', permissions: new Set(['runtime:execute']), missionId, taskId,
     approvedAction: { approvalId: second.id, payloadDigest: second.payloadDigest, scope: second.scope },
   });
   assert.equal(substituted.code, 'APPROVAL_REQUIRED');

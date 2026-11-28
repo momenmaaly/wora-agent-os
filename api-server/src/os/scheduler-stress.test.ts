@@ -148,17 +148,12 @@ test('a failed dependency blocks dependents while an independent task still comp
 test('cancellation during a running tool rejects the result and leaves no accepted completion', async () => {
   const workspace = workspacePath(WS);
   mkdirSync(workspace, { recursive: true });
-  writeFileSync(path.join(workspace, 'slow.test.mjs'), "import { test } from 'node:test';\ntest('slow', async () => { await new Promise((resolve) => setTimeout(resolve, 1200)); });\n", 'utf8');
+  writeFileSync(path.join(workspace, 'slow.test.mjs'), "import { test } from 'node:test';\ntest('slow', async () => { await new Promise((resolve) => setTimeout(resolve, 5000)); });\n", 'utf8');
   setExecutionLimits(WS, { maxAttempts: 1 }, 'test');
   const { missionId, ids } = syntheticMission([{
     title: 'slow allowlisted test', specialization: 'qa_engineer', tool: 'host.exec',
     input: { command: 'node', args: ['--test', 'slow.test.mjs'] }, acceptance: ['Test passed'],
   }]);
-  await executeMission(missionId, 'test');
-  const pending = listMissionApprovals(WS, missionId).find((approval) => approval.status === 'pending');
-  assert.ok(pending, 'expected an approval before the high-risk test runs');
-  decideApproval(WS, pending.id, 'approved', 'test cancellation path', 'reviewer');
-
   const running = executeMission(missionId, 'test');
   await new Promise((resolve) => setTimeout(resolve, 250));
   assert.equal(cancelMission(WS, missionId, 'test'), true);

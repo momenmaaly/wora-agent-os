@@ -78,6 +78,9 @@ export interface AiUsageSummary {
 export interface DeviceRecord {
   id: string; name: string; platform: string; status: 'pending' | 'paired' | 'revoked';
   fingerprint: string; permissions: string[];
+  grantedCapabilities: string[]; reportedCapabilities: string[];
+  resources: Record<string, unknown>; protocolVersion: number;
+  online: boolean; capabilitiesAt: string | null;
   createdAt: string; pairedAt: string | null; revokedAt: string | null; lastSeenAt: string | null;
 }
 
@@ -733,7 +736,7 @@ export const osApi = {
     request<TwinScenarioResult>(`/twins/${encodeURIComponent(id)}/scenario`, { method: 'POST', body: JSON.stringify(body) }),
 
   devices: () => request<DeviceRecord[]>('/devices'),
-  pairDevice: (body: { name: string; platform: string }) =>
+  pairDevice: (body: { name: string; platform: string; capabilities?: string[] }) =>
     request<DeviceRecord & { pairingCode: string; note: string }>('/devices/pair', { method: 'POST', body: JSON.stringify(body) }),
   redeemDevice: (id: string, body: { code: string; fingerprint: string }) =>
     request<DeviceRecord>(`/devices/${encodeURIComponent(id)}/redeem`, { method: 'POST', body: JSON.stringify(body) }),

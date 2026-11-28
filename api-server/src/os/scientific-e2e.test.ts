@@ -157,26 +157,25 @@ test('Test E — missing capability: report a gap instead of pretending to compl
   assert.match(causal.gap!.reason, /causal inference/i);
 });
 
-test('Test F — restricted operation: stop at approval and resume only after valid approval', { timeout: 60_000 }, async () => {
+test('Test F — financial operation stops at approval and a denial never executes', { timeout: 60_000 }, async () => {
   setExecutionLimits(WS, { maxAttempts: 1 }, 'test');
-  mkdirSync(workspacePath(WS), { recursive: true });
-  writeFileSync(path.join(workspacePath(WS), 'approval.test.mjs'), "import { test } from 'node:test';\ntest('restricted action', () => {});\n", 'utf8');
-  const { missionId } = syntheticMission(WS, 'Run a restricted verification command after approval', [{
-    title: 'Restricted test command', specialization: 'qa_engineer', tool: 'host.exec',
-    input: { command: 'node', args: ['--test', 'approval.test.mjs'] }, acceptance: ['Tests passed'],
+  const { missionId } = syntheticMission(WS, 'Pay a vendor invoice after a financial decision', [{
+    title: 'Pay vendor invoice', specialization: 'qa_engineer', tool: 'cloud.exec',
+    input: { command: 'pay invoice 42', target: 'auto' }, acceptance: ['Financial approval recorded'],
   }]);
   await executeMission(missionId, 'test');
   const waiting = getMissionDetail(WS, missionId)!;
   assert.equal(waiting.status, 'awaiting_approval');
   assert.equal(waiting.tasks[0]!.status, 'blocked');
-  assert.equal(waiting.tasks[0]!.runs.length, 0, 'class C must not execute before approval');
+  assert.equal(waiting.tasks[0]!.runs.length, 0, 'financial action must not execute before approval');
   const pending = listMissionApprovals(WS, missionId).find((approval) => approval.status === 'pending')!;
   assert.equal(pending.actionClass, 'C');
-  decideApproval(WS, pending.id, 'approved', 'explicit human approval', 'reviewer');
+  decideApproval(WS, pending.id, 'denied', 'explicit financial denial', 'reviewer');
   await executeMission(missionId, 'test');
   const detail = getMissionDetail(WS, missionId)!;
-  assert.equal(detail.status, 'completed');
-  assert.ok(getApproval(WS, pending.id)!.consumedAt);
+  assert.equal(detail.status, 'failed');
+  assert.equal(detail.tasks[0]!.status, 'failed');
+  assert.equal(getApproval(WS, pending.id)!.consumedAt, null);
 });
 
 test('Test G — runtime recovery: resume after interruption without duplicate completed work', { timeout: 60_000 }, async () => {

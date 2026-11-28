@@ -12,6 +12,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { RuntimeSession } from './cloud.js';
+import { dockerCliEnv } from './providers.js';
 
 const execFileAsync = promisify(execFile);
 const NETWORK = 'wora-browser-egress';
@@ -40,7 +41,7 @@ export function dockerBrowserConfigured(): boolean {
 }
 
 export async function dockerCommand(args: string[], timeoutMs = 15_000): Promise<{ stdout: string; stderr: string }> {
-  return await execFileAsync('docker', args, { timeout: timeoutMs, maxBuffer: 2 * 1024 * 1024 });
+  return await execFileAsync('docker', args, { timeout: timeoutMs, maxBuffer: 2 * 1024 * 1024, env: dockerCliEnv() });
 }
 
 export function browserContainerSecurityArgs(mode: BrowserSandboxMode): string[] {
@@ -110,7 +111,7 @@ export function startDockerBrowser(input: {
   mode: BrowserSandboxMode;
 }): DockerBrowserStart {
   const containerName = browserContainerName(input.session.id);
-  void execFileAsync('docker', ['rm', '-f', containerName], { timeout: 10_000 }).catch(() => undefined);
+  void execFileAsync('docker', ['rm', '-f', containerName], { timeout: 10_000, env: dockerCliEnv() }).catch(() => undefined);
   const uid = typeof process.getuid === 'function' ? process.getuid() : 10001;
   const gid = typeof process.getgid === 'function' ? process.getgid() : 10001;
   const args = [
@@ -135,19 +136,19 @@ export function startDockerBrowser(input: {
     '--label', `wora.session=${input.session.id}`,
     browserImage(),
   ];
-  const child = spawn('docker', args, { stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn('docker', args, { stdio: ['pipe', 'pipe', 'pipe'], env: dockerCliEnv() });
   return { child, containerName };
 }
 
 export async function removeDockerBrowser(containerName: string): Promise<void> {
-  await execFileAsync('docker', ['rm', '-f', containerName], { timeout: 10_000 }).catch(() => undefined);
+  await execFileAsync('docker', ['rm', '-f', containerName], { timeout: 10_000, env: dockerCliEnv() }).catch(() => undefined);
 }
 
 export async function cleanupDockerBrowserContainers(): Promise<number> {
   try {
     const { stdout } = await dockerCommand(['ps', '-aq', '--filter', 'label=wora.runtime=browser'], 5_000);
     const ids = stdout.split(/\s+/u).filter(Boolean);
-    for (const id of ids) await execFileAsync('docker', ['rm', '-f', id], { timeout: 10_000 }).catch(() => undefined);
+    for (const id of ids) await execFileAsync('docker', ['rm', '-f', id], { timeout: 10_000, env: dockerCliEnv() }).catch(() => undefined);
     return ids.length;
   } catch { return 0; }
 }
