@@ -639,6 +639,52 @@ export const MIGRATIONS: Migration[] = [
       addColumn(db, 'os_plan_versions', 'planner', "TEXT NOT NULL DEFAULT '{}'");
     },
   },
+  {
+    version: 22,
+    name: 'local-worker-capability-channel',
+    up(db) {
+      addColumn(db, 'os_devices', 'granted_capabilities', `TEXT NOT NULL DEFAULT '["shell","fs.read"]'`);
+      addColumn(db, 'os_devices', 'reported_capabilities', "TEXT NOT NULL DEFAULT '[]'");
+      addColumn(db, 'os_devices', 'resources', "TEXT NOT NULL DEFAULT '{}'");
+      addColumn(db, 'os_devices', 'protocol_version', 'INTEGER NOT NULL DEFAULT 1');
+      addColumn(db, 'os_devices', 'device_token_hash', "TEXT NOT NULL DEFAULT ''");
+      addColumn(db, 'os_devices', 'capabilities_at', 'TEXT');
+      db.exec(`CREATE TABLE IF NOT EXISTS os_local_jobs (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        mission_id TEXT,
+        task_id TEXT,
+        tool TEXT NOT NULL,
+        input TEXT NOT NULL DEFAULT '{}',
+        required_capabilities TEXT NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL DEFAULT 'queued',
+        lease_owner TEXT,
+        lease_expires_at INTEGER,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        output TEXT,
+        error TEXT NOT NULL DEFAULT '',
+        logs TEXT NOT NULL DEFAULT '[]',
+        artifact_ids TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        started_at TEXT,
+        finished_at TEXT
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_local_jobs_queue ON os_local_jobs(workspace_id, device_id, status, created_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_local_jobs_task ON os_local_jobs(workspace_id, task_id)');
+      db.exec(`CREATE TABLE IF NOT EXISTS os_local_job_events (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        job_id TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        detail TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_local_job_events_job ON os_local_job_events(workspace_id, job_id, created_at)');
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {

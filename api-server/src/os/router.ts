@@ -67,6 +67,8 @@ import {
   requestDevicePairing, redeemDevicePairing, revokeDevice, listDevices, deviceHeartbeat, findDeviceById,
   createApproval, consumeApproval, payloadDigest, actionScope, isApprovalExpired,
 } from './governance.js';
+import { claimLocalJob, completeLocalJob, heartbeatLocalJob, listLocalJobs } from './local-workers.js';
+import { environmentRegistry } from './environment-registry.js';
 import { logger } from '../lib/logger.js';
 import { metricsPrometheus, metricsSnapshot, newCorrelationId } from '../lib/observability.js';
 import { createExtensionsRouter } from '../extensions/router.js';
@@ -159,12 +161,18 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
   });
 
   // Workspace scope for every route
-  /* The device agent holds no web session: the one-time pairing code and the
-     device fingerprint are its credentials for redeem/heartbeat only. Everything
-     else stays session-gated in production. */
+  /* The local worker holds no web session. Pairing redeem is gated by the
+     one-time code; heartbeat and the job channel are gated by the one-time
+     device token issued at redeem. Everything else stays session-gated in
+     production. */
   const isDeviceCredentialRoute = (req: express.Request) => {
     const p = req.path.replace(/\/+$/, '');
-    return (req.method === 'POST' && (/^\/devices\/[^/]+\/(redeem|heartbeat)$/.test(p)));
+    return (
+      (req.method === 'POST' && /^\/devices\/[^/]+\/redeem$/.test(p)) ||
+      (req.method === 'POST' && /^\/devices\/[^/]+\/heartbeat$/.test(p)) ||
+      (req.method === 'POST' && /^\/devices\/[^/]+\/jobs\/claim$/.test(p)) ||
+      (req.method === 'POST' && /^\/devices\/[^/]+\/jobs\/[^/]+\/(?:heartbeat|complete)$/.test(p))
+    );
   };
   router.use((req, res, next) => {
     if (isDeviceCredentialRoute(req)) {
@@ -1101,18 +1109,34 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     res.json({ policy: setAutonomyPolicy(workspace(res), body.policy, actor(res)) });
   }));
 
+  const deviceToken = (req: express.Request, bodyToken?: unknown): string => {
+    const bearer = req.header('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+    const token = typeof bodyToken === 'string' && bodyToken.trim() ? bodyToken.trim() : bearer.trim();
+    if (!token) { const err = new Error('Device credential is required') as Error & { code?: string }; err.code = 'credential'; throw err; }
+    return token;
+  };
+
   router.get('/devices', asyncWrap((_req, res) => {
     res.json(listDevices(workspace(res)));
   }));
 
+  router.get('/devices/:id/jobs', asyncWrap((req, res) => {
+    res.json(listLocalJobs(workspace(res), { deviceId: param(req, 'id') }));
+  }));
+
   router.post('/devices/:id/heartbeat', asyncWrap((req, res) => {
     if (!rateLimit(workspace(res), 30, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
-    const body = z.object({ fingerprint: z.string().trim().min(4).max(128) }).strict().parse(req.body ?? {});
+    const body = z.object({
+      token: z.string().trim().min(20).max(200).optional(),
+      capabilities: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+      resources: z.record(z.string(), z.unknown()).optional(),
+      protocolVersion: z.number().int().min(1).max(10).optional(),
+    }).strict().parse(req.body ?? {});
     try {
-      res.json(deviceHeartbeat(param(req, 'id'), { fingerprint: body.fingerprint }));
+      res.json(deviceHeartbeat(param(req, 'id'), { token: deviceToken(req, body.token), capabilities: body.capabilities, resources: body.resources, protocolVersion: body.protocolVersion }));
     } catch (err) {
       const code = ((err as { code?: string }).code) ?? 'error';
-      const status = code === 'revoked' ? 409 : code === 'not_paired' ? 409 : code === 'fingerprint' ? 403 : 404;
+      const status = code === 'revoked' ? 409 : code === 'not_paired' ? 409 : code === 'credential' ? 401 : 404;
       res.status(status).json({ error: err instanceof Error ? err.message : 'تعذر تسجيل نبض الجهاز' });
     }
   }));
@@ -1122,6 +1146,7 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     const body = z.object({
       name: z.string().trim().min(1).max(80),
       platform: z.string().trim().min(1).max(40),
+      capabilities: z.array(z.enum(['shell', 'fs.read', 'fs.write', 'fs.list'])).max(10).optional(),
     }).strict().parse(req.body ?? {});
     const { device, pairingCode } = requestDevicePairing(workspace(res), body, actor(res));
     // pairingCode is returned ONLY here, once; it is stored hashed and single-use.
@@ -1135,7 +1160,8 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
       fingerprint: z.string().trim().min(4).max(128),
     }).strict().parse(req.body ?? {});
     try {
-      res.json(redeemDevicePairing(workspace(res), { deviceId: param(req, 'id'), code: body.code, fingerprint: body.fingerprint }, actor(res), true));
+      const paired = redeemDevicePairing(workspace(res), { deviceId: param(req, 'id'), code: body.code, fingerprint: body.fingerprint }, actor(res), true);
+      res.json({ ...paired, note: 'deviceToken is shown once. Store it in the local worker; it is hashed on the server.' });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر إتمام الاقتران' });
     }
@@ -1148,6 +1174,67 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     } catch (err) {
       res.status(404).json({ error: err instanceof Error ? err.message : 'الجهاز غير موجود' });
     }
+  }));
+
+  router.post('/devices/:id/jobs/claim', asyncWrap((req, res) => {
+    if (!rateLimit(workspace(res), 300, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({
+      token: z.string().trim().min(20).max(200).optional(),
+      capabilities: z.array(z.string().trim().min(1).max(40)).max(20),
+      resources: z.record(z.string(), z.unknown()).optional(),
+      protocolVersion: z.number().int().min(1).max(10).optional(),
+      leaseMs: z.number().int().min(5_000).max(600_000).optional(),
+    }).strict().parse(req.body ?? {});
+    try {
+      const job = claimLocalJob({ deviceId: param(req, 'id'), token: deviceToken(req, body.token), capabilities: body.capabilities, resources: body.resources, protocolVersion: body.protocolVersion, leaseMs: body.leaseMs });
+      res.json({ job });
+    } catch (err) {
+      const code = ((err as { code?: string }).code) ?? 'error';
+      res.status(code === 'credential' ? 401 : code === 'revoked' || code === 'not_paired' ? 409 : 404).json({ error: err instanceof Error ? err.message : 'تعذر جلب المهمة' });
+    }
+  }));
+
+  router.post('/devices/:id/jobs/:jobId/heartbeat', asyncWrap((req, res) => {
+    const body = z.object({ token: z.string().trim().min(20).max(200).optional(), leaseMs: z.number().int().min(5_000).max(600_000).optional() }).strict().parse(req.body ?? {});
+    try { res.json(heartbeatLocalJob({ deviceId: param(req, 'id'), token: deviceToken(req, body.token), jobId: param(req, 'jobId'), leaseMs: body.leaseMs })); }
+    catch (err) { res.status(404).json({ error: err instanceof Error ? err.message : 'المهمة غير موجودة' }); }
+  }));
+
+  router.post('/devices/:id/jobs/:jobId/complete', asyncWrap((req, res) => {
+    const body = z.object({
+      token: z.string().trim().min(20).max(200).optional(),
+      status: z.enum(['completed', 'failed']),
+      output: z.unknown().optional(),
+      error: z.string().max(4_000).optional(),
+      logs: z.array(z.unknown()).max(500).optional(),
+      artifacts: z.array(z.object({ name: z.string().trim().min(1).max(200), kind: z.string().max(40).optional(), content: z.string().max(1_000_000) })).max(20).optional(),
+    }).strict().parse(req.body ?? {});
+    try {
+      const job = completeLocalJob({ deviceId: param(req, 'id'), token: deviceToken(req, body.token), jobId: param(req, 'jobId'), status: body.status, output: body.output, error: body.error, logs: body.logs, artifacts: body.artifacts });
+      res.json(job);
+    } catch (err) {
+      const code = ((err as { code?: string }).code) ?? 'error';
+      res.status(code === 'credential' ? 401 : 422).json({ error: err instanceof Error ? err.message : 'تعذر إكمال المهمة' });
+    }
+  }));
+
+  /* ─── Environment/capability registry and routed execution ─── */
+  router.get('/environments', asyncWrap(async (_req, res) => {
+    res.json(await environmentRegistry(workspace(res)));
+  }));
+
+  router.post('/environments/exec', asyncWrap(async (req, res) => {
+    if (!rateLimit(workspace(res), 30, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({
+      tool: z.enum(['cloud.exec', 'cloud.write_file', 'cloud.read_file', 'cloud.list_files']).default('cloud.exec'),
+      input: z.record(z.string(), z.unknown()).default({}),
+    }).strict().parse(req.body ?? {});
+    const result = await runTool(body.tool, body.input, {
+      workspaceId: workspace(res), actor: actor(res), requestedBy: actor(res),
+      permissions: new Set(['runtime:execute', 'runtime:write', 'runtime:read']),
+      toolAllowlist: new Set([body.tool]),
+    });
+    res.status(result.ok ? 200 : 422).json(result);
   }));
 
   /* ─── Optimization & simulation (real solvers) ─── */

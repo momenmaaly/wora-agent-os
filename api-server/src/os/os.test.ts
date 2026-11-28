@@ -341,20 +341,21 @@ test('governance: device pairing is one-time, redeemable and revocable', async (
 });
 
 /* ─── Governance: device heartbeat loop ─── */
-test('governance: heartbeat requires paired state + matching fingerprint, and stops after revoke', async () => {
+test('governance: heartbeat requires paired state + a valid device token, and stops after revoke', async () => {
   const { requestDevicePairing, redeemDevicePairing, revokeDevice, deviceHeartbeat } = await import('./governance.js');
-  const { device, pairingCode } = requestDevicePairing(WS, { name: 'QA Laptop', platform: 'linux' }, 'test');
+  const { device, pairingCode } = requestDevicePairing(WS, { name: 'QA Laptop', platform: 'linux', capabilities: ['shell', 'fs.read', 'fs.write'] }, 'test');
   // heartbeat before pairing → rejected
-  assert.throws(() => deviceHeartbeat(device.id, { fingerprint: 'fp-hb-1' }), /not paired/);
-  redeemDevicePairing(WS, { deviceId: device.id, code: pairingCode, fingerprint: 'fp-hb-1' }, 'test');
-  // wrong fingerprint → rejected
-  assert.throws(() => deviceHeartbeat(device.id, { fingerprint: 'fp-WRONG' }), /Fingerprint mismatch/);
-  // correct → updates last_seen
-  const beat = deviceHeartbeat(device.id, { fingerprint: 'fp-hb-1' });
+  assert.throws(() => deviceHeartbeat(device.id, { token: 'not-a-real-device-token' }), /not paired/);
+  const paired = redeemDevicePairing(WS, { deviceId: device.id, code: pairingCode, fingerprint: 'fp-hb-1' }, 'test');
+  // wrong token → rejected
+  assert.throws(() => deviceHeartbeat(device.id, { token: 'wrong-device-token' }), /Invalid device credential/);
+  // correct token → updates last_seen and capability report
+  const beat = deviceHeartbeat(device.id, { token: paired.deviceToken, capabilities: ['shell', 'fs.read', 'fs.write'], protocolVersion: 1 });
   assert.equal(beat.ok, true);
+  assert.deepEqual(beat.capabilities, ['shell', 'fs.read', 'fs.write']);
   // revoke → terminal
   revokeDevice(WS, device.id, 'test');
-  assert.throws(() => deviceHeartbeat(device.id, { fingerprint: 'fp-hb-1' }), /revoked/);
+  assert.throws(() => deviceHeartbeat(device.id, { token: paired.deviceToken }), /revoked/);
 });
 
 /* ─── Self-building intelligence: playbooks distill from validated OR runs ─── */

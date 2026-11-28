@@ -12,14 +12,16 @@ import { redactSecrets } from '../os/secrets.js';
 import type { ToolContext, ToolDefinition } from '../os/tools.js';
 import {
   addRuntimeArtifact, createComputerSession, execComputer, getComputerSession, getRuntimeSession, listComputerSessions, listRuntimeArtifacts,
-  listSessionFiles, readSessionFile, stopComputerSession, writeSessionFile, type RuntimeSession,
+  listSessionFiles, readSessionFile, runtimeStatus, stopComputerSession, writeSessionFile, type RuntimeSession,
 } from './cloud.js';
 import {
   browserClick, browserInspect, browserOpen, browserResearch, browserScroll, browserSelect, browserScreenshot,
   browserType, browserWait, closeBrowserSession, createBrowserSession, getBrowserSession, listBrowserSessions,
 } from './browser.js';
-import { financialIntent } from './financial.js';
+import { commandFinancialIntent, financialIntent } from './financial.js';
 import { assertRuntimeSessionAccess, canAccessRuntimeSession } from './auth.js';
+import { dispatchLocalJob, findLocalWorker, type LocalDispatchResult } from '../os/local-workers.js';
+import { normalizeCapabilities } from '../os/governance.js';
 
 function principal(ctx: ToolContext): string {
   return ctx.requestedBy?.trim() || ctx.actor;
@@ -75,11 +77,43 @@ async function ensureBrowser(ctx: ToolContext, explicit?: string): Promise<Runti
   return createBrowserSession({ workspaceId: ctx.workspaceId, actor: principal(ctx), missionId: ctx.missionId, taskId: ctx.taskId });
 }
 
+const LOCAL_ONLY_ALIASES: Record<string, string[]> = {
+  'local-shell': ['shell'],
+  'local-files': ['fs.read', 'fs.write', 'fs.list'],
+  desktop: ['shell'],
+  'local-computer': ['shell'],
+};
+const KNOWN_CAPABILITIES = new Set(['shell', 'fs.read', 'fs.write', 'fs.list', 'browser', 'local']);
+
+function routeRequest(target: 'auto' | 'cloud' | 'local' | undefined, required: string[] | undefined, defaults: string[]): { localOnly: boolean; capabilities: string[] } {
+  const raw = required ?? defaults;
+  const unsupported = raw.filter((entry) => !KNOWN_CAPABILITIES.has(entry) && !LOCAL_ONLY_ALIASES[entry]);
+  if (unsupported.length) throw new Error(`Required capability is not implemented by a connected environment: ${unsupported.join(', ')}`);
+  const localAlias = raw.some((entry) => entry.startsWith('local-') || entry === 'desktop' || entry === 'local');
+  const expanded = raw.flatMap((entry) => LOCAL_ONLY_ALIASES[entry] ?? [entry]);
+  return {
+    localOnly: target === 'local' || localAlias,
+    capabilities: normalizeCapabilities(expanded, defaults),
+  };
+}
+
+async function cloudIsOperational(): Promise<boolean> {
+  try { return (await runtimeStatus())['operational'] === true; } catch { return false; }
+}
+
+async function runLocalTool(ctx: ToolContext, tool: string, input: Record<string, unknown>, required: string[], timeoutMs: number): Promise<LocalDispatchResult> {
+  return dispatchLocalJob({
+    workspaceId: ctx.workspaceId, tool, input, requiredCapabilities: required,
+    missionId: ctx.missionId, taskId: ctx.taskId, timeoutMs,
+  });
+}
+
 const startSchema = z.object({ kind: z.enum(['computer', 'browser']).optional(), ttlMinutes: z.number().int().min(1).max(1440).optional(), allowNetwork: z.boolean().optional() }).strict();
-const execSchema = z.object({ command: z.string().min(1).max(4000), sessionId: z.string().max(120).optional(), cwd: z.string().max(500).optional(), timeoutMs: z.number().int().min(1000).max(120000).optional() }).strict();
-const writeSchema = z.object({ path: z.string().min(1).max(500), content: z.string().max(2_000_000), sessionId: z.string().max(120).optional() }).strict();
-const readSchema = z.object({ path: z.string().min(1).max(500), sessionId: z.string().max(120).optional(), maxBytes: z.number().int().min(1).max(1_000_000).optional() }).strict();
-const listSchema = z.object({ dir: z.string().max(500).optional(), sessionId: z.string().max(120).optional() }).strict();
+const targetSchema = z.object({ target: z.enum(['auto', 'cloud', 'local']).optional(), requiredCapabilities: z.array(z.string().max(40)).max(10).optional() });
+const execSchema = z.object({ command: z.string().min(1).max(4000), sessionId: z.string().max(120).optional(), cwd: z.string().max(500).optional(), timeoutMs: z.number().int().min(1000).max(120000).optional(), artifactPaths: z.array(z.string().max(500)).max(20).optional(), ...targetSchema.shape }).strict();
+const writeSchema = z.object({ path: z.string().min(1).max(500), content: z.string().max(2_000_000), sessionId: z.string().max(120).optional(), ...targetSchema.shape }).strict();
+const readSchema = z.object({ path: z.string().min(1).max(500), sessionId: z.string().max(120).optional(), maxBytes: z.number().int().min(1).max(1_000_000).optional(), ...targetSchema.shape }).strict();
+const listSchema = z.object({ dir: z.string().max(500).optional(), sessionId: z.string().max(120).optional(), ...targetSchema.shape }).strict();
 const stopSchema = z.object({ sessionId: z.string().min(1).max(120), reason: z.string().max(500).optional() }).strict();
 const openSchema = z.object({ url: z.string().url().max(2000), sessionId: z.string().max(120).optional() }).strict();
 const browserSessionSchema = z.object({ sessionId: z.string().min(1).max(120) }).strict();
@@ -103,46 +137,79 @@ const startTool: ToolDefinition = {
 };
 
 const execTool: ToolDefinition = {
-  id: 'cloud.exec', name: 'Run Command in Cloud Computer', description: 'Runs a command inside a real cloud computer session. Docker sessions have no network by default and only the session workspace mounted; the process provider is explicitly non-isolated development fallback.',
-  inputSchema: { type: 'object', properties: { command: { type: 'string' }, sessionId: { type: 'string' }, cwd: { type: 'string' }, timeoutMs: { type: 'number' } }, required: ['command'], additionalProperties: false },
+  id: 'cloud.exec', name: 'Run Command in Cloud Computer', description: 'Runs a command in a real cloud computer by default, or on an authenticated local worker when target=local or a local-only capability is required. Cloud sessions have no network by default and only the session workspace mounted; the process provider is explicitly non-isolated development fallback. Local execution never claims cloud isolation.',
+  inputSchema: { type: 'object', properties: { command: { type: 'string' }, sessionId: { type: 'string' }, cwd: { type: 'string' }, timeoutMs: { type: 'number' }, artifactPaths: { type: 'array', items: { type: 'string' } }, target: { enum: ['auto', 'cloud', 'local'] }, requiredCapabilities: { type: 'array', items: { type: 'string' } } }, required: ['command'], additionalProperties: false },
   schema: execSchema, permission: 'runtime:execute', risk: 'medium', environment: 'host', timeoutMs: 125_000,
+  riskForInput: (input) => {
+    const command = typeof (input as Record<string, unknown> | null)?.['command'] === 'string' ? String((input as Record<string, unknown>)['command']) : '';
+    const intent = commandFinancialIntent(command);
+    return intent.required ? { risk: 'high', spendsMoney: true, ...(intent.amountUsd !== undefined ? { amountUsd: intent.amountUsd } : {}), reason: intent.reason } : { risk: 'medium' };
+  },
   async execute(input: z.infer<typeof execSchema>, ctx) {
+    const route = routeRequest(input.target, input.requiredCapabilities, ['shell']);
+    const payload = { command: input.command, cwd: input.cwd, timeoutMs: input.timeoutMs, artifactPaths: input.artifactPaths };
+    if (route.localOnly) {
+      const local = await runLocalTool(ctx, 'shell', payload, route.capabilities, input.timeoutMs ?? 60_000);
+      return { ...(local.output && typeof local.output === 'object' ? local.output as Record<string, unknown> : { result: local.output }), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, artifactIds: local.artifactIds, isolated: false };
+    }
+    if (!input.sessionId && input.target !== 'cloud' && !(await cloudIsOperational())) {
+      if (!findLocalWorker(ctx.workspaceId, route.capabilities)) {
+        throw new Error('Cloud computer is unavailable and no authenticated local worker with the required capability is online');
+      }
+      const local = await runLocalTool(ctx, 'shell', payload, route.capabilities, input.timeoutMs ?? 60_000);
+      return { ...(local.output && typeof local.output === 'object' ? local.output as Record<string, unknown> : { result: local.output }), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, artifactIds: local.artifactIds, isolated: false };
+    }
     const session = await ensureComputer(ctx, input.sessionId);
     const result = await execComputer({ workspaceId: ctx.workspaceId, actor: principal(ctx), sessionId: session.id, command: input.command, cwd: input.cwd, timeoutMs: input.timeoutMs });
-    return { ...result, sessionId: session.id, provider: session.provider, isolated: session.provider === 'docker', stdout: redactSecrets(result.stdout).value, stderr: redactSecrets(result.stderr).value };
+    return { ...result, sessionId: session.id, provider: session.provider, isolated: session.provider === 'docker', environment: 'cloud', stdout: redactSecrets(result.stdout).value, stderr: redactSecrets(result.stderr).value };
   },
 };
 
 const writeTool: ToolDefinition = {
-  id: 'cloud.write_file', name: 'Write Cloud Workspace File', description: 'Writes a UTF-8 file inside the isolated cloud computer session workspace.',
-  inputSchema: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' }, sessionId: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false },
-  schema: writeSchema, permission: 'runtime:write', risk: 'low', environment: 'host', timeoutMs: 10_000,
+  id: 'cloud.write_file', name: 'Write Cloud Workspace File', description: 'Writes a UTF-8 file inside an isolated cloud session by default, or in the authenticated local worker workspace when target=local. Cloud artifacts are recorded separately; local artifacts are returned in the job result.',
+  inputSchema: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' }, sessionId: { type: 'string' }, target: { enum: ['auto', 'cloud', 'local'] }, requiredCapabilities: { type: 'array', items: { type: 'string' } } }, required: ['path', 'content'], additionalProperties: false },
+  schema: writeSchema, permission: 'runtime:write', risk: 'low', environment: 'host', timeoutMs: 20_000,
   async execute(input: z.infer<typeof writeSchema>, ctx) {
+    const route = routeRequest(input.target, input.requiredCapabilities, ['fs.write']);
+    if (route.localOnly || (!input.sessionId && input.target !== 'cloud' && !(await cloudIsOperational()))) {
+      const local = await runLocalTool(ctx, 'fs.write', { path: input.path, content: input.content }, route.capabilities, 20_000);
+      return { ...(local.output && typeof local.output === 'object' ? local.output as Record<string, unknown> : { result: local.output }), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, artifactIds: local.artifactIds };
+    }
     const session = await ensureRuntimeSession(ctx, input.sessionId);
     const written = writeSessionFile({ workspaceId: ctx.workspaceId, sessionId: session.id, path: input.path, content: input.content, actor: principal(ctx) });
     const kind = input.path.endsWith('.md') ? 'markdown' : input.path.endsWith('.json') ? 'json' : 'file';
     const artifact = addRuntimeArtifact({ workspaceId: ctx.workspaceId, sessionId: session.id, missionId: ctx.missionId, name: path.basename(input.path), kind, mimeType: kind === 'markdown' ? 'text/markdown; charset=utf-8' : kind === 'json' ? 'application/json' : 'text/plain; charset=utf-8', storagePath: path.join(session.workspaceDir, input.path) });
-    return { ...written, sessionId: session.id, artifactId: artifact.id, artifact: { id: artifact.id, name: artifact.name, kind: artifact.kind, sizeBytes: artifact.sizeBytes } };
+    return { ...written, sessionId: session.id, environment: 'cloud', artifactId: artifact.id, artifact: { id: artifact.id, name: artifact.name, kind: artifact.kind, sizeBytes: artifact.sizeBytes } };
   },
 };
 
 const readTool: ToolDefinition = {
-  id: 'cloud.read_file', name: 'Read Cloud Workspace File', description: 'Reads a UTF-8 file inside a cloud computer session workspace.',
-  inputSchema: { type: 'object', properties: { path: { type: 'string' }, sessionId: { type: 'string' }, maxBytes: { type: 'number' } }, required: ['path'], additionalProperties: false },
-  schema: readSchema, permission: 'runtime:read', risk: 'low', environment: 'host', timeoutMs: 10_000,
+  id: 'cloud.read_file', name: 'Read Cloud Workspace File', description: 'Reads a UTF-8 file inside a cloud session by default, or from the authenticated local worker workspace when target=local.',
+  inputSchema: { type: 'object', properties: { path: { type: 'string' }, sessionId: { type: 'string' }, maxBytes: { type: 'number' }, target: { enum: ['auto', 'cloud', 'local'] }, requiredCapabilities: { type: 'array', items: { type: 'string' } } }, required: ['path'], additionalProperties: false },
+  schema: readSchema, permission: 'runtime:read', risk: 'low', environment: 'host', timeoutMs: 20_000,
   async execute(input: z.infer<typeof readSchema>, ctx) {
+    const route = routeRequest(input.target, input.requiredCapabilities, ['fs.read']);
+    if (route.localOnly || (!input.sessionId && input.target !== 'cloud' && !(await cloudIsOperational()))) {
+      const local = await runLocalTool(ctx, 'fs.read', { path: input.path, maxBytes: input.maxBytes }, route.capabilities, 20_000);
+      return { ...(local.output && typeof local.output === 'object' ? local.output as Record<string, unknown> : { result: local.output }), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, artifactIds: local.artifactIds };
+    }
     const session = await ensureRuntimeSession(ctx, input.sessionId);
-    return { ...readSessionFile({ workspaceId: ctx.workspaceId, sessionId: session.id, path: input.path, maxBytes: input.maxBytes, actor: principal(ctx) }), sessionId: session.id };
+    return { ...readSessionFile({ workspaceId: ctx.workspaceId, sessionId: session.id, path: input.path, maxBytes: input.maxBytes, actor: principal(ctx) }), sessionId: session.id, environment: 'cloud' };
   },
 };
 
 const listTool: ToolDefinition = {
-  id: 'cloud.list_files', name: 'List Cloud Workspace Files', description: 'Lists files and directories in a cloud computer session workspace.',
-  inputSchema: { type: 'object', properties: { dir: { type: 'string' }, sessionId: { type: 'string' } }, additionalProperties: false },
-  schema: listSchema, permission: 'runtime:read', risk: 'low', environment: 'host', timeoutMs: 10_000,
+  id: 'cloud.list_files', name: 'List Cloud Workspace Files', description: 'Lists files and directories in a cloud session by default, or in the authenticated local worker workspace when target=local.',
+  inputSchema: { type: 'object', properties: { dir: { type: 'string' }, sessionId: { type: 'string' }, target: { enum: ['auto', 'cloud', 'local'] }, requiredCapabilities: { type: 'array', items: { type: 'string' } } }, additionalProperties: false },
+  schema: listSchema, permission: 'runtime:read', risk: 'low', environment: 'host', timeoutMs: 20_000,
   async execute(input: z.infer<typeof listSchema>, ctx) {
+    const route = routeRequest(input.target, input.requiredCapabilities, ['fs.list']);
+    if (route.localOnly || (!input.sessionId && input.target !== 'cloud' && !(await cloudIsOperational()))) {
+      const local = await runLocalTool(ctx, 'fs.list', { dir: input.dir }, route.capabilities, 20_000);
+      return { ...(local.output && typeof local.output === 'object' ? local.output as Record<string, unknown> : { result: local.output }), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, artifactIds: local.artifactIds };
+    }
     const session = await ensureRuntimeSession(ctx, input.sessionId);
-    return { sessionId: session.id, dir: input.dir ?? '.', entries: listSessionFiles(ctx.workspaceId, session.id, input.dir ?? '.', principal(ctx)) };
+    return { sessionId: session.id, environment: 'cloud', dir: input.dir ?? '.', entries: listSessionFiles(ctx.workspaceId, session.id, input.dir ?? '.', principal(ctx)) };
   },
 };
 
