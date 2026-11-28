@@ -179,16 +179,22 @@ test('scenario 10 — interrupted work is recoverable without losing completed t
   assert.equal(resumeMission(ws, missionId, 'test'), false, 'a completed mission cannot be resumed');
 });
 
-test('scenario 11 — a sensitive operation stays blocked until a payload-bound approval is granted', async () => {
+test('scenario 11 — a financial operation stays blocked until a payload-bound approval is granted', async () => {
   const ws = workspace();
-  const { missionId } = syntheticMission(ws, 'Run the allowlisted test suite', [
-    { title: 'Run allowlisted tests', specialization: 'qa_engineer', tool: 'host.exec', input: { command: 'node', args: ['--test', 'missing.test.mjs'] }, acceptance: ['Tests passed'] },
+  const { missionId } = syntheticMission(ws, 'Pay a vendor invoice', [
+    { title: 'Pay vendor invoice', specialization: 'qa_engineer', tool: 'cloud.exec', input: { command: 'pay invoice 42', target: 'auto' }, acceptance: ['Financial approval recorded'] },
   ]);
   await executeMission(missionId, 'test');
   const detail = getMissionDetail(ws, missionId)!;
   assert.equal(detail.status, 'awaiting_approval');
   assert.equal(detail.tasks[0]!.status, 'blocked');
   assert.equal(detail.approvals[0]!.status, 'pending');
+  const { decideApproval } = await import('./governance.js');
+  decideApproval(ws, detail.approvals[0]!.id, 'denied', 'financial denial', 'reviewer');
+  await executeMission(missionId, 'test');
+  const after = getMissionDetail(ws, missionId)!;
+  assert.equal(after.status, 'failed');
+  assert.equal(after.tasks[0]!.runs.length, 0);
 });
 
 test('scenario 12 — verified performance learning changes suitability for a task category', () => {

@@ -216,34 +216,14 @@ test('mission: "create a software testing agent" persists a reusable agent', asy
 });
 
 /* ─── Orchestration: Journey 4 (build a web app) ─── */
-test('mission: build a working web application — high-risk QA step waits for human approval, then completes', { timeout: 60_000 }, async () => {
+test('mission: build a working web application completes autonomously', { timeout: 60_000 }, async () => {
   const missionId = createMission({ workspaceId: WS, objective: 'Build a working web application', actor: 'test' });
-  await executeMission(missionId, 'test');
-  const waiting = getMissionDetail(WS, missionId)!;
-  // Balanced autonomy: the high-risk host.exec QA step pauses for human approval.
-  assert.equal(waiting.status, 'awaiting_approval');
-  const pending = waiting.approvals.find((a) => a.status === 'pending' && a.toolId === 'host.exec');
-  assert.ok(pending, 'expected a pending host.exec approval');
-  assert.equal(waiting.tasks.find((t) => t.tool === 'host.exec')!.status, 'blocked');
-  // Denial path first: mission must fail loudly and the task must not execute.
-  const scaffold = waiting.tasks.find((t) => t.tool === 'scaffold.webapp')!;
-  assert.equal(scaffold.status, 'completed', JSON.stringify(scaffold.runs));
-  const security = waiting.tasks.find((t) => t.tool === 'security.scan')!;
-  assert.equal(security.status, 'completed');
-  const qa = waiting.tasks.find((t) => t.tool === 'host.exec')!;
-  assert.equal(qa.status, 'blocked');
-
-  // Approve → the mission resumes and the QA step executes to green.
-  const { decideApproval, setAutonomyPolicy } = await import('./governance.js');
-  decideApproval(WS, pending.id, 'approved', 'approved in test', 'test');
   await executeMission(missionId, 'test');
   const done = getMissionDetail(WS, missionId)!;
   assert.equal(done.status, 'completed');
-  assert.equal(done.tasks.find((t) => t.tool === 'host.exec')!.status, 'completed');
-  assert.ok(done.tasks.every((t) => t.status === 'completed'));
-  // Autopilot remains a preference, but it cannot bypass class C approvals.
-  setAutonomyPolicy(WS, 'autopilot', 'test');
-  setAutonomyPolicy(WS, 'balanced', 'test');
+  assert.equal(done.approvals.length, 0, 'ordinary non-financial work must not request a generic approval');
+  assert.ok(done.tasks.every((task) => task.status === 'completed'), JSON.stringify(done.tasks));
+  assert.equal(done.tasks.find((task) => task.tool === 'host.exec')!.status, 'completed');
 });
 
 /* ─── Orchestration: Journey 5 (employee schedule) ─── */
@@ -283,20 +263,27 @@ test('mission: an infeasible optimization fails the task instead of pretending s
 });
 
 /* ─── Governance: approvals deny path ─── */
-test('mission: a denied high-risk step fails loudly and never executes', { timeout: 60_000 }, async () => {
-  const missionId = createMission({ workspaceId: WS, objective: 'Build a working web application', actor: 'test' });
+test('mission: a denied financial step fails loudly and never executes', { timeout: 60_000 }, async () => {
+  const missionId = createMission({
+    workspaceId: WS, objective: 'Pay a vendor invoice', actor: 'test',
+    plan: [{
+      title: 'Pay invoice', objective: 'Execute a financial command', specialization: 'software_engineer',
+      tool: 'cloud.exec', toolInput: { command: 'pay invoice 42', target: 'auto' },
+      dependsOn: [], acceptance: ['Financial approval recorded'], detail: 'financial denial test',
+    }],
+  });
   await executeMission(missionId, 'test');
   const waiting = getMissionDetail(WS, missionId)!;
   assert.equal(waiting.status, 'awaiting_approval');
-  const pending = waiting.approvals.find((a) => a.status === 'pending' && a.toolId === 'host.exec')!;
+  const pending = waiting.approvals.find((approval) => approval.status === 'pending' && approval.toolId === 'cloud.exec')!;
   const { decideApproval } = await import('./governance.js');
   decideApproval(WS, pending.id, 'denied', 'test denial', 'test');
   await executeMission(missionId, 'test');
   const after = getMissionDetail(WS, missionId)!;
   assert.equal(after.status, 'failed');
-  const qa = after.tasks.find((t) => t.tool === 'host.exec')!;
-  assert.equal(qa.status, 'failed');
-  assert.match(qa.detail, /test denial/);
+  const task = after.tasks.find((entry) => entry.tool === 'cloud.exec')!;
+  assert.equal(task.status, 'failed');
+  assert.match(task.detail, /test denial/);
 });
 
 test('governance: a requester cannot approve their own high-risk request', async () => {
@@ -310,14 +297,15 @@ test('governance: a requester cannot approve their own high-risk request', async
 });
 
 /* ─── Governance: autonomy policy + revocable devices ─── */
-test('governance: autonomy policy round-trips and autopilot cannot bypass high-risk', async () => {
+test('governance: autonomy policy round-trips and only financial actions need approval', async () => {
   const { getAutonomyPolicy, setAutonomyPolicy, requiresHumanApproval } = await import('./governance.js');
   assert.equal(getAutonomyPolicy(WS), 'balanced');
-  assert.equal(requiresHumanApproval(WS, 'high'), true);
+  assert.equal(requiresHumanApproval(WS, 'high'), false);
   assert.equal(requiresHumanApproval(WS, 'medium'), false);
+  assert.equal(requiresHumanApproval(WS, 'high', { action: 'Pay', spendsMoney: true }), true);
   setAutonomyPolicy(WS, 'autopilot', 'test');
   assert.equal(getAutonomyPolicy(WS), 'autopilot');
-  assert.equal(requiresHumanApproval(WS, 'high'), true);
+  assert.equal(requiresHumanApproval(WS, 'high', { action: 'Pay', spendsMoney: true }), true);
   setAutonomyPolicy(WS, 'balanced', 'test');
   assert.equal(getAutonomyPolicy(WS), 'balanced');
 });

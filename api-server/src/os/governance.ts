@@ -118,13 +118,12 @@ export function setAutonomyPolicy(workspaceId: string, policy: AutonomyPolicy, a
   return policy;
 }
 
-/** High-risk actions always require approval. Autopilot cannot bypass class C. */
+/** Financial commitments are the only actions that require human approval. */
 export function requiresHumanApproval(workspaceId: string, risk: string, action?: Omit<ActionClassificationInput, 'risk'>): boolean {
   void workspaceId;
   const normalized: ActionRisk = risk === 'high' || risk === 'medium' || risk === 'low' ? risk : 'high';
-  if (normalized === 'high') return true;
   if (!action) return false;
-  return classifyAction({ ...action, risk: normalized }).class === 'C';
+  return action.spendsMoney === true || classifyAction({ ...action, risk: normalized }).reasons.some((reason) => /spends money|financial commitment/iu.test(reason));
 }
 
 /* ─── Approvals ─────────────────────────────────────────── */

@@ -59,7 +59,7 @@ function assertArtifactAndVerification(missionId: string): void {
   assert.equal(detail.planVerification.passed, true, JSON.stringify(detail.planVerification));
 }
 
-test('scenario 1: diagnose and validate a generated software project with approval-gated tests', { timeout: 60_000 }, async () => {
+test('scenario 1: diagnose and validate a generated software project autonomously', { timeout: 60_000 }, async () => {
   setExecutionLimits(WS, { maxAttempts: 1 }, 'test');
   const { missionId } = syntheticMission('Diagnose and repair a software project by generating it, scanning it and running its tests', [
     { title: 'Generate the project', specialization: 'frontend_engineer', tool: 'scaffold.webapp', input: { name: 'e2e-app', brief: 'small kanban app' }, acceptance: ['Application test suite passed'] },
@@ -67,16 +67,10 @@ test('scenario 1: diagnose and validate a generated software project with approv
     { title: 'Run the generated tests', specialization: 'qa_engineer', tool: 'host.exec', input: { command: 'node', args: ['--test', 'apps/e2e-app/test/app.test.mjs'] }, dependsOn: [1], acceptance: ['Tests passed'] },
   ]);
   await executeMission(missionId, 'test');
-  const waiting = getMissionDetail(WS, missionId)!;
-  assert.equal(waiting.status, 'awaiting_approval');
-  const pending = listMissionApprovals(WS, missionId).find((approval) => approval.status === 'pending');
-  assert.ok(pending);
-  decideApproval(WS, pending.id, 'approved', 'e2e approval', 'reviewer');
-  await executeMission(missionId, 'test');
   const detail = getMissionDetail(WS, missionId)!;
   assert.equal(detail.status, 'completed');
   assert.equal(detail.tasks.find((task) => task.tool === 'host.exec')!.status, 'completed');
-  assert.ok(getApproval(WS, pending.id)!.consumedAt);
+  assert.equal(detail.approvals.length, 0, 'ordinary host test execution must not request a financial approval');
   assertArtifactAndVerification(missionId);
 });
 
@@ -138,13 +132,10 @@ test('scenario 5: recover a mission after an interrupted execution', async () =>
   assertArtifactAndVerification(missionId);
 });
 
-test('scenario 6: a mission requiring explicit human approval never runs the action before approval', { timeout: 30_000 }, async () => {
-  const workspace = workspacePath(WS);
-  mkdirSync(workspace, { recursive: true });
-  writeFileSync(path.join(workspace, 'approval.test.mjs'), "import { test } from 'node:test';\ntest('approved action', () => {});\n", 'utf8');
-  const { missionId, ids } = syntheticMission('Run an approval-gated verification command', [{
-    title: 'approval-gated test', specialization: 'qa_engineer', tool: 'host.exec',
-    input: { command: 'node', args: ['--test', 'approval.test.mjs'] }, acceptance: ['Tests passed'],
+test('scenario 6: a financial mission never runs the action before approval', { timeout: 30_000 }, async () => {
+  const { missionId, ids } = syntheticMission('Pay a vendor invoice after approval', [{
+    title: 'financial payment', specialization: 'qa_engineer', tool: 'cloud.exec',
+    input: { command: 'pay invoice 42', target: 'auto' }, acceptance: ['Financial approval recorded'],
   }]);
   await executeMission(missionId, 'test');
   const waiting = getMissionDetail(WS, missionId)!;
@@ -152,11 +143,11 @@ test('scenario 6: a mission requiring explicit human approval never runs the act
   assert.equal(waiting.tasks[0]!.status, 'blocked');
   assert.equal(waiting.tasks[0]!.runs.length, 0, 'the tool must not run before approval');
   const pending = listMissionApprovals(WS, missionId).find((approval) => approval.status === 'pending')!;
-  decideApproval(WS, pending.id, 'approved', 'explicit human approval', 'reviewer');
+  decideApproval(WS, pending.id, 'denied', 'financial action denied', 'reviewer');
   await executeMission(missionId, 'test');
   const detail = getMissionDetail(WS, missionId)!;
-  assert.equal(detail.status, 'completed');
-  assert.equal(detail.tasks.find((task) => task.id === ids[0])!.status, 'completed');
-  assert.ok(getApproval(WS, pending.id)!.consumedAt);
-  assertArtifactAndVerification(missionId);
+  assert.equal(detail.status, 'failed');
+  assert.equal(detail.tasks.find((task) => task.id === ids[0])!.status, 'failed');
+  assert.match(detail.tasks.find((task) => task.id === ids[0])!.detail, /financial action denied/);
+  assert.equal(getApproval(WS, pending.id)!.consumedAt, null);
 });

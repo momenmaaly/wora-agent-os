@@ -1213,10 +1213,11 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
     const actionClass = toolDef && effectiveRisk
       ? classifyAction({ action: task.title, risk: effectiveRisk, reversible: effectiveRisk !== 'high', scope, amountUsd: amountUsd ?? riskRefinement?.amountUsd, spendsMoney: riskRefinement?.spendsMoney === true })
       : null;
-    let approvedAction: ToolContext['approvedAction'] | undefined;
-    if (toolDef && effectiveRisk && requiresHumanApproval(mission.workspace_id, effectiveRisk, {
+    const approvalRequired = Boolean(toolDef && effectiveRisk && requiresHumanApproval(mission.workspace_id, effectiveRisk, {
       action: task.title, reversible: effectiveRisk !== 'high', scope, amountUsd: amountUsd ?? riskRefinement?.amountUsd, spendsMoney: riskRefinement?.spendsMoney === true,
-    })) {
+    }));
+    let approvedAction: ToolContext['approvedAction'] | undefined;
+    if (approvalRequired && toolDef && effectiveRisk) {
       const existing = getTaskApproval(mission.workspace_id, task.id);
       if (existing && isApprovalExpired(existing.expiresAt)) {
         db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?')
@@ -1391,6 +1392,7 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
         missionId,
         taskId: task.id,
         actionClass: actionClass?.class,
+        requiresApproval: approvalRequired,
         approvedAction,
         financialApproved,
         correlationId: mission.correlation_id ?? undefined,

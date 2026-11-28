@@ -16,7 +16,7 @@ import { isProductionEnv, sanitizeEnv } from '../lib/config.js';
 import { getOsDb, parseJson } from './db.js';
 import { getAiUsageSummary } from './usage.js';
 import { listPlaybooks, deletePlaybook } from './playbooks.js';
-import { listTools, runTool, getTool } from './tools.js';
+import { effectiveToolRisk, listTools, runTool, getTool } from './tools.js';
 import { ALGORITHM_CATALOG_VERSION, listAlgorithms, selectAlgorithm, PROBLEM_KINDS, algorithmSelectionInputSchema } from './algorithms.js';
 import { listVerifications, getVerification } from './verification.js';
 import { listTaskLeases, listTaskCheckpoints, getExecutionLimits, setExecutionLimits } from './task-queue.js';
@@ -476,11 +476,14 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
     const tool = getTool(param(req, 'id'), workspace(res));
     if (!tool) { res.status(404).json({ error: 'Unknown tool' }); return; }
     if (tool.source === 'plugin') { res.status(403).json({ error: 'Plugin tools execute only through an agent capability profile', code: 'CAPABILITY_REQUIRED' }); return; }
-    if (tool.risk === 'high') { res.status(403).json({ error: 'High-risk tools execute only through the orchestrator under agent permissions' }); return; }
     const body = z.object({
       input: z.unknown().optional(),
       agentId: z.string().trim().min(1).max(80),
     }).strict().parse(req.body ?? {});
+    if (effectiveToolRisk(tool, body.input ?? {}).spendsMoney) {
+      res.status(403).json({ error: 'Financial actions require an approved orchestrator task', code: 'HIGH_RISK_APPROVAL_REQUIRED' });
+      return;
+    }
     const agent = getAgent(workspace(res), body.agentId);
     if (!agent) { res.status(404).json({ error: 'Unknown agent', code: 'AGENT_NOT_FOUND' }); return; }
     if (agent.status !== 'active') { res.status(403).json({ error: 'Agent is not active', code: 'AGENT_INACTIVE' }); return; }

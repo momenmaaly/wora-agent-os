@@ -51,8 +51,10 @@ export interface ToolContext {
   signal?: AbortSignal;
   missionId?: string;
   taskId?: string;
-  /** The orchestrator's classification for this action; class C always needs a consumed approval. */
+  /** The orchestrator's classification for this action; class C is used for audit/financial semantics. */
   actionClass?: 'A' | 'B' | 'C';
+  /** Explicit policy result from the orchestrator. Financial-only policy sets this false for safe high-risk work. */
+  requiresApproval?: boolean;
   /** True only after the orchestrator validated and consumed a class C financial approval for this exact action. */
   financialApproved?: boolean;
   /** Set only after a class C approval was consumed by the orchestrator. */
@@ -1394,7 +1396,8 @@ export async function runTool(id: string, rawInput: unknown, ctx: ToolContext): 
     return { ok: false, tool: id, error: `Invalid input for ${id}: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, durationMs: Date.now() - started };
   }
   const inputRisk = effectiveToolRisk(tool, rawInput ?? {});
-  if (tool.risk === 'high' || inputRisk.risk === 'high' || ctx.actionClass === 'C') {
+  const approvalRequired = inputRisk.spendsMoney === true || ctx.requiresApproval === true || (ctx.actionClass === 'C' && ctx.requiresApproval !== false);
+  if (approvalRequired) {
     const approved = ctx.approvedAction;
     const expectedScope = actionScope(ctx.missionId, ctx.taskId, id);
     const approval = approved?.approvalId ? getApproval(ctx.workspaceId, approved.approvalId) : null;

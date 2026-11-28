@@ -22,9 +22,11 @@ execution substrate the rest of the product can now use.
 - Cloud/local shell and filesystem commands are non-financial by default and
   run without a generic approval. Shell commands and browser interactions that
   look like payments/purchases are classified high risk and require an
-  independent human approval. The legacy direct-host `host.exec` test runner
-  keeps its existing class-C boundary until it is migrated to the cloud/local
-  path; it is not the ordinary Alpha execution path.
+  independent human approval. The direct-host `host.exec` test runner now
+  follows the same financial-only policy: its high-risk metadata remains for
+  auditing and admin capability controls, but a non-financial test command no
+  longer creates a generic approval. Authentication, permissions, workspace
+  confinement and execution isolation are unchanged.
 
 ## Run the API
 
