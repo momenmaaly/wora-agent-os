@@ -416,10 +416,17 @@ export interface FormalTask {
   uncertainty: { risk: 'low' | 'medium' | 'high'; note: string }; estimatedCost: number; dependsOn: number[];
 }
 
+export interface PlanProvenance {
+  source: 'model' | 'deterministic';
+  provider: string | null; model: string | null; latencyMs: number; fallbackReason: string | null;
+  validationErrors: string[]; promptHash: string | null; modelPlanAccepted: boolean;
+  assumptions?: string[]; risks?: string[];
+}
+export interface PlannerStatus { configured: boolean; provider: string | null; model: string | null; baseUrlHost: string | null; reason: string | null }
 export interface PlanVersion {
   id: string; workspaceId: string; missionId: string; version: number; strategy: string;
   plan: { schemaVersion: string; strategy: string; tasks: FormalTask[]; order: number[]; criticalPath: number[]; metrics: { totalCost: number; maxRisk: string; uncertaintyCount: number; taskCount: number; depth: number }; assumptions: string[]; limitations: string[] };
-  comparison: unknown; reason: string; actor: string; createdAt: string;
+  comparison: unknown; reason: string; actor: string; planner?: PlanProvenance | null; createdAt: string;
 }
 
 export interface TaskLease { taskId: string; missionId: string; workspaceId: string; ownerId: string; acquiredAt: string; heartbeatAt: string; expiresAt: number; updatedAt: string }
@@ -569,10 +576,11 @@ export interface MetricsSnapshot { counters: Record<string, number>; gauges: Rec
 /* ─── Endpoints ─────────────────────────────────────────── */
 
 export type ResearchProgramStatus = 'draft' | 'active' | 'paused' | 'completed' | 'cancelled';
+export type ResearchWorkstreamStatus = 'planned' | 'active' | 'blocked' | 'completed';
 export interface ResearchWorkstream {
   id: string; title: string; objective: string; specialization: string;
   dependsOn: string[]; missionIds: string[];
-  status: 'planned' | 'active' | 'blocked' | 'completed';
+  status: ResearchWorkstreamStatus;
   deliverables: string[]; createdAt: string; updatedAt: string;
 }
 export interface ResearchProgram {
@@ -606,9 +614,12 @@ export const osApi = {
     request<ResearchProgram>(`/research-programs/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ expectedVersion, ...patch }) }),
   addResearchWorkstream: (id: string, expectedVersion: number, workstream: { title: string; objective: string; specialization: string; dependsOn?: string[]; deliverables?: string[] }) =>
     request<ResearchProgram>(`/research-programs/${encodeURIComponent(id)}/workstreams`, { method: 'POST', body: JSON.stringify({ expectedVersion, workstream }) }),
+  updateResearchWorkstream: (id: string, workstreamId: string, expectedVersion: number, status: ResearchWorkstream['status']) =>
+    request<ResearchProgram>(`/research-programs/${encodeURIComponent(id)}/workstreams/${encodeURIComponent(workstreamId)}`, { method: 'PATCH', body: JSON.stringify({ expectedVersion, status }) }),
   linkResearchMission: (id: string, workstreamId: string, expectedVersion: number, missionId: string) =>
     request<ResearchProgram>(`/research-programs/${encodeURIComponent(id)}/workstreams/${encodeURIComponent(workstreamId)}/missions`, { method: 'POST', body: JSON.stringify({ expectedVersion, missionId }) }),
 
+  planner: () => request<PlannerStatus>('/planner'),
   missions: () => request<MissionSummary[]>('/missions'),
   mission: (id: string) => request<MissionDetail>(`/missions/${encodeURIComponent(id)}`),
   executeMission: (id: string, concurrency?: number) => request<MissionDetail>(`/missions/${encodeURIComponent(id)}/execute`, { method: 'POST', body: JSON.stringify(concurrency ? { concurrency } : {}) }),

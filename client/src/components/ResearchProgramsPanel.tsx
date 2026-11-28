@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BrainCircuit, CircleAlert, LoaderCircle, Play, Plus, RefreshCw } from 'lucide-react';
-import { OsApiError, osApi, type ResearchProgram, type ResearchProgramStatus } from '../os/api.js';
+import { OsApiError, osApi, type ResearchProgram, type ResearchProgramStatus, type ResearchWorkstreamStatus } from '../os/api.js';
 
 const STATUS_LABELS: Record<ResearchProgramStatus, string> = {
   draft: 'مسودة', active: 'نشط', paused: 'متوقف مؤقتًا', completed: 'مكتمل', cancelled: 'ملغي',
+};
+const WORKSTREAM_LABELS: Record<ResearchWorkstreamStatus, string> = {
+  planned: 'مخطط', active: 'نشط', blocked: 'محظور', completed: 'مكتمل',
 };
 
 export function ResearchProgramsPanel() {
@@ -19,6 +22,7 @@ export function ResearchProgramsPanel() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const selected = useMemo(() => programs.find((program) => program.id === selectedId) ?? programs[0] ?? null, [programs, selectedId]);
+  const canCompleteProgram = Boolean(selected && selected.workstreams.length > 0 && selected.workstreams.every((stream) => stream.status === 'completed'));
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -75,20 +79,45 @@ export function ResearchProgramsPanel() {
     finally { setBusy(false); }
   }
 
+  async function setWorkstreamStatus(workstreamId: string, status: ResearchWorkstreamStatus) {
+    if (!selected || busy) return;
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const updated = await osApi.updateResearchWorkstream(selected.id, workstreamId, selected.version, status);
+      setPrograms((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setNotice(`اتحدثت حالة مسار العمل واتحفظ إصدار جديد (${WORKSTREAM_LABELS[status]}).`);
+    } catch (err) { setError(err instanceof OsApiError ? err.message : 'تعذر تحديث مسار العمل.'); }
+    finally { setBusy(false); }
+  }
+
+  async function pollMission(missionId: string) {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      try {
+        const mission = await osApi.mission(missionId);
+        setNotice(`المهمة ${missionId}: ${mission.status}`);
+        if (['completed', 'failed', 'cancelled'].includes(mission.status)) return;
+      } catch { /* keep the last truthful notice; the mission remains visible in Execution Center */ }
+    }
+    setNotice(`المهمة ${missionId}: لسه شغالة — تابعها من مركز التنفيذ.`);
+  }
+
   async function launchWorkstreamMission(workstreamId: string) {
     if (!selected || busy) return;
     const stream = selected.workstreams.find((item) => item.id === workstreamId);
     if (!stream) return;
     setBusy(true); setError(null); setNotice(null);
     try {
+      // launchMission already starts execution asynchronously; do not call
+      // executeMission a second time. Link first, then poll the real status.
       const mission = await osApi.launchMission(
         `WORA Personal research workstream: ${stream.title}. Objective: ${stream.objective}. Specialization: ${stream.specialization}. Produce traceable evidence, state assumptions and limitations, and report verifiable deliverables.`,
-        'research',
+        stream.specialization,
       );
       const latest = await osApi.linkResearchMission(selected.id, workstreamId, selected.version, mission.id);
       setPrograms((current) => current.map((item) => item.id === latest.id ? latest : item));
-      const execution = await osApi.executeMission(mission.id);
-      setNotice(`اتنشأت المهمة ${mission.id} وبدأ تنفيذها. الحالة الحالية: ${execution.status}.`);
+      setNotice(`اتنشأت المهمة ${mission.id} وبدأ تنفيذها. الحالة الحالية: ${mission.status}.`);
+      void pollMission(mission.id);
     } catch (err) {
       setError(err instanceof OsApiError ? err.message : 'تعذر تشغيل مسار البحث.');
     } finally { setBusy(false); }
@@ -144,20 +173,26 @@ export function ResearchProgramsPanel() {
             {selected.status === 'draft' && <button type="button" className="button small primary" disabled={busy} onClick={() => void setStatus('active')}>تفعيل البرنامج</button>}
             {selected.status === 'active' && <button type="button" className="button small" disabled={busy} onClick={() => void setStatus('paused')}>إيقاف مؤقت</button>}
             {selected.status === 'paused' && <button type="button" className="button small primary" disabled={busy} onClick={() => void setStatus('active')}>استئناف</button>}
-            {(selected.status === 'active' || selected.status === 'paused') && <button type="button" className="button small" disabled={busy} onClick={() => void setStatus('completed')}>إنهاء</button>}
+            {(selected.status === 'active' || selected.status === 'paused') && <button type="button" className="button small" disabled={busy || !canCompleteProgram} title={canCompleteProgram ? undefined : 'أكمل كل مسارات العمل أولًا'} onClick={() => void setStatus('completed')}>إنهاء</button>}
           </div>
           <h4>مسارات البحث والتطوير</h4>
           {selected.workstreams.length === 0 && <p className="subtle">مفيش مسارات عمل لسه.</p>}
           <div className="os-tool-grid">
             {selected.workstreams.map((stream) => (
               <article className="os-tool-card panel" key={stream.id}>
-                <div className="os-tool-head"><code>{stream.specialization}</code><span className="os-risk os-risk-low">{stream.status}</span></div>
+                <div className="os-tool-head"><code>{stream.specialization}</code><span className="os-risk os-risk-low">{WORKSTREAM_LABELS[stream.status]}</span></div>
                 <h3 dir="auto">{stream.title}</h3>
                 <p dir="auto" className="subtle">{stream.objective}</p>
                 <small className="subtle">{stream.missionIds.length} Missions مرتبطة · {stream.deliverables.length} مخرجات محددة</small>
-                <button type="button" className="button small primary" disabled={busy || selected.status === 'completed' || selected.status === 'cancelled'} onClick={() => void launchWorkstreamMission(stream.id)}>
-                  {busy ? <LoaderCircle size={14} className="os-spin" /> : <Play size={14} />} إنشاء Mission وتنفيذها
-                </button>
+                <div className="os-approval-actions">
+                  <button type="button" className="button small primary" disabled={busy || selected.status === 'completed' || selected.status === 'cancelled' || stream.status === 'completed'} onClick={() => void launchWorkstreamMission(stream.id)}>
+                    {busy ? <LoaderCircle size={14} className="os-spin" /> : <Play size={14} />} إنشاء Mission وتنفيذها
+                  </button>
+                  {stream.status === 'planned' && <button type="button" className="button small" disabled={busy} onClick={() => void setWorkstreamStatus(stream.id, 'active')}>بدء</button>}
+                  {stream.status !== 'blocked' && stream.status !== 'completed' && <button type="button" className="button small" disabled={busy} onClick={() => void setWorkstreamStatus(stream.id, 'blocked')}>حظر</button>}
+                  {stream.status === 'blocked' && <button type="button" className="button small" disabled={busy} onClick={() => void setWorkstreamStatus(stream.id, 'active')}>استئناف</button>}
+                  {stream.status !== 'completed' && <button type="button" className="button small" disabled={busy} onClick={() => void setWorkstreamStatus(stream.id, 'completed')}>إكمال</button>}
+                </div>
               </article>
             ))}
           </div>

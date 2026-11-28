@@ -29,7 +29,7 @@ import { verifyIndependently } from './independent-verification.js';
 import { redactSecrets } from './secrets.js';
 import { openTaskToolInput, sealTaskToolInput } from '../security/task-fields.js';
 import { collectCandidateLessons } from './lessons.js';
-import { comparePlans, savePlanVersion, listPlanVersions, verifyPlanExecution, replanMission } from './planning.js';
+import { comparePlans, savePlanVersion, listPlanVersions, verifyPlanExecution, replanMission, type PlanProvenance } from './planning.js';
 import { compareSolutionStrategies, saveDecisionRecord, listDecisionRecords, assessReplan } from './decision.js';
 import { applyAdaptiveReplan, alternativeForTask, planAdaptation, assignmentToLp, employeeScheduleToLp } from './adaptive-replan.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
@@ -53,6 +53,7 @@ import { ADVANCED_SCIENTIFIC_KINDS, modelForScientificKind, scientificKindForToo
 import { selectAdaptiveMethod, type AdaptiveMethodDecision } from './adaptive-intelligence.js';
 import { recordMethodEvidence } from './method-evidence.js';
 import { researchUnresolvedMethod } from './method-research.js';
+import { runModelPlanner, plannerRecord, type PlannerOutcome, type PlannerRecord } from './planner.js';
 
 export type MissionStatus = 'planning' | 'running' | 'awaiting_approval' | 'paused' | 'cancelled' | 'completed' | 'failed';
 export type TaskStatus = 'created' | 'planned' | 'assigned' | 'running' | 'reviewing' | 'completed' | 'failed' | 'blocked' | 'cancelled';
@@ -764,6 +765,9 @@ export function createMission(input: {
   workspaceId: string; objective: string; actor?: string; track?: string; requestedBy?: string; correlationId?: string;
   memoryScopes?: MemoryScope[]; memoryScopeIds?: Partial<Record<MemoryScope, string[]>>;
   clarifications?: ClarificationAnswer[];
+  /** A pre-validated model plan; omission keeps the release-native deterministic plan. */
+  plan?: PlanTask[];
+  planProvenance?: PlanProvenance;
 }): string {
   const objective = input.objective.trim().slice(0, 4000);
   if (!objective) throw new Error('Objective is required');
@@ -808,7 +812,11 @@ export function createMission(input: {
   unified.reasoning = summarizeReasoning(reasoning);
   const problem = unified.baseProfile;
   const adaptive = selectAdaptiveMethod({ workspaceId: input.workspaceId, objective: planningObjective, profile: problem });
-  const plan = composed?.tasks ?? buildPlan(planningObjective, input.track, input.workspaceId, actor, adaptive);
+  const plan = input.plan ?? composed?.tasks ?? buildPlan(planningObjective, input.track, input.workspaceId, actor, adaptive);
+  const planProvenance: PlanProvenance = input.planProvenance ?? {
+    source: 'deterministic', provider: null, model: null, latencyMs: 0, fallbackReason: null,
+    validationErrors: [], promptHash: null, modelPlanAccepted: false,
+  };
   const planComparison = comparePlans(plan, input.workspaceId, problem);
   const decision = compareSolutionStrategies(plan, input.workspaceId, problem);
   const ts = nowIso();
@@ -835,7 +843,7 @@ export function createMission(input: {
     saveProblemModel(input.workspaceId, missionId, unified);
     saveReasoningModel({ ...reasoning, missionId });
     const chosenPlan = planComparison.plans.find((candidate) => candidate.strategy === decision.preferredPlan.planStrategy) ?? planComparison.preferred;
-    savePlanVersion({ workspaceId: input.workspaceId, missionId, plan: chosenPlan, comparison: { ...planComparison, decision }, reason: 'initial deterministic plan with scientific method comparison', actor: input.actor ?? 'user' });
+    savePlanVersion({ workspaceId: input.workspaceId, missionId, plan: chosenPlan, comparison: { ...planComparison, decision }, reason: planProvenance.source === 'model' ? 'initial model-backed plan with release-native formalization' : 'initial deterministic plan with scientific method comparison', actor: input.actor ?? 'user', planner: planProvenance });
     saveDecisionRecord({ workspaceId: input.workspaceId, missionId, kind: 'initial', comparison: decision, reason: decision.reason, actor: input.actor ?? 'user' });
     saveDecisionRecord({
       workspaceId: input.workspaceId, missionId, kind: 'adaptive-method-comparison',
@@ -886,6 +894,57 @@ export function createMission(input: {
   }
   audit(db, { workspaceId: input.workspaceId, actor: input.actor ?? 'user', action: 'mission.create', subject: missionId, detail: { objective: objective.slice(0, 300), tasks: plan.length, domain: problem.domain, algorithmStatus: problem.algorithmSelection.status, clarifications: clarifications.length } });
   return missionId;
+}
+
+/**
+ * Resolve a plan through the optional model planner, then use the release
+ * mission builder unchanged. A rejected/unavailable model never replaces the
+ * deterministic plan with a partial model artifact.
+ */
+export async function createPlannedMission(input: {
+  workspaceId: string; objective: string; actor?: string; track?: string; requestedBy?: string; correlationId?: string;
+  memoryScopes?: MemoryScope[]; memoryScopeIds?: Partial<Record<MemoryScope, string[]>>;
+  clarifications?: ClarificationAnswer[]; plannerMode?: 'auto' | 'deterministic';
+}): Promise<{ missionId: string; planner: PlannerRecord }> {
+  const objective = input.objective.trim().slice(0, 4000);
+  if (!objective) throw new Error('Objective is required');
+  const clarifications = (input.clarifications ?? [])
+    .map((entry) => ({ questionId: entry.questionId.trim().slice(0, 120), answer: entry.answer.trim().slice(0, 2000) }))
+    .filter((entry) => entry.questionId && entry.answer)
+    .slice(0, 12);
+  const planningObjective = clarifications.length
+    ? `${objective}
+
+Clarifications supplied by the user:
+${clarifications.map((entry) => `- ${entry.questionId}: ${entry.answer}`).join('\n')}`
+    : objective;
+  const deterministic = () => buildPlan(planningObjective, input.track, input.workspaceId, input.actor ?? 'system');
+  const deterministicOutcome = (fallbackReason: PlannerOutcome['fallbackReason']): PlannerOutcome => ({
+    source: 'deterministic', tasks: deterministic(), provider: null, model: null, latencyMs: 0,
+    fallbackReason, validationErrors: [], promptHash: null, modelPlanAccepted: false, usage: null,
+  });
+  let outcome: PlannerOutcome;
+  if (input.plannerMode === 'deterministic') outcome = deterministicOutcome('deterministic_requested');
+  else if (input.track === 'composite' || input.track === 'generic') outcome = deterministicOutcome('not_applicable');
+  else outcome = await runModelPlanner({ objective: planningObjective, workspaceId: input.workspaceId, track: input.track, deterministic });
+
+  const missionId = createMission({
+    ...input,
+    plan: outcome.modelPlanAccepted ? outcome.tasks : undefined,
+    planProvenance: {
+      source: outcome.source,
+      provider: outcome.provider,
+      model: outcome.model,
+      latencyMs: outcome.latencyMs,
+      fallbackReason: outcome.fallbackReason,
+      validationErrors: outcome.validationErrors,
+      promptHash: outcome.promptHash,
+      modelPlanAccepted: outcome.modelPlanAccepted,
+      assumptions: outcome.assumptions,
+      risks: outcome.risks,
+    },
+  });
+  return { missionId, planner: plannerRecord(outcome) };
 }
 
 interface TaskRow {

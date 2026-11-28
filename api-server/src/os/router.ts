@@ -34,7 +34,7 @@ import { listPlanVersions, replanMission } from './planning.js';
 import { previewTeam, getTeamPlan, listSelectionDecisions, performanceReport, requirementsForPlan } from './selection.js';
 import { listLessons, getLesson, collectCandidateLessons, evaluateLesson, promoteLesson, rejectLesson, revokeLesson, recordLessonOutcome, listLessonEvents, recordLessonApplication, listLessonApplications } from './lessons.js';
 import { redactSecrets } from './secrets.js';
-import { createResearchProgram, getResearchProgram, listResearchPrograms, updateResearchProgram, addResearchWorkstream, linkMissionToWorkstream } from './research-program.js';
+import { createResearchProgram, getResearchProgram, listResearchPrograms, updateResearchProgram, addResearchWorkstream, updateResearchWorkstream, linkMissionToWorkstream } from './research-program.js';
 import { runBenchmarkSuite, listBenchmarkRuns } from './benchmarks.js';
 import { listMethodEvidence, getMethodEvidence, revokeMethodEvidence, supersedeMethodEvidence } from './method-evidence.js';
 import { runDecisionQualityBenchmark } from './decision-quality.js';
@@ -51,8 +51,9 @@ import {
   createAgent, listAgents, getAgent, updateAgent, deleteAgent, ensureSeedAgents,
 } from './registry.js';
 import {
-  createMission, executeMission, getMissionDetail, listMissions, getOsState, markInterruptedMissions, pauseMission, resumeMission, cancelMission, buildPlan,
+  createMission, createPlannedMission, executeMission, getMissionDetail, listMissions, getOsState, markInterruptedMissions, pauseMission, resumeMission, cancelMission, buildPlan,
 } from './orchestrator.js';
+import { getPlannerStatus } from './planner.js';
 import { addMemory, listMemories, searchMemories, deleteMemory, listMemoryVersions, listMemoryRetrievals, MemoryPolicyError, MEMORY_SCOPES, type MemoryScope } from './memory.js';
 import { getWorkspaceRole, roleRank, listWorkspaceRoles, setWorkspaceRole, removeWorkspaceRole, type WorkspaceRole } from './roles.js';
 import { getBoard, putBoard, clearBoard } from './boards.js';
@@ -592,22 +593,28 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
       questionId: z.string().trim().min(1).max(120),
       answer: z.string().trim().min(1).max(2000),
     }).strict()).max(12).optional(),
+    plannerMode: z.enum(['auto', 'deterministic']).optional(),
     execute: z.boolean().default(true),
   }).strict();
+
+  router.get('/planner', asyncWrap((_req, res) => {
+    res.json(getPlannerStatus());
+  }));
 
   router.post('/missions', asyncWrap(async (req, res) => {
     if (!rateLimit(workspace(res), 30, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
     const body = createMissionSchema.parse(req.body ?? {});
-    const missionId = createMission({
+    const planned = await createPlannedMission({
       workspaceId: workspace(res), objective: body.objective, actor: actor(res), track: body.track,
       correlationId: correlation(res), memoryScopes: body.memoryScopes,
       memoryScopeIds: body.memoryScopeIds as Partial<Record<MemoryScope, string[]>> | undefined,
-      clarifications: body.clarifications,
+      clarifications: body.clarifications, plannerMode: body.plannerMode,
     });
+    const missionId = planned.missionId;
     // Execute asynchronously by default; execute:false leaves the mission for a
     // durable worker or an explicit POST /missions/:id/execute.
     if (body.execute) void executeMission(missionId, actor(res)).catch((err) => logger.error({ err, missionId }, 'mission execution failed'));
-    res.status(202).json(getMissionDetail(workspace(res), missionId, actor(res)));
+    res.status(202).json({ ...getMissionDetail(workspace(res), missionId, actor(res)), plannerTrace: planned.planner });
   }));
 
   router.get('/missions/:id', asyncWrap((req, res) => {
@@ -1673,6 +1680,20 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Research workstream creation failed';
       res.status(message === 'Research program not found' ? 404 : message.includes('version conflict') ? 409 : 400).json({ error: message });
+    }
+  }));
+
+  router.patch('/research-programs/:id/workstreams/:workstreamId', asyncWrap((req, res) => {
+    if (!rateLimit(workspace(res), 30, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({
+      expectedVersion: z.number().int().positive(),
+      status: z.enum(['planned', 'active', 'blocked', 'completed']),
+    }).strict().parse(req.body ?? {});
+    try {
+      res.json(updateResearchWorkstream({ workspaceId: workspace(res), programId: param(req, 'id'), workstreamId: param(req, 'workstreamId'), ...body, actor: actor(res) }));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Research workstream update failed';
+      res.status(message.includes('not found') ? 404 : message.includes('version conflict') ? 409 : 400).json({ error: message });
     }
   }));
 

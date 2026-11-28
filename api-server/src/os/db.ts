@@ -368,6 +368,7 @@ CREATE TABLE IF NOT EXISTS os_plan_versions (
   comparison TEXT NOT NULL DEFAULT '{}',
   reason TEXT NOT NULL DEFAULT '',
   actor TEXT NOT NULL,
+  planner TEXT NOT NULL DEFAULT '{}',
   created_at TEXT NOT NULL,
   UNIQUE(workspace_id, mission_id, version)
 );

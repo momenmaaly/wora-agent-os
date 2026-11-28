@@ -4,7 +4,7 @@ import {
   Check, Download, FileText, FlaskConical, GitBranch, LoaderCircle, Network, Pause, Play, RefreshCw, Rocket, ScrollText, ShieldAlert, ShieldCheck, Wrench, X, XCircle,
   type LucideIcon,
 } from 'lucide-react';
-import { OsApiError, osApi, type ApprovalRecord, type MissionDetail, type MissionSummary, type OsTask, type TaskLease, type VerificationRecord } from '../os/api.js';
+import { OsApiError, osApi, type ApprovalRecord, type MissionDetail, type MissionSummary, type OsTask, type PlannerStatus, type TaskLease, type VerificationRecord } from '../os/api.js';
 import { useI18n } from '../i18n/I18nContext.js';
 import { Button, RiskBadge, StateMessage, StatusBadge } from './ui.js';
 
@@ -281,6 +281,7 @@ export function ExecutionCenter() {
   const [replanReason, setReplanReason] = useState('');
   const [concurrency, setConcurrency] = useState(2);
   const [composite, setComposite] = useState(false);
+  const [plannerStatus, setPlannerStatus] = useState<PlannerStatus | null>(null);
 
   const refreshMissions = useCallback(async () => {
     try {
@@ -310,6 +311,7 @@ export function ExecutionCenter() {
       if (pending) { setError(pending); sessionStorage.removeItem('wora:os:launchError'); }
     } catch { /* ignore */ }
     void refreshMissions();
+    void osApi.planner().then(setPlannerStatus).catch(() => setPlannerStatus(null));
   }, [refreshMissions]);
   useEffect(() => {
     if (selectedId) void refreshDetail(selectedId);
@@ -457,6 +459,15 @@ export function ExecutionCenter() {
           <button key={example} type="button" className="os-chip" onClick={() => void launch(example)} disabled={busy} dir="auto">{example}</button>
         ))}
       </div>
+
+      {plannerStatus && (
+        <div className="os-examples" aria-label={t('execution.plannerTitle')}>
+          <span className={`os-risk ${plannerStatus.configured ? 'os-risk-low' : 'os-risk-medium'}`}>
+            {plannerStatus.configured ? `${t('execution.plannerModel')} · ${plannerStatus.provider}/${plannerStatus.model}` : t('execution.plannerUnconfigured')}
+          </span>
+          {plannerStatus.reason && <span className="subtle">{plannerStatus.reason}</span>}
+        </div>
+      )}
 
       <div className="os-exec-layout">
         <aside className="os-mission-list panel" aria-label={t('execution.missionsAria')}>
@@ -658,6 +669,16 @@ export function ExecutionCenter() {
                     <div key={version.id} className="os-run">
                       <div className="os-run-head"><strong>v{version.version} · {version.strategy}</strong><span className="subtle">{version.reason}</span><small className="subtle">{new Date(version.createdAt).toLocaleString(lang)}</small></div>
                       <p className="subtle">{t('execution.estimatedCost')} {version.plan.metrics.totalCost} · {t('execution.maxRisk')} {version.plan.metrics.maxRisk} · {t('execution.criticalPath')} {version.plan.criticalPath.join(' → ')}</p>
+                      {version.planner && (
+                        <p className="subtle">
+                          {version.planner.source === 'model'
+                            ? `${t('execution.plannerModel')} · ${version.planner.provider}/${version.planner.model}`
+                            : t('execution.plannerDeterministic')}
+                          {version.planner.fallbackReason ? ` · ${t('execution.plannerFallback')}: ${version.planner.fallbackReason}` : ''}
+                          {version.planner.promptHash ? ` · ${t('execution.plannerPrompt')} ${version.planner.promptHash}` : ''}
+                        </p>
+                      )}
+                      {version.planner?.validationErrors?.length ? <p className="subtle">{t('execution.plannerValidation')}: {version.planner.validationErrors.join(clauseSeparator)}</p> : null}
                       <ul className="os-acceptance">
                         {version.plan.tasks.map((task) => <li key={task.index}><strong>{task.title}</strong> — {task.uncertainty.risk} · {task.preconditions.join(clauseSeparator)}</li>)}
                       </ul>

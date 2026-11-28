@@ -48,6 +48,19 @@ export interface PlanComparison {
   reason: string;
 }
 
+export interface PlanProvenance {
+  source: 'model' | 'deterministic';
+  provider: string | null;
+  model: string | null;
+  latencyMs: number;
+  fallbackReason: string | null;
+  validationErrors: string[];
+  promptHash: string | null;
+  modelPlanAccepted: boolean;
+  assumptions?: string[];
+  risks?: string[];
+}
+
 export interface PlanVersion {
   id: string;
   workspaceId: string;
@@ -58,6 +71,7 @@ export interface PlanVersion {
   comparison: unknown;
   reason: string;
   actor: string;
+  planner: PlanProvenance | null;
   createdAt: string;
 }
 
@@ -169,20 +183,26 @@ function view(row: Record<string, string | number>): PlanVersion {
     version: Number(row['version']), strategy: String(row['strategy']),
     plan: parseJson<FormalPlan>(String(row['plan']), {} as FormalPlan),
     comparison: parseJson<unknown>(String(row['comparison'] ?? '{}'), {}),
-    reason: String(row['reason'] ?? ''), actor: String(row['actor']), createdAt: String(row['created_at']),
+    reason: String(row['reason'] ?? ''), actor: String(row['actor']),
+    planner: (() => {
+      const parsed = parseJson<Record<string, unknown> | null>(String(row['planner'] ?? '{}'), null);
+      return parsed && typeof parsed['source'] === 'string' ? parsed as unknown as PlanProvenance : null;
+    })(),
+    createdAt: String(row['created_at']),
   };
 }
 
 export function savePlanVersion(input: {
   workspaceId: string; missionId: string; plan: FormalPlan; comparison?: unknown; reason: string; actor: string;
+  planner?: PlanProvenance | null;
 }): PlanVersion {
   const db = getOsDb();
   const next = (db.prepare('SELECT COALESCE(MAX(version), 0) AS v FROM os_plan_versions WHERE workspace_id = ? AND mission_id = ?').get(input.workspaceId, input.missionId) as { v: number }).v + 1;
   const id = newId('pln');
   const ts = nowIso();
-  db.prepare(`INSERT INTO os_plan_versions (id, workspace_id, mission_id, version, strategy, plan, comparison, reason, actor, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(id, input.workspaceId, input.missionId, next, input.plan.strategy, JSON.stringify(input.plan).slice(0, 100_000), JSON.stringify(input.comparison ?? {}).slice(0, 20_000), input.reason.slice(0, 1_000), input.actor, ts);
+  db.prepare(`INSERT INTO os_plan_versions (id, workspace_id, mission_id, version, strategy, plan, comparison, reason, actor, planner, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, input.workspaceId, input.missionId, next, input.plan.strategy, JSON.stringify(input.plan).slice(0, 100_000), JSON.stringify(input.comparison ?? {}).slice(0, 20_000), input.reason.slice(0, 1_000), input.actor, JSON.stringify(input.planner ?? {}).slice(0, 20_000), ts);
   audit(db, { workspaceId: input.workspaceId, actor: input.actor, action: 'plan.version', subject: input.missionId, detail: { version: next, strategy: input.plan.strategy, reason: input.reason.slice(0, 300) } });
   return view(db.prepare('SELECT * FROM os_plan_versions WHERE id = ?').get(id) as Record<string, string | number>);
 }

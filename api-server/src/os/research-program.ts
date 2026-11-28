@@ -7,6 +7,9 @@
  */
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { redactSecrets } from './secrets.js';
+import { SPECIALIZATION_BY_ID } from './specializations.js';
+import { ensureSeedAgents, listAgents } from './registry.js';
+import { authorizeTool, resolveCapabilities } from '../extensions/capabilities.js';
 
 export type ResearchProgramStatus = 'draft' | 'active' | 'paused' | 'completed' | 'cancelled';
 export type ResearchWorkstreamStatus = 'planned' | 'active' | 'blocked' | 'completed';
@@ -51,6 +54,17 @@ const STATUS_TRANSITIONS: Record<ResearchProgramStatus, readonly ResearchProgram
 function canTransitionStatus(from: ResearchProgramStatus, to: ResearchProgramStatus): boolean {
   return STATUS_TRANSITIONS[from].includes(to);
 }
+
+const WORKSTREAM_TRANSITIONS: Record<ResearchWorkstreamStatus, readonly ResearchWorkstreamStatus[]> = {
+  planned: ['planned', 'active', 'blocked', 'completed'],
+  active: ['active', 'blocked', 'completed'],
+  blocked: ['blocked', 'active', 'completed'],
+  completed: ['completed'],
+};
+
+function canTransitionWorkstream(from: ResearchWorkstreamStatus, to: ResearchWorkstreamStatus): boolean {
+  return WORKSTREAM_TRANSITIONS[from].includes(to);
+}
 const clean = (value: unknown, label: string): string => {
   if (typeof value !== 'string' || !value.trim()) throw new Error(`${label} is required`);
   const result = value.trim();
@@ -58,6 +72,33 @@ const clean = (value: unknown, label: string): string => {
   return result;
 };
 const unique = (values: string[]): string[] => [...new Set(values.map((v) => v.trim()).filter(Boolean))];
+
+/** A workstream may only use a catalog specialization with a real, active,
+ *  workspace-authorized agent that can execute at least one of its tools. */
+function assertWorkstreamScope(workspaceId: string, specialization: string): void {
+  const spec = SPECIALIZATION_BY_ID.get(specialization);
+  if (!spec) throw new Error(`Unknown specialization "${specialization}"`);
+  ensureSeedAgents(workspaceId);
+  const agents = listAgents(workspaceId, { specialization, status: 'active' });
+  if (!agents.length) throw new Error(`No active agent is available for specialization "${specialization}"`);
+  for (const agent of agents) {
+    try {
+      const profile = resolveCapabilities(workspaceId, agent.id);
+      if (!profile.active) continue;
+      if (spec.tools.some((toolId) => authorizeTool(workspaceId, profile, toolId).allowed)) return;
+    } catch { /* a broken profile cannot authorize a workstream */ }
+  }
+  throw new Error(`No workspace-authorized tool is available for specialization "${specialization}"`);
+}
+
+function assertWorkstreamCanComplete(workspaceId: string, workstream: ResearchWorkstream): void {
+  if (!workstream.missionIds.length) throw new Error('A workstream needs at least one linked mission before it can be completed');
+  const rows = getOsDb().prepare(`SELECT id, status FROM os_missions WHERE workspace_id = ? AND id IN (${workstream.missionIds.map(() => '?').join(',')})`)
+    .all(workspaceId, ...workstream.missionIds) as Array<{ id: string; status: string }>;
+  if (rows.length !== workstream.missionIds.length) throw new Error('A linked workstream mission no longer exists in this workspace');
+  const incomplete = rows.filter((mission) => mission.status !== 'completed');
+  if (incomplete.length) throw new Error(`Workstream missions must complete first: ${incomplete.map((mission) => `${mission.id}=${mission.status}`).join(', ')}`);
+}
 
 function latestProgram(workspaceId: string, programId: string): ResearchProgram | null {
   const rows = getOsDb().prepare(`SELECT content FROM os_artifacts
@@ -136,6 +177,11 @@ export function updateResearchProgram(input: {
   if (input.patch.status !== undefined && !canTransitionStatus(current.status, input.patch.status)) {
     throw new Error(`Invalid research program status transition: ${current.status} -> ${input.patch.status}`);
   }
+  if (input.patch.status === 'completed') {
+    if (!current.workstreams.length) throw new Error('Cannot complete a research program with no workstreams');
+    const incomplete = current.workstreams.filter((workstream) => workstream.status !== 'completed');
+    if (incomplete.length) throw new Error(`Cannot complete a research program while workstreams are incomplete: ${incomplete.map((workstream) => `${workstream.id}=${workstream.status}`).join(', ')}`);
+  }
   const next: ResearchProgram = {
     ...current,
     ...(input.patch.title !== undefined ? { title: clean(input.patch.title, 'title') } : {}),
@@ -155,6 +201,8 @@ export function addResearchWorkstream(input: {
   if (!current) throw new Error('Research program not found');
   if (current.version !== input.expectedVersion) throw new Error(`Research program version conflict: expected ${input.expectedVersion}, current ${current.version}`);
   if (current.status === 'completed' || current.status === 'cancelled') throw new Error('Cannot add workstreams to a terminal research program');
+  const specialization = clean(input.workstream.specialization, 'specialization');
+  assertWorkstreamScope(input.workspaceId, specialization);
   const id = newId('rws');
   const dependsOn = unique(input.workstream.dependsOn ?? []);
   if (dependsOn.some((dependency) => !current.workstreams.some((item) => item.id === dependency))) throw new Error('Workstream dependency must reference an existing workstream');
@@ -162,12 +210,34 @@ export function addResearchWorkstream(input: {
   const workstream: ResearchWorkstream = {
     id, title: clean(input.workstream.title, 'workstream title'),
     objective: clean(input.workstream.objective, 'workstream objective'),
-    specialization: clean(input.workstream.specialization, 'specialization'),
+    specialization,
     dependsOn, missionIds: [], status: 'planned',
     deliverables: unique((input.workstream.deliverables ?? []).map((v) => clean(v, 'deliverable'))).slice(0, 30),
     createdAt: timestamp, updatedAt: timestamp,
   };
   return persist({ ...current, workstreams: [...current.workstreams, workstream], version: current.version + 1, updatedAt: timestamp }, input.actor ?? 'system');
+}
+
+/** Update only workstream lifecycle state; mission evidence is checked before completion. */
+export function updateResearchWorkstream(input: {
+  workspaceId: string; programId: string; workstreamId: string; expectedVersion: number; actor?: string;
+  status: ResearchWorkstreamStatus;
+}): ResearchProgram {
+  const current = latestProgram(input.workspaceId, input.programId);
+  if (!current) throw new Error('Research program not found');
+  if (current.version !== input.expectedVersion) throw new Error(`Research program version conflict: expected ${input.expectedVersion}, current ${current.version}`);
+  if (current.status === 'completed' || current.status === 'cancelled') throw new Error('Cannot update a workstream in a terminal research program');
+  const target = current.workstreams.find((item) => item.id === input.workstreamId);
+  if (!target) throw new Error('Research workstream not found');
+  if (!canTransitionWorkstream(target.status, input.status)) {
+    throw new Error(`Invalid research workstream status transition: ${target.status} -> ${input.status}`);
+  }
+  if (input.status === 'completed') assertWorkstreamCanComplete(input.workspaceId, target);
+  const timestamp = nowIso();
+  const workstreams = current.workstreams.map((item) => item.id === target.id
+    ? { ...item, status: input.status, updatedAt: timestamp }
+    : item);
+  return persist({ ...current, workstreams, version: current.version + 1, updatedAt: timestamp }, input.actor ?? 'system');
 }
 
 /** Link only missions that already exist in this workspace; no duplicate mission execution is created. */
@@ -178,10 +248,12 @@ export function linkMissionToWorkstream(input: {
   const current = latestProgram(input.workspaceId, input.programId);
   if (!current) throw new Error('Research program not found');
   if (current.version !== input.expectedVersion) throw new Error(`Research program version conflict: expected ${input.expectedVersion}, current ${current.version}`);
+  if (current.status === 'completed' || current.status === 'cancelled') throw new Error('Cannot link missions to a terminal research program');
   const mission = getOsDb().prepare('SELECT id FROM os_missions WHERE workspace_id = ? AND id = ?').get(input.workspaceId, input.missionId);
   if (!mission) throw new Error('Mission not found in this workspace');
   const target = current.workstreams.find((item) => item.id === input.workstreamId);
   if (!target) throw new Error('Research workstream not found');
+  if (target.status === 'completed') throw new Error('Cannot link a mission to a completed workstream');
   const timestamp = nowIso();
   const workstreams = current.workstreams.map((item) => item.id === target.id
     ? { ...item, missionIds: unique([...item.missionIds, input.missionId]), status: 'active' as const, updatedAt: timestamp }
