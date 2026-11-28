@@ -1,0 +1,342 @@
+/**
+ * WORA Personal — durable, multi-source research dossiers.
+ *
+ * Runs the existing orchestrator with one real web read per explicit source,
+ * then stores an append-only dossier with citations, credibility signals,
+ * contradiction candidates and limitations. It never invents sources.
+ */
+import { createHash } from 'node:crypto';
+import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
+import { redactSecrets } from './secrets.js';
+import { createMission, executeMission, getMissionDetail, type PlanTask } from './orchestrator.js';
+import {
+  findingFromToolOutput, planResearch, synthesizeResearch,
+  type ResearchFinding, type ResearchPlan, type ResearchSynthesis,
+} from './research.js';
+
+export const RESEARCH_DOSSIER_SCHEMA_VERSION = '1.0';
+const MAX_OBJECTIVE = 4000;
+const MAX_SOURCES = 5;
+
+export type DossierStatus = 'completed' | 'partial' | 'failed';
+export type CredibilityTier = 'high' | 'medium' | 'low' | 'untrusted';
+
+export interface SourceCredibility { score: number; tier: CredibilityTier; reasons: string[] }
+export interface DossierSource {
+  id: string; citation: string; url: string; title: string; host: string;
+  status: number | null; retrievedAt: string | null; digest: string | null;
+  credibility: SourceCredibility; error: string | null;
+}
+export interface DossierClaim {
+  id: string; questionId: string | null; statement: string; citation: string;
+  sourceUrl: string; stance: ResearchFinding['stance']; confidence: number; digest: string;
+}
+export interface DossierContradiction {
+  id: string; questionId: string; citationIds: string[]; note: string;
+  kind: 'stance' | 'numeric'; severity: 'review-required';
+}
+export interface ResearchDossier {
+  schemaVersion: typeof RESEARCH_DOSSIER_SCHEMA_VERSION; id: string; workspaceId: string;
+  version: number; objective: string; status: DossierStatus; missionId: string;
+  missionStatus: string; createdAt: string; plan: ResearchPlan;
+  questions: ResearchPlan['questions']; sources: DossierSource[]; claims: DossierClaim[];
+  contradictions: DossierContradiction[]; answeredQuestionIds: string[];
+  unansweredQuestionIds: string[]; limitations: string[]; reportMarkdown: string;
+  provenance: { missionId: string; taskIds: string[]; sourceUrls: string[]; generatedAt: string };
+}
+export interface DossierSummary {
+  id: string; objective: string; status: DossierStatus; version: number;
+  sourceCount: number; claimCount: number; contradictionCount: number;
+  createdAt: string; missionId: string;
+}
+
+const digest = (value: string): string => createHash('sha256').update(value).digest('hex');
+
+function clean(value: unknown, label: string): string {
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`${label} is required`);
+  const result = value.trim();
+  if (result.length > MAX_OBJECTIVE) throw new Error(`${label} exceeds ${MAX_OBJECTIVE} characters`);
+  return result;
+}
+
+function normalizeUrl(raw: string): string {
+  let url: URL;
+  try { url = new URL(raw); } catch { throw new Error(`Invalid research source URL: ${raw}`); }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Research sources must use http or https');
+  if (url.username || url.password) throw new Error('Research source URLs must not contain credentials');
+  for (const key of [...url.searchParams.keys()]) {
+    if (/token|key|secret|password|signature|sig/iu.test(key)) throw new Error('Research source URLs must not contain secret-like query parameters');
+  }
+  url.hash = '';
+  return url.toString();
+}
+
+function normalizeSources(objective: string, urls: string[] | undefined): string[] {
+  const raw = urls?.length ? urls : (objective.match(/https?:\/\/[^\s"'<>]+/gu) ?? []);
+  const normalized = [...new Set(raw.map(normalizeUrl))];
+  if (!normalized.length) throw new Error('A research dossier requires at least one explicit http(s) source URL; WORA does not invent sources.');
+  if (normalized.length > MAX_SOURCES) throw new Error(`A research dossier is limited to ${MAX_SOURCES} sources`);
+  return normalized;
+}
+
+export function sourceCredibility(url: string, status: number | null): SourceCredibility {
+  let host = '';
+  try { host = new URL(url).hostname.toLowerCase(); } catch { /* invalid URL remains untrusted */ }
+  const reasons: string[] = [];
+  let score = 40;
+  if (host.endsWith('.gov') || host.endsWith('.edu') || host.endsWith('.int')) {
+    score = 85; reasons.push('Government, education or intergovernmental domain.');
+  } else if (/(^|\.)(rfc-editor\.org|httpwg\.org|w3\.org|ietf\.org|iso\.org|developer\.mozilla\.org|docs\.python\.org|nodejs\.org)$/u.test(host)) {
+    score = 80; reasons.push('Recognized standards or primary technical documentation host.');
+  } else if (/(^|\.)wikipedia\.org$/u.test(host)) {
+    score = 55; reasons.push('Encyclopedic secondary source; useful for orientation, not authoritative proof.');
+  } else if (host.includes('blog') || host.includes('medium.')) {
+    score = 30; reasons.push('Personal or hosted blog; authorship and review are not established.');
+  } else {
+    reasons.push('No authority signal recognized; treat as unverified secondary material.');
+  }
+  if (url.startsWith('https://')) { score += 5; reasons.push('Transport is HTTPS.'); } else reasons.push('Transport is plain HTTP.');
+  if (status !== null && status >= 400) { score = Math.min(score, 20); reasons.push(`Retrieval returned HTTP ${status}.`); }
+  const tier: CredibilityTier = score >= 75 ? 'high' : score >= 50 ? 'medium' : score >= 25 ? 'low' : 'untrusted';
+  return { score: Math.max(0, Math.min(100, score)), tier, reasons };
+}
+
+function sourceTask(url: string, index: number, objective: string): PlanTask {
+  return {
+    title: `Fetch and read source ${index + 1}`,
+    objective: `Fetch the explicit source ${url} and capture evidence relevant to: ${objective}`,
+    specialization: 'research', tool: 'web.fetch_read', toolInput: { url }, dependsOn: [],
+    acceptance: ['The source is fetched or the failure is recorded honestly', 'Readable text, title, URL and status are recorded'],
+    detail: 'Fetches only a source explicitly supplied to the dossier request.',
+  };
+}
+
+function taskOutput(detail: NonNullable<ReturnType<typeof getMissionDetail>>, taskId: string): Record<string, unknown> | null {
+  const task = detail.tasks.find((entry) => entry.id === taskId);
+  if (!task) return null;
+  const entries: Record<string, unknown>[] = [];
+  for (const run of task.runs) {
+    const evidence = run.evidence as unknown;
+    if (!Array.isArray(evidence)) continue;
+    for (const entry of evidence) {
+      if (entry && typeof entry === 'object') entries.push(entry as Record<string, unknown>);
+    }
+  }
+  const outputs = entries.map((entry) => entry['output'])
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object');
+  return outputs.at(-1) ?? null;
+}
+
+function firstSentence(value: string): string {
+  const text = value.replace(/\s+/gu, ' ').trim();
+  const match = /^(.{20,600}?[.!?])(?:\s|$)/u.exec(text);
+  return (match?.[1] ?? text.slice(0, 600)).trim();
+}
+
+const quote = (value: string): string => value.replace(/\s+/gu, ' ').replace(/[<>]/gu, ' ').trim().slice(0, 500);
+
+function numericContradictions(findings: ResearchFinding[]): DossierContradiction[] {
+  const byQuestion = new Map<string, Array<{ finding: ResearchFinding; values: string[] }>>();
+  for (const finding of findings) {
+    if (finding.status !== null && finding.status >= 400) continue;
+    const values = [...finding.excerpt.matchAll(/\b(\d[\d,.]*(?:\.\d+)?)\s*(%|percent|ms|s|seconds?|minutes?|hours?|days?|USD|EUR)\b/giu)]
+      .map((match) => `${match[1]} ${match[2]}`.toLowerCase());
+    if (!values.length) continue;
+    for (const questionId of finding.questionIds) {
+      const list = byQuestion.get(questionId) ?? [];
+      list.push({ finding, values });
+      byQuestion.set(questionId, list);
+    }
+  }
+  const results: DossierContradiction[] = [];
+  for (const [questionId, list] of byQuestion) {
+    for (let i = 0; i < list.length; i += 1) {
+      for (let j = i + 1; j < list.length; j += 1) {
+        const left = list[i]!; const right = list[j]!;
+        const leftSet = new Set(left.values); const rightSet = new Set(right.values);
+        if (![...leftSet].some((value) => !rightSet.has(value)) || ![...rightSet].some((value) => !leftSet.has(value))) continue;
+        results.push({
+          id: `contrast:${questionId}:${left.finding.id}:${right.finding.id}`, questionId,
+          citationIds: [left.finding.id, right.finding.id],
+          note: 'Sources report different numeric values for the same question; this is a candidate contradiction requiring review, not a resolved fact.',
+          kind: 'numeric', severity: 'review-required',
+        });
+      }
+    }
+  }
+  return results;
+}
+
+function buildReport(dossier: Omit<ResearchDossier, 'reportMarkdown'>): string {
+  const citationIds = new Map(dossier.sources.map((source) => [source.citation, source]));
+  const lines = [
+    `# Research dossier: ${dossier.objective}`, '',
+    `- Dossier: ${dossier.id} (v${dossier.version})`,
+    `- Status: ${dossier.status}`,
+    `- Mission: ${dossier.missionId} (${dossier.missionStatus})`,
+    `- Generated: ${dossier.createdAt}`,
+    `- Sources: ${dossier.sources.length}`, '', '## Research questions',
+  ];
+  for (const question of dossier.questions) {
+    lines.push('', `### ${question.id}: ${question.question}`);
+    const claims = dossier.claims.filter((claim) => claim.questionId === question.id);
+    if (!claims.length) lines.push('- No supported claim was recorded for this question.');
+    for (const claim of claims) {
+      lines.push(`- > ${quote(claim.statement)} ${claim.citation} (${claim.stance}; confidence ${claim.confidence.toFixed(2)})`);
+    }
+  }
+  lines.push('', '## Contradictions and review items');
+  if (!dossier.contradictions.length) lines.push('- No contradiction candidate was detected by the deterministic checks.');
+  for (const contradiction of dossier.contradictions) {
+    const labels = contradiction.citationIds.map((id) => citationIds.get(id)?.citation ?? id).join(' vs ');
+    lines.push(`- ${contradiction.questionId}: ${labels} — ${contradiction.note}`);
+  }
+  lines.push('', '## Limitations');
+  for (const limitation of dossier.limitations) lines.push(`- ${limitation}`);
+  lines.push('', '## Sources');
+  for (const source of dossier.sources) {
+    lines.push(`- [${source.citation}] [${source.title || source.url}](${source.url}) — HTTP ${source.status ?? 'unknown'}, retrieved ${source.retrievedAt ?? 'not retrieved'}, credibility ${source.credibility.tier} (${source.credibility.score}/100). Digest: ${source.digest ?? 'none'}.${source.error ? ` Error: ${source.error}` : ''}`);
+  }
+  lines.push('', '_Every claim above is tied to a source label. Absence of evidence is not evidence of absence; unresolved contradictions remain marked._');
+  return lines.join('\n');
+}
+
+function buildDossier(input: {
+  workspaceId: string; objective: string; missionId: string;
+  detail: NonNullable<ReturnType<typeof getMissionDetail>>; plan: ResearchPlan;
+}): ResearchDossier {
+  const { detail, plan } = input;
+  const missionPlan = plan;
+  const findings = detail.tasks
+    .filter((task) => task.tool === 'web.fetch_read')
+    .map((task) => {
+      const output = taskOutput(detail, task.id);
+      return output ? findingFromToolOutput({ taskId: task.id, runId: String(task.runs.at(-1)?.id ?? 'run'), tool: 'web.fetch_read', output, plan: missionPlan }) : null;
+    })
+    .filter((finding): finding is ResearchFinding => Boolean(finding));
+  const synthesis: ResearchSynthesis = synthesizeResearch({ plan: missionPlan, findings });
+
+  const sources: DossierSource[] = missionPlan.sources.map((source, index) => {
+    const task = detail.tasks.find((entry) => entry.tool === 'web.fetch_read'
+      && String((entry.toolInput as Record<string, unknown> | undefined)?.['url'] ?? '') === source.locator);
+    const output = task ? taskOutput(detail, task.id) : null;
+    const finding = findings.find((entry) => entry.url === source.locator || entry.url === String(output?.['url'] ?? ''));
+    const status = Number(finding?.status ?? output?.['status'] ?? NaN);
+    return {
+      id: source.id, citation: `S${index + 1}`,
+      url: String(output?.['url'] ?? source.locator),
+      title: String(finding?.title ?? output?.['title'] ?? source.title),
+      host: (() => { try { return new URL(source.locator).hostname; } catch { return source.locator; } })(),
+      status: Number.isFinite(status) ? status : null,
+      retrievedAt: finding?.retrievedAt ?? (task?.runs.at(-1)?.finishedAt != null ? String(task.runs.at(-1)!.finishedAt) : null),
+      digest: finding?.digest ?? null,
+      credibility: sourceCredibility(source.locator, Number.isFinite(status) ? status : null),
+      error: task?.status === 'completed' ? null : (task?.runs.at(-1)?.issues?.[0] ?? (task ? `Task ${task.status}` : 'No retrieval task was recorded')),
+    };
+  });
+
+  const findingCitation = new Map(findings.map((finding) => [
+    finding.id, sources.find((source) => source.url === finding.url || source.id === finding.sourceId)?.citation ?? 'S?',
+  ]));
+  const claims: DossierClaim[] = findings
+    .filter((finding) => (finding.status === null || finding.status < 400) && finding.excerpt.trim().length >= 40)
+    .map((finding) => ({
+      id: `claim:${finding.id}`, questionId: finding.questionIds[0] ?? null,
+      statement: firstSentence(finding.excerpt), citation: `[${findingCitation.get(finding.id) ?? 'S?'}]`,
+      sourceUrl: finding.url ?? '', stance: finding.stance,
+      confidence: finding.strength === 'strong' ? 0.75 : finding.strength === 'moderate' ? 0.55 : 0.35,
+      digest: finding.digest,
+    }));
+
+  const numeric = numericContradictions(findings).map((item) => ({
+    ...item, citationIds: item.citationIds.map((id) => findingCitation.get(id) ?? id),
+  }));
+  const contradictions: DossierContradiction[] = [
+    ...synthesis.conflicts.map((conflict) => ({
+      id: `conflict:${conflict.questionId}:${conflict.findingIds.join(':')}`, questionId: conflict.questionId,
+      citationIds: conflict.findingIds.map((id) => findingCitation.get(id) ?? id),
+      note: conflict.note, kind: 'stance' as const, severity: 'review-required' as const,
+    })),
+    ...numeric,
+  ];
+  const limitations = [...new Set([
+    ...synthesis.limitations.filter((item) => !sources.some((source) => source.status !== null && source.status < 400)
+      || !/planning only|no external source was fetched/iu.test(item)),
+    'Credibility is a deterministic host and transport heuristic, not an endorsement of correctness.',
+    'Numeric contradictions are candidate comparisons over extracted values and require human or authoritative review.',
+  ])];
+  const status: DossierStatus = !sources.some((source) => source.status !== null && source.status < 400)
+    ? 'failed' : (synthesis.unansweredQuestionIds.length || contradictions.length ? 'partial' : 'completed');
+  const createdAt = nowIso();
+  const base: Omit<ResearchDossier, 'reportMarkdown'> = {
+    schemaVersion: RESEARCH_DOSSIER_SCHEMA_VERSION, id: newId('rdos'), workspaceId: input.workspaceId,
+    version: 1, objective: input.objective, status, missionId: input.missionId,
+    missionStatus: detail.status, createdAt, plan: missionPlan, questions: missionPlan.questions,
+    sources, claims, contradictions, answeredQuestionIds: synthesis.answeredQuestionIds,
+    unansweredQuestionIds: synthesis.unansweredQuestionIds, limitations,
+    provenance: { missionId: input.missionId, taskIds: detail.tasks.map((task) => task.id), sourceUrls: missionPlan.sources.map((source) => source.locator), generatedAt: createdAt },
+  };
+  return { ...base, reportMarkdown: buildReport(base) };
+}
+
+export async function createResearchDossier(input: {
+  workspaceId: string; objective: string; urls?: string[]; actor?: string;
+}): Promise<ResearchDossier> {
+  const workspaceId = clean(input.workspaceId, 'workspaceId');
+  const objective = clean(input.objective, 'objective');
+  const urls = normalizeSources(objective, input.urls);
+  const actor = input.actor ?? 'research';
+  const plan = planResearch({ objective, urls, maxSources: MAX_SOURCES });
+  const tasks = urls.map((url, index) => sourceTask(url, index, objective));
+  const missionId = createMission({
+    workspaceId, actor, objective, plan: tasks,
+    planProvenance: {
+      source: 'deterministic', provider: null, model: null, latencyMs: 0,
+      fallbackReason: 'research_dossier_explicit_sources', validationErrors: [], promptHash: null, modelPlanAccepted: false,
+    },
+  });
+  await executeMission(missionId, actor, { concurrency: Math.min(3, tasks.length) });
+  const detail = getMissionDetail(workspaceId, missionId, actor);
+  if (!detail) throw new Error(`Research mission ${missionId} disappeared`);
+  const dossier = buildDossier({ workspaceId, objective, missionId, detail, plan });
+  const stored = redactSecrets(dossier).value;
+  const db = getOsDb();
+  db.prepare(`INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at)
+    VALUES (?, ?, ?, ?, 'research-dossier', ?, ?)`)
+    .run(newId('rta'), missionId, workspaceId, `dossier:${dossier.id}:v${dossier.version}`, JSON.stringify(stored), dossier.createdAt);
+  audit(db, {
+    workspaceId, actor, action: 'research.dossier.created', subject: dossier.id,
+    detail: { missionId, status: dossier.status, sources: dossier.sources.length, claims: dossier.claims.length, contradictions: dossier.contradictions.length },
+  });
+  return stored;
+}
+
+function parseDossier(content: string, workspaceId: string): ResearchDossier | null {
+  const dossier = parseJson<ResearchDossier | null>(content, null);
+  if (!dossier || dossier.schemaVersion !== RESEARCH_DOSSIER_SCHEMA_VERSION || dossier.workspaceId !== workspaceId) return null;
+  return dossier;
+}
+
+export function getResearchDossier(workspaceId: string, dossierId: string): ResearchDossier | null {
+  const rows = getOsDb().prepare(`SELECT content FROM os_artifacts
+    WHERE workspace_id = ? AND kind = 'research-dossier' AND name LIKE ? ORDER BY created_at DESC`)
+    .all(workspaceId, `dossier:${dossierId}:v%`) as Array<{ content: string }>;
+  return rows.map((row) => parseDossier(row.content, workspaceId)).filter((item): item is ResearchDossier => Boolean(item))
+    .sort((left, right) => right.version - left.version)[0] ?? null;
+}
+
+export function listResearchDossiers(workspaceId: string, limit = 50): DossierSummary[] {
+  const bounded = Math.min(Math.max(Math.trunc(limit) || 50, 1), 100);
+  const rows = getOsDb().prepare(`SELECT content FROM os_artifacts
+    WHERE workspace_id = ? AND kind = 'research-dossier' ORDER BY created_at DESC`).all(workspaceId) as Array<{ content: string }>;
+  const latest = new Map<string, ResearchDossier>();
+  for (const row of rows) {
+    const dossier = parseDossier(row.content, workspaceId);
+    if (dossier && (latest.get(dossier.id)?.version ?? 0) < dossier.version) latest.set(dossier.id, dossier);
+  }
+  return [...latest.values()].slice(0, bounded).map((dossier) => ({
+    id: dossier.id, objective: dossier.objective, status: dossier.status, version: dossier.version,
+    sourceCount: dossier.sources.length, claimCount: dossier.claims.length,
+    contradictionCount: dossier.contradictions.length, createdAt: dossier.createdAt, missionId: dossier.missionId,
+  }));
+}

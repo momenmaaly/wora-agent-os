@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { OsApiError, osApi, type ApprovalRecord, type MissionDetail, type MissionSummary, type OsTask, type PlannerStatus, type TaskLease, type VerificationRecord } from '../os/api.js';
 import { useI18n } from '../i18n/I18nContext.js';
+import { AlphaDemoPanel } from './AlphaDemoPanel.js';
 import { Button, RiskBadge, StateMessage, StatusBadge } from './ui.js';
 
 type Translate = (path: string) => string;
@@ -402,6 +403,12 @@ export function ExecutionCenter() {
     }
   }
 
+  async function openMission(missionId: string): Promise<void> {
+    setSelectedId(missionId);
+    await refreshMissions();
+    await refreshDetail(missionId);
+  }
+
   async function downloadArtifact(artifactId: string) {
     try {
       const artifact = await osApi.artifact(artifactId);
@@ -459,6 +466,8 @@ export function ExecutionCenter() {
           <button key={example} type="button" className="os-chip" onClick={() => void launch(example)} disabled={busy} dir="auto">{example}</button>
         ))}
       </div>
+
+      <AlphaDemoPanel onCompleted={openMission} />
 
       {plannerStatus && (
         <div className="os-examples" aria-label={t('execution.plannerTitle')}>

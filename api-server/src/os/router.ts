@@ -29,6 +29,7 @@ import { composeMissionPlan, getComposition } from './capability-composition.js'
 import { getMissionOutcome } from './outcome-verification.js';
 import { runAlphaSmoke } from '../scripts/alpha-smoke.js';
 import { runAlphaDemo } from '../scripts/alpha-demo.js';
+import { createResearchDossier, getResearchDossier, listResearchDossiers } from './research-engine.js';
 import { analyzeProblemReasoning, buildDeterministicReasoning, filterReasoningForActor } from './reasoning-engine.js';
 import { addReasoningEvidence, getReasoningModel, listReasoningVersions } from './reasoning-store.js';
 import { reasoningProviderStatus } from './reasoning-provider.js';
@@ -1834,6 +1835,36 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
       const message = err instanceof Error ? err.message : 'Mission link failed';
       res.status(message.includes('not found') ? 404 : message.includes('version conflict') ? 409 : 400).json({ error: message });
     }
+  }));
+
+  /* ─── WORA Personal: durable multi-source research dossiers ─── */
+  const researchDossierSchema = z.object({
+    objective: z.string().trim().min(3).max(4000),
+    urls: z.array(z.string().url().max(2000)).min(1).max(5).optional(),
+  }).strict();
+
+  router.get('/research/dossiers', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 50;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) {
+      res.status(400).json({ error: 'limit must be an integer between 1 and 100' }); return;
+    }
+    res.json({ dossiers: listResearchDossiers(workspace(res), rawLimit) });
+  }));
+
+  router.post('/research/dossiers', asyncWrap(async (req, res) => {
+    if (!rateLimit(workspace(res), 4, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = researchDossierSchema.parse(req.body ?? {});
+    try {
+      res.status(201).json(await createResearchDossier({ ...body, workspaceId: workspace(res), actor: actor(res) }));
+    } catch (err) {
+      res.status(422).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  }));
+
+  router.get('/research/dossiers/:id', asyncWrap((req, res) => {
+    const dossier = getResearchDossier(workspace(res), param(req, 'id'));
+    if (!dossier) { res.status(404).json({ error: 'Research dossier not found' }); return; }
+    res.json(dossier);
   }));
 
   /* ─── Extensions: skills, plugins, marketplaces, MCP, capabilities ─── */

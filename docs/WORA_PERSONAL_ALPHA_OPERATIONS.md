@@ -85,9 +85,18 @@ Verified on 2026-11-28 on this host:
 - browser session, real navigation and PNG screenshot: PASS
 - backup, mutate, restore, verify old mission and confirm post-backup mission
   absent: PASS
-- API suite: 591 tests, 587 pass, 4 skipped, 0 fail
+- owner Alpha demo: real browser research, cloud write, implementation, tests,
+  independent verification and screenshot artifact: PASS
+- durable research dossier with two real sources, citations, credibility and
+  versioned history: PASS
+- browser container cleanup after success, forced failure and navigation
+  timeout: PASS
+- full runtime restart (`docker compose down` / `up`, volumes preserved):
+  mission, six runtime artifacts and research dossier survived byte counts and
+  status: PASS
+- API suite: 599 tests, 594 pass, 5 skipped, 0 fail
 - client suite: 71 pass
-- real Docker runtime suite: 3 pass
+- real Docker runtime suite: 4 pass
 
 ## Backup and restore
 

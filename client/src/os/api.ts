@@ -578,6 +578,40 @@ export interface MetricsSnapshot { counters: Record<string, number>; gauges: Rec
 
 /* ─── Endpoints ─────────────────────────────────────────── */
 
+export interface ResearchDossierSource {
+  id: string; citation: string; url: string; title: string; host: string;
+  status: number | null; retrievedAt: string | null; digest: string | null;
+  credibility: { score: number; tier: 'high' | 'medium' | 'low' | 'untrusted'; reasons: string[] };
+  error: string | null;
+}
+export interface ResearchDossierClaim {
+  id: string; questionId: string | null; statement: string; citation: string;
+  sourceUrl: string; stance: string; confidence: number; digest: string;
+}
+export interface ResearchDossierContradiction {
+  id: string; questionId: string; citationIds: string[]; note: string;
+  kind: 'stance' | 'numeric'; severity: string;
+}
+export interface ResearchDossier {
+  schemaVersion: string; id: string; workspaceId: string; version: number; objective: string;
+  status: 'completed' | 'partial' | 'failed'; missionId: string; missionStatus: string; createdAt: string;
+  plan: ResearchPlan; questions: ResearchQuestion[]; sources: ResearchDossierSource[]; claims: ResearchDossierClaim[];
+  contradictions: ResearchDossierContradiction[]; answeredQuestionIds: string[]; unansweredQuestionIds: string[];
+  limitations: string[]; reportMarkdown: string;
+  provenance: { missionId: string; taskIds: string[]; sourceUrls: string[]; generatedAt: string };
+}
+export interface ResearchDossierSummary {
+  id: string; objective: string; status: 'completed' | 'partial' | 'failed'; version: number;
+  sourceCount: number; claimCount: number; contradictionCount: number; createdAt: string; missionId: string;
+}
+export interface AlphaDemoTaskResult { id: string; title: string; tool: string | null; status: string }
+export interface AlphaDemoResult {
+  ok: boolean; workspaceId: string; missionId: string; status: string; tasks: AlphaDemoTaskResult[];
+  research: { title: string; url: string; documentArtifactId: string; screenshotArtifactId: string; markdownBytes: number };
+  implementation: { bytes: number; artifactId: string | null };
+  tests: { exitCode: number; stdout: string; artifactIds: string[] };
+  verifications: Array<{ id: string; taskId: string; result: string; checks: string[] }>;
+}
 export type ResearchProgramStatus = 'draft' | 'active' | 'paused' | 'completed' | 'cancelled';
 export type ResearchWorkstreamStatus = 'planned' | 'active' | 'blocked' | 'completed';
 export interface ResearchWorkstream {
@@ -609,6 +643,11 @@ export const osApi = {
     request<Agent>(`/agents/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteAgent: (id: string) => request<void>(`/agents/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
+  researchDossiers: (limit = 50) => request<{ dossiers: ResearchDossierSummary[] }>(`/research/dossiers?limit=${limit}`),
+  researchDossier: (id: string) => request<ResearchDossier>(`/research/dossiers/${encodeURIComponent(id)}`),
+  createResearchDossier: (body: { objective: string; urls?: string[] }) =>
+    request<ResearchDossier>('/research/dossiers', { method: 'POST', body: JSON.stringify(body) }),
+  runAlphaDemo: () => request<AlphaDemoResult>('/system/alpha-demo', { method: 'POST', body: '{}' }),
   researchPrograms: (limit = 50) => request<{ programs: ResearchProgram[] }>(`/research-programs?limit=${limit}`),
   researchProgram: (id: string) => request<ResearchProgram>(`/research-programs/${encodeURIComponent(id)}`),
   createResearchProgram: (body: { title: string; objective: string; successCriteria?: string[] }) =>

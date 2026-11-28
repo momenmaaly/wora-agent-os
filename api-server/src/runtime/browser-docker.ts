@@ -126,6 +126,8 @@ export function startDockerBrowser(input: {
     '-e', 'TMPDIR=/tmp',
     '-e', `WORA_BROWSER_PROXY_URL=${input.proxyUrl}`,
     ...(input.proxySocketPath ? ['-e', `WORA_BROWSER_PROXY_SOCKET=/workspace/${path.basename(input.proxySocketPath)}`] : []),
+    ...(process.env['WORA_BROWSER_STARTUP_TIMEOUT_MS'] ? ['-e', `WORA_BROWSER_STARTUP_TIMEOUT_MS=${process.env['WORA_BROWSER_STARTUP_TIMEOUT_MS']}`] : []),
+    ...(process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS'] ? ['-e', `WORA_BROWSER_NAVIGATION_TIMEOUT_MS=${process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS']}`] : []),
     ...(process.env['NODE_ENV'] === 'test' && process.env['WORA_ALLOW_PRIVATE_OUTBOUND_FOR_TESTS'] === '1' ? [
       '-e', 'WORA_ALLOW_PRIVATE_OUTBOUND_FOR_TESTS=1',
       ...(process.env['WORA_TEST_ALLOWED_PORTS'] ? ['-e', `WORA_TEST_ALLOWED_PORTS=${process.env['WORA_TEST_ALLOWED_PORTS']}`] : []),

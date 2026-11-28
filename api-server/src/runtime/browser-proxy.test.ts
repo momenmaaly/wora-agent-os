@@ -7,7 +7,9 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest, type Server } from 'node:http';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
+import tls from 'node:tls';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
@@ -19,8 +21,10 @@ let proxy: BrowserProxyHandle;
 let restrictedProxy: BrowserProxyHandle;
 let blockedClientProxy: BrowserProxyHandle;
 let socketProxy: BrowserProxyHandle;
+let tlsPort = 0;
 const socketDir = mkdtempSync(path.join(os.tmpdir(), 'wora-proxy-sock-'));
 const socketPath = path.join(socketDir, 'proxy.sock');
+let tlsAvailable = true;
 
 before(async () => {
   target = createServer((req, res) => {
@@ -46,6 +50,18 @@ before(async () => {
   allowed.addSubnet('10.0.0.0', 8, 'ipv4');
   blockedClientProxy = await startBrowserProxy({ allowPrivateForTests: true, allowedPorts: new Set([80, 443, targetPort]), allowedClients: allowed });
   socketProxy = await startBrowserProxy({ socketPath, allowPrivateForTests: true, allowedPorts: new Set([80, 443, targetPort]) });
+  try {
+    const certPath = path.join(socketDir, 'cert.pem');
+    const keyPath = path.join(socketDir, 'key.pem');
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', keyPath, '-out', certPath, '-days', '1', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'], { stdio: 'ignore' });
+    const tlsServer = tls.createServer({ cert: (await import('node:fs')).readFileSync(certPath), key: (await import('node:fs')).readFileSync(keyPath) }, (socket) => {
+      socket.end('tls-ok');
+    });
+    await new Promise<void>((resolve) => tlsServer.listen(0, '127.0.0.1', () => resolve()));
+    const address = tlsServer.address();
+    tlsPort = typeof address === 'object' && address ? address.port : 0;
+    tlsServer.unref();
+  } catch { tlsAvailable = false; }
 });
 
 after(async () => {
@@ -180,6 +196,36 @@ test('CONNECT forwards a payload sent in the same packet after the request heade
   });
   assert.match(data, /^HTTP\/1\.1 200/u);
   assert.match(data, /real-target:\/early/u);
+});
+
+test('CONNECT carries a real TLS handshake to the validated destination', { skip: !tlsAvailable }, async () => {
+  const tlsProxy = await startBrowserProxy({ allowPrivateForTests: true, allowedPorts: new Set([tlsPort]) });
+  try {
+    const proxyAddress = tlsProxy.server.address();
+    const proxyPort = typeof proxyAddress === 'object' && proxyAddress ? proxyAddress.port : 0;
+    const payload = await new Promise<string>((resolve, reject) => {
+      const socket = net.connect(proxyPort, '127.0.0.1');
+      let connected = false;
+      socket.on('connect', () => socket.write(`CONNECT 127.0.0.1:${tlsPort} HTTP/1.1\r\nHost: 127.0.0.1:${tlsPort}\r\n\r\n`));
+      socket.on('data', (chunk) => {
+        if (connected) return;
+        const text = chunk.toString('utf8');
+        if (!text.startsWith('HTTP/1.1 200')) { reject(new Error(text)); return; }
+        connected = true;
+        const secure = tls.connect({ socket, rejectUnauthorized: false }, () => {
+          secure.on('data', (data) => {
+            secure.destroy();
+            socket.destroy();
+            resolve(data.toString('utf8'));
+          });
+        });
+        secure.on('error', reject);
+      });
+      socket.on('error', reject);
+      setTimeout(() => reject(new Error('TLS proxy test timed out')), 10_000).unref();
+    });
+    assert.equal(payload, 'tls-ok');
+  } finally { await tlsProxy.close(); }
 });
 
 test('the isolated browser proxy works over a shared Unix socket', async () => {

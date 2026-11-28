@@ -42,28 +42,41 @@ if (proxyBridge) {
   }).listen(3128, '127.0.0.1');
 }
 
+async function resetBrowser(): Promise<void> {
+  const current = browser;
+  browser = null; context = null; page = null;
+  await current?.close().catch(() => undefined);
+}
+
 async function ensureBrowser(): Promise<Page> {
-  if (page) return page;
+  if (page && browser?.isConnected()) return page;
+  await resetBrowser();
   const proxy = process.env['WORA_BROWSER_PROXY_URL'];
+  const startupTimeoutMs = Math.min(Math.max(Number(process.env['WORA_BROWSER_STARTUP_TIMEOUT_MS'] ?? 45_000), 5_000), 180_000);
   const args = ['--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--disable-extensions'];
   if (process.env['WORA_BROWSER_NO_SANDBOX'] === '1') args.push('--no-sandbox');
   if (proxy) {
     args.push(`--proxy-server=${proxy}`, '--force-webrtc-ip-handling-policy=disable_non_proxied_udp');
   }
-  browser = await chromium.launch({ headless: true, executablePath: executablePath(), args });
-  context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    reducedMotion: 'reduce',
-    locale: 'en-US',
-    serviceWorkers: 'block',
-  });
-  context.on('page', (candidate) => { page = candidate; });
-  await context.route('**/*', async (route) => {
-    try { assertSafeOutboundUrl(route.request().url()); await route.continue(); }
-    catch { await route.abort('blockedbyclient'); }
-  });
-  page = await context.newPage();
-  return page;
+  try {
+    browser = await chromium.launch({ headless: true, executablePath: executablePath(), args, timeout: startupTimeoutMs });
+    context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      reducedMotion: 'reduce',
+      locale: 'en-US',
+      serviceWorkers: 'block',
+    });
+    context.on('page', (candidate) => { page = candidate; });
+    await context.route('**/*', async (route) => {
+      try { assertSafeOutboundUrl(route.request().url()); await route.continue(); }
+      catch { await route.abort('blockedbyclient'); }
+    });
+    page = await context.newPage();
+    return page;
+  } catch (error) {
+    await resetBrowser();
+    throw new Error(`Browser startup failed after ${startupTimeoutMs}ms: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 function assertNotFinancial(text: string, href = ''): void {
@@ -135,7 +148,8 @@ async function handle(request: Request): Promise<unknown> {
   const target = await ensureBrowser();
   if (request.action === 'open') {
     const url = assertSafeOutboundUrl(String(p['url'] ?? ''));
-    const response = await target.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: Math.min(Number(p['timeoutMs'] ?? 20_000), 60_000) });
+    const navigationTimeoutMs = Math.min(Math.max(Number(process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS'] ?? p['timeoutMs'] ?? 20_000), 1_000), 60_000);
+    const response = await target.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: navigationTimeoutMs });
     await target.waitForTimeout(300);
     return { status: response?.status() ?? null, ...(await inspectPage(target)) };
   }

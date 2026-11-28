@@ -112,6 +112,49 @@ test('real Docker browser: internal network, proxy-only page access, screenshot 
   if (name) await assert.rejects(execFileAsync('docker', ['inspect', name], { timeout: 10_000 }), /no such object|no such container/iu);
 });
 
+test('real Docker browser: failure and action timeout remove the browser container', { skip: !ENABLED, timeout: 180_000 }, async () => {
+  const { closeBrowserSession, createBrowserSession, browserOpen, getBrowserSession } = await import('./browser.js');
+  process.env['WORA_BROWSER_PROVIDER'] = 'docker';
+  process.env['WORA_BROWSER_SANDBOX'] = 'container';
+  process.env['WORA_BROWSER_ALLOW_CONTAINER_SANDBOX'] = '1';
+  process.env['WORA_BROWSER_IMAGE'] = process.env['WORA_TEST_BROWSER_IMAGE'] ?? 'wora-browser-runtime:1.0.0';
+
+  const failed = await createBrowserSession({ workspaceId: WS, actor: 'docker-test', ttlMinutes: 5 });
+  const failedName = String(failed.metadata['containerName'] ?? '');
+  assert.ok(failedName, 'the Docker browser must report its container name');
+  await execFileAsync('docker', ['kill', failedName], { timeout: 15_000 });
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.notEqual(getBrowserSession(WS, failed.id)?.status, 'running');
+  await assert.rejects(execFileAsync('docker', ['inspect', failedName], { timeout: 10_000 }), /no such object|no such container/iu);
+  await closeBrowserSession({ workspaceId: WS, sessionId: failed.id, actor: 'docker-test', reason: 'failure cleanup test' }).catch(() => undefined);
+
+  const hang = createServer((_req, _res) => { /* never respond */ });
+  await new Promise<void>((resolve) => hang.listen(0, '0.0.0.0', () => resolve()));
+  const hangPort = (hang.address() as { port: number }).port;
+  const previousPorts = process.env['WORA_TEST_ALLOWED_PORTS'];
+  process.env['WORA_TEST_ALLOWED_PORTS'] = `${docPort},${hangPort}`;
+  const previousOpen = process.env['WORA_BROWSER_OPEN_TIMEOUT_MS'];
+  const previousNavigation = process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS'];
+  process.env['WORA_BROWSER_OPEN_TIMEOUT_MS'] = '1500';
+  process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS'] = '30000';
+  const timed = await createBrowserSession({ workspaceId: WS, actor: 'docker-test', ttlMinutes: 5 });
+  const timedName = String(timed.metadata['containerName'] ?? '');
+  try {
+    const { gateway } = await (await import('./browser-docker.js')).ensureBrowserNetwork();
+    await assert.rejects(() => browserOpen(WS, timed.id, `http://${gateway}:${hangPort}/never`, 'docker-test'), /timed out|timeout/iu);
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    assert.notEqual(getBrowserSession(WS, timed.id)?.status, 'running');
+    await assert.rejects(execFileAsync('docker', ['inspect', timedName], { timeout: 10_000 }), /no such object|no such container/iu);
+  } finally {
+    if (previousPorts === undefined) delete process.env['WORA_TEST_ALLOWED_PORTS']; else process.env['WORA_TEST_ALLOWED_PORTS'] = previousPorts;
+    if (previousOpen === undefined) delete process.env['WORA_BROWSER_OPEN_TIMEOUT_MS']; else process.env['WORA_BROWSER_OPEN_TIMEOUT_MS'] = previousOpen;
+    if (previousNavigation === undefined) delete process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS']; else process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS'] = previousNavigation;
+    await closeBrowserSession({ workspaceId: WS, sessionId: timed.id, actor: 'docker-test', reason: 'timeout cleanup test' }).catch(() => undefined);
+    hang.closeAllConnections();
+    await new Promise<void>((resolve) => hang.close(() => resolve()));
+  }
+});
+
 test('secure Chromium sandbox mode fails closed when the host cannot provide it', { skip: !ENABLED, timeout: 120_000 }, async () => {
   const { browserAvailability } = await import('./browser.js');
   process.env['WORA_BROWSER_PROVIDER'] = 'docker';
