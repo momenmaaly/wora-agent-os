@@ -93,6 +93,14 @@ test('planner: unconfigured status is explicit and never contains a secret', () 
   assert.ok('error' in cfg && /OPENAI_API_KEY/.test(cfg.error));
 });
 
+test('planner: a provider API key alone does not opt into paid model calls', () => {
+  const status = getPlannerStatus({ OPENAI_API_KEY: 'sk-test-not-real-key-1234567890' });
+  assert.equal(status.configured, false);
+  assert.match(String(status.reason), /WORA_PLANNER_PROVIDER/);
+  const cfg = resolvePlannerConfig({ OPENAI_API_KEY: 'sk-test-not-real-key-1234567890' });
+  assert.ok('error' in cfg);
+});
+
 test('planner: an OpenAI-compatible local provider needs a base URL and may run keyless', () => {
   const missing = resolvePlannerConfig({ WORA_PLANNER_PROVIDER: 'openai-compatible' });
   assert.ok('error' in missing && /BASE_URL/.test(missing.error));
@@ -210,6 +218,15 @@ test('planner: a local OpenAI-compatible model response becomes an accepted, val
   assert.ok(usage.byProvider.some((row) => row['provider'] === 'openai-compatible' && row['model'] === 'mock-planner'));
 });
 
+test('planner: provider error bodies cannot smuggle secret-shaped text into provenance', async () => {
+  configureLocalPlanner();
+  reply = { status: 401, body: { error: 'Authorization: Bearer sk-' + 'A'.repeat(24) } };
+  const outcome = await runModelPlanner({ objective: 'Inspect my computer', workspaceId: WS, deterministic: () => [] });
+  assert.equal(outcome.source, 'deterministic');
+  assert.equal(JSON.stringify(outcome.validationErrors).includes('sk-'), false, outcome.validationErrors.join('|'));
+  assert.ok(outcome.validationErrors.some((error) => /HTTP 401/.test(error)), outcome.validationErrors.join('|'));
+});
+
 test('planner: a provider HTTP error falls back and records the status, not a fake success', async () => {
   configureLocalPlanner();
   reply = { status: 429, body: { error: 'rate limited' } };
@@ -275,6 +292,20 @@ test('mission: deterministic mode never calls the model but records the explicit
   const detail = getMissionDetail(WS, missionId)!;
   assert.equal(detail.planVersions?.[0]?.planner?.source, 'deterministic');
   assert.equal(detail.planVersions?.[0]?.planner?.fallbackReason, 'deterministic_requested');
+});
+
+test('mission: an unrelated provider key cannot trigger a model call', async () => {
+  clearPlannerEnv();
+  process.env['OPENAI_API_KEY'] = 'sk-unrelated-product-key-1234567890';
+  const callsBefore = received.calls;
+  const { missionId, planner } = await createPlannedMission({ workspaceId: WS, objective: 'Inspect my computer and identify problems', actor: 'test' });
+  assert.equal(planner.source, 'deterministic');
+  assert.equal(planner.fallbackReason, 'provider_not_configured');
+  assert.equal(planner.modelPlanAccepted, false);
+  assert.equal(received.calls, callsBefore);
+  const detail = getMissionDetail(WS, missionId)!;
+  assert.equal(detail.planVersions?.[0]?.planner?.source, 'deterministic');
+  delete process.env['OPENAI_API_KEY'];
 });
 
 test('mission: a provider failure falls back to the release-native deterministic mission', async () => {

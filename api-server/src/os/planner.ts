@@ -21,6 +21,7 @@ import { getTool, listTools } from './tools.js';
 import { ensureSeedAgents, listAgents } from './registry.js';
 import { authorizeTool, resolveCapabilities } from '../extensions/capabilities.js';
 import { recordAiUsage } from './usage.js';
+import { redactSecrets } from './secrets.js';
 import type { PlanTask } from './orchestrator.js';
 
 export type PlannerProvider = 'openai' | 'groq' | 'anthropic' | 'google' | 'openai-compatible';
@@ -104,6 +105,7 @@ const PROVIDER_KEY_ENV: Record<PlannerProvider, string> = {
 };
 
 const MAX_TASKS = 6;
+const redactPlannerText = (text: string): string => redactSecrets(text).value;
 
 function parseProvider(raw: string | undefined): PlannerProvider | null {
   const value = raw?.trim().toLowerCase();
@@ -125,10 +127,13 @@ function safeBaseUrl(raw: string): string {
 export function resolvePlannerConfig(env: NodeJS.ProcessEnv = process.env): PlannerConfig | { error: string } {
   const explicitProvider = parseProvider(env['WORA_PLANNER_PROVIDER']);
   const baseOverride = env['WORA_PLANNER_BASE_URL']?.trim();
-  const provider = explicitProvider ?? (baseOverride ? 'openai-compatible' : inferProvider(env));
+  // A provider key is common for unrelated product features. Do not turn it
+  // into planner consent or a paid call; only an explicit planner provider
+  // (or an explicit local base URL) opts into model-backed planning.
+  const provider = explicitProvider ?? (baseOverride ? 'openai-compatible' : null);
 
   if (!provider) {
-    return { error: 'set WORA_PLANNER_PROVIDER (openai|groq|anthropic|google|openai-compatible) or a provider API key' };
+    return { error: 'set WORA_PLANNER_PROVIDER (openai|groq|anthropic|google|openai-compatible) to opt into model-backed planning' };
   }
 
   const defaultBase = PROVIDER_DEFAULT_BASE[provider];
@@ -154,13 +159,6 @@ export function resolvePlannerConfig(env: NodeJS.ProcessEnv = process.env): Plan
   };
 }
 
-function inferProvider(env: NodeJS.ProcessEnv): PlannerProvider | null {
-  if ((env['OPENAI_API_KEY'] ?? '').trim()) return 'openai';
-  if ((env['ANTHROPIC_API_KEY'] ?? '').trim()) return 'anthropic';
-  if ((env['GEMINI_API_KEY'] ?? env['GOOGLE_API_KEY'] ?? '').trim()) return 'google';
-  if ((env['GROQ_API_KEY'] ?? '').trim()) return 'groq';
-  return null;
-}
 
 export function getPlannerStatus(env: NodeJS.ProcessEnv = process.env): PlannerStatus {
   const cfg = resolvePlannerConfig(env);
@@ -423,7 +421,7 @@ export async function runModelPlanner(input: {
     model: partial?.model ?? null,
     latencyMs: partial?.latencyMs ?? 0,
     fallbackReason: reason,
-    validationErrors: errors,
+    validationErrors: errors.map(redactPlannerText),
     promptHash: partial?.promptHash ?? null,
     modelPlanAccepted: false,
     usage: partial?.usage ?? null,
@@ -468,8 +466,8 @@ export async function runModelPlanner(input: {
       promptHash,
       modelPlanAccepted: true,
       usage: { inputTokens, outputTokens },
-      assumptions: validated.assumptions,
-      risks: validated.risks,
+      assumptions: validated.assumptions.map(redactPlannerText),
+      risks: validated.risks.map(redactPlannerText),
     };
   } catch (err) {
     const latencyMs = Date.now() - started;
