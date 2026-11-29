@@ -326,16 +326,19 @@ export async function runEngineeringCycle(input: EngineeringInput): Promise<Engi
 
 export function listEngineeringCycles(workspaceId: string, limit = 20): EngineeringCycle[] {
   const rows = getOsDb().prepare('SELECT * FROM os_improvement_cycles WHERE workspace_id = ? ORDER BY created_at DESC LIMIT ?').all(workspaceId, Math.min(Math.max(limit, 1), 100)) as Array<Record<string, unknown>>;
-  return rows.map((row) => ({
-    id: String(row['id']), workspaceId: String(row['workspace_id']), objective: String(row['objective']), hypothesis: String(row['hypothesis']),
-    status: String(row['status']) as EngineeringCycle['status'], branch: row['branch'] ? String(row['branch']) : null,
-    candidatePath: (() => { const data = parseJson<Record<string, unknown>>(String(row['candidate'] ?? '{}'), {}); return typeof data['candidatePath'] === 'string' ? data['candidatePath'] : null; })(),
-    prUrl: row['pr_url'] ? String(row['pr_url']) : null,
-    diff: String(parseJson<Record<string, unknown>>(String(row['candidate'] ?? '{}'), {})['diff'] ?? ''),
-    changedFiles: parseJson<string[]>(String((parseJson<Record<string, unknown>>(String(row['candidate'] ?? '{}'), {})['changedFiles'] as string[] | undefined) ?? '[]'), []),
-    checks: parseJson<EngineeringCheck[]>(String((parseJson<Record<string, unknown>>(String(row['candidate'] ?? '{}'), {})['checks'] as EngineeringCheck[] | undefined) ?? '[]'), []),
-    benchmark: parseJson<EngineeringCycle['benchmark']>(JSON.stringify((parseJson<Record<string, unknown>>(String(row['candidate'] ?? '{}'), {})['benchmark'] ?? null)), null),
-    evidence: parseJson<Record<string, unknown>>(String(row['evidence'] ?? '{}'), {}),
-    createdAt: String(row['created_at']), updatedAt: String(row['updated_at']),
-  }));
+  return rows.map((row) => {
+    const candidate = parseJson<Record<string, unknown>>(String(row['candidate'] ?? '{}'), {});
+    return {
+      id: String(row['id']), workspaceId: String(row['workspace_id']), objective: String(row['objective']), hypothesis: String(row['hypothesis']),
+      status: String(row['status']) as EngineeringCycle['status'], branch: row['branch'] ? String(row['branch']) : null,
+      candidatePath: typeof candidate['candidatePath'] === 'string' ? candidate['candidatePath'] : null,
+      prUrl: row['pr_url'] ? String(row['pr_url']) : null,
+      diff: typeof candidate['diff'] === 'string' ? candidate['diff'] : '',
+      changedFiles: Array.isArray(candidate['changedFiles']) ? candidate['changedFiles'].filter((value): value is string => typeof value === 'string') : [],
+      checks: Array.isArray(candidate['checks']) ? candidate['checks'] as EngineeringCheck[] : [],
+      benchmark: (candidate['benchmark'] ?? null) as EngineeringCycle['benchmark'],
+      evidence: parseJson<Record<string, unknown>>(String(row['evidence'] ?? '{}'), {}),
+      createdAt: String(row['created_at']), updatedAt: String(row['updated_at']),
+    };
+  });
 }

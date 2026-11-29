@@ -384,6 +384,7 @@ export async function createResearchDossier(input: {
   if (!detail) throw new Error(`Research mission ${missionId} disappeared`);
   const dossier = buildDossier({ workspaceId, objective, missionId, detail, plan, sourceDiscovery: discovery });
   const analysis = await analyzeResearch({
+    workspaceId,
     objective,
     questions: dossier.questions.map((question) => ({ id: question.id, question: question.question })),
     sources: dossier.sources.filter((source) => Boolean(source.excerpt)).map((source) => ({

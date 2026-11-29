@@ -12,6 +12,7 @@ import { runDossierExperiment } from './experiment.js';
 import { refreshGlobalRoadmap } from './global-roadmap.js';
 import { selectObjective } from './objective-selection.js';
 import { evaluateMission } from './evaluation-engine.js';
+import { executionBudgetSnapshot } from './execution-budget.js';
 
 export const AUTONOMY_SCHEMA_VERSION = '1.0';
 
@@ -266,6 +267,8 @@ export async function autonomyTick(input: { workspaceId: string; actor?: string;
   const env = input.env ?? process.env;
   const state = getAutonomyState(input.workspaceId);
   if (!state.enabled) return { acted: false, reason: state.reason };
+  const budget = executionBudgetSnapshot(input.workspaceId);
+  if (!budget.allowed) return { acted: false, reason: `execution budget stop: ${budget.stopReason}` };
   if (!input.force && state.nextTickAt && Date.parse(state.nextTickAt) > Date.now()) return { acted: false, reason: `cooldown until ${state.nextTickAt}` };
   if (activeMissionCount(input.workspaceId) >= state.settings.maxActive) return { acted: false, reason: `active mission limit (${state.settings.maxActive}) reached` };
   if (dailyMissionCount(input.workspaceId) >= state.settings.maxDaily) return { acted: false, reason: `daily mission limit (${state.settings.maxDaily}) reached` };

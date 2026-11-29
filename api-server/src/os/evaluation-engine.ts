@@ -10,6 +10,8 @@ import { getMissionDetail } from './orchestrator.js';
 import { listResearchDossiers, getResearchDossier } from './research-engine.js';
 import { listExperiments } from './experiment.js';
 import { listEngineeringCycles } from './engineering.js';
+import { getAiUsageSummary } from './usage.js';
+import { listStagingPromotions } from './staging.js';
 import { listBenchmarkRuns } from './benchmarks.js';
 import { knowledgeSnapshot, recordKnowledge } from './knowledge.js';
 import { redactSecrets } from './secrets.js';
@@ -58,7 +60,7 @@ export interface SystemEvaluation {
 function bounded(value: number): number { return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0)); }
 function average(values: number[]): number { return values.length ? bounded(values.reduce((sum, value) => sum + value, 0) / values.length) : 0; }
 
-function classify(message: string): { classification: FailureClass; lesson: string } {
+export function classifyFailure(message: string): { classification: FailureClass; lesson: string } {
   const text = message.toLowerCase();
   if (/provider|model|completion|json|schema|token|prompt|reasoning/u.test(text)) {
     return { classification: 'model', lesson: 'Model output or provider behavior failed; validate structured output and retry with a bounded fallback.' };
@@ -102,7 +104,7 @@ export function evaluateMission(input: { workspaceId: string; missionId: string;
       const issues = Array.isArray(run.issues) ? run.issues.filter((issue) => typeof issue === 'string' && issue.trim()) : [];
       if (run.status === 'completed' || run.status === 'succeeded') continue;
       const message = (issues.join('; ') || run.summary || `run status ${run.status}`).slice(0, 800);
-      const { classification, lesson } = classify(message);
+      const { classification, lesson } = classifyFailure(message);
       failures.push({ taskId: task.id, runId: run.id, classification, message, lesson });
     }
   }
@@ -179,6 +181,8 @@ export function evaluateSystem(workspaceId: string, actor = 'evaluation'): Syste
   ]);
   const latestBenchmark = benchmarkRuns[0];
   const knowledge = knowledgeSnapshot(workspaceId);
+  const usage = getAiUsageSummary(30, workspaceId);
+  const staging = listStagingPromotions(workspaceId, 20);
   const dimensions: SystemEvaluation['dimensions'] = {
     research: { score: researchScore, evidence: `${dossiers.length} dossiers; ${experiments.length} experiments; ${dossierDetails.filter((dossier) => dossier.analysis?.source === 'model').length}/${dossierDetails.length} recent dossiers with accepted model analysis` },
     engineering: { score: engineeringScore, evidence: `${cycles.length} cycles; ${cycles.filter((cycle) => cycle.status === 'verified-candidate' || cycle.status === 'pr-opened').length} verified; ${cycles.filter((cycle) => cycle.benchmark?.comparison?.passed).length} benchmarked pass` },
@@ -191,13 +195,15 @@ export function evaluateSystem(workspaceId: string, actor = 'evaluation'): Syste
   const version = Number(versionRow.n) + 1;
   const evaluation: SystemEvaluation = {
     schemaVersion: EVALUATION_SCHEMA_VERSION, id: newId('sev'), version, workspaceId, dimensions, overall: Number(overall.toFixed(4)),
-    counts: { missions: missionTotal, dossiers: dossiers.length, experiments: experiments.length, engineeringCycles: cycles.length, benchmarkRuns: benchmarkRuns.length },
-    evidence: { missionRows, knowledge: knowledge.counts, latestBenchmark: latestBenchmark ? { id: latestBenchmark.id, summary: latestBenchmark.summary, createdAt: latestBenchmark.createdAt } : null },
+    counts: { missions: missionTotal, dossiers: dossiers.length, experiments: experiments.length, engineeringCycles: cycles.length, benchmarkRuns: benchmarkRuns.length, stagingPromotions: staging.length },
+    evidence: { missionRows, knowledge: knowledge.counts, latestBenchmark: latestBenchmark ? { id: latestBenchmark.id, summary: latestBenchmark.summary, suiteVersion: latestBenchmark.suiteVersion, createdAt: latestBenchmark.createdAt } : null, costEffectiveness: usage.effectiveness, staging: staging.map((entry) => ({ id: entry.id, status: entry.status, cycleId: entry.cycleId })) },
     limitations: [
       'This is an operational scorecard, not proof of scientific or product superiority.',
       'Research source quality uses a deterministic host heuristic; it is not peer review.',
       'Engineering scores require a real benchmark comparison; an unbenchmarked code change is not counted as an improvement.',
       'Mission completion and verification are independent dimensions.',
+      'Cost per verified mission is an estimate from text length and a static price catalog, not billing-grade.',
+      'A staging promotion record proves canary and rollback control; it does not prove a live production deployment.',
     ], createdAt: nowIso(),
   };
   persistArtifact(workspaceId, null, `system-evaluation:v${version}`, 'system-evaluation', evaluation);

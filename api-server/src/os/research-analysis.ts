@@ -194,6 +194,7 @@ export async function analyzeResearch(input: {
   contradictions: AnalysisContradiction[];
   unansweredQuestions: string[];
   useModel?: boolean;
+  workspaceId?: string;
   env?: NodeJS.ProcessEnv;
 }): Promise<ResearchAnalysis> {
   if (input.useModel === false) return deterministic({ ...input, reason: 'deterministic_requested' });
@@ -223,7 +224,7 @@ export async function analyzeResearch(input: {
       const inputTokens = reply.inputTokens ?? Math.ceil((system.length + user.length) / 4);
       const outputTokens = reply.outputTokens ?? Math.ceil(reply.text.length / 4);
       totalInput += inputTokens; totalOutput += outputTokens;
-      recordAiUsage({ provider: cfg.provider, model: cfg.model, agentId: 'research-analyst', auditId: `research:${promptHash}:${attempt + 1}`, inputTokens, outputTokens });
+      recordAiUsage({ workspaceId: input.workspaceId, provider: cfg.provider, model: cfg.model, agentId: 'research-analyst', auditId: `research:${promptHash}:${attempt + 1}`, inputTokens, outputTokens });
       let parsed: unknown;
       try { parsed = extractJson(reply.text); }
       catch (error) {

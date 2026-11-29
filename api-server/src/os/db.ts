@@ -386,6 +386,7 @@ CREATE INDEX IF NOT EXISTS idx_os_twins_ws ON os_twins(workspace_id, entity_type
 
 CREATE TABLE IF NOT EXISTS os_ai_usage (
   id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL DEFAULT '',
   actor TEXT NOT NULL DEFAULT 'brain',
   agent_id TEXT NOT NULL DEFAULT '',
   provider TEXT NOT NULL,
@@ -744,6 +745,20 @@ CREATE TABLE IF NOT EXISTS os_objective_decisions (
 );
 CREATE INDEX IF NOT EXISTS idx_os_objective_decisions_ws ON os_objective_decisions(workspace_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS os_staging_promotions (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  cycle_id TEXT NOT NULL,
+  candidate_path TEXT NOT NULL,
+  staging_path TEXT NOT NULL,
+  status TEXT NOT NULL,
+  canary_checks TEXT NOT NULL DEFAULT '[]',
+  rollback_reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_staging_promotions_ws ON os_staging_promotions(workspace_id, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS os_autonomous_objectives (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL,
@@ -799,6 +814,7 @@ function migrate(db: OsDatabase): void {
   const has = (table: string, column: string) =>
     (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).some((c) => c.name === column);
   if (!has('os_playbooks', 'reuse_count')) db.exec('ALTER TABLE os_playbooks ADD COLUMN reuse_count INTEGER NOT NULL DEFAULT 0');
+  if (!has('os_ai_usage', 'workspace_id')) db.exec("ALTER TABLE os_ai_usage ADD COLUMN workspace_id TEXT NOT NULL DEFAULT ''");
   if (!has('os_runtime_leases', 'epoch')) db.exec('ALTER TABLE os_runtime_leases ADD COLUMN epoch INTEGER NOT NULL DEFAULT 0');
   if (!has('os_memory', 'visibility')) db.exec("ALTER TABLE os_memory ADD COLUMN visibility TEXT NOT NULL DEFAULT 'workspace'");
   if (!has('os_memory', 'owner_id')) db.exec("ALTER TABLE os_memory ADD COLUMN owner_id TEXT NOT NULL DEFAULT ''");

@@ -1,0 +1,175 @@
+# WORA Personal Alpha — Operator Guide
+
+This guide covers the owner-only Alpha currently running from `docker-compose.prod.yml`. It is written for a single operator on a private host. It does not describe a public launch.
+
+## 1. Access and health
+
+The API binds to loopback only:
+
+```bash
+curl -s http://127.0.0.1:4000/health
+```
+
+Expected shape: `status=ok`, `mode=production`, MongoDB and Redis connected.
+
+The owner token is short-lived and printed by the existing helper:
+
+```bash
+TOKEN=$(sudo scripts/alpha-owner-token.sh 480)
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4000/api/os/planner
+```
+
+Do not put the token in shell history, logs, screenshots, or a commit.
+
+## 2. Start, stop and inspect
+
+```bash
+sudo env GITHUB_TOKEN="$GITHUB_TOKEN" \
+  docker compose -f docker-compose.prod.yml up -d --build
+sudo docker compose -f docker-compose.prod.yml ps
+sudo docker logs --tail=100 wora-personal-api-1
+sudo docker logs --tail=100 wora-personal-os-worker-1
+```
+
+The API and the opt-in worker share the SQLite database at `/app/data/wora-os.db` inside the `os-data` volume. Mission and task leases prevent duplicate execution.
+
+## 3. Local CPU model
+
+The planner is configured for an OpenAI-compatible llama.cpp server:
+
+- provider: `openai-compatible`
+- model: `qwen2.5-1.5b-instruct-q4_k_m.gguf`
+- endpoint from inside the API container: `http://host.docker.internal:11434`
+
+Check configuration without exposing the key:
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4000/api/os/planner
+```
+
+On a slow CPU, expect 30–60 seconds for a multi-source research analysis. The API keeps deterministic fallback available; a failed or invalid model response is labelled as deterministic, never presented as model reasoning.
+
+## 4. Research
+
+Create a dossier with real source discovery:
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"objective":"How reliable are autonomous agents?","autoDiscover":true,"analyzeWithModel":true}' \
+  http://127.0.0.1:4000/api/os/research/dossiers
+```
+
+Then read it with the returned dossier id:
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  http://127.0.0.1:4000/api/os/research/dossiers/<dossier-id>
+```
+
+Every claim must cite a supplied source label. A fabricated label is rejected, retried once, and then replaced with a labelled deterministic fallback.
+
+## 5. Engineering changes
+
+Inspect, plan and run a bounded cycle:
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"repoPath":"wora-repo"}' \
+  http://127.0.0.1:4000/api/os/engineering/inspect
+```
+
+A cycle accepts a unified patch, a targeted test path, an optional benchmark and an optional draft-PR request. The cycle copies the repository, applies the patch, runs the targeted test, scans the diff for credentials, commits an isolated branch, and only then reports a verified candidate. It never merges or deploys.
+
+If the API container cannot reach GitHub, open the verified branch/PR from the host. That is an environment blocker, not a successful in-container PR.
+
+## 6. Execution budget and stop conditions
+
+Defaults are conservative:
+
+- 24 autonomous missions per day
+- 40 task runs per mission
+- 2,000,000 estimated AI tokens per day
+- $5 estimated cost per day
+- 5 consecutive failed missions
+
+Read the live budget and usage:
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4000/api/os/execution-budget
+```
+
+Change it as owner:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"maxMissionsPerDay":12,"maxCostUsdPerDay":2}' \
+  http://127.0.0.1:4000/api/os/settings/execution-budget
+```
+
+The budget stops new autonomous work. Owner-created missions and explicit recovery remain available. Token and cost figures are estimates, not billing.
+
+## 7. Recovery and restart
+
+Inspect recoverability:
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4000/api/os/recovery
+```
+
+Run explicit recovery:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+  http://127.0.0.1:4000/api/os/recovery
+```
+
+On API boot, interrupted missions, browser sessions and runtime sessions are recovered idempotently. The worker can be restarted without creating duplicate task side effects because task and mission leases are persisted.
+
+## 8. Benchmarks
+
+Run the existing algorithm suite and the alpha domain suite:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4000/api/os/benchmarks/run
+curl -s -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4000/api/os/benchmarks/alpha/run
+```
+
+The alpha suite has four deterministic fixtures: research citation safety, planning graph comparison, bounded patch application, and failure classification.
+
+## 9. Staging promotion and rollback
+
+Only a verified engineering cycle with a passed benchmark comparison can be copied to a staging slot:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"cycleId":"<engineering-cycle-id>"}' \
+  http://127.0.0.1:4000/api/os/staging/promotions
+```
+
+A failed canary removes the staging slot and records `rolled_back` automatically. An explicit rollback is also available:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"reason":"canary health failed"}' \
+  http://127.0.0.1:4000/api/os/staging/promotions/<promotion-id>/rollback
+```
+
+This never overwrites the running API process. A staging promotion record is not proof of a live production deployment.
+
+## 10. Backup
+
+The durable state is in Docker volumes `os-data` (SQLite, workspace, runtime) and `mongo-data`. Stop writes, then copy the volumes with the normal Docker volume backup procedure for the compose project. Store backups outside the served workspace and encrypt them. Do not commit a database or a `.env` file.
+
+## 11. Cost and secrets
+
+- Set `WORA_PRICE_JSON` only if the built-in approximate catalog does not match your provider.
+- Provider keys belong in the deployment environment, not in source, prompts, artifacts, or PRs.
+- `WORA_GITHUB_TOKEN` is passed from the host environment at container start. It is not printed by the API.
+- Financial commitments remain blocked without explicit owner approval. No paid provider is required for the local-model path.
+
+## 12. Known gaps
+
+- Container egress to some public providers and GitHub is blocked or unreliable in the current host.
+- The 1.5B CPU model is slow and sometimes shallow; the system retries once and then falls back honestly.
+- Physical Android-phone operation has not been verified on a device; the web client is the current interface.
+- Staging is a controlled filesystem slot with canary/rollback records, not a blue-green live deployment.

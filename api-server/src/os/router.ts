@@ -15,6 +15,9 @@ import { isSessionActive } from '../lib/session-store.js';
 import { isProductionEnv, sanitizeEnv } from '../lib/config.js';
 import { getOsDb, parseJson } from './db.js';
 import { getAiUsageSummary } from './usage.js';
+import { getExecutionBudget, setExecutionBudget, executionBudgetSnapshot } from './execution-budget.js';
+import { promoteToStaging, rollbackStaging, listStagingPromotions } from './staging.js';
+import { runAlphaBenchmarkSuite, ALPHA_BENCHMARK_SUITE_VERSION } from './alpha-benchmarks.js';
 import { listPlaybooks, deletePlaybook } from './playbooks.js';
 import { effectiveToolRisk, listTools, runTool, getTool } from './tools.js';
 import { ALGORITHM_CATALOG_VERSION, listAlgorithms, selectAlgorithm, PROBLEM_KINDS, algorithmSelectionInputSchema } from './algorithms.js';
@@ -242,6 +245,7 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
     const ADMIN_MUTATIONS: Array<{ method: string; pattern: RegExp }> = [
       { method: 'POST', pattern: /^\/settings\/autonomy$/ },
       { method: 'POST', pattern: /^\/settings\/action-budget$/ },
+      { method: 'POST', pattern: /^\/settings\/execution-budget$/ },
       { method: 'POST', pattern: /^\/settings\/execution-limits$/ },
       { method: 'POST', pattern: /^\/lessons\/[^/]+\/promote$/ },
       { method: 'POST', pattern: /^\/lessons\/[^/]+\/evolve$/ },
@@ -763,7 +767,7 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
       const key = req.header('x-admin-key') ?? '';
       if (!key || !safeEqual(key, ADMIN_API_KEY)) { res.status(401).json({ error: 'x-admin-key required' }); return; }
     }
-    res.json(getAiUsageSummary(days));
+    res.json(getAiUsageSummary(days, workspace(res)));
   }));
 
   /* ─── Self-built playbooks ─── */
@@ -785,6 +789,17 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
   router.post('/benchmarks/run', asyncWrap(async (req, res) => {
     if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
     res.json(await runBenchmarkSuite(workspace(res)));
+  }));
+
+  router.post('/benchmarks/alpha/run', asyncWrap(async (req, res) => {
+    if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    res.json(await runAlphaBenchmarkSuite(workspace(res)));
+  }));
+
+  router.get('/benchmarks/alpha/runs', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 20;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    res.json({ suiteVersion: ALPHA_BENCHMARK_SUITE_VERSION, runs: listBenchmarkRuns(workspace(res), rawLimit).filter((run) => run.suiteVersion === ALPHA_BENCHMARK_SUITE_VERSION) });
   }));
 
   router.get('/benchmarks/runs', asyncWrap((req, res) => {
@@ -1115,6 +1130,28 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
 
   router.get('/settings/action-budget', asyncWrap((_req, res) => {
     res.json(getActionBudget(workspace(res)));
+  }));
+
+  router.get('/settings/execution-budget', asyncWrap((_req, res) => {
+    res.json({ budget: getExecutionBudget(workspace(res)), status: executionBudgetSnapshot(workspace(res)) });
+  }));
+
+  router.post('/settings/execution-budget', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({
+      enabled: z.boolean().optional(),
+      maxMissionsPerDay: z.number().int().min(1).max(1_000).optional(),
+      maxTaskRunsPerMission: z.number().int().min(1).max(10_000).optional(),
+      maxAiTokensPerDay: z.number().int().min(1_000).max(1_000_000_000).optional(),
+      maxCostUsdPerDay: z.number().finite().min(0).max(1_000_000).optional(),
+      maxConsecutiveFailures: z.number().int().min(1).max(1_000).optional(),
+    }).strict().parse(req.body ?? {});
+    res.json(setExecutionBudget(workspace(res), body, actor(res)));
+  }));
+
+  router.get('/execution-budget', asyncWrap((_req, res) => {
+    res.json(executionBudgetSnapshot(workspace(res)));
   }));
 
   router.get('/settings/execution-limits', asyncWrap((_req, res) => {
@@ -2318,6 +2355,27 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     const body = engineeringSchema.parse(req.body ?? {});
     const cycle = await runEngineeringCycle({ ...body, workspaceId: workspace(res), actor: actor(res) });
     res.status(cycle.status === 'failed' ? 422 : 201).json(cycle);
+  }));
+
+  router.get('/staging/promotions', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 20;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    res.json({ promotions: listStagingPromotions(workspace(res), rawLimit) });
+  }));
+
+  router.post('/staging/promotions', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ cycleId: z.string().trim().min(1).max(120) }).strict().parse(req.body ?? {});
+    const promotion = promoteToStaging({ workspaceId: workspace(res), cycleId: body.cycleId, actor: actor(res) });
+    res.status(promotion.status === 'promoted_staging' ? 201 : 409).json(promotion);
+  }));
+
+  router.post('/staging/promotions/:id/rollback', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ reason: z.string().trim().min(3).max(1_000) }).strict().parse(req.body ?? {});
+    res.json(rollbackStaging(workspace(res), param(req, 'id'), actor(res), body.reason));
   }));
 
   router.get('/research/dossiers/:id', asyncWrap((req, res) => {

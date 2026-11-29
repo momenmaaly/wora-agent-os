@@ -463,6 +463,7 @@ export async function runModelPlanner(input: {
     const inputTokens = reply.inputTokens ?? Math.ceil((system.length + user.length) / 4);
     const outputTokens = reply.outputTokens ?? Math.ceil(reply.text.length / 4);
     recordAiUsage({
+      workspaceId: input.workspaceId,
       provider: cfg.provider,
       model: cfg.model,
       agentId: 'planner',

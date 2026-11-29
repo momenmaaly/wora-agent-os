@@ -245,7 +245,7 @@ export async function planEngineering(input: {
     const latencyMs = Date.now() - started;
     const inputTokens = reply.inputTokens ?? Math.ceil((system.length + user.length) / 4);
     const outputTokens = reply.outputTokens ?? Math.ceil(reply.text.length / 4);
-    recordAiUsage({ provider: cfg.provider, model: cfg.model, agentId: 'engineering-planner', auditId: `engineering:${promptHash}`, inputTokens, outputTokens });
+    recordAiUsage({ workspaceId: input.workspaceId, provider: cfg.provider, model: cfg.model, agentId: 'engineering-planner', auditId: `engineering:${promptHash}`, inputTokens, outputTokens });
     let parsed: unknown;
     try { parsed = extractJson(reply.text); } catch (error) { return deterministicPlan(input.objective, inspection, 'invalid_model_output', [error instanceof Error ? error.message : String(error)]); }
     const validation = planSchema.safeParse(parsed);

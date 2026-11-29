@@ -15,6 +15,7 @@ import { autonomyTick } from './autonomy.js';
 import { briefingTick } from './briefing.js';
 import { heartbeatContinuousTest } from './operations.js';
 import { experimentTick } from './experiment.js';
+import { executionBudgetSnapshot } from './execution-budget.js';
 
 export interface WorkerStatus {
   mode: 'opt-in-worker';
@@ -32,6 +33,7 @@ export interface WorkerRunResult {
   completed: string[];
   failed: string[];
   skipped: string[];
+  budgetStopped: string[];
 }
 
 export function workerStatus(): WorkerStatus {
@@ -63,7 +65,7 @@ function runnableMissions(workspaceId: string | null): Array<{ id: string; works
 export async function runWorkerOnce(options: { workspaceId?: string | null; actor?: string; maxMissions?: number } = {}): Promise<WorkerRunResult> {
   const workspaceId = options.workspaceId ?? null;
   const maxMissions = Math.min(Math.max(options.maxMissions ?? 1, 1), 10);
-  const result: WorkerRunResult = { workspaceId, attempted: [], completed: [], failed: [], skipped: [] };
+  const result: WorkerRunResult = { workspaceId, attempted: [], completed: [], failed: [], skipped: [], budgetStopped: [] };
   if (workspaceId) heartbeatContinuousTest(workspaceId);
   const candidates = runnableMissions(workspaceId).slice(0, maxMissions);
   // Autonomous discovery is a separate opt-in state; this is a no-op until the
@@ -74,8 +76,15 @@ export async function runWorkerOnce(options: { workspaceId?: string | null; acto
     try { await briefingTick({ workspaceId, actor: options.actor ?? 'os-worker' }); } catch { /* briefing generation/delivery must not stop recovery work */ }
     try { await experimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }); } catch { /* experiment failure must not stop recovery work */ }
   }
+  const budget = workspaceId ? executionBudgetSnapshot(workspaceId) : null;
   for (const mission of candidates) {
     const db = getOsDb();
+    const missionBudget = budget ?? executionBudgetSnapshot(mission.workspace_id);
+    const runCount = Number((db.prepare('SELECT COUNT(*) AS n FROM os_runs WHERE mission_id = ?').get(mission.id) as { n?: number } | undefined)?.n ?? 0);
+    if (runCount >= missionBudget.limits.maxTaskRunsPerMission) {
+      result.budgetStopped.push(mission.id);
+      continue;
+    }
     const tasks = db.prepare('SELECT status, detail FROM os_tasks WHERE mission_id = ?').all(mission.id) as Array<{ status: string; detail: string }>;
     const resumable = tasks.some((task) => ['created', 'planned', 'assigned', 'running'].includes(task.status))
       || tasks.some((task) => task.status === 'blocked' && /interrupted|orphaned_assignment|lease_expired/u.test(task.detail))

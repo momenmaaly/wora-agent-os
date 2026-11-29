@@ -1,0 +1,51 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-budget-'));
+process.env['NODE_ENV'] = 'test';
+process.env['WORA_OS_DB'] = ':memory:';
+process.env['WORA_WORKSPACE'] = path.join(TMP, 'workspace');
+
+test('execution budget stops new autonomous work at real persisted limits', async () => {
+  const { getOsDb, newId, nowIso } = await import('./db.js');
+  const { getExecutionBudget, setExecutionBudget, executionBudgetSnapshot } = await import('./execution-budget.js');
+  const { recordAiUsage, getAiUsageSummary } = await import('./usage.js');
+  const db = getOsDb();
+  const WS = 'budget-test';
+  db.prepare(`INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, summary, created_at, updated_at)
+    VALUES (?, ?, ?, 'failed', 'autonomy', '', ?, ?)`).run(newId('msn'), WS, 'Budgeted mission', nowIso(), nowIso());
+
+  assert.equal(getExecutionBudget(WS).maxMissionsPerDay, 24);
+  setExecutionBudget(WS, { maxMissionsPerDay: 1 }, 'owner');
+  const blocked = executionBudgetSnapshot(WS);
+  assert.equal(blocked.allowed, false);
+  assert.match(String(blocked.stopReason), /daily mission limit/u);
+  assert.equal(blocked.usage.missionsToday, 1);
+
+  setExecutionBudget(WS, { maxMissionsPerDay: 10, maxAiTokensPerDay: 1_000, maxConsecutiveFailures: 5 }, 'owner');
+  recordAiUsage({ workspaceId: WS, provider: 'local', model: 'qwen', inputTokens: 800, outputTokens: 400 });
+  recordAiUsage({ workspaceId: 'other', provider: 'local', model: 'qwen', inputTokens: 999_999, outputTokens: 999_999 });
+  const tokenBlocked = executionBudgetSnapshot(WS);
+  assert.equal(tokenBlocked.allowed, false);
+  assert.match(String(tokenBlocked.stopReason), /token limit/u);
+  assert.equal(tokenBlocked.usage.aiTokensToday, 1_200);
+  assert.equal(getAiUsageSummary(1, WS).totals.calls, 1);
+  assert.equal(getAiUsageSummary(1, WS).totals.inputTokens, 800);
+  assert.equal(getAiUsageSummary(1, 'other').totals.calls, 1);
+
+  db.prepare(`INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, summary, outcome_status, created_at, updated_at)
+    VALUES (?, ?, ?, 'completed', 'owner', '', 'verified', ?, ?)`).run(newId('msn'), WS, 'Verified mission', nowIso(), nowIso());
+  recordAiUsage({ workspaceId: WS, provider: 'groq', model: 'llama-3.3-70b-versatile', inputTokens: 1_000, outputTokens: 1_000 });
+  const effective = getAiUsageSummary(1, WS);
+  assert.equal(effective.effectiveness.verifiedMissions, 1);
+  assert.ok((effective.effectiveness.costPerVerifiedMissionUsd ?? 0) > 0);
+
+  setExecutionBudget(WS, { enabled: false }, 'owner');
+  assert.equal(executionBudgetSnapshot(WS).allowed, false);
+  assert.match(String(executionBudgetSnapshot(WS).stopReason), /disabled/u);
+
+  rmSync(TMP, { recursive: true, force: true });
+});

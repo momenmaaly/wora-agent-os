@@ -685,6 +685,14 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS idx_os_local_job_events_job ON os_local_job_events(workspace_id, job_id, created_at)');
     },
   },
+  {
+    version: 23,
+    name: 'workspace-scoped-ai-usage',
+    up(db) {
+      addColumn(db, 'os_ai_usage', 'workspace_id', "TEXT NOT NULL DEFAULT ''");
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_ai_usage_workspace ON os_ai_usage(workspace_id, created_at)');
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {
