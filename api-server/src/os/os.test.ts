@@ -169,6 +169,21 @@ test('system.diagnostics returns real host signals', async () => {
   assert.ok(Array.isArray(out['findings']));
 });
 
+/* ─── Scaffold evidence ────────────────────────────────── */
+test('scaffold.webapp runs its suite and reports green on the current Node reporter format', async () => {
+  const { suiteIsGreen } = await import('./scaffold.js');
+  for (const sample of ['ℹ tests 1\nℹ pass 1\nℹ fail 0', '# tests 1\n# pass 1\n# fail 0', 'tests 1 passed\n# fail 0']) {
+    assert.equal(suiteIsGreen(sample), true, sample);
+  }
+  assert.equal(suiteIsGreen('ℹ tests 1\nℹ pass 0\nℹ fail 1'), false);
+  assert.equal(suiteIsGreen('not ok 1 - broken'), false);
+  const result = await runTool('scaffold.webapp', { name: 'Evidence App', brief: 'Verify the scaffold test evidence' }, { workspaceId: WS, actor: 'test', permissions: new Set(['workspace:write']) });
+  assert.equal(result.ok, true, result.error);
+  const out = result.output as Record<string, unknown>;
+  assert.equal(out['testPassed'], true, String(out['testOutput']));
+  assert.ok(Array.isArray(out['files']) && (out['files'] as string[]).length >= 5);
+});
+
 /* ─── Memory ─── */
 test('memory: write, search, list, delete with workspace isolation', () => {
   const record = addMemory({ workspaceId: WS, scope: 'semantic', content: 'The marketplace launch requires seller onboarding before paid acquisition.', tags: ['marketplace', 'launch'], provenance: 'test' });
