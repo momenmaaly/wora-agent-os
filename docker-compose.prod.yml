@@ -368,6 +368,10 @@ services:
     ports:
       - "127.0.0.1:${WORA_HTTP_PORT:-8080}:80"
       - "127.0.0.1:${WORA_HTTPS_PORT:-8443}:443"
+      # Optional phone/public ingress. The platform proxy terminates TLS and
+      # forwards HTTP; leave WORA_PUBLIC_BIND unset for loopback-only installs.
+      - "${WORA_PUBLIC_BIND:-127.0.0.1}:${WORA_PUBLIC_HTTP_PORT:-12000}:80"
+      - "${WORA_PUBLIC_BIND:-127.0.0.1}:${WORA_PUBLIC_HTTPS_PORT:-12001}:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/ssl:/etc/nginx/ssl:ro

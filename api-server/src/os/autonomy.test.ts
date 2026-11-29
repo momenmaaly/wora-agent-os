@@ -40,6 +40,20 @@ before(async () => {
       res.end(`<feed><entry><id>${base}/article</id><title>Verification gaps in autonomous research</title><summary>Independent verification is incomplete in many public workflows.</summary><published>2026-01-02T00:00:00Z</published></entry></feed>`);
       return;
     }
+    if (url.pathname === '/bad') {
+      res.writeHead(404); res.end('unavailable');
+      return;
+    }
+    if (url.pathname === '/good') {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end('<html><head><title>Verified agent evaluation</title></head><body><p>Independent checks reduce reproducibility gaps in public autonomous research workflows.</p></body></html>');
+      return;
+    }
+    if (url.pathname === '/arxiv-multi') {
+      res.writeHead(200, { 'content-type': 'application/xml' });
+      res.end(`<feed><entry><id>${base}/bad</id><title>Critical reliability failure and risk gap</title><summary>Unreadable source for failover testing.</summary><published>2026-01-04T00:00:00Z</published></entry><entry><id>${base}/good</id><title>Verified agent evaluation</title><summary>Independent checks reduce reproducibility gaps.</summary><published>2026-01-04T00:00:00Z</published></entry></feed>`);
+      return;
+    }
     if (url.pathname === '/hn') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ hits: [{ title: 'Autonomous agent failures', url: `${base}/article`, story_text: 'Public discussion of reliability problems.', objectID: '1', created_at: '2026-01-03T00:00:00Z' }] }));
@@ -98,4 +112,18 @@ test('autonomy discovers an objective, creates a cited research mission, and obe
   const paused = await autonomy.autonomyTick({ workspaceId: WS, force: true });
   assert.equal(paused.acted, false);
   assert.match(paused.reason, /pause|disabled/iu);
+});
+
+test('autonomy moves to another public source when the first dossier has no evidence', { timeout: 120_000 }, async () => {
+  process.env['WORA_SEARCH_ARXIV_URL'] = `${base}/arxiv-multi`;
+  const autonomy = await import('./autonomy.js');
+  const WS = 'wora-autonomy-failover-test';
+  autonomy.setAutonomyEnabled(WS, true, 'owner', 'test failover');
+  const cycle = await autonomy.runDiscoveryCycle({ workspaceId: WS, actor: 'test', topics: ['autonomous agent reliability'] });
+  assert.ok(cycle.discoveries.length >= 2, JSON.stringify(cycle));
+  const tick = await autonomy.autonomyTick({ workspaceId: WS, actor: 'test', force: true });
+  assert.equal(tick.acted, true, tick.reason);
+  assert.ok(['completed', 'partial'].includes(tick.dossierStatus ?? ''), tick.dossierStatus);
+  const failed = autonomy.listDiscoveries(WS, 20).filter((item) => item.status === 'failed');
+  assert.ok(failed.length >= 1, JSON.stringify(autonomy.listDiscoveries(WS, 20)));
 });
