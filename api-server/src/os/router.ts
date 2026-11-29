@@ -30,6 +30,9 @@ import { getMissionOutcome } from './outcome-verification.js';
 import { runAlphaSmoke } from '../scripts/alpha-smoke.js';
 import { runAlphaDemo } from '../scripts/alpha-demo.js';
 import { createResearchDossier, getResearchDossier, listResearchDossiers } from './research-engine.js';
+import { discoverSources, refineQueries, searchProviderStatuses } from './search-provider.js';
+import { abandonDiscovery, autonomySnapshot, autonomyTick, getAutonomyState, listDiscoveries, runDiscoveryCycle, setAutonomyEnabled } from './autonomy.js';
+import { listEngineeringCycles, runEngineeringCycle } from './engineering.js';
 import { analyzeProblemReasoning, buildDeterministicReasoning, filterReasoningForActor } from './reasoning-engine.js';
 import { addReasoningEvidence, getReasoningModel, listReasoningVersions } from './reasoning-store.js';
 import { reasoningProviderStatus } from './reasoning-provider.js';
@@ -1841,6 +1844,7 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
   const researchDossierSchema = z.object({
     objective: z.string().trim().min(3).max(4000),
     urls: z.array(z.string().url().max(2000)).min(1).max(5).optional(),
+    autoDiscover: z.boolean().optional(),
   }).strict();
 
   router.get('/research/dossiers', asyncWrap((req, res) => {
@@ -1855,10 +1859,131 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     if (!rateLimit(workspace(res), 4, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
     const body = researchDossierSchema.parse(req.body ?? {});
     try {
-      res.status(201).json(await createResearchDossier({ ...body, workspaceId: workspace(res), actor: actor(res) }));
+      res.status(201).json(await createResearchDossier({
+        ...body,
+        autoDiscover: body.autoDiscover ?? !body.urls?.length,
+        workspaceId: workspace(res), actor: actor(res),
+      }));
     } catch (err) {
       res.status(422).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
     }
+  }));
+
+  router.get('/research/search', asyncWrap(async (req, res) => {
+    if (!rateLimit(workspace(res), 20, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const objective = typeof req.query['objective'] === 'string' ? req.query['objective'].trim() : '';
+    if (objective.length < 3 || objective.length > 4000) { res.status(400).json({ error: 'objective must be between 3 and 4000 characters' }); return; }
+    const raw = typeof req.query['maxSources'] === 'string' ? Number(req.query['maxSources']) : 5;
+    const maxSources = Number.isInteger(raw) ? Math.min(Math.max(raw, 1), 8) : 5;
+    try {
+      res.json(await discoverSources({ objective, maxSources }));
+    } catch (err) {
+      res.status(422).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  }));
+
+  router.get('/research/providers', (_req, res) => {
+    res.json({ providers: searchProviderStatuses(), queryRefinement: refineQueries('example open research objective') });
+  });
+
+  /* ─── WORA Personal: autonomous discovery and owner control ─── */
+  const autonomyOwnerOnly = (res: Response) => {
+    if (roleOf(res) === 'owner' || roleOf(res) === 'admin') return true;
+    res.status(403).json({ error: 'Owner or admin role required' });
+    return false;
+  };
+
+  router.get('/autonomy', asyncWrap((_req, res) => {
+    res.json(autonomySnapshot(workspace(res)));
+  }));
+
+  router.post('/autonomy/enable', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({
+      maxDaily: z.number().int().min(1).max(20).optional(),
+      cooldownMs: z.number().int().min(60_000).max(24 * 60 * 60_000).optional(),
+      maxActive: z.number().int().min(1).max(5).optional(),
+    }).strict().parse(req.body ?? {});
+    res.json(setAutonomyEnabled(workspace(res), true, actor(res), 'owner enabled autonomous discovery and research', body));
+  }));
+
+  router.post('/autonomy/pause', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ reason: z.string().trim().max(500).optional() }).strict().parse(req.body ?? {});
+    res.json(setAutonomyEnabled(workspace(res), false, actor(res), body.reason ?? 'paused by owner'));
+  }));
+
+  router.get('/autonomy/discoveries', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 20;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be an integer between 1 and 100' }); return; }
+    const status = typeof req.query['status'] === 'string' ? req.query['status'] : undefined;
+    if (status && !['proposed', 'mission_created', 'failed', 'abandoned'].includes(status)) { res.status(400).json({ error: 'invalid discovery status' }); return; }
+    res.json({ discoveries: listDiscoveries(workspace(res), rawLimit, status as never) });
+  }));
+
+  router.post('/autonomy/discover', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 3, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ topics: z.array(z.string().trim().min(3).max(500)).min(1).max(5).optional() }).strict().parse(req.body ?? {});
+    try {
+      res.status(201).json(await runDiscoveryCycle({ workspaceId: workspace(res), actor: actor(res), topics: body.topics }));
+    } catch (err) {
+      res.status(422).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  }));
+
+  router.post('/autonomy/tick', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 3, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ force: z.boolean().optional() }).strict().parse(req.body ?? {});
+    const result = await autonomyTick({ workspaceId: workspace(res), actor: actor(res), force: body.force });
+    res.json(result);
+  }));
+
+  router.post('/autonomy/discoveries/:id/abandon', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ reason: z.string().trim().min(3).max(500).optional() }).strict().parse(req.body ?? {});
+    try {
+      const record = abandonDiscovery(workspace(res), param(req, 'id'), actor(res), body.reason);
+      if (!record) { res.status(404).json({ error: 'Discovery not found' }); return; }
+      res.json(record);
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  }));
+
+  /* ─── WORA Personal: controlled engineering / self-improvement ─── */
+  const engineeringSchema = z.object({
+    objective: z.string().trim().min(3).max(2000),
+    hypothesis: z.string().trim().min(3).max(2000),
+    repoPath: z.string().trim().min(1).max(500),
+    patch: z.string().min(1).max(256_000),
+    testPath: z.string().trim().min(1).max(500),
+    regressionPath: z.string().trim().min(1).max(500).optional(),
+    runBaselineBenchmark: z.boolean().optional(),
+    openPr: z.object({
+      repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/u),
+      baseBranch: z.string().trim().min(1).max(120),
+      title: z.string().trim().min(3).max(200),
+      body: z.string().max(20_000),
+    }).strict().optional(),
+  }).strict();
+
+  router.get('/improvement/cycles', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 20;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    res.json({ cycles: listEngineeringCycles(workspace(res), rawLimit) });
+  }));
+
+  router.post('/improvement/cycles', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 2, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = engineeringSchema.parse(req.body ?? {});
+    const cycle = await runEngineeringCycle({ ...body, workspaceId: workspace(res), actor: actor(res) });
+    res.status(cycle.status === 'failed' ? 422 : 201).json(cycle);
   }));
 
   router.get('/research/dossiers/:id', asyncWrap((req, res) => {

@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { redactSecrets } from './secrets.js';
 import { createMission, executeMission, getMissionDetail, type PlanTask } from './orchestrator.js';
+import { discoverSources, type SourceDiscovery } from './search-provider.js';
 import {
   findingFromToolOutput, planResearch, synthesizeResearch,
   type ResearchFinding, type ResearchPlan, type ResearchSynthesis,
@@ -42,6 +43,7 @@ export interface ResearchDossier {
   questions: ResearchPlan['questions']; sources: DossierSource[]; claims: DossierClaim[];
   contradictions: DossierContradiction[]; answeredQuestionIds: string[];
   unansweredQuestionIds: string[]; limitations: string[]; reportMarkdown: string;
+  sourceDiscovery?: SourceDiscovery | null;
   provenance: { missionId: string; taskIds: string[]; sourceUrls: string[]; generatedAt: string };
 }
 export interface DossierSummary {
@@ -193,6 +195,15 @@ function buildReport(dossier: Omit<ResearchDossier, 'reportMarkdown'>): string {
   }
   lines.push('', '## Limitations');
   for (const limitation of dossier.limitations) lines.push(`- ${limitation}`);
+  if (dossier.sourceDiscovery) {
+    lines.push('', '## Automatic source discovery');
+    lines.push(`- Objective was not supplied with URLs; WORA queried ${dossier.sourceDiscovery.providers.filter((provider) => provider.configured).length} authorized public provider(s).`);
+    lines.push(`- Queries: ${dossier.sourceDiscovery.queries.map((query) => `"${quote(query)}"`).join(', ')}`);
+    for (const attempt of dossier.sourceDiscovery.attempts) {
+      lines.push(`- ${attempt.providerId} · "${quote(attempt.query)}" → ${attempt.status} (${attempt.resultCount} results)${attempt.error ? `: ${attempt.error}` : ''}`);
+    }
+    for (const limitation of dossier.sourceDiscovery.limitations) lines.push(`- ${limitation}`);
+  }
   lines.push('', '## Sources');
   for (const source of dossier.sources) {
     lines.push(`- [${source.citation}] [${source.title || source.url}](${source.url}) — HTTP ${source.status ?? 'unknown'}, retrieved ${source.retrievedAt ?? 'not retrieved'}, credibility ${source.credibility.tier} (${source.credibility.score}/100). Digest: ${source.digest ?? 'none'}.${source.error ? ` Error: ${source.error}` : ''}`);
@@ -204,6 +215,7 @@ function buildReport(dossier: Omit<ResearchDossier, 'reportMarkdown'>): string {
 function buildDossier(input: {
   workspaceId: string; objective: string; missionId: string;
   detail: NonNullable<ReturnType<typeof getMissionDetail>>; plan: ResearchPlan;
+  sourceDiscovery?: SourceDiscovery | null;
 }): ResearchDossier {
   const { detail, plan } = input;
   const missionPlan = plan;
@@ -274,6 +286,7 @@ function buildDossier(input: {
     missionStatus: detail.status, createdAt, plan: missionPlan, questions: missionPlan.questions,
     sources, claims, contradictions, answeredQuestionIds: synthesis.answeredQuestionIds,
     unansweredQuestionIds: synthesis.unansweredQuestionIds, limitations,
+    sourceDiscovery: input.sourceDiscovery ?? null,
     provenance: { missionId: input.missionId, taskIds: detail.tasks.map((task) => task.id), sourceUrls: missionPlan.sources.map((source) => source.locator), generatedAt: createdAt },
   };
   return { ...base, reportMarkdown: buildReport(base) };
@@ -281,24 +294,40 @@ function buildDossier(input: {
 
 export async function createResearchDossier(input: {
   workspaceId: string; objective: string; urls?: string[]; actor?: string;
+  /** When no URL is supplied, discover public sources through configured providers. */
+  autoDiscover?: boolean;
+  requestedBy?: string;
 }): Promise<ResearchDossier> {
   const workspaceId = clean(input.workspaceId, 'workspaceId');
   const objective = clean(input.objective, 'objective');
-  const urls = normalizeSources(objective, input.urls);
+  const supplied = input.urls?.length ? input.urls : (objective.match(/https?:\/\/[^\s"'<>]+/gu) ?? []);
+  let discovery: SourceDiscovery | null = null;
+  let urls: string[];
+  if (supplied.length) {
+    urls = normalizeSources(objective, supplied);
+  } else if (input.autoDiscover ?? false) {
+    discovery = await discoverSources({ objective, maxSources: MAX_SOURCES });
+    urls = [...new Set(discovery.selected.map((source) => normalizeUrl(source.url)))].slice(0, MAX_SOURCES);
+    if (!urls.length) {
+      throw new Error('No public source could be discovered; try a more specific objective or supply an explicit URL.');
+    }
+  } else {
+    urls = normalizeSources(objective, supplied);
+  }
   const actor = input.actor ?? 'research';
   const plan = planResearch({ objective, urls, maxSources: MAX_SOURCES });
   const tasks = urls.map((url, index) => sourceTask(url, index, objective));
   const missionId = createMission({
-    workspaceId, actor, objective, plan: tasks,
+    workspaceId, actor, objective, plan: tasks, requestedBy: input.requestedBy,
     planProvenance: {
       source: 'deterministic', provider: null, model: null, latencyMs: 0,
-      fallbackReason: 'research_dossier_explicit_sources', validationErrors: [], promptHash: null, modelPlanAccepted: false,
+      fallbackReason: discovery ? 'research_dossier_public_source_discovery' : 'research_dossier_explicit_sources', validationErrors: [], promptHash: null, modelPlanAccepted: false,
     },
   });
   await executeMission(missionId, actor, { concurrency: Math.min(3, tasks.length) });
   const detail = getMissionDetail(workspaceId, missionId, actor);
   if (!detail) throw new Error(`Research mission ${missionId} disappeared`);
-  const dossier = buildDossier({ workspaceId, objective, missionId, detail, plan });
+  const dossier = buildDossier({ workspaceId, objective, missionId, detail, plan, sourceDiscovery: discovery });
   const stored = redactSecrets(dossier).value;
   const db = getOsDb();
   db.prepare(`INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at)
@@ -306,7 +335,10 @@ export async function createResearchDossier(input: {
     .run(newId('rta'), missionId, workspaceId, `dossier:${dossier.id}:v${dossier.version}`, JSON.stringify(stored), dossier.createdAt);
   audit(db, {
     workspaceId, actor, action: 'research.dossier.created', subject: dossier.id,
-    detail: { missionId, status: dossier.status, sources: dossier.sources.length, claims: dossier.claims.length, contradictions: dossier.contradictions.length },
+    detail: {
+      missionId, status: dossier.status, sources: dossier.sources.length, claims: dossier.claims.length,
+      contradictions: dossier.contradictions.length, autoDiscovered: Boolean(discovery), discoveryQueries: discovery?.queries.length ?? 0,
+    },
   });
   return stored;
 }

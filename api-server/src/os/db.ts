@@ -161,6 +161,51 @@ CREATE TABLE IF NOT EXISTS os_audit (
 );
 CREATE INDEX IF NOT EXISTS idx_os_audit_ws ON os_audit(workspace_id, created_at);
 
+CREATE TABLE IF NOT EXISTS os_discoveries (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  objective TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'proposed',
+  score REAL NOT NULL DEFAULT 0,
+  rationale TEXT NOT NULL DEFAULT '',
+  evidence TEXT NOT NULL DEFAULT '[]',
+  sources TEXT NOT NULL DEFAULT '[]',
+  mission_id TEXT,
+  created_by TEXT NOT NULL DEFAULT 'autonomy',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_discoveries_ws ON os_discoveries(workspace_id, status, score);
+
+CREATE TABLE IF NOT EXISTS os_autonomy_state (
+  workspace_id TEXT PRIMARY KEY,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  reason TEXT NOT NULL DEFAULT 'disabled by default; owner must enable autonomous execution',
+  cycles INTEGER NOT NULL DEFAULT 0,
+  failures INTEGER NOT NULL DEFAULT 0,
+  last_tick_at TEXT,
+  next_tick_at TEXT,
+  settings TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS os_improvement_cycles (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  objective TEXT NOT NULL,
+  hypothesis TEXT NOT NULL,
+  status TEXT NOT NULL,
+  branch TEXT,
+  pr_url TEXT,
+  baseline TEXT NOT NULL DEFAULT '{}',
+  candidate TEXT NOT NULL DEFAULT '{}',
+  evidence TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_improvement_cycles_ws ON os_improvement_cycles(workspace_id, created_at);
+
 CREATE TABLE IF NOT EXISTS os_approvals (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL,
