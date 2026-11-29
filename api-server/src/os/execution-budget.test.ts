@@ -39,6 +39,7 @@ test('execution budget stops new autonomous work at real persisted limits', asyn
   db.prepare(`INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, summary, outcome_status, created_at, updated_at)
     VALUES (?, ?, ?, 'completed', 'owner', '', 'verified', ?, ?)`).run(newId('msn'), WS, 'Verified mission', nowIso(), nowIso());
   recordAiUsage({ workspaceId: WS, provider: 'groq', model: 'llama-3.3-70b-versatile', inputTokens: 1_000, outputTokens: 1_000 });
+  assert.equal(executionBudgetSnapshot(WS).usage.missionsToday, 1, 'owner missions must not consume the autonomous mission budget');
   const effective = getAiUsageSummary(1, WS);
   assert.equal(effective.effectiveness.verifiedMissions, 1);
   assert.ok((effective.effectiveness.costPerVerifiedMissionUsd ?? 0) > 0);
@@ -48,4 +49,34 @@ test('execution budget stops new autonomous work at real persisted limits', asyn
   assert.match(String(executionBudgetSnapshot(WS).stopReason), /disabled/u);
 
   rmSync(TMP, { recursive: true, force: true });
+});
+
+test('autonomous mission creation enforces the budget atomically while owner work stays available', async () => {
+  const { getOsDb, newId, nowIso } = await import('./db.js');
+  const { setExecutionBudget, executionBudgetSnapshot } = await import('./execution-budget.js');
+  const { createMission } = await import('./orchestrator.js');
+  const db = getOsDb();
+  const WS = 'budget-create-test';
+  for (let index = 0; index < 4; index += 1) {
+    db.prepare(`INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, summary, created_at, updated_at)
+      VALUES (?, ?, ?, 'completed', 'owner', '', ?, ?)`).run(newId('msn'), WS, `Owner mission ${index}`, nowIso(), nowIso());
+  }
+  setExecutionBudget(WS, { maxMissionsPerDay: 1 }, 'owner');
+  assert.equal(executionBudgetSnapshot(WS).allowed, true);
+  assert.equal(executionBudgetSnapshot(WS).usage.missionsToday, 0);
+
+  const first = createMission({ workspaceId: WS, objective: 'Autonomous budget probe one', actor: 'autonomy', requestedBy: 'autonomy' });
+  assert.ok(first);
+  assert.equal(executionBudgetSnapshot(WS).usage.missionsToday, 1);
+
+  assert.throws(
+    () => createMission({ workspaceId: WS, objective: 'Autonomous budget probe two', actor: 'autonomy', requestedBy: 'autonomy' }),
+    /execution budget stop: daily mission limit reached/u,
+  );
+  const count = Number((db.prepare("SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ? AND requested_by = 'autonomy'").get(WS) as { n: number }).n);
+  assert.equal(count, 1, 'a rejected autonomous mission must roll back without leaving a partial row');
+
+  const owner = createMission({ workspaceId: WS, objective: 'Owner work after budget stop', actor: 'owner', requestedBy: 'owner' });
+  assert.ok(owner, 'owner-created work must remain available after the autonomous budget stops');
+  assert.equal(executionBudgetSnapshot(WS).usage.missionsToday, 1);
 });

@@ -53,12 +53,12 @@ export function workerStatus(): WorkerStatus {
   };
 }
 
-function runnableMissions(workspaceId: string | null): Array<{ id: string; workspace_id: string; status: string }> {
+function runnableMissions(workspaceId: string | null): Array<{ id: string; workspace_id: string; status: string; requested_by: string }> {
   const db = getOsDb();
   const rows = workspaceId
-    ? db.prepare("SELECT id, workspace_id, status FROM os_missions WHERE workspace_id = ? AND status IN ('failed', 'running', 'planning') ORDER BY updated_at ASC LIMIT 50").all(workspaceId)
-    : db.prepare("SELECT id, workspace_id, status FROM os_missions WHERE status IN ('failed', 'running', 'planning') ORDER BY updated_at ASC LIMIT 50").all();
-  return rows as Array<{ id: string; workspace_id: string; status: string }>;
+    ? db.prepare("SELECT id, workspace_id, status, requested_by FROM os_missions WHERE workspace_id = ? AND status IN ('failed', 'running', 'planning') ORDER BY updated_at ASC LIMIT 50").all(workspaceId)
+    : db.prepare("SELECT id, workspace_id, status, requested_by FROM os_missions WHERE status IN ('failed', 'running', 'planning') ORDER BY updated_at ASC LIMIT 50").all();
+  return rows as Array<{ id: string; workspace_id: string; status: string; requested_by: string }>;
 }
 
 /** Execute at most `maxMissions` resumable failed missions once. */
@@ -81,7 +81,7 @@ export async function runWorkerOnce(options: { workspaceId?: string | null; acto
     const db = getOsDb();
     const missionBudget = budget ?? executionBudgetSnapshot(mission.workspace_id);
     const runCount = Number((db.prepare('SELECT COUNT(*) AS n FROM os_runs WHERE mission_id = ?').get(mission.id) as { n?: number } | undefined)?.n ?? 0);
-    if (runCount >= missionBudget.limits.maxTaskRunsPerMission) {
+    if (mission.requested_by === 'autonomy' && runCount >= missionBudget.limits.maxTaskRunsPerMission) {
       result.budgetStopped.push(mission.id);
       continue;
     }

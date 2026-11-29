@@ -299,18 +299,34 @@ function buildDossier(input: {
     };
   });
 
-  const findingCitation = new Map(findings.map((finding) => [
-    finding.id, sources.find((source) => source.url === finding.url || source.id === finding.sourceId)?.citation ?? 'S?',
-  ]));
-  const claims: DossierClaim[] = findings
-    .filter((finding) => (finding.status === null || finding.status < 400) && finding.excerpt.trim().length >= 40)
-    .map((finding) => ({
+  // Tie a finding to its source by the task that fetched it. URL matching
+  // alone fails after a redirect, which used to produce an invalid [S?] claim.
+  const taskCitation = new Map<string, string>();
+  for (const [index, source] of missionPlan.sources.entries()) {
+    const task = detail.tasks.find((entry) => entry.tool === 'web.fetch_read'
+      && String((entry.toolInput as Record<string, unknown> | undefined)?.['url'] ?? '') === source.locator);
+    if (task) taskCitation.set(task.id, `S${index + 1}`);
+  }
+  const findingCitation = new Map(findings.map((finding) => {
+    const taskId = finding.id.split(':')[1] ?? '';
+    return [finding.id, taskCitation.get(taskId)
+      ?? sources.find((source) => source.url === finding.url || source.id === finding.sourceId)?.citation
+      ?? ''];
+  }));
+  const eligibleFindings = findings
+    .filter((finding) => (finding.status === null || finding.status < 400) && finding.excerpt.trim().length >= 40);
+  const unmappedFindings = eligibleFindings.filter((finding) => !findingCitation.get(finding.id)).length;
+  const claims: DossierClaim[] = eligibleFindings.flatMap((finding) => {
+    const citation = findingCitation.get(finding.id);
+    if (!citation) return [];
+    return [{
       id: `claim:${finding.id}`, questionId: finding.questionIds[0] ?? null,
-      statement: firstSentence(finding.excerpt), citation: `[${findingCitation.get(finding.id) ?? 'S?'}]`,
+      statement: firstSentence(finding.excerpt), citation: `[${citation}]`,
       sourceUrl: finding.url ?? '', stance: finding.stance,
       confidence: finding.strength === 'strong' ? 0.75 : finding.strength === 'moderate' ? 0.55 : 0.35,
       digest: finding.digest,
-    }));
+    }];
+  });
 
   const numeric = numericContradictions(findings).map((item) => ({
     ...item, citationIds: item.citationIds.map((id) => findingCitation.get(id) ?? id),
@@ -328,6 +344,7 @@ function buildDossier(input: {
       || !/planning only|no external source was fetched/iu.test(item)),
     'Credibility is a deterministic host and transport heuristic, not an endorsement of correctness.',
     'Numeric contradictions are candidate comparisons over extracted values and require human or authoritative review.',
+    ...(unmappedFindings ? [`${unmappedFindings} finding(s) could not be tied to a recorded source and were excluded from claims.`] : []),
   ])];
   const status: DossierStatus = !sources.some((source) => source.status !== null && source.status < 400)
     ? 'failed' : (synthesis.unansweredQuestionIds.length || contradictions.length ? 'partial' : 'completed');

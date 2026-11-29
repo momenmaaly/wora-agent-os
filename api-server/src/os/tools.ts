@@ -985,6 +985,10 @@ const fetchReadTool: ToolDefinition = {
   timeoutMs: 12_000,
   async execute(input: z.infer<typeof fetchReadSchema>) {
     const response = await safeFetch(input.url, { timeoutMs: 8_000, maxBytes: 512 * 1024 });
+    const contentType = response.contentType.split(';')[0]?.trim().toLowerCase() ?? '';
+    const textual = !contentType || contentType.startsWith('text/')
+      || ['application/json', 'application/ld+json', 'application/xml', 'application/xhtml+xml', 'application/rss+xml', 'application/atom+xml'].includes(contentType);
+    if (!textual) throw new Error(`Unsupported content type "${contentType}" for readable web fetch`);
     const text = response.body.toString('utf8');
     const title = /<title[^>]*>([^<]*)<\/title>/i.exec(text)?.[1]?.trim() ?? null;
     const stripped = extractReadableText(text);

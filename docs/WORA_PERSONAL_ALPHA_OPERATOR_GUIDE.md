@@ -66,7 +66,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
   http://127.0.0.1:4000/api/os/research/dossiers/<dossier-id>
 ```
 
-Every claim must cite a supplied source label. A fabricated label is rejected, retried once, and then replaced with a labelled deterministic fallback.
+Every claim must cite a supplied source label. A fabricated label is rejected, retried once, and then replaced with a labelled deterministic fallback. Redirected sources keep the citation tied to the retrieval task, so a redirect cannot produce an invalid `[S?]` claim. Non-text responses such as PDFs are rejected honestly instead of being decoded into pseudo-evidence.
 
 ## 5. Engineering changes
 
@@ -78,7 +78,7 @@ curl -s -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   http://127.0.0.1:4000/api/os/engineering/inspect
 ```
 
-A cycle accepts a unified patch, a targeted test path, an optional benchmark and an optional draft-PR request. The cycle copies the repository, applies the patch, runs the targeted test, scans the diff for credentials, commits an isolated branch, and only then reports a verified candidate. It never merges or deploys.
+A cycle accepts a unified patch, a targeted test path, an optional benchmark and an optional draft-PR request. The cycle copies the repository, applies the patch, runs the targeted test, scans the diff for credentials, commits an isolated branch, and only then reports a verified candidate. It never merges or deploys. Candidate repositories containing symlinks are rejected before patching, so a symlink cannot redirect a patch outside the candidate tree.
 
 If the API container cannot reach GitHub, open the verified branch/PR from the host. That is an environment blocker, not a successful in-container PR.
 
@@ -106,7 +106,9 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/
   http://127.0.0.1:4000/api/os/settings/execution-budget
 ```
 
-The budget stops new autonomous work. Owner-created missions and explicit recovery remain available. Token and cost figures are estimates, not billing.
+The budget stops new autonomous work. Only missions created by the autonomy loop consume the mission and task-run budget; owner-created missions and explicit recovery remain available. Token and cost figures are estimates, not billing.
+
+Mission creation is serialized with the budget check (`BEGIN IMMEDIATE`), so two workers cannot both cross the same limit. A live 25/24 reading was an accounting defect: owner missions were counted against the autonomous budget. It is fixed and covered by sequential and two-process concurrency tests.
 
 ## 7. Recovery and restart
 
@@ -124,6 +126,22 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 ```
 
 On API boot, interrupted missions, browser sessions and runtime sessions are recovered idempotently. The worker can be restarted without creating duplicate task side effects because task and mission leases are persisted.
+
+Blocked tasks are not retried automatically. Review them first:
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4000/api/os/recovery/tasks
+```
+
+Retry one explicitly after reviewing the recorded reason and tool risk:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"confirmSideEffects":true}' \
+  http://127.0.0.1:4000/api/os/recovery/tasks/<task-id>/retry
+```
+
+A task whose last checkpoint is `started` and whose tool is non-idempotent refuses to retry without `confirmSideEffects=true`, because the external side effect may already have happened.
 
 ## 8. Benchmarks
 
@@ -171,5 +189,6 @@ The durable state is in Docker volumes `os-data` (SQLite, workspace, runtime) an
 
 - Container egress to some public providers and GitHub is blocked or unreliable in the current host.
 - The 1.5B CPU model is slow and sometimes shallow; the system retries once and then falls back honestly.
-- Physical Android-phone operation has not been verified on a device; the web client is the current interface.
+- Physical Android-phone operation has not been verified on a device; the 390×844 mobile browser viewport test passes.
+- The adversarial audit environment did not contain the llama-server binary or the GGUF model, so model latency and quality could not be re-measured there. The earlier live run is the only model evidence.
 - Staging is a controlled filesystem slot with canary/rollback records, not a blue-green live deployment.

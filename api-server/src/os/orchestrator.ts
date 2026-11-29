@@ -54,6 +54,7 @@ import { selectAdaptiveMethod, type AdaptiveMethodDecision } from './adaptive-in
 import { recordMethodEvidence } from './method-evidence.js';
 import { researchUnresolvedMethod } from './method-research.js';
 import { runModelPlanner, plannerRecord, type PlannerOutcome, type PlannerRecord } from './planner.js';
+import { executionBudgetSnapshot } from './execution-budget.js';
 
 export type MissionStatus = 'planning' | 'running' | 'awaiting_approval' | 'paused' | 'cancelled' | 'completed' | 'failed';
 export type TaskStatus = 'created' | 'planned' | 'assigned' | 'running' | 'reviewing' | 'completed' | 'failed' | 'blocked' | 'cancelled';
@@ -820,10 +821,17 @@ export function createMission(input: {
   const planComparison = comparePlans(plan, input.workspaceId, problem);
   const decision = compareSolutionStrategies(plan, input.workspaceId, problem);
   const ts = nowIso();
-  db.exec('BEGIN');
+  const requestedBy = input.requestedBy ?? actor;
+  // BEGIN IMMEDIATE makes the autonomy budget check and the mission insert one
+  // serialized write, so concurrent workers cannot both cross the same limit.
+  db.exec(requestedBy === 'autonomy' ? 'BEGIN IMMEDIATE' : 'BEGIN');
   try {
+    if (requestedBy === 'autonomy') {
+      const budget = executionBudgetSnapshot(input.workspaceId);
+      if (!budget.allowed) throw new Error(`execution budget stop: ${budget.stopReason}`);
+    }
     db.prepare('INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, correlation_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(missionId, input.workspaceId, objective, 'planning', input.requestedBy ?? actor, input.correlationId ?? null, ts, ts);
+      .run(missionId, input.workspaceId, objective, 'planning', requestedBy, input.correlationId ?? null, ts, ts);
     const taskIds: string[] = [];
     const insertTask = db.prepare(
       `INSERT INTO os_tasks (id, mission_id, workspace_id, order_index, title, objective, specialization, agent_id, status, depends_on, acceptance, tool, tool_input, fallback_tools, input_bindings, detail, created_at, updated_at)

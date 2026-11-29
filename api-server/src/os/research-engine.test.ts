@@ -34,6 +34,16 @@ before(async () => {
       res.end('source unavailable');
       return;
     }
+    if (req.url === '/redirect') {
+      res.writeHead(302, { location: '/a' });
+      res.end();
+      return;
+    }
+    if (req.url === '/binary') {
+      res.writeHead(200, { 'content-type': 'application/pdf' });
+      res.end('%PDF-1.7 binary research document');
+      return;
+    }
     res.writeHead(404); res.end('not found');
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -112,4 +122,23 @@ test('duplicate sources are normalized once and dossiers are workspace-isolated'
   assert.equal(dossier.sources.length, 1);
   assert.equal(getResearchDossier('another-workspace', dossier.id), null);
   assert.equal(listResearchDossiers('another-workspace').some((entry) => entry.id === dossier.id), false);
+});
+
+test('redirected sources keep valid citations and binary documents are rejected honestly', { timeout: 60_000 }, async () => {
+  const { createResearchDossier } = await import('./research-engine.js');
+  const redirected = await createResearchDossier({
+    workspaceId: 'wora-engine-redirect', actor: 'test',
+    objective: 'Research the current market rate through a redirect', urls: [`${base}/redirect`],
+  });
+  assert.ok(redirected.claims.length >= 1);
+  assert.ok(redirected.claims.every((claim) => /^\[S\d+\]$/u.test(claim.citation)), JSON.stringify(redirected.claims));
+  assert.ok(!redirected.reportMarkdown.includes('[S?]'));
+
+  const binary = await createResearchDossier({
+    workspaceId: 'wora-engine-binary', actor: 'test',
+    objective: 'Research a binary document', urls: [`${base}/binary`],
+  });
+  assert.equal(binary.status, 'failed');
+  assert.equal(binary.claims.length, 0);
+  assert.match(binary.reportMarkdown, /Unsupported content type|application\/pdf/iu);
 });

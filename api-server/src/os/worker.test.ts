@@ -15,6 +15,7 @@ process.env['NODE_ENV'] = 'test';
 mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true });
 
 const { createMission, getMissionDetail, markInterruptedMissions } = await import('./orchestrator.js');
+const { setExecutionBudget } = await import('./execution-budget.js');
 const { runWorkerOnce, workerStatus, startWorker, workerSnapshot } = await import('./worker.js');
 const { createOsRouter } = await import('./router.js');
 const express = (await import('express')).default;
@@ -75,4 +76,22 @@ test('the polling worker stops gracefully', async () => {
   const firstId = listed[0]?.id;
   assert.ok(firstId);
   assert.notEqual(getMissionDetail(WS, firstId)?.status, 'running');
+});
+
+test('worker task-run budget stops only autonomous missions and leaves owner recovery available', async () => {
+  const { getOsDb, newId, nowIso } = await import('./db.js');
+  const autonomous = createMission({ workspaceId: WS, objective: 'Autonomous retry budget probe', actor: 'autonomy', requestedBy: 'autonomy' });
+  const owner = createMission({ workspaceId: WS, objective: 'Owner recovery budget probe', actor: 'owner', requestedBy: 'owner' });
+  const db = getOsDb();
+  for (const missionId of [autonomous, owner]) {
+    const detail = getMissionDetail(WS, missionId)!;
+    db.prepare("UPDATE os_missions SET status = 'failed' WHERE id = ?").run(missionId);
+    db.prepare("UPDATE os_tasks SET status = 'failed' WHERE id = ?").run(detail.tasks[0]!.id);
+    db.prepare(`INSERT INTO os_runs (id, task_id, mission_id, workspace_id, status, started_at, attempt)
+      VALUES (?, ?, ?, ?, 'failed', ?, 1)`).run(newId('run'), detail.tasks[0]!.id, missionId, WS, nowIso());
+  }
+  setExecutionBudget(WS, { maxTaskRunsPerMission: 1 }, 'owner');
+  const result = await runWorkerOnce({ workspaceId: WS, maxMissions: 2 });
+  assert.ok(result.budgetStopped.includes(autonomous), JSON.stringify(result));
+  assert.ok(result.attempted.includes(owner), JSON.stringify(result));
 });

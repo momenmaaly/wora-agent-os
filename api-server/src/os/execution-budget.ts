@@ -99,11 +99,13 @@ export function executionBudgetSnapshot(workspaceId: string): ExecutionBudgetSna
   const limits = getExecutionBudget(workspaceId);
   const since = dayStartIso();
   const one = (sql: string, ...params: Array<string | number>): number => Number((db.prepare(sql).get(...params) as { n?: number } | undefined)?.n ?? 0);
-  const missionsToday = one('SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ? AND created_at >= ?', workspaceId, since);
-  const taskRunsToday = one('SELECT COUNT(*) AS n FROM os_runs WHERE workspace_id = ? AND started_at >= ?', workspaceId, since);
+  // Only autonomous missions consume the autonomous mission budget. Owner
+  // missions must remain available even when the autonomous loop is stopped.
+  const missionsToday = one("SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ? AND requested_by = 'autonomy' AND created_at >= ?", workspaceId, since);
+  const taskRunsToday = one("SELECT COUNT(*) AS n FROM os_runs r JOIN os_missions m ON m.id = r.mission_id WHERE r.workspace_id = ? AND r.started_at >= ? AND m.requested_by = 'autonomy'", workspaceId, since);
   const usage = db.prepare(`SELECT COALESCE(SUM(input_tokens_est + output_tokens_est), 0) AS tokens, COALESCE(SUM(cost_usd), 0) AS cost
-    FROM os_ai_usage WHERE created_at >= ? AND (workspace_id = ? OR workspace_id = '')`).get(since, workspaceId) as { tokens?: number; cost?: number };
-  const recentMissions = db.prepare('SELECT status FROM os_missions WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 50').all(workspaceId) as Array<{ status: string }>;
+    FROM os_ai_usage WHERE created_at >= ? AND workspace_id = ?`).get(since, workspaceId) as { tokens?: number; cost?: number };
+  const recentMissions = db.prepare("SELECT status FROM os_missions WHERE workspace_id = ? AND requested_by = 'autonomy' ORDER BY created_at DESC LIMIT 50").all(workspaceId) as Array<{ status: string }>;
   let consecutiveFailures = 0;
   for (const mission of recentMissions) {
     if (mission.status !== 'failed') break;
@@ -128,6 +130,7 @@ export function executionBudgetSnapshot(workspaceId: string): ExecutionBudgetSna
     limitations: [
       'Token and cost figures are estimates from text length and an approximate price catalog; they are not billing-grade.',
       'The budget stops new autonomous work. Owner-created missions and explicit recovery remain available.',
+      'Only missions created by the autonomy loop consume the autonomous mission/task-run budget; owner-created missions do not.',
       'A daily task-run limit is derived from maxMissionsPerDay × maxTaskRunsPerMission; per-mission enforcement is applied by the worker.',
     ],
   };

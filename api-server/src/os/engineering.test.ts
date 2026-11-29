@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, symlinkSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -89,3 +89,20 @@ test('engineering cycle rejects a candidate that fails its benchmark threshold',
 });
 
 process.once('beforeExit', () => rmSync(TMP, { recursive: true, force: true }));
+
+const symlinkRepo = path.join(process.env['WORA_WORKSPACE']!, WS, 'symlink-repo');
+mkdirSync(path.join(symlinkRepo, 'test'), { recursive: true });
+writeFileSync(path.join(symlinkRepo, 'package.json'), JSON.stringify({ name: 'symlink-candidate', type: 'module' }));
+writeFileSync(path.join(symlinkRepo, 'app.mjs'), 'export const greeting = "hello";\n');
+symlinkSync('app.mjs', path.join(symlinkRepo, 'linked-app.mjs'));
+
+test('engineering cycle rejects candidates containing symlinks before patching', { timeout: 30_000 }, async () => {
+  const { runEngineeringCycle } = await import('./engineering.js');
+  const cycle = await runEngineeringCycle({
+    workspaceId: WS, objective: 'Reject symlink escape', hypothesis: 'A symlink must not be followed',
+    repoPath: 'symlink-repo', patch, testPath: 'test/app.test.mjs', actor: 'test', runBaselineBenchmark: false,
+  });
+  assert.equal(cycle.status, 'failed');
+  assert.match(String(cycle.evidence['error']), /symlink/iu);
+  assert.equal(readFileSync(path.join(symlinkRepo, 'app.mjs'), 'utf8'), 'export const greeting = "hello";\n');
+});

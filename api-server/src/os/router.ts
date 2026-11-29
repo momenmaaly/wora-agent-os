@@ -64,7 +64,7 @@ import { compareSolutionStrategies, assessReplan, listDecisionRecords, saveDecis
 import { selectAdaptiveMethod } from './adaptive-intelligence.js';
 import { classifyAction } from './actions.js';
 import { repairRepository, inspectRepository } from './code-repair.js';
-import { recoveryReport, recoverWorkspace } from './recovery.js';
+import { recoveryReport, recoverWorkspace, listBlockedTasks, retryBlockedTask } from './recovery.js';
 import { workerSnapshot } from './worker.js';
 import { migrationStatus } from './migrations.js';
 import { SPECIALIZATIONS } from './specializations.js';
@@ -256,6 +256,7 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
       { method: 'POST', pattern: /^\/method-evidence\/[^/]+\/supersede$/ },
       { method: 'POST', pattern: /^\/code-repair$/ },
       { method: 'POST', pattern: /^\/recovery$/ },
+      { method: 'POST', pattern: /^\/recovery\/tasks\/[^/]+\/retry$/ },
       { method: 'POST', pattern: /^\/code-repair\/inspect$/ },
       { method: 'POST', pattern: /^\/devices\/pair$/ },
       { method: 'POST', pattern: /^\/devices\/[^/]+\/revoke$/ },
@@ -316,6 +317,17 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
     if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
     if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
     res.json(recoverWorkspace(workspace(res)));
+  }));
+  router.get('/recovery/tasks', asyncWrap((_req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    res.json({ tasks: listBlockedTasks(workspace(res)) });
+  }));
+  router.post('/recovery/tasks/:taskId/retry', asyncWrap((req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ confirmSideEffects: z.boolean().optional() }).strict().parse(req.body ?? {});
+    const taskId = req.params['taskId'];
+    res.json(retryBlockedTask(workspace(res), Array.isArray(taskId) ? (taskId[0] ?? '') : (taskId ?? ''), actor(res), body));
   }));
   router.get('/migrations', asyncWrap((_req, res) => {
     if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }

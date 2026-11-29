@@ -7,7 +7,7 @@
  * process environment. Nothing is merged or deployed by this module.
  */
 import { execFile } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { resolveInWorkspace, workspacePath } from './workspace.js';
@@ -147,6 +147,21 @@ async function candidate(input: EngineeringInput, id: string): Promise<Candidate
     filter: (file) => !/(?:^|\/)(?:node_modules|\.git|\.repairs|\.engineering)(?:\/|$)/u.test(file.slice(source.length)),
   });
   checks.push({ id: 'isolated-copy', status: 'passed', evidence: 'source repository was copied without .git, node_modules or existing candidate data' });
+  const symlinks: string[] = [];
+  const scan = (dir: string): void => {
+    for (const entry of readdirSync(dir)) {
+      const full = path.join(dir, entry);
+      const info = lstatSync(full);
+      if (info.isSymbolicLink()) symlinks.push(path.relative(candidatePath, full));
+      else if (info.isDirectory()) scan(full);
+    }
+  };
+  scan(candidatePath);
+  if (symlinks.length) {
+    checks.push({ id: 'symlink-safety', status: 'failed', evidence: `candidate contains symlink(s): ${symlinks.slice(0, 10).join(', ')}` });
+    throw new Error(`Candidate repository contains symlink(s) and cannot be patched safely: ${symlinks.slice(0, 10).join(', ')}`);
+  }
+  checks.push({ id: 'symlink-safety', status: 'passed', evidence: 'candidate contains no symlinks' });
   const patchFile = path.join(root, 'candidate.patch');
   writeFileSync(patchFile, input.patch, { encoding: 'utf8', mode: 0o600 });
   const applied = await run('patch', ['-p1', '--batch', '--forward', '-i', patchFile], candidatePath);
