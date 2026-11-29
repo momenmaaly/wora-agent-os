@@ -109,6 +109,11 @@ test('planner: an OpenAI-compatible local provider needs a base URL and may run 
   assert.equal(ok.provider, 'openai-compatible');
   assert.equal(ok.model, 'qwen');
   assert.equal(ok.apiKey, null);
+  assert.equal(ok.maxTokens, 3_000);
+  const tuned = resolvePlannerConfig({ WORA_PLANNER_PROVIDER: 'openai-compatible', WORA_PLANNER_BASE_URL: 'http://127.0.0.1:11434/v1', WORA_PLANNER_MAX_TOKENS: '1200', WORA_PLANNER_TIMEOUT_MS: '300000' });
+  assert.ok(!('error' in tuned));
+  assert.equal(tuned.maxTokens, 1_200);
+  assert.equal(tuned.timeoutMs, 300_000);
   const status = getPlannerStatus({ WORA_PLANNER_PROVIDER: 'openai', OPENAI_API_KEY: 'sk-secret-value', WORA_PLANNER_MODEL: 'gpt-4.1-mini' });
   assert.equal(JSON.stringify(status).includes('sk-secret-value'), false);
   assert.equal(status.baseUrlHost, 'api.openai.com');
@@ -134,6 +139,9 @@ test('planner: validation accepts only catalog tools owned by the chosen special
 
   const badInput = validateModelPlan({ tasks: [{ title: 'A plan task', objective: 'objective', specialization: 'business_analyst', tool: 'text.extract_summary', toolInput: { text: 42 }, dependsOn: [], acceptance: ['criterion'] }] });
   assert.ok(badInput.errors.some((e) => /toolInput/.test(e)), badInput.errors.join('|'));
+
+  const noTool = validateModelPlan({ tasks: [{ title: 'A plan task', objective: 'objective', specialization: 'research', tool: null, dependsOn: [], acceptance: ['criterion'] }] });
+  assert.ok(noTool.errors.some((e) => /must name an executable tool/.test(e)), noTool.errors.join('|'));
 
   const forwardDep = validateModelPlan({ tasks: [
     { title: 'A plan task', objective: 'objective', specialization: 'generalist', tool: null, dependsOn: [1], acceptance: ['criterion'] },

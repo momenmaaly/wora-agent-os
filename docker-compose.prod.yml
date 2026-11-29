@@ -108,6 +108,13 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       STUDIO_PROVIDER: ${STUDIO_PROVIDER:-}
       STUDIO_MODEL: ${STUDIO_MODEL:-}
+      WORA_PLANNER_PROVIDER: ${WORA_PLANNER_PROVIDER:-}
+      WORA_PLANNER_MODEL: ${WORA_PLANNER_MODEL:-}
+      WORA_PLANNER_BASE_URL: ${WORA_PLANNER_BASE_URL:-}
+      WORA_PLANNER_API_KEY: ${WORA_PLANNER_API_KEY:-}
+      WORA_PLANNER_TIMEOUT_MS: ${WORA_PLANNER_TIMEOUT_MS:-30000}
+      WORA_LOCAL_MODEL_BASE_URL: ${WORA_LOCAL_MODEL_BASE_URL:-}
+      WORA_LOCAL_MODEL_API_KEY: ${WORA_LOCAL_MODEL_API_KEY:-}
       GITHUB_SKILLS_TOKEN: ${GITHUB_SKILLS_TOKEN:-}
       MAX_SOCKETS: ${MAX_SOCKETS:-6000}
       AI_CONCURRENCY: ${AI_CONCURRENCY:-30}
@@ -146,6 +153,8 @@ services:
         condition: service_completed_successfully
       runtime-bootstrap:
         condition: service_completed_successfully
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - wora-net
       - wora-runtime-net
@@ -309,6 +318,13 @@ services:
       WORA_BROWSER_SANDBOX: ${WORA_BROWSER_SANDBOX:-chromium}
       WORA_BROWSER_ALLOW_CONTAINER_SANDBOX: ${WORA_BROWSER_ALLOW_CONTAINER_SANDBOX:-0}
       WORA_SECRET_KEY_FILE: /app/data/.wora-secret-key
+      WORA_PLANNER_PROVIDER: ${WORA_PLANNER_PROVIDER:-}
+      WORA_PLANNER_MODEL: ${WORA_PLANNER_MODEL:-}
+      WORA_PLANNER_BASE_URL: ${WORA_PLANNER_BASE_URL:-}
+      WORA_PLANNER_API_KEY: ${WORA_PLANNER_API_KEY:-}
+      WORA_PLANNER_TIMEOUT_MS: ${WORA_PLANNER_TIMEOUT_MS:-30000}
+      WORA_LOCAL_MODEL_BASE_URL: ${WORA_LOCAL_MODEL_BASE_URL:-}
+      WORA_LOCAL_MODEL_API_KEY: ${WORA_LOCAL_MODEL_API_KEY:-}
       DOCKER_HOST: tcp://docker:2376
       DOCKER_TLS_VERIFY: "1"
       DOCKER_CERT_PATH: /certs/api
@@ -331,6 +347,8 @@ services:
         condition: service_completed_successfully
       runtime-bootstrap:
         condition: service_completed_successfully
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - wora-net
       - wora-runtime-net
