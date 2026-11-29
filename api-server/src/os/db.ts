@@ -161,6 +161,51 @@ CREATE TABLE IF NOT EXISTS os_audit (
 );
 CREATE INDEX IF NOT EXISTS idx_os_audit_ws ON os_audit(workspace_id, created_at);
 
+CREATE TABLE IF NOT EXISTS os_discoveries (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  objective TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'proposed',
+  score REAL NOT NULL DEFAULT 0,
+  rationale TEXT NOT NULL DEFAULT '',
+  evidence TEXT NOT NULL DEFAULT '[]',
+  sources TEXT NOT NULL DEFAULT '[]',
+  mission_id TEXT,
+  created_by TEXT NOT NULL DEFAULT 'autonomy',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_discoveries_ws ON os_discoveries(workspace_id, status, score);
+
+CREATE TABLE IF NOT EXISTS os_autonomy_state (
+  workspace_id TEXT PRIMARY KEY,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  reason TEXT NOT NULL DEFAULT 'disabled by default; owner must enable autonomous execution',
+  cycles INTEGER NOT NULL DEFAULT 0,
+  failures INTEGER NOT NULL DEFAULT 0,
+  last_tick_at TEXT,
+  next_tick_at TEXT,
+  settings TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS os_improvement_cycles (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  objective TEXT NOT NULL,
+  hypothesis TEXT NOT NULL,
+  status TEXT NOT NULL,
+  branch TEXT,
+  pr_url TEXT,
+  baseline TEXT NOT NULL DEFAULT '{}',
+  candidate TEXT NOT NULL DEFAULT '{}',
+  evidence TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_improvement_cycles_ws ON os_improvement_cycles(workspace_id, created_at);
+
 CREATE TABLE IF NOT EXISTS os_approvals (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL,
@@ -213,12 +258,54 @@ CREATE TABLE IF NOT EXISTS os_devices (
   pairing_code_hash TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending',
   permissions TEXT NOT NULL DEFAULT '["host:read"]',
+  granted_capabilities TEXT NOT NULL DEFAULT '["shell","fs.read"]',
+  reported_capabilities TEXT NOT NULL DEFAULT '[]',
+  resources TEXT NOT NULL DEFAULT '{}',
+  protocol_version INTEGER NOT NULL DEFAULT 1,
+  device_token_hash TEXT NOT NULL DEFAULT '',
+  capabilities_at TEXT,
   created_at TEXT NOT NULL,
   paired_at TEXT,
   revoked_at TEXT,
   last_seen_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_os_devices_ws ON os_devices(workspace_id, status);
+
+CREATE TABLE IF NOT EXISTS os_local_jobs (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  mission_id TEXT,
+  task_id TEXT,
+  tool TEXT NOT NULL,
+  input TEXT NOT NULL DEFAULT '{}',
+  required_capabilities TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'queued',
+  lease_owner TEXT,
+  lease_expires_at INTEGER,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  output TEXT,
+  error TEXT NOT NULL DEFAULT '',
+  logs TEXT NOT NULL DEFAULT '[]',
+  artifact_ids TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  started_at TEXT,
+  finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_os_local_jobs_queue ON os_local_jobs(workspace_id, device_id, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_os_local_jobs_task ON os_local_jobs(workspace_id, task_id);
+
+CREATE TABLE IF NOT EXISTS os_local_job_events (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  job_id TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_local_job_events_job ON os_local_job_events(workspace_id, job_id, created_at);
 
 CREATE TABLE IF NOT EXISTS os_settings (
   workspace_id TEXT NOT NULL,

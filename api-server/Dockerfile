@@ -1,5 +1,5 @@
 # Build context: repository root (`.`) so `shared/types` is available
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /workspace
 
 COPY shared ./shared
@@ -11,13 +11,13 @@ RUN npm ci
 COPY api-server/ ./
 RUN npm run typecheck && npm run build && npm prune --omit=dev
 
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
 # Docker CLI talks only to the dedicated runtime daemon; the host socket is
 # never mounted into this container. git is required by marketplace sync.
-RUN apk add --no-cache docker-cli git util-linux ca-certificates
+RUN apk add --no-cache docker-cli git util-linux ca-certificates patch
 
 COPY --from=builder --chown=node:node /workspace/api-server/dist ./dist
 COPY --from=builder --chown=node:node /workspace/api-server/node_modules ./node_modules

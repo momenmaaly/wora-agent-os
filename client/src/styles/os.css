@@ -271,3 +271,28 @@
 .os-inline-control select { min-height: 30px; padding: 2px 6px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--bg); color: var(--ink); }
 .os-lessons .os-tool-grid > article h3 { margin: 6px 0; font-size: 14px; }
 .os-benchmarks .os-handoffs { margin-top: 8px; }
+
+/* ── WORA Personal: owner autonomy panel (mobile first) ── */
+.personal-autonomy { display: flex; flex-direction: column; gap: 14px; margin: 18px 0; }
+.personal-autonomy-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.personal-autonomy-head h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.personal-autonomy-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.personal-autonomy-stats { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--subtle, #94a3b8); }
+.personal-autonomy-stats strong { color: var(--ink); }
+.personal-autonomy-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.personal-autonomy-search { display: flex; flex-direction: column; gap: 6px; }
+.personal-autonomy-input { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.personal-autonomy-input .field { flex: 1 1 280px; min-height: 38px; }
+.personal-autonomy-providers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.personal-autonomy-sources, .personal-autonomy-discoveries { display: flex; flex-direction: column; gap: 8px; }
+.personal-autonomy-sources h3, .personal-autonomy-discoveries h3 { margin: 0; }
+.personal-autonomy-discoveries .os-tool-card { min-width: 0; }
+.personal-autonomy-discoveries .os-tool-card h4 { margin: 6px 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.os-chip-muted { opacity: 0.55; }
+.personal-autonomy-limits summary { cursor: pointer; color: var(--subtle, #94a3b8); font-size: 12px; }
+@media (max-width: 640px) {
+  .personal-autonomy { padding: 12px; }
+  .personal-autonomy-input .field, .personal-autonomy-input .button { width: 100%; flex-basis: 100%; }
+  .personal-autonomy-actions { width: 100%; justify-content: space-between; }
+  .personal-autonomy-discoveries .os-tool-grid { grid-template-columns: 1fr; }
+}

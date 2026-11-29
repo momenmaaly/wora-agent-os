@@ -85,3 +85,16 @@ export function rememberPreviewSession(value: unknown) {
   try { window.localStorage.setItem(PREVIEW_SESSION_KEY, value); }
   catch { /* Ephemeral browser-only fallback. */ }
 }
+
+/** Consume a short-lived owner session supplied in the URL fragment and remove it from history. */
+export function consumeSessionLink(): string | undefined {
+  try {
+    const url = new URL(window.location.href);
+    const raw = url.hash.startsWith('#wora-session=') ? decodeURIComponent(url.hash.slice('#wora-session='.length)) : '';
+    if (!isSessionToken(raw)) return undefined;
+    window.history.replaceState(null, '', `${url.pathname}${url.search}`);
+    return raw;
+  } catch {
+    return undefined;
+  }
+}

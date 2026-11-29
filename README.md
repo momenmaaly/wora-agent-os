@@ -2,6 +2,21 @@
 
 Wora is an Arabic-first workspace for operating an AI team. It opens directly in the working area: a ten-department model or floor plan, the live roster, and the department task board. **Enlarge workspace** hides the surrounding navigation and gives the map the available screen; **Escape** or the same control restores it. On narrow screens, the enlarged model is horizontally scrollable. The optional tour is under **Help**. The director's office is available from the map and the main navigation.
 
+## WORA Personal Alpha — one-host operations
+
+The private, owner-operated Alpha runs through `docker-compose.prod.yml`:
+
+```bash
+scripts/alpha-setup.sh    # first run only
+scripts/alpha-start.sh    # build/start/verify
+scripts/alpha-smoke.sh    # real cloud mission + artifact + verification
+scripts/alpha-stop.sh     # stop, keep data
+```
+
+See **[docs/WORA_PERSONAL_ALPHA_OPERATIONS.md](docs/WORA_PERSONAL_ALPHA_OPERATIONS.md)**
+for owner tokens, backup/restore, restart durability, local-compute fallback and
+the honest list of limits. UI and API bind to loopback only.
+
 ## WORA OS core (execution platform)
 
 Beyond the workspace UI, this branch includes the **WORA OS core** — a real execution platform: a persistent agent registry (18 seeded specializations + custom agents), a mission orchestrator with review gates and mandatory handoff contracts, permissioned tools (HiGHS LP/MIP, Hungarian assignment, seeded Monte Carlo, max/min-cost flow, bipartite matching, TSP, VRP, Pareto analysis, conjugate Bayesian inference, queue and scenario simulation, host diagnostics, sandboxed code generation with green `node --test` evidence, security scanning), scoped memory with audit, virtual organization building, and four new worlds in the UI: **مركز التنفيذ** (`#execution`), **الوكلاء والمنظمات** (`#agents`), **الذكاء التشغيلي** (`#intelligence`) and **النظام** (`#system`). The persistent **Executive Command** bar launches real missions.
@@ -42,7 +57,7 @@ Configuration:
 | `WORA_CLOUD_MAX_SESSIONS` | Per-workspace active cloud + browser session cap (default 8). |
 | `WORA_RUNTIME_ROOT` | Absolute root for session workspaces and screenshots; shared with the dedicated runtime daemon. |
 | `WORA_BROWSER_PROVIDER` | `docker` in production; `process` is development-only and rejected in production. |
-| `WORA_BROWSER_IMAGE` | Isolated browser image (default `wora-browser-runtime:1.0.0`). Build it with `docker build -f docker/browser-runtime.Dockerfile -t wora-browser-runtime:1.0.0 .` from `api-server` after `npm run build`. |
+| `WORA_BROWSER_IMAGE` | Isolated browser image (default `wora-browser-runtime:1.0.1`). Build it with `docker build -f docker/browser-runtime.Dockerfile -t wora-browser-runtime:1.0.1 .` from `api-server` after `npm run build`. |
 | `WORA_BROWSER_SANDBOX` | `chromium` (default and required in production) or `container` (container-only boundary, explicitly disabled in production unless `WORA_BROWSER_ALLOW_CONTAINER_SANDBOX=1`). |
 | `WORA_BROWSER_EXECUTABLE_PATH` | Chromium/Chrome path for the development process provider. When set, it must exist; there is no silent fallback. |
 | `DOCKER_HOST` | Production must point at the dedicated `runtime-docker` TLS endpoint, not the host socket. |
@@ -65,7 +80,7 @@ Secure production requirements:
 
 - A Linux host with unprivileged user namespaces available to Docker containers.
 - A Docker seccomp/AppArmor profile that permits the namespace and setuid operations Chromium's sandbox needs.
-- A dedicated Docker runtime daemon (`runtime-docker` in `docker-compose.prod.yml`) with the `wora-browser-runtime:1.0.0` image built by the one-shot `runtime-bootstrap` service. The API receives only the TLS Docker endpoint, never the host socket.
+- A dedicated Docker runtime daemon (`runtime-docker` in `docker-compose.prod.yml`) with the `wora-browser-runtime:1.0.1` image built by the one-shot `runtime-bootstrap` service. The API receives only the TLS Docker endpoint, never the host socket.
 - A host where the image's Chromium sandbox helper passes the probe. If the probe fails, production remains unavailable rather than silently downgrading.
 
 Browser containers need proxy-mediated outbound web access but never direct network access. A host that cannot provide Chromium's sandbox should use an approved container-only deployment only with an explicit risk decision, not as an automatic fallback.

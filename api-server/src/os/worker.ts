@@ -11,6 +11,7 @@ import { getOsDb } from './db.js';
 import { executeMission } from './orchestrator.js';
 import { getExecutionLimits, listTaskLeases, claimMissionLease, releaseMissionLease, listMissionLeases } from './task-queue.js';
 import { recoveryReport } from './recovery.js';
+import { autonomyTick } from './autonomy.js';
 
 export interface WorkerStatus {
   mode: 'opt-in-worker';
@@ -61,6 +62,12 @@ export async function runWorkerOnce(options: { workspaceId?: string | null; acto
   const maxMissions = Math.min(Math.max(options.maxMissions ?? 1, 1), 10);
   const result: WorkerRunResult = { workspaceId, attempted: [], completed: [], failed: [], skipped: [] };
   const candidates = runnableMissions(workspaceId).slice(0, maxMissions);
+  // Autonomous discovery is a separate opt-in state; this is a no-op until the
+  // owner enables it. It creates a cited research mission, then the normal
+  // worker path owns execution on the next cycle.
+  if (workspaceId) {
+    try { await autonomyTick({ workspaceId, actor: options.actor ?? 'os-worker' }); } catch { /* autonomy failure must not stop recovery work */ }
+  }
   for (const mission of candidates) {
     const db = getOsDb();
     const tasks = db.prepare('SELECT status, detail FROM os_tasks WHERE mission_id = ?').all(mission.id) as Array<{ status: string; detail: string }>;

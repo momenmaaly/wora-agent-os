@@ -78,6 +78,9 @@ export interface AiUsageSummary {
 export interface DeviceRecord {
   id: string; name: string; platform: string; status: 'pending' | 'paired' | 'revoked';
   fingerprint: string; permissions: string[];
+  grantedCapabilities: string[]; reportedCapabilities: string[];
+  resources: Record<string, unknown>; protocolVersion: number;
+  online: boolean; capabilitiesAt: string | null;
   createdAt: string; pairedAt: string | null; revokedAt: string | null; lastSeenAt: string | null;
 }
 
@@ -575,6 +578,72 @@ export interface MetricsSnapshot { counters: Record<string, number>; gauges: Rec
 
 /* ─── Endpoints ─────────────────────────────────────────── */
 
+export interface ResearchDossierSource {
+  id: string; citation: string; url: string; title: string; host: string;
+  status: number | null; retrievedAt: string | null; digest: string | null;
+  credibility: { score: number; tier: 'high' | 'medium' | 'low' | 'untrusted'; reasons: string[] };
+  error: string | null;
+}
+export interface ResearchDossierClaim {
+  id: string; questionId: string | null; statement: string; citation: string;
+  sourceUrl: string; stance: string; confidence: number; digest: string;
+}
+export interface ResearchDossierContradiction {
+  id: string; questionId: string; citationIds: string[]; note: string;
+  kind: 'stance' | 'numeric'; severity: string;
+}
+export interface SearchProviderStatus { id: string; label: string; kind: string; configured: boolean; requiresKey: boolean; limitations: string[] }
+export interface SearchHit { providerId: string; title: string; url: string; snippet: string; publishedAt: string | null; score: number }
+export interface DiscoveredSource extends SearchHit { id: string; digest: string }
+export interface SourceDiscovery {
+  schemaVersion: string; objective: string; queries: string[];
+  providers: SearchProviderStatus[];
+  attempts: Array<{ providerId: string; query: string; status: 'ok' | 'failed'; resultCount: number; error: string | null }>;
+  results: SearchHit[]; selected: DiscoveredSource[]; limitations: string[]; generatedAt: string;
+}
+export interface DiscoveryRecord {
+  id: string; workspaceId: string; objective: string; status: 'proposed' | 'mission_created' | 'failed' | 'abandoned';
+  score: number; rationale: string; evidence: Array<Record<string, unknown>>; sources: DiscoveredSource[];
+  missionId: string | null; createdBy: string; createdAt: string; updatedAt: string;
+}
+export interface PersonalAutonomyState {
+  workspaceId: string; enabled: boolean; reason: string; cycles: number; failures: number;
+  lastTickAt: string | null; nextTickAt: string | null;
+  settings: { maxDaily: number; cooldownMs: number; maxActive: number }; createdAt: string; updatedAt: string;
+}
+export interface AutonomySnapshot {
+  schemaVersion: string; state: PersonalAutonomyState; discoveries: DiscoveryRecord[]; activeMissions: number;
+  limits: { dailyCreated: number; cooldownMs: number; maxDaily: number; maxActive: number }; limitations: string[];
+}
+export interface EngineeringCycle {
+  id: string; workspaceId: string; objective: string; hypothesis: string;
+  status: 'verified-candidate' | 'pr-opened' | 'failed'; branch: string | null; candidatePath: string | null;
+  prUrl: string | null; diff: string; changedFiles: string[];
+  checks: Array<{ id: string; status: 'passed' | 'failed'; evidence: string }>;
+  benchmark: null | { before: { summary: { total: number; passed: number; failed: number } } | null; after: unknown };
+  evidence: Record<string, unknown>; createdAt: string; updatedAt: string;
+}
+export interface ResearchDossier {
+  schemaVersion: string; id: string; workspaceId: string; version: number; objective: string;
+  status: 'completed' | 'partial' | 'failed'; missionId: string; missionStatus: string; createdAt: string;
+  plan: ResearchPlan; questions: ResearchQuestion[]; sources: ResearchDossierSource[]; claims: ResearchDossierClaim[];
+  contradictions: ResearchDossierContradiction[]; answeredQuestionIds: string[]; unansweredQuestionIds: string[];
+  limitations: string[]; reportMarkdown: string;
+  sourceDiscovery?: SourceDiscovery | null;
+  provenance: { missionId: string; taskIds: string[]; sourceUrls: string[]; generatedAt: string };
+}
+export interface ResearchDossierSummary {
+  id: string; objective: string; status: 'completed' | 'partial' | 'failed'; version: number;
+  sourceCount: number; claimCount: number; contradictionCount: number; createdAt: string; missionId: string;
+}
+export interface AlphaDemoTaskResult { id: string; title: string; tool: string | null; status: string }
+export interface AlphaDemoResult {
+  ok: boolean; workspaceId: string; missionId: string; status: string; tasks: AlphaDemoTaskResult[];
+  research: { title: string; url: string; documentArtifactId: string; screenshotArtifactId: string; markdownBytes: number };
+  implementation: { bytes: number; artifactId: string | null };
+  tests: { exitCode: number; stdout: string; artifactIds: string[] };
+  verifications: Array<{ id: string; taskId: string; result: string; checks: string[] }>;
+}
 export type ResearchProgramStatus = 'draft' | 'active' | 'paused' | 'completed' | 'cancelled';
 export type ResearchWorkstreamStatus = 'planned' | 'active' | 'blocked' | 'completed';
 export interface ResearchWorkstream {
@@ -606,6 +675,26 @@ export const osApi = {
     request<Agent>(`/agents/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteAgent: (id: string) => request<void>(`/agents/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
+  researchDossiers: (limit = 50) => request<{ dossiers: ResearchDossierSummary[] }>(`/research/dossiers?limit=${limit}`),
+  researchDossier: (id: string) => request<ResearchDossier>(`/research/dossiers/${encodeURIComponent(id)}`),
+  createResearchDossier: (body: { objective: string; urls?: string[]; autoDiscover?: boolean }) =>
+    request<ResearchDossier>('/research/dossiers', { method: 'POST', body: JSON.stringify(body) }),
+  searchProviders: () => request<{ providers: SearchProviderStatus[]; queryRefinement: string[] }>('/research/providers'),
+  discoverSources: (objective: string, maxSources = 5) =>
+    request<SourceDiscovery>(`/research/search?objective=${encodeURIComponent(objective)}&maxSources=${maxSources}`),
+  autonomyState: () => request<AutonomySnapshot>('/autonomy'),
+  engineeringCycles: (limit = 20) => request<{ cycles: EngineeringCycle[] }>(`/improvement/cycles?limit=${limit}`),
+  enableAutonomy: (settings?: Partial<{ maxDaily: number; cooldownMs: number; maxActive: number }>) =>
+    request<PersonalAutonomyState>('/autonomy/enable', { method: 'POST', body: JSON.stringify(settings ?? {}) }),
+  pauseAutonomy: (reason?: string) =>
+    request<PersonalAutonomyState>('/autonomy/pause', { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
+  runDiscoveryCycle: (topics?: string[]) =>
+    request<{ id: string; topics: string[]; discoveries: DiscoveryRecord[]; failures: string[]; createdAt: string }>('/autonomy/discover', { method: 'POST', body: JSON.stringify(topics?.length ? { topics } : {}) }),
+  runAutonomyTick: (force = false) =>
+    request<{ acted: boolean; reason: string; discovery?: DiscoveryRecord; missionId?: string; dossierStatus?: string }>('/autonomy/tick', { method: 'POST', body: JSON.stringify({ force }) }),
+  abandonDiscovery: (id: string, reason?: string) =>
+    request<DiscoveryRecord>(`/autonomy/discoveries/${encodeURIComponent(id)}/abandon`, { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
+  runAlphaDemo: () => request<AlphaDemoResult>('/system/alpha-demo', { method: 'POST', body: '{}' }),
   researchPrograms: (limit = 50) => request<{ programs: ResearchProgram[] }>(`/research-programs?limit=${limit}`),
   researchProgram: (id: string) => request<ResearchProgram>(`/research-programs/${encodeURIComponent(id)}`),
   createResearchProgram: (body: { title: string; objective: string; successCriteria?: string[] }) =>
@@ -733,7 +822,7 @@ export const osApi = {
     request<TwinScenarioResult>(`/twins/${encodeURIComponent(id)}/scenario`, { method: 'POST', body: JSON.stringify(body) }),
 
   devices: () => request<DeviceRecord[]>('/devices'),
-  pairDevice: (body: { name: string; platform: string }) =>
+  pairDevice: (body: { name: string; platform: string; capabilities?: string[] }) =>
     request<DeviceRecord & { pairingCode: string; note: string }>('/devices/pair', { method: 'POST', body: JSON.stringify(body) }),
   redeemDevice: (id: string, body: { code: string; fingerprint: string }) =>
     request<DeviceRecord>(`/devices/${encodeURIComponent(id)}/redeem`, { method: 'POST', body: JSON.stringify(body) }),

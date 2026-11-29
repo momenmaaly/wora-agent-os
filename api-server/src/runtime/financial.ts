@@ -45,6 +45,13 @@ export function financialIntent(action: BrowserFinancialAction, input: Record<st
   return { required: false, reason: 'No financial commitment is detected.' };
 }
 
+export function commandFinancialIntent(command: string): FinancialIntent {
+  if (COMMIT_WORDS.test(command)) {
+    return { required: true, reason: 'This command may complete a purchase, payment, subscription or money transfer.', ...(extractBrowserAmount(command) !== undefined ? { amountUsd: extractBrowserAmount(command) } : {}) };
+  }
+  return { required: false, reason: 'No financial commitment is detected.' };
+}
+
 export function financialActionForTool(toolId: string): BrowserFinancialAction | null {
   if (toolId === 'browser.click') return 'click';
   if (toolId === 'browser.type') return 'type';

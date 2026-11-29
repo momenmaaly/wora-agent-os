@@ -222,6 +222,8 @@ export async function createBrowserSession(input: { workspaceId: string; actor: 
           ...(process.env['WORA_ALLOW_PRIVATE_OUTBOUND_FOR_TESTS'] ? { WORA_ALLOW_PRIVATE_OUTBOUND_FOR_TESTS: process.env['WORA_ALLOW_PRIVATE_OUTBOUND_FOR_TESTS'] } : {}),
           ...(process.env['WORA_TEST_ALLOWED_PORTS'] ? { WORA_TEST_ALLOWED_PORTS: process.env['WORA_TEST_ALLOWED_PORTS'] } : {}),
           ...(process.env['WORA_BROWSER_EXECUTABLE_PATH'] ? { WORA_BROWSER_EXECUTABLE_PATH: process.env['WORA_BROWSER_EXECUTABLE_PATH'] } : {}),
+          ...(process.env['WORA_BROWSER_STARTUP_TIMEOUT_MS'] ? { WORA_BROWSER_STARTUP_TIMEOUT_MS: process.env['WORA_BROWSER_STARTUP_TIMEOUT_MS'] } : {}),
+          ...(process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS'] ? { WORA_BROWSER_NAVIGATION_TIMEOUT_MS: process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS'] } : {}),
           WORA_BROWSER_TMP_DIR: browserTmpDir,
         },
         detached: true, stdio: ['pipe', 'pipe', 'pipe'],
@@ -236,6 +238,7 @@ export async function createBrowserSession(input: { workspaceId: string; actor: 
     });
     child!.once('exit', (code, signal) => {
       runners.delete(id);
+      if (containerName) void removeDockerBrowser(containerName);
       for (const pending of runner.pending.values()) { clearTimeout(pending.timer); pending.reject(new Error(`Browser process exited (${code ?? signal ?? 'unknown'})`)); }
       runner.pending.clear();
       const current = getBrowserSession(input.workspaceId, id);
@@ -244,7 +247,8 @@ export async function createBrowserSession(input: { workspaceId: string; actor: 
         event(current, 'lifecycle', 'browser.interrupted', { code });
       }
     });
-    const ping = await request(runner, 'ping', {}, 90_000);
+    const startupTimeoutMs = Math.min(Math.max(Number(process.env['WORA_BROWSER_STARTUP_TIMEOUT_MS'] ?? 90_000), 10_000), 180_000);
+    const ping = await request(runner, 'ping', {}, startupTimeoutMs);
     if (!ping) throw new Error('Browser child did not acknowledge ping');
     getOsDb().prepare("UPDATE os_runtime_sessions SET status = 'running', started_at = ?, metadata = ? WHERE id = ?")
       .run(nowIso(), JSON.stringify({ browser: 'chromium', provider: availability.provider, isolated: availability.isolated, sandbox, executable: availability.executable, containerName: containerName ?? null, pid: child!.pid, browserTmpDir, network: availability.isolated ? 'internal-proxy-only' : 'host' }), id);
@@ -281,6 +285,12 @@ function consume(runner: Runner, chunk: Buffer): void {
   }
 }
 
+function terminateRunner(runner: Runner): void {
+  if (runner.containerName) void removeDockerBrowser(runner.containerName);
+  try { process.kill(-(runner.child.pid ?? 0), 'SIGKILL'); }
+  catch { try { runner.child.kill('SIGKILL'); } catch { /* exited */ } }
+}
+
 function request(runner: Runner, action: string, params: Record<string, unknown>, timeoutMs = 30_000): Promise<unknown> {
   if (runner.child.exitCode !== null || runner.child.killed) return Promise.reject(new Error('Browser process is not running'));
   const id = newId('breq');
@@ -288,9 +298,9 @@ function request(runner: Runner, action: string, params: Record<string, unknown>
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       runner.pending.delete(id);
-      try { process.kill(-(runner.child.pid ?? 0), 'SIGKILL'); } catch { try { runner.child.kill('SIGKILL'); } catch { /* exited */ } }
+      terminateRunner(runner);
       reject(new Error(`Browser action ${action} timed out after ${timeoutMs}ms`));
-    }, Math.min(Math.max(timeoutMs, 1000), 90_000));
+    }, Math.min(Math.max(timeoutMs, 1000), 180_000));
     timer.unref?.();
     runner.pending.set(id, { resolve, reject, timer });
     runner.child.stdin.write(`${JSON.stringify({ id, action, params })}\n`);
@@ -314,7 +324,20 @@ async function action(workspaceId: string, sessionId: string, actionName: string
     audit(getOsDb(), { workspaceId, actor, action: 'runtime.browser.financial_denied', subject: sessionId, detail: { action: actionName, reason: intent.reason } });
     throw new Error(`FINANCIAL_APPROVAL_REQUIRED: ${intent.reason}`);
   }
-  const result = await request(runner, actionName, intent.required ? { ...params, financialApproved: true } : params, timeoutMs) as Record<string, unknown>;
+  let result: Record<string, unknown>;
+  try {
+    result = await request(runner, actionName, intent.required ? { ...params, financialApproved: true } : params, timeoutMs) as Record<string, unknown>;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/timed out|timeout/iu.test(message)) {
+      terminateRunner(runner);
+      getOsDb().prepare("UPDATE os_runtime_sessions SET status = 'interrupted', ended_at = ?, error = ? WHERE id = ?")
+        .run(nowIso(), message.slice(0, 2000), sessionId);
+      event(session, 'lifecycle', 'browser.action_timeout', { action: actionName, timeoutMs });
+      audit(getOsDb(), { workspaceId, actor, action: 'runtime.browser.timeout', subject: sessionId, detail: { action: actionName, timeoutMs } });
+    }
+    throw error;
+  }
   const patch: Record<string, unknown> = { lastAction: actionName, lastActionAt: nowIso() };
   if (typeof result['url'] === 'string') patch['currentUrl'] = logUrl(result['url']);
   if (typeof result['title'] === 'string') patch['currentTitle'] = result['title'].slice(0, 500);
@@ -326,7 +349,8 @@ async function action(workspaceId: string, sessionId: string, actionName: string
 
 export async function browserOpen(workspaceId: string, sessionId: string, url: string, actor = 'browser'): Promise<Record<string, unknown>> {
   const safe = assertSafeOutboundUrl(url).toString();
-  return action(workspaceId, sessionId, 'open', { url: safe }, 45_000, actor);
+  const timeoutMs = Math.min(Math.max(Number(process.env['WORA_BROWSER_OPEN_TIMEOUT_MS'] ?? 35_000), 1_000), 120_000);
+  return action(workspaceId, sessionId, 'open', { url: safe, timeoutMs }, timeoutMs + 10_000, actor);
 }
 
 export async function browserInspect(workspaceId: string, sessionId: string, actor = 'browser'): Promise<Record<string, unknown>> {

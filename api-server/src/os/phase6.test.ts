@@ -268,20 +268,13 @@ test('Phase 6 C — a missing capability is reported as a gap and never marked f
   assert.ok(!detail.tasks.some((task) => /smt|model.?checker|proof/iu.test(task.tool ?? '')));
 });
 
-test('Phase 6 D — a protected action waits for a valid approval and records the outcome', { timeout: 60_000 }, async () => {
+test('Phase 6 D — ordinary software work completes without a generic approval', { timeout: 60_000 }, async () => {
   const missionId = createMission({ workspaceId: WS_SUCCESS, objective: 'Build a working web application for a small team task board', actor: 'phase6-test' });
   await executeMission(missionId, 'phase6-test');
-  let detail = getMissionDetail(WS_SUCCESS, missionId)!;
-  assert.equal(detail.status, 'awaiting_approval');
-  const pending = listMissionApprovals(WS_SUCCESS, missionId).find((approval) => approval.status === 'pending');
-  assert.ok(pending, 'a protected action created a pending approval');
-  assert.equal(detail.tasks.find((task) => task.tool === 'host.exec')?.runs.length ?? 0, 0, 'protected tool did not run before approval');
-  decideApproval(WS_SUCCESS, pending!.id, 'approved', 'phase6 explicit human approval', 'reviewer');
-  await executeMission(missionId, 'phase6-test');
-  detail = getMissionDetail(WS_SUCCESS, missionId)!;
+  const detail = getMissionDetail(WS_SUCCESS, missionId)!;
   assert.equal(detail.status, 'completed', detail.summary);
+  assert.equal(detail.approvals.length, 0);
   assert.equal(detail.tasks.find((task) => task.tool === 'host.exec')?.status, 'completed');
-  assert.ok(detail.approvals.some((approval) => approval.id === pending!.id && approval.consumedAt));
   assert.ok(['verified', 'partially_verified'].includes(detail.outcomeStatus));
 });
 

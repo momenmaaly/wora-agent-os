@@ -28,8 +28,9 @@ const CAPABILITIES: Array<{ name: string; status: 'live' | 'config' | 'missing';
   { name: 'تدقيق الأحداث (audit log)', status: 'live', note: 'كل عملية أدوات/وكيل/ذاكرة تُسجل' },
   { name: 'الموافقات البشرية للأدوات عالية الخطورة (balanced افتراضيًا)', status: 'live', note: 'التوقيع على الحمولة الدقيقة → استئناف المهمة تلقائيًا' },
   { name: 'اتصالات أجهزة قابلة للإلغاء (اقتران برمز لمرة واحدة)', status: 'live', note: 'الاقتران/النبض/الإلغاء يعملون فعلًا ومدققون' },
-  { name: 'وكيل الجهاز المحلي المرجعي (pair + heartbeat، بلا قناة أوامر)', status: 'live', note: 'التشخيص محلي فقط ولا يُرسل؛ الإلغاء يُنهي الوكيل نهائيًا' },
-  { name: 'أتمتة المتصفح الحقيقية (Playwright)', status: 'missing', note: 'البنية جاهزة في سجل الأدوات؛ التنفيذ يتطلب بيئة متصفح مخصصة' },
+  { name: 'وكيل محلي موثوق (قناة أوامر + ملفات + مخرجات)', status: 'live', note: 'رمز جهاز لمرة واحدة، قدرات يمنحها المالك، ومهام متزامنة مع مخرجات حقيقية' },
+  { name: 'الحاسوب السحابي أولًا مع تراجع محلي', status: 'live', note: 'cloud.exec/write/read/list يوجّه تلقائيًا للسحابة ثم للعامل المحلي عند تعذرها' },
+  { name: 'أتمتة المتصفح الحقيقية (Playwright)', status: 'config', note: 'جلسة متصفح معزولة تعمل عند توفر Chromium أو Docker' },
   { name: 'نماذج سحابية للاستدلال', status: 'config', note: 'تحتاج STUDIO_PROVIDER + مفتاح على الخادم — بلا مفاتيح لا تُرسل بيانات لنماذج' },
   { name: 'PostgreSQL/pgvector بدل SQLite', status: 'config', note: 'طبقة الوصول معزولة في os/db.ts وقابلة للاستبدال' },
 ];
@@ -55,6 +56,7 @@ export function SystemConsole() {
   const [devices, setDevices] = useState<DeviceRecord[] | null>(null);
   const [pairName, setPairName] = useState('');
   const [pairPlatform, setPairPlatform] = useState('linux');
+  const [pairCapabilities, setPairCapabilities] = useState<string[]>(['shell', 'fs.read']);
   const [pairCode, setPairCode] = useState<string | null>(null);
   const [govBusy, setGovBusy] = useState(false);
   const [usage, setUsage] = useState<AiUsageSummary | null>(null);
@@ -150,7 +152,7 @@ export function SystemConsole() {
     setGovBusy(true);
     setPairCode(null);
     try {
-      const result = await osApi.pairDevice({ name: pairName.trim(), platform: pairPlatform });
+      const result = await osApi.pairDevice({ name: pairName.trim(), platform: pairPlatform, capabilities: pairCapabilities });
       setPairCode(result.pairingCode);
       setPairName('');
       await loadGovernance();
@@ -340,7 +342,7 @@ export function SystemConsole() {
 
           <div className="panel panel-pad">
             <h2 className="os-section-title"><Laptop size={16} aria-hidden="true" /> الأجهزة الموثوقة</h2>
-            <p className="subtle">اتصال جهازك بنظافة: طلب اقتران ← رمز لمرة واحدة ← الوكيل المرجعي في <code dir="ltr">device-agent/</code> يتفادى بالرمز من جهازك. التشخيص محلي ولا يُرفع — لا توجد قناة أوامر بعد. الإلغاء يُنهي الوكيل نهائيًا ويُسجل في التدقيق.</p>
+            <p className="subtle">طلب اقتران ← رمز لمرة واحدة ← رمز جهاز يُخزَّن في العامل المحلي. الصلاحيات التي تمنحها هنا فقط تُنفَّذ؛ المهام والأوامر والملفات تعود إلى WORA بنتيجة حقيقية. الإلغاء يُبطل الرمز فورًا.</p>
             <form className="os-memory-row" onSubmit={(e) => void requestPairing(e)}>
               <input dir="auto" value={pairName} onChange={(e) => setPairName(e.target.value)} placeholder="اسم الجهاز (مثال: MacBook الخاص بي)" maxLength={80} required aria-label="اسم الجهاز" />
               <select value={pairPlatform} onChange={(e) => setPairPlatform(e.target.value)} aria-label="المنصة">
@@ -348,6 +350,14 @@ export function SystemConsole() {
               </select>
               <button type="submit" className="button primary" disabled={govBusy || !pairName.trim()}>{govBusy ? 'جارٍ الإنشاء…' : 'طلب اقتران'}</button>
             </form>
+            <div className="subtle" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }} aria-label="صلاحيات العامل المحلي">
+              {['shell', 'fs.read', 'fs.write', 'fs.list', 'browser', 'desktop'].map((capability) => (
+                <label key={capability} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <input type="checkbox" checked={pairCapabilities.includes(capability)} onChange={(event) => setPairCapabilities((current) => event.target.checked ? [...current, capability] : current.filter((entry) => entry !== capability))} />
+                  <code dir="ltr">{capability}</code>
+                </label>
+              ))}
+            </div>
             {pairCode && (
               <div className="os-pair-code" role="status">
                 <span>رمز الاقتران (يُعرض مرة واحدة):</span>
@@ -360,7 +370,7 @@ export function SystemConsole() {
               {devices?.map((device) => (
                 <li key={device.id} className="os-device">
                   <Laptop size={16} aria-hidden="true" />
-                  <span dir="auto"><strong>{device.name}</strong><small className="subtle"> · {device.platform}</small></span>
+                  <span dir="auto"><strong>{device.name}</strong><small className="subtle"> · {device.platform} · {device.online ? 'متصل' : 'غير متصل'} · {device.grantedCapabilities.join(', ')}</small></span>
                   <span className={`os-pill os-pill-device-${device.status}`}>{device.status === 'pending' ? 'بانتظار الوكيل' : device.status === 'paired' ? 'مقترن' : 'ملغى'}</span>
                   {device.status !== 'revoked' && <button type="button" className="button ghost small danger" onClick={() => void revokeDevice(device.id)}>إلغاء</button>}
                 </li>

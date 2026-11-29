@@ -1,3 +1,5 @@
+name: ${COMPOSE_PROJECT_NAME:-wora-personal}
+
 # ══════════════════════════════════════════════════════════════════
 #  Wora Agent OS v4.1 — Production Docker Compose (2026)
 #  Usage:
@@ -7,6 +9,40 @@
 # ══════════════════════════════════════════════════════════════════
 
 services:
+  # ── MongoDB (agent registry, legacy API collections, seeded roster) ──
+  mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-wora}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?MONGO_PASSWORD must be set in .env}
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:-wora}
+    command: ["mongod", "--auth", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - wora-net
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --username "$$MONGO_INITDB_ROOT_USERNAME"
+          --password "$$MONGO_INITDB_ROOT_PASSWORD"
+          --authenticationDatabase admin --eval 'db.adminCommand({ping:1}).ok'
+          | grep -q 1
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
   # ── Redis (BullMQ + Socket.IO Adapter + Presence + Workspaces) ──
   redis:
     image: redis:7.4-alpine
@@ -30,6 +66,9 @@ services:
       - redis-data:/data
     networks:
       - wora-net
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 10s
@@ -78,17 +117,24 @@ services:
       WORA_CLOUD_PROVIDER: docker
       WORA_BROWSER_PROVIDER: docker
       WORA_CLOUD_IMAGE: ${WORA_CLOUD_IMAGE:-node:22-alpine}
-      WORA_BROWSER_IMAGE: ${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.0}
+      WORA_BROWSER_IMAGE: ${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}
       WORA_BROWSER_SANDBOX: ${WORA_BROWSER_SANDBOX:-chromium}
+      WORA_BROWSER_ALLOW_CONTAINER_SANDBOX: ${WORA_BROWSER_ALLOW_CONTAINER_SANDBOX:-0}
       WORA_SECRET_KEY_FILE: /app/data/.wora-secret-key
-      DOCKER_HOST: tcp://runtime-docker:2376
+      DOCKER_HOST: tcp://docker:2376
       DOCKER_TLS_VERIFY: "1"
       DOCKER_CERT_PATH: /certs/api
+    ports:
+      - "127.0.0.1:${WORA_LOCAL_API_PORT:-4000}:4000"
     volumes:
       - os-data:/app/data
       - runtime-data:/app/data/runtime
       - runtime-certs:/certs:ro
     depends_on:
+      mongo:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       keyring-init:
@@ -102,6 +148,9 @@ services:
     networks:
       - wora-net
       - wora-runtime-net
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     healthcheck:
       test:
         [
@@ -116,14 +165,27 @@ services:
       start_period: 15s
     deploy:
       replicas: 1
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 3
       resources:
         limits:
           cpus: "1.0"
           memory: 768M
+
+  # One-shot: seed the MongoDB agent roster after Mongo is healthy.
+  seed:
+    image: ${WORA_API_IMAGE:-wora-api:release}
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      MONGO_URI: ${MONGO_URI:?MONGO_URI must be set in .env}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - wora-net
+    command: ["node", "dist/seed.mjs"]
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
 
   # ── Dedicated isolated runtime daemon (DinD) ───────────────────────
   # The API never receives the host Docker socket. It talks to this dedicated
@@ -139,8 +201,13 @@ services:
       - runtime-certs:/certs
       - runtime-data:/app/data/runtime
     networks:
-      - wora-net
-      - wora-runtime-net
+      wora-net:
+        aliases: [docker]
+      wora-runtime-net:
+        aliases: [docker]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     healthcheck:
       test: ["CMD-SHELL", "docker info >/dev/null 2>&1"]
       interval: 10s
@@ -177,7 +244,7 @@ services:
     image: ${WORA_API_IMAGE:-wora-api:release}
     restart: "no"
     environment:
-      DOCKER_HOST: tcp://runtime-docker:2376
+      DOCKER_HOST: tcp://docker:2376
       DOCKER_TLS_VERIFY: "1"
       DOCKER_CERT_PATH: /certs/api
     volumes:
@@ -197,8 +264,12 @@ services:
         cp /app/dist/browser-runner.mjs /tmp/browser-context/dist/
         cp -R /app/node_modules/playwright-core /tmp/browser-context/node_modules/
         cp /app/browser-runtime.Dockerfile /tmp/browser-context/
-        docker pull "${WORA_CLOUD_IMAGE:-node:22-alpine}"
-        docker build -f /tmp/browser-context/browser-runtime.Dockerfile -t "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.0}" /tmp/browser-context
+        if ! docker image inspect "${WORA_CLOUD_IMAGE:-node:22-alpine}" >/dev/null 2>&1; then
+          docker pull "${WORA_CLOUD_IMAGE:-node:22-alpine}"
+        fi
+        if ! docker image inspect "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}" >/dev/null 2>&1; then
+          docker build -f /tmp/browser-context/browser-runtime.Dockerfile -t "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}" /tmp/browser-context
+        fi
 
   # One-shot: generate a 0600 keyring only when the volume has no key yet.
   keyring-init:
@@ -215,6 +286,7 @@ services:
   os-worker:
     image: ${WORA_API_IMAGE:-wora-api:release}
     restart: unless-stopped
+    command: ["node", "dist/os-worker.mjs"]
     environment:
       NODE_ENV: production
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -226,15 +298,23 @@ services:
       WORA_CLOUD_PROVIDER: docker
       WORA_BROWSER_PROVIDER: docker
       WORA_CLOUD_IMAGE: ${WORA_CLOUD_IMAGE:-node:22-alpine}
-      WORA_BROWSER_IMAGE: ${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.0}
+      WORA_BROWSER_IMAGE: ${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}
+      WORA_BROWSER_SANDBOX: ${WORA_BROWSER_SANDBOX:-chromium}
+      WORA_BROWSER_ALLOW_CONTAINER_SANDBOX: ${WORA_BROWSER_ALLOW_CONTAINER_SANDBOX:-0}
       WORA_SECRET_KEY_FILE: /app/data/.wora-secret-key
-      DOCKER_HOST: tcp://runtime-docker:2376
+      DOCKER_HOST: tcp://docker:2376
       DOCKER_TLS_VERIFY: "1"
       DOCKER_CERT_PATH: /certs/api
     volumes:
       - os-data:/app/data
       - runtime-data:/app/data/runtime
       - runtime-certs:/certs:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.kill(1,0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       keyring-init:
         condition: service_completed_successfully
@@ -247,12 +327,15 @@ services:
     networks:
       - wora-net
       - wora-runtime-net
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
 
   # ── Frontend Static Bundle (React + Vite served by Nginx) ──
   client:
     build:
-      context: ./client
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: client/Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL:-}
         VITE_OS_API: ${VITE_OS_API:-}
@@ -262,6 +345,9 @@ services:
       PORT: "80"
     networks:
       - wora-net
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/"]
       interval: 30s
@@ -280,8 +366,12 @@ services:
     image: nginx:1.27-alpine
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - "127.0.0.1:${WORA_HTTP_PORT:-8080}:80"
+      - "127.0.0.1:${WORA_HTTPS_PORT:-8443}:443"
+      # Optional phone/public ingress. The platform proxy terminates TLS and
+      # forwards HTTP; leave WORA_PUBLIC_BIND unset for loopback-only installs.
+      - "${WORA_PUBLIC_BIND:-127.0.0.1}:${WORA_PUBLIC_HTTP_PORT:-12000}:80"
+      - "${WORA_PUBLIC_BIND:-127.0.0.1}:${WORA_PUBLIC_HTTPS_PORT:-12001}:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/ssl:/etc/nginx/ssl:ro
@@ -292,6 +382,9 @@ services:
         condition: service_healthy
     networks:
       - wora-net
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     healthcheck:
       test: ["CMD", "nginx", "-t"]
       interval: 30s
@@ -318,6 +411,7 @@ services:
       - monitoring
 
 volumes:
+  mongo-data:
   redis-data:
   os-data:
   runtime-data:

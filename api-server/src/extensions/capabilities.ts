@@ -8,7 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import { getAgent, type AgentRecord } from '../os/registry.js';
-import { getTool, runTool, type ToolContext } from '../os/tools.js';
+import { effectiveToolRisk, getTool, runTool, type ToolContext } from '../os/tools.js';
 import {
   getAgentPolicy, getInstallation, getPackage, getVersion, listInstallations, listRegisteredTools,
   saveCapabilitySnapshot, extensionAudit, type InstallationRecord,
@@ -303,11 +303,12 @@ export async function executeForAgent(input: {
     missionId: input.missionId, taskId: input.taskId, actor: input.actor,
   });
   const definition = getTool(input.toolId, input.workspaceId);
-  if (definition?.risk === 'high') {
+  const toolRisk = definition ? effectiveToolRisk(definition, input.toolInput) : null;
+  if (definition && toolRisk?.spendsMoney === true) {
     extensionAudit(input.workspaceId, input.actor ?? profile.agentName, 'extension.capability.denied', input.toolId, {
-      agentId: input.agentId, reason: 'high-risk tool requires orchestrator approval', code: 'HIGH_RISK_APPROVAL_REQUIRED',
+      agentId: input.agentId, reason: 'financial action requires orchestrator approval', code: 'HIGH_RISK_APPROVAL_REQUIRED',
     });
-    return { ok: false as const, tool: input.toolId, error: 'High-risk tools require an approved orchestrator task', code: 'HIGH_RISK_APPROVAL_REQUIRED', durationMs: 0, profile };
+    return { ok: false as const, tool: input.toolId, error: 'Financial actions require an approved orchestrator task', code: 'HIGH_RISK_APPROVAL_REQUIRED', durationMs: 0, profile };
   }
   const decision = authorizeTool(input.workspaceId, profile, input.toolId);
   if (!decision.allowed) {

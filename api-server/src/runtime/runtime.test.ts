@@ -186,6 +186,34 @@ test('browser runs in a real Chromium child, navigates, inspects, types, selects
   assert.equal(getBrowserSession(WS, session.id)?.status, 'stopped');
 });
 
+test('browser action timeout releases the child and never leaves the session claimed as running', { timeout: 30_000 }, async () => {
+  const hang = createServer((_req, _res) => { /* intentionally never respond */ });
+  await new Promise<void>((resolve) => hang.listen(0, '127.0.0.1', () => resolve()));
+  const address = hang.address();
+  const hangPort = typeof address === 'object' && address ? address.port : 0;
+  const previousPorts = process.env['WORA_TEST_ALLOWED_PORTS'];
+  const previousTimeout = process.env['WORA_BROWSER_OPEN_TIMEOUT_MS'];
+  const previousNavigationTimeout = process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS'];
+  process.env['WORA_TEST_ALLOWED_PORTS'] = `${docPort},${hangPort}`;
+  process.env['WORA_BROWSER_OPEN_TIMEOUT_MS'] = '1500';
+  process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS'] = '30000';
+  const session = await createBrowserSession({ workspaceId: WS, actor: 'test' });
+  try {
+    await assert.rejects(() => browserOpen(WS, session.id, `http://127.0.0.1:${hangPort}/never`, 'test'), /timed out|timeout/iu);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const state = getBrowserSession(WS, session.id);
+    assert.ok(state);
+    assert.notEqual(state.status, 'running', 'a timed-out browser action must not leave a running session');
+  } finally {
+    await closeBrowserSession({ workspaceId: WS, sessionId: session.id, actor: 'test' }).catch(() => undefined);
+    if (previousPorts === undefined) delete process.env['WORA_TEST_ALLOWED_PORTS']; else process.env['WORA_TEST_ALLOWED_PORTS'] = previousPorts;
+    if (previousTimeout === undefined) delete process.env['WORA_BROWSER_OPEN_TIMEOUT_MS']; else process.env['WORA_BROWSER_OPEN_TIMEOUT_MS'] = previousTimeout;
+    if (previousNavigationTimeout === undefined) delete process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS']; else process.env['WORA_BROWSER_NAVIGATION_TIMEOUT_MS'] = previousNavigationTimeout;
+    hang.closeAllConnections();
+    await new Promise<void>((resolve) => hang.close(() => resolve()));
+  }
+});
+
 test('browser research writes a Markdown document and records both artifacts', async () => {
   const session = await createBrowserSession({ workspaceId: WS, actor: 'test' });
   const result = await browserResearch(WS, session.id, { url: docUrl, filename: 'research.md' }, 'test');

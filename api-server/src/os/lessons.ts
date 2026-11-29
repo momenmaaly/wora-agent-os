@@ -147,6 +147,52 @@ export function collectCandidateLessons(workspaceId: string, missionId: string, 
   return created;
 }
 
+
+export interface LessonEvolutionResult {
+  promoted: boolean;
+  lesson: LessonRecord;
+  benchmark: { id: string; summary: { total: number; passed: number; failed: number; totalMs: number } };
+  reason: string;
+}
+
+/**
+ * Candidate self-improvement loop.
+ *
+ * A lesson is still only a candidate until its verification evidence is
+ * rechecked and the real benchmark suite passes without a failure. Promotion
+ * writes semantic memory; rollback revokes that memory and the lesson.
+ */
+export async function evolveLessonCandidate(workspaceId: string, lessonId: string, actor: string): Promise<LessonEvolutionResult> {
+  let lesson = getLesson(workspaceId, lessonId);
+  if (!lesson) throw new Error('Lesson not found');
+  if (lesson.status === 'candidate') lesson = evaluateLesson(workspaceId, lessonId, actor);
+  if (lesson.status !== 'tested') throw new Error(`Only a candidate or tested lesson can evolve, not ${lesson.status}`);
+  const { runBenchmarkSuite } = await import('./benchmarks.js');
+  const benchmark = await runBenchmarkSuite(workspaceId);
+  const summary = { total: benchmark.summary.total, passed: benchmark.summary.passed, failed: benchmark.summary.failed, totalMs: benchmark.summary.totalMs };
+  if (summary.total === 0 || summary.failed > 0 || summary.passed !== summary.total) {
+    const rejected = rejectLesson(workspaceId, lessonId, actor, `Benchmark gate failed: ${summary.failed} of ${summary.total} checks failed`);
+    recordLessonEvent(workspaceId, lessonId, 'evolve', actor, { benchmarkRunId: benchmark.id, summary, result: 'rejected' });
+    return { promoted: false, lesson: rejected, benchmark: { id: benchmark.id, summary }, reason: `Benchmark gate failed: ${summary.failed} of ${summary.total} checks failed` };
+  }
+  const evidence = Array.isArray(lesson.evidence) ? lesson.evidence : [];
+  const nextEvidence = [...evidence, { benchmarkRunId: benchmark.id, summary, gate: 'all-benchmark-checks-passed' }];
+  getOsDb().prepare('UPDATE os_lessons SET evidence = ?, updated_at = ? WHERE workspace_id = ? AND id = ?')
+    .run(JSON.stringify(redactValue(nextEvidence)), nowIso(), workspaceId, lessonId);
+  recordLessonEvent(workspaceId, lessonId, 'evolve', actor, { benchmarkRunId: benchmark.id, summary, result: 'promoted' });
+  const promoted = promoteLesson(workspaceId, lessonId, actor);
+  return { promoted: true, lesson: promoted, benchmark: { id: benchmark.id, summary }, reason: 'Candidate passed its verification and benchmark gate' };
+}
+
+export function rollbackLessonCandidate(workspaceId: string, lessonId: string, actor: string, reason: string): LessonRecord {
+  const lesson = getLesson(workspaceId, lessonId);
+  if (!lesson) throw new Error('Lesson not found');
+  if (lesson.status !== 'promoted') throw new Error('Only a promoted candidate can be rolled back');
+  const revoked = revokeLesson(workspaceId, lessonId, actor, `Self-improvement rollback: ${reason}`);
+  recordLessonEvent(workspaceId, lessonId, 'rollback', actor, { reason: reason.slice(0, 300), previousMemoryId: lesson.memoryId });
+  return revoked;
+}
+
 /** Evaluation is explicit and deterministic; it never promotes. */
 export function evaluateLesson(workspaceId: string, lessonId: string, actor: string): LessonRecord {
   const db = getOsDb();
