@@ -5,7 +5,10 @@ cd "$ROOT"
 set -a; . ./.env; set +a
 unset DOCKER_HOST DOCKER_TLS_VERIFY DOCKER_CERT_PATH
 API="http://127.0.0.1:${WORA_LOCAL_API_PORT:-4000}"
-HEALTH="$(curl -fsS "$API/api/os/operations/continuous")"
+WS="${WORA_OS_WORKSPACE_ID:?WORA_OS_WORKSPACE_ID missing}"
+TOKEN="$(scripts/alpha-owner-token.sh 20)"
+HEALTH="$(curl -fsS -H "Authorization: Bearer ${TOKEN}" -H "x-workspace: ${WS}" \
+  "$API/api/os/operations/continuous")"
 python3 - "$HEALTH" <<'PY'
 import json, sys
 record = json.loads(sys.argv[1])

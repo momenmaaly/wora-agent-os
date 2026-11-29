@@ -30,7 +30,8 @@ After the owner token exists, enable it deliberately:
 sudo scripts/alpha-autonomy-enable.sh
 ```
 
-The equivalent owner-only API call is:
+The equivalent direct API call is below. The API permits an owner or admin role;
+the script above is the strict owner-only path.
 
 ```bash
 curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
@@ -44,7 +45,8 @@ Pause it deliberately:
 sudo scripts/alpha-autonomy-pause.sh
 ```
 
-The equivalent owner-only API call is:
+The equivalent direct API call is below. The API permits an owner or admin role;
+the script above is the strict owner-only path.
 
 ```bash
 curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
@@ -62,13 +64,20 @@ The worker health check reads the durable heartbeat, not merely PID 1:
 
 ```bash
 sudo scripts/alpha-worker-health.sh
-curl -s http://127.0.0.1:4000/api/os/operations/continuous
+curl -s -H "Authorization: Bearer $TOKEN" \
+  http://127.0.0.1:4000/api/os/operations/continuous
 ```
 
 A heartbeat within one worker interval is `healthy`. A heartbeat older than one
 interval but no older than three intervals is `delayed` and still accepted.
 Older than three intervals is `stale`; it is not reported as healthy or running.
-The Compose health check runs the same logic and restarts a stale worker.
+The Compose health check runs the same logic and marks a stale worker
+`unhealthy`. Compose does not restart a container merely because it is
+unhealthy, so restart it explicitly:
+
+```bash
+sudo docker compose -f docker-compose.prod.yml restart os-worker
+```
 
 ## 2. Start, stop and inspect
 
@@ -192,8 +201,10 @@ sudo scripts/alpha-restart-test.sh
 
 `alpha-restart-test.sh` runs a smoke mission, restarts the API and worker, and
 checks that the same mission and artifact survive. Worker health must be
-`healthy` or `delayed`; `stale` means the worker is not making progress and
-Docker will restart it.
+`healthy` or `delayed`; `stale` means the worker is not making progress. Compose
+marks that container unhealthy but does not restart it automatically; restart
+the worker explicitly with `docker compose -f docker-compose.prod.yml restart
+os-worker`.
 
 Blocked tasks are not retried automatically. Review them first:
 
