@@ -11,6 +11,7 @@ import { createResearchDossier } from './research-engine.js';
 import { runDossierExperiment } from './experiment.js';
 import { refreshGlobalRoadmap } from './global-roadmap.js';
 import { selectObjective } from './objective-selection.js';
+import { evaluateMission } from './evaluation-engine.js';
 
 export const AUTONOMY_SCHEMA_VERSION = '1.0';
 
@@ -261,7 +262,7 @@ function dailyMissionCount(workspaceId: string): number {
 }
 
 /** Select at most one objective and create a real cited research mission. */
-export async function autonomyTick(input: { workspaceId: string; actor?: string; env?: NodeJS.ProcessEnv; force?: boolean }): Promise<{ acted: boolean; reason: string; discovery?: DiscoveryRecord; missionId?: string; dossierStatus?: string; experimentId?: string; experimentResult?: string; plannerFallback?: string | null }> {
+export async function autonomyTick(input: { workspaceId: string; actor?: string; env?: NodeJS.ProcessEnv; force?: boolean }): Promise<{ acted: boolean; reason: string; discovery?: DiscoveryRecord; missionId?: string; dossierStatus?: string; experimentId?: string; experimentResult?: string; missionEvaluationId?: string; plannerFallback?: string | null }> {
   const env = input.env ?? process.env;
   const state = getAutonomyState(input.workspaceId);
   if (!state.enabled) return { acted: false, reason: state.reason };
@@ -318,7 +319,9 @@ export async function autonomyTick(input: { workspaceId: string; actor?: string;
       } catch { /* a research dossier remains valid even when its experiment cannot be computed */ }
       try { refreshGlobalRoadmap(input.workspaceId, input.actor ?? 'autonomy'); } catch { /* roadmap refresh is additive */ }
       audit(db, { workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', action: 'autonomy.tick', subject: discovery.id, detail: { objectiveDecisionId: selection.decision.id, missionId: dossier.missionId, dossierStatus: dossier.status, experimentId: experimentId ?? null, experimentResult: experimentResult ?? null, sources: sources.map((source) => source.url) } });
-      return { acted: true, reason: 'created and executed a cited research mission from a discovered public source', discovery: { ...discovery, missionId: dossier.missionId, status: 'mission_created' }, missionId: dossier.missionId, dossierStatus: dossier.status, experimentId, experimentResult, plannerFallback: 'research_dossier_public_source_discovery' };
+      let missionEvaluationId: string | undefined;
+      try { missionEvaluationId = evaluateMission({ workspaceId: input.workspaceId, missionId: dossier.missionId, actor: input.actor ?? 'autonomy' }).id; } catch { /* evaluation is additive */ }
+      return { acted: true, reason: 'created and executed a cited research mission from a discovered public source', discovery: { ...discovery, missionId: dossier.missionId, status: 'mission_created' }, missionId: dossier.missionId, dossierStatus: dossier.status, experimentId, experimentResult, missionEvaluationId, plannerFallback: 'research_dossier_public_source_discovery' };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       attempted.push({ id: discovery.id, reason: reason.slice(0, 300) });

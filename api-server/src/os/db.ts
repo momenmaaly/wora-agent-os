@@ -744,6 +744,29 @@ CREATE TABLE IF NOT EXISTS os_objective_decisions (
 );
 CREATE INDEX IF NOT EXISTS idx_os_objective_decisions_ws ON os_objective_decisions(workspace_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS os_autonomous_objectives (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  source TEXT NOT NULL,
+  source_ref TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  objective TEXT NOT NULL,
+  rationale TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'proposed',
+  impact REAL NOT NULL DEFAULT 0,
+  tractability REAL NOT NULL DEFAULT 0,
+  novelty REAL NOT NULL DEFAULT 0,
+  urgency REAL NOT NULL DEFAULT 0,
+  evidence_quality REAL NOT NULL DEFAULT 0,
+  risk_penalty REAL NOT NULL DEFAULT 0,
+  score REAL NOT NULL DEFAULT 0,
+  evidence TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(workspace_id, objective)
+);
+CREATE INDEX IF NOT EXISTS idx_os_autonomous_objectives_ws ON os_autonomous_objectives(workspace_id, status, score DESC);
+
 CREATE TABLE IF NOT EXISTS os_global_roadmap (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL,

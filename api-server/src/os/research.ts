@@ -260,6 +260,21 @@ function strengthOf(status: number | null, excerpt: string): ResearchFinding['st
   return 'none';
 }
 
+function evidenceExcerpt(text: string, question: string): string {
+  const cleaned = text.replace(/\s+/gu, ' ').trim();
+  const sentences = (cleaned.match(/[^.!?]+[.!?]+/gu) ?? [cleaned])
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length >= 40 && sentence.length <= 800)
+    .filter((sentence) => !/\b\d+\s+languages\b|Edit links|From Wikipedia|Jump to|Retrieved from|Privacy policy|Cookie statement|ISBN|doi:\s*10\./iu.test(sentence));
+  if (!sentences.length) return cleaned.slice(0, 1_200);
+  const ranked = sentences
+    .map((sentence, index) => ({ sentence, index, score: overlap(sentence, question) + (/\b(?:reliab|evaluat|benchmark|agent|autonom|definition|study|research|failure|evidence)\b/iu.test(sentence) ? 1 : 0) }))
+    .sort((left, right) => right.score - left.score)
+    .slice(0, 4)
+    .sort((left, right) => left.index - right.index);
+  return ranked.map((entry) => entry.sentence).join(' ').slice(0, 1_200);
+}
+
 export function findingFromToolOutput(input: {
   taskId: string;
   runId: string;
@@ -273,7 +288,7 @@ export function findingFromToolOutput(input: {
       : typeof out['content'] === 'string' ? out['content']
         : null;
   if (!text || !text.trim()) return null;
-  const excerpt = text.trim().slice(0, 1200);
+  const excerpt = evidenceExcerpt(text, input.plan?.questions[0]?.question ?? input.plan?.objective ?? '');
   const url = typeof out['url'] === 'string' ? out['url'] : typeof out['finalUrl'] === 'string' ? out['finalUrl'] : null;
   const status = typeof out['status'] === 'number' ? out['status'] : null;
   const question = input.plan?.questions[0]?.question ?? input.plan?.objective ?? '';

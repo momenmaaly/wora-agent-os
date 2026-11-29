@@ -226,9 +226,9 @@ export function buildPlannerMessages(objective: string, workspaceId = 'wora-prev
 }
 
 /* ─── Provider transports (no SDK dependency, no key logging) ─ */
-interface ProviderReply { text: string; inputTokens: number | null; outputTokens: number | null }
+export interface ProviderReply { text: string; inputTokens: number | null; outputTokens: number | null }
 
-class PlannerHttpError extends Error {
+export class PlannerHttpError extends Error {
   constructor(readonly status: number, readonly detail: string, readonly timedOut = false) {
     super(timedOut ? 'Planner provider timed out' : `Planner provider returned HTTP ${status}`);
   }
@@ -244,18 +244,26 @@ function num(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-async function invokeOpenAiCompatible(cfg: PlannerConfig, system: string, user: string, signal: AbortSignal): Promise<ProviderReply> {
+export async function invokeOpenAiCompatible(
+  cfg: PlannerConfig,
+  system: string,
+  user: string,
+  signal: AbortSignal,
+  options: { schema?: unknown; maxTokens?: number } = {},
+): Promise<ProviderReply> {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (cfg.apiKey) headers['authorization'] = `Bearer ${cfg.apiKey}`;
   const payload = (jsonMode: boolean) => ({
     model: cfg.model,
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     temperature: 0.1,
-    max_tokens: cfg.maxTokens,
+    max_tokens: options.maxTokens ?? cfg.maxTokens,
     ...(jsonMode ? {
-      response_format: cfg.provider === 'openai-compatible'
-        ? { type: 'json_schema', json_schema: { name: 'wora_plan', strict: true, schema: PLAN_JSON_SCHEMA } }
-        : { type: 'json_object' },
+      response_format: options.schema
+        ? { type: 'json_schema', json_schema: { name: 'wora_structured_output', strict: true, schema: options.schema } }
+        : cfg.provider === 'openai-compatible'
+          ? { type: 'json_schema', json_schema: { name: 'wora_plan', strict: true, schema: PLAN_JSON_SCHEMA } }
+          : { type: 'json_object' },
     } : {}),
   });
   let response = await fetch(`${cfg.baseUrl}/chat/completions`, {
@@ -319,7 +327,7 @@ async function invokeGoogle(cfg: PlannerConfig, system: string, user: string, si
   return { text, inputTokens: num(usage?.promptTokenCount), outputTokens: num(usage?.candidatesTokenCount) };
 }
 
-async function invokeProvider(cfg: PlannerConfig, system: string, user: string): Promise<ProviderReply> {
+export async function invokeProvider(cfg: PlannerConfig, system: string, user: string): Promise<ProviderReply> {
   const signal = AbortSignal.timeout(cfg.timeoutMs);
   switch (cfg.provider) {
     case 'anthropic': return invokeAnthropic(cfg, system, user, signal);

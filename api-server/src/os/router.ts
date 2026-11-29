@@ -33,10 +33,14 @@ import { createResearchDossier, getResearchDossier, listResearchDossiers } from 
 import { getExperiment, listExperiments, runDossierExperiment } from './experiment.js';
 import { knowledgeSnapshot, listKnowledge, recordKnowledge } from './knowledge.js';
 import { listObjectiveDecisions } from './objective-selection.js';
+import { generateObjectives, listAutonomousObjectives, objectiveSnapshot, selectNextObjective } from './objective-engine.js';
 import { GLOBAL_RESEARCH_TOPICS, globalRoadmap, refreshGlobalRoadmap } from './global-roadmap.js';
 import { discoverSources, refineQueries, searchProviderStatuses } from './search-provider.js';
 import { abandonDiscovery, autonomySnapshot, autonomyTick, getAutonomyState, listDiscoveries, runDiscoveryCycle, setAutonomyEnabled } from './autonomy.js';
 import { listEngineeringCycles, runEngineeringCycle } from './engineering.js';
+import { inspectRepository as inspectEngineeringRepository, planEngineering } from './engineering-agent.js';
+import { evaluateMission, evaluateSystem, listMissionEvaluations, listSystemEvaluations } from './evaluation-engine.js';
+import { inspectSelf } from './self-inspection.js';
 import { operationsSnapshot, pauseOperations, resumeOperations, stopOperations, tickOperations } from './operations.js';
 import { modelProbeHistory, modelRegistrySnapshot, probeModelProviders, selectModelForTask, testLocalModelInference } from './model-registry.js';
 import { briefingTick, generateBriefing, getBriefing, latestBriefing, listBriefings, nextBriefingAt, placeBriefingCall, recordVoiceCallStatus, recordVoiceResponse, voiceStatus, verifyVoiceToken, briefingTwiml } from './briefing.js';
@@ -1871,6 +1875,7 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     objective: z.string().trim().min(3).max(4000),
     urls: z.array(z.string().url().max(2000)).min(1).max(5).optional(),
     autoDiscover: z.boolean().optional(),
+    analyzeWithModel: z.boolean().optional(),
   }).strict();
 
   router.get('/research/dossiers', asyncWrap((req, res) => {
@@ -2131,6 +2136,26 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
   }));
 
   /* ─── WORA Personal: controlled engineering / self-improvement ─── */
+  router.post('/engineering/inspect', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ repoPath: z.string().trim().min(1).max(500) }).strict().parse(req.body ?? {});
+    try { res.json(await inspectEngineeringRepository({ workspaceId: workspace(res), repoPath: body.repoPath })); }
+    catch (error) { res.status(422).json({ error: error instanceof Error ? error.message : String(error) }); }
+  }));
+
+  router.post('/engineering/plan', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 4, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({
+      objective: z.string().trim().min(3).max(2_000),
+      repoPath: z.string().trim().min(1).max(500),
+      researchEvidence: z.array(z.string().max(1_000)).max(10).optional(),
+    }).strict().parse(req.body ?? {});
+    try { res.json(await planEngineering({ ...body, workspaceId: workspace(res) })); }
+    catch (error) { res.status(422).json({ error: error instanceof Error ? error.message : String(error) }); }
+  }));
+
   const engineeringSchema = z.object({
     objective: z.string().trim().min(3).max(2000),
     hypothesis: z.string().trim().min(3).max(2000),
@@ -2168,6 +2193,39 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 20;
     if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
     res.json({ cycles: listEngineeringCycles(workspace(res), rawLimit) });
+  }));
+
+  router.post('/self/inspect', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 3, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ repoPath: z.string().trim().min(1).max(500) }).strict().parse(req.body ?? {});
+    try { res.status(201).json(await inspectSelf({ workspaceId: workspace(res), repoPath: body.repoPath, actor: actor(res) })); }
+    catch (error) { res.status(422).json({ error: error instanceof Error ? error.message : String(error) }); }
+  }));
+
+  /* ─── WORA Personal: evidence-based mission and system evaluation ─── */
+  router.get('/evaluations/missions', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 50;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    const missionId = typeof req.query['missionId'] === 'string' ? req.query['missionId'] : undefined;
+    res.json({ evaluations: listMissionEvaluations(workspace(res), missionId, rawLimit) });
+  }));
+
+  router.post('/evaluations/missions/:id', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    try { res.status(201).json(evaluateMission({ workspaceId: workspace(res), missionId: param(req, 'id'), actor: actor(res) })); }
+    catch (error) { res.status(error instanceof Error && /not found/iu.test(error.message) ? 404 : 422).json({ error: error instanceof Error ? error.message : String(error) }); }
+  }));
+
+  router.get('/evaluations/system', asyncWrap((_req, res) => {
+    res.json({ latest: listSystemEvaluations(workspace(res), 1)[0] ?? null, history: listSystemEvaluations(workspace(res), 20) });
+  }));
+
+  router.post('/evaluations/system', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 4, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    res.status(201).json(evaluateSystem(workspace(res), actor(res)));
   }));
 
   /* ─── WORA Personal: research experiments, knowledge and Global roadmap ─── */
@@ -2214,6 +2272,22 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
       evidence: z.record(z.string(), z.unknown()).optional(),
     }).strict().parse(req.body ?? {});
     res.status(201).json(recordKnowledge({ ...body, workspaceId: workspace(res), actor: actor(res) }));
+  }));
+
+  router.get('/objectives/autonomous', asyncWrap((_req, res) => {
+    res.json(objectiveSnapshot(workspace(res)));
+  }));
+
+  router.post('/objectives/generate', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 4, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    res.status(201).json({ objectives: generateObjectives(workspace(res), actor(res)), snapshot: objectiveSnapshot(workspace(res)) });
+  }));
+
+  router.post('/objectives/select', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    res.json(selectNextObjective(workspace(res), actor(res)));
   }));
 
   router.get('/objectives/decisions', asyncWrap((req, res) => {

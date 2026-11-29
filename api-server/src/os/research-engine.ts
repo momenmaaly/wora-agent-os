@@ -11,6 +11,7 @@ import { redactSecrets } from './secrets.js';
 import { createMission, executeMission, getMissionDetail, type PlanTask } from './orchestrator.js';
 import { discoverSources, type SourceDiscovery } from './search-provider.js';
 import { recordDossierKnowledge } from './knowledge.js';
+import { analyzeResearch, type ResearchAnalysis } from './research-analysis.js';
 import {
   findingFromToolOutput, planResearch, synthesizeResearch,
   type ResearchFinding, type ResearchPlan, type ResearchSynthesis,
@@ -27,6 +28,8 @@ export interface SourceCredibility { score: number; tier: CredibilityTier; reaso
 export interface DossierSource {
   id: string; citation: string; url: string; title: string; host: string;
   status: number | null; retrievedAt: string | null; digest: string | null;
+  authors: string[]; publishedAt: string | null; sourceType: string | null;
+  organization: string | null; doi: string | null; excerpt: string | null;
   credibility: SourceCredibility; error: string | null;
 }
 export interface DossierClaim {
@@ -44,6 +47,7 @@ export interface ResearchDossier {
   questions: ResearchPlan['questions']; sources: DossierSource[]; claims: DossierClaim[];
   contradictions: DossierContradiction[]; answeredQuestionIds: string[];
   unansweredQuestionIds: string[]; limitations: string[]; reportMarkdown: string;
+  analysis: ResearchAnalysis | null;
   sourceDiscovery?: SourceDiscovery | null;
   provenance: { missionId: string; taskIds: string[]; sourceUrls: string[]; generatedAt: string };
 }
@@ -194,6 +198,36 @@ function buildReport(dossier: Omit<ResearchDossier, 'reportMarkdown'>): string {
     const labels = contradiction.citationIds.map((id) => citationIds.get(id)?.citation ?? id).join(' vs ');
     lines.push(`- ${contradiction.questionId}: ${labels} — ${contradiction.note}`);
   }
+  lines.push('', '## Analysis');
+  if (!dossier.analysis) {
+    lines.push('- No analysis was requested for this dossier.');
+  } else if (dossier.analysis.source === 'model') {
+    lines.push(`- Source: model-backed analysis (${dossier.analysis.provider}/${dossier.analysis.model}); ${dossier.analysis.latencyMs} ms; prompt ${dossier.analysis.promptHash ?? 'none'}.`);
+    lines.push(`- Methodology: ${quote(dossier.analysis.methodology)}`);
+    for (const finding of dossier.analysis.findings) {
+      lines.push(`- [${finding.kind}; confidence ${finding.confidence.toFixed(2)}; ${finding.citations.join(', ')}] ${quote(finding.statement)} Uncertainty: ${quote(finding.uncertainty)}`);
+    }
+    if (dossier.analysis.conflictingEvidence.length) {
+      lines.push('', '### Conflicting evidence');
+      for (const item of dossier.analysis.conflictingEvidence) lines.push(`- ${item.citations.join(' vs ')}: ${quote(item.statement)} Review: ${quote(item.review)}`);
+    }
+    if (dossier.analysis.knowledgeGaps.length) {
+      lines.push('', '### Knowledge gaps');
+      for (const gap of dossier.analysis.knowledgeGaps) lines.push(`- ${quote(gap)}`);
+    }
+    if (dossier.analysis.nextExperiments.length) {
+      lines.push('', '### Recommended next experiments');
+      for (const experiment of dossier.analysis.nextExperiments) lines.push(`- ${quote(experiment.question)} Method: ${quote(experiment.method)} Success metric: ${quote(experiment.successMetric)}`);
+    }
+    if (dossier.analysis.recommendations.length) {
+      lines.push('', '### Recommendations');
+      for (const recommendation of dossier.analysis.recommendations) lines.push(`- ${quote(recommendation)}`);
+    }
+  } else {
+    lines.push(`- Source: deterministic evidence extraction only (${dossier.analysis.fallbackReason ?? 'model unavailable'}). No model reasoning was used.`);
+    for (const finding of dossier.analysis.findings) lines.push(`- [fact; confidence ${finding.confidence.toFixed(2)}; ${finding.citations.join(', ')}] ${quote(finding.statement)}`);
+    if (dossier.analysis.knowledgeGaps.length) lines.push(`- Open questions: ${dossier.analysis.knowledgeGaps.map(quote).join('; ')}`);
+  }
   lines.push('', '## Limitations');
   for (const limitation of dossier.limitations) lines.push(`- ${limitation}`);
   if (dossier.sourceDiscovery) {
@@ -207,7 +241,8 @@ function buildReport(dossier: Omit<ResearchDossier, 'reportMarkdown'>): string {
   }
   lines.push('', '## Sources');
   for (const source of dossier.sources) {
-    lines.push(`- [${source.citation}] [${source.title || source.url}](${source.url}) — HTTP ${source.status ?? 'unknown'}, retrieved ${source.retrievedAt ?? 'not retrieved'}, credibility ${source.credibility.tier} (${source.credibility.score}/100). Digest: ${source.digest ?? 'none'}.${source.error ? ` Error: ${source.error}` : ''}`);
+    const metadata = [source.sourceType, source.authors.length ? source.authors.join(', ') : null, source.organization, source.publishedAt ? `published ${source.publishedAt}` : null].filter(Boolean).join('; ');
+    lines.push(`- [${source.citation}] [${source.title || source.url}](${source.url}) — HTTP ${source.status ?? 'unknown'}, retrieved ${source.retrievedAt ?? 'not retrieved'}, credibility ${source.credibility.tier} (${source.credibility.score}/100).${metadata ? ` Metadata: ${metadata}.` : ''} Digest: ${source.digest ?? 'none'}.${source.error ? ` Error: ${source.error}` : ''}`);
   }
   lines.push('', '_Every claim above is tied to a source label. Absence of evidence is not evidence of absence; unresolved contradictions remain marked._');
   return lines.join('\n');
@@ -235,14 +270,30 @@ function buildDossier(input: {
     const output = task ? taskOutput(detail, task.id) : null;
     const finding = findings.find((entry) => entry.url === source.locator || entry.url === String(output?.['url'] ?? ''));
     const status = Number(finding?.status ?? output?.['status'] ?? NaN);
+    const discovered = input.sourceDiscovery?.selected.find((entry) => entry.url === source.locator)
+      ?? input.sourceDiscovery?.results.find((entry) => entry.url === source.locator);
+    const host = (() => { try { return new URL(source.locator).hostname; } catch { return source.locator; } })();
+    const inferredType = /(?:^|\.)wikipedia\.org$/u.test(host) ? 'encyclopedia'
+      : /arxiv\.org$/u.test(host) ? 'preprint'
+      : /github\.com$/u.test(host) ? 'repository'
+      : /patents\.google\.com$/u.test(host) ? 'patent'
+      : /doi\.org$|springer|nature|science|acm\.org|ieee\.org$/u.test(host) ? 'scholarly'
+      : /stackoverflow|stackexchange|news\.ycombinator/u.test(host) ? 'community'
+      : null;
     return {
       id: source.id, citation: `S${index + 1}`,
       url: String(output?.['url'] ?? source.locator),
-      title: String(finding?.title ?? output?.['title'] ?? source.title),
-      host: (() => { try { return new URL(source.locator).hostname; } catch { return source.locator; } })(),
+      title: String(finding?.title ?? output?.['title'] ?? discovered?.title ?? source.title),
+      host,
       status: Number.isFinite(status) ? status : null,
       retrievedAt: finding?.retrievedAt ?? (task?.runs.at(-1)?.finishedAt != null ? String(task.runs.at(-1)!.finishedAt) : null),
       digest: finding?.digest ?? null,
+      authors: discovered?.authors ?? [],
+      publishedAt: discovered?.publishedAt ?? null,
+      sourceType: discovered?.sourceType ?? inferredType,
+      organization: discovered?.organization ?? null,
+      doi: discovered?.doi ?? null,
+      excerpt: finding?.excerpt?.slice(0, 2_000) ?? null,
       credibility: sourceCredibility(source.locator, Number.isFinite(status) ? status : null),
       error: task?.status === 'completed' ? null : (task?.runs.at(-1)?.issues?.[0] ?? (task ? `Task ${task.status}` : 'No retrieval task was recorded')),
     };
@@ -286,7 +337,7 @@ function buildDossier(input: {
     version: 1, objective: input.objective, status, missionId: input.missionId,
     missionStatus: detail.status, createdAt, plan: missionPlan, questions: missionPlan.questions,
     sources, claims, contradictions, answeredQuestionIds: synthesis.answeredQuestionIds,
-    unansweredQuestionIds: synthesis.unansweredQuestionIds, limitations,
+    unansweredQuestionIds: synthesis.unansweredQuestionIds, limitations, analysis: null,
     sourceDiscovery: input.sourceDiscovery ?? null,
     provenance: { missionId: input.missionId, taskIds: detail.tasks.map((task) => task.id), sourceUrls: missionPlan.sources.map((source) => source.locator), generatedAt: createdAt },
   };
@@ -298,6 +349,9 @@ export async function createResearchDossier(input: {
   /** When no URL is supplied, discover public sources through configured providers. */
   autoDiscover?: boolean;
   requestedBy?: string;
+  /** Defaults to true; the analyst falls back honestly when no model is configured. */
+  analyzeWithModel?: boolean;
+  env?: NodeJS.ProcessEnv;
 }): Promise<ResearchDossier> {
   const workspaceId = clean(input.workspaceId, 'workspaceId');
   const objective = clean(input.objective, 'objective');
@@ -329,7 +383,22 @@ export async function createResearchDossier(input: {
   const detail = getMissionDetail(workspaceId, missionId, actor);
   if (!detail) throw new Error(`Research mission ${missionId} disappeared`);
   const dossier = buildDossier({ workspaceId, objective, missionId, detail, plan, sourceDiscovery: discovery });
-  const stored = redactSecrets(dossier).value;
+  const analysis = await analyzeResearch({
+    objective,
+    questions: dossier.questions.map((question) => ({ id: question.id, question: question.question })),
+    sources: dossier.sources.filter((source) => Boolean(source.excerpt)).map((source) => ({
+      citation: source.citation, title: source.title, url: source.url, sourceType: source.sourceType,
+      authors: source.authors, publishedAt: source.publishedAt, credibility: source.credibility.tier,
+      excerpt: source.excerpt ?? '',
+    })),
+    claims: dossier.claims.map((claim) => ({ citation: claim.citation.replace(/^\[|\]$/gu, ''), statement: claim.statement, confidence: claim.confidence })),
+    contradictions: dossier.contradictions.map((item) => ({ citationIds: item.citationIds, note: item.note })),
+    unansweredQuestions: dossier.unansweredQuestionIds.map((id) => dossier.questions.find((question) => question.id === id)?.question ?? id),
+    useModel: input.analyzeWithModel,
+    env: input.env,
+  });
+  const withAnalysis = { ...dossier, analysis };
+  const stored = redactSecrets({ ...withAnalysis, reportMarkdown: buildReport(withAnalysis) }).value;
   const db = getOsDb();
   db.prepare(`INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at)
     VALUES (?, ?, ?, ?, 'research-dossier', ?, ?)`)

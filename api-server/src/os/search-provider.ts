@@ -11,12 +11,16 @@ import { redactSecrets } from './secrets.js';
 
 export const SEARCH_SCHEMA_VERSION = '1.0';
 
+export type SourceType =
+  | 'encyclopedia' | 'scholarly' | 'preprint' | 'repository' | 'documentation'
+  | 'dataset' | 'patent' | 'community';
+
 export interface SearchProviderStatus {
   id: string;
   label: string;
-  kind: 'encyclopedia' | 'scholarly' | 'preprint' | 'community';
+  kind: SourceType;
   configured: boolean;
-  requiresKey: false;
+  requiresKey: boolean;
   limitations: string[];
 }
 
@@ -27,6 +31,10 @@ export interface SearchHit {
   snippet: string;
   publishedAt: string | null;
   score: number;
+  authors?: string[];
+  organization?: string | null;
+  doi?: string | null;
+  sourceType?: SourceType;
 }
 
 export interface SearchAttempt {
@@ -141,7 +149,8 @@ function freshness(publishedAt: string | null): number {
 }
 
 function providerWeight(id: string): number {
-  if (id === 'arxiv' || id === 'crossref') return 0.25;
+  if (id === 'arxiv' || id === 'crossref' || id === 'openalex') return 0.25;
+  if (id === 'github' || id === 'patents' || id === 'datacite') return 0.2;
   if (id === 'wikipedia') return 0.15;
   return 0.1;
 }
@@ -158,7 +167,7 @@ function parseWikipedia(raw: unknown): Array<Omit<SearchHit, 'score'>> {
     const title = cleanText(entry.title, 200);
     const url = title ? safePublicUrl(`https://en.wikipedia.org/wiki/${encode(title.replace(/ /gu, '_'))}`) : null;
     if (!title || !url) return [];
-    return [{ providerId: 'wikipedia', title, url, snippet: cleanText(entry.snippet), publishedAt: entry.timestamp ?? null }];
+    return [{ providerId: 'wikipedia', title, url, snippet: cleanText(entry.snippet), publishedAt: entry.timestamp ?? null, sourceType: 'encyclopedia' as const }];
   });
 }
 
@@ -171,7 +180,7 @@ function parseCrossref(raw: unknown): Array<Omit<SearchHit, 'score'>> {
     if (!title || !url) return [];
     const parts = entry.published?.['date-parts']?.[0] ?? [];
     const publishedAt = parts.length >= 1 ? `${parts[0]}-${String(parts[1] ?? 1).padStart(2, '0')}-${String(parts[2] ?? 1).padStart(2, '0')}` : null;
-    return [{ providerId: 'crossref', title, url, snippet: cleanText(entry.abstract), publishedAt }];
+    return [{ providerId: 'crossref', title, url, snippet: cleanText(entry.abstract), publishedAt, sourceType: 'scholarly' as const }];
   });
 }
 
@@ -186,6 +195,7 @@ function parseArxiv(raw: string): Array<Omit<SearchHit, 'score'>> {
       providerId: 'arxiv', title, url,
       snippet: cleanText(/<summary[^>]*>([\s\S]*?)<\/summary>/iu.exec(block)?.[1]),
       publishedAt: /<published[^>]*>([\s\S]*?)<\/published>/iu.exec(block)?.[1]?.trim() ?? null,
+      sourceType: 'preprint' as const,
     }];
   });
 }
@@ -197,7 +207,113 @@ function parseHackerNews(raw: unknown): Array<Omit<SearchHit, 'score'>> {
     const fallback = entry.objectID ? `https://news.ycombinator.com/item?id=${encode(entry.objectID)}` : null;
     const url = safePublicUrl(entry.url ?? fallback);
     if (!title || !url) return [];
-    return [{ providerId: 'hackernews', title, url, snippet: cleanText(entry.story_text), publishedAt: entry.created_at ?? null }];
+    return [{ providerId: 'hackernews', title, url, snippet: cleanText(entry.story_text), publishedAt: entry.created_at ?? null, sourceType: 'community' as const }];
+  });
+}
+
+function parseOpenAlex(raw: unknown): Array<Omit<SearchHit, 'score'>> {
+  const data = raw as { results?: Array<{
+    id?: string; doi?: string; title?: string; publication_date?: string;
+    authorships?: Array<{ author?: { display_name?: string } }>;
+    primary_location?: { landing_page_url?: string; source?: { display_name?: string } };
+    abstract_inverted_index?: Record<string, number[]>;
+  }> };
+  const abstract = (index: Record<string, number[]> | undefined): string => {
+    if (!index) return '';
+    const words: Array<[number, string]> = [];
+    for (const [word, positions] of Object.entries(index)) {
+      for (const position of positions) if (Number.isFinite(position)) words.push([position, word]);
+    }
+    return words.sort((left, right) => left[0] - right[0]).map(([, word]) => word).join(' ').slice(0, 1_500);
+  };
+  return (data.results ?? []).flatMap((entry) => {
+    const title = cleanText(entry.title, 240);
+    const doi = entry.doi ? String(entry.doi).replace(/^https?:\/\/doi\.org\//iu, '') : null;
+    const url = safePublicUrl(entry.primary_location?.landing_page_url ?? (doi ? `https://doi.org/${doi}` : entry.id));
+    if (!title || !url) return [];
+    return [{
+      providerId: 'openalex', title, url, snippet: cleanText(abstract(entry.abstract_inverted_index), 1_000),
+      publishedAt: entry.publication_date ?? null,
+      authors: (entry.authorships ?? []).map((authorship) => cleanText(authorship.author?.display_name, 120)).filter(Boolean).slice(0, 8),
+      organization: cleanText(entry.primary_location?.source?.display_name, 160) || null,
+      doi, sourceType: 'scholarly' as const,
+    }];
+  });
+}
+
+function parseGithub(raw: unknown): Array<Omit<SearchHit, 'score'>> {
+  const data = raw as { items?: Array<{ full_name?: string; html_url?: string; description?: string; pushed_at?: string; stargazers_count?: number; owner?: { login?: string }; topics?: string[] }> };
+  return (data.items ?? []).flatMap((entry) => {
+    const title = cleanText(entry.full_name, 200);
+    const url = safePublicUrl(entry.html_url);
+    if (!title || !url) return [];
+    const topics = Array.isArray(entry.topics) ? entry.topics.slice(0, 8).join(', ') : '';
+    return [{
+      providerId: 'github', title, url,
+      snippet: cleanText(`${entry.description ?? ''}${topics ? ` Topics: ${topics}` : ''}`, 800),
+      publishedAt: entry.pushed_at ?? null,
+      authors: entry.owner?.login ? [entry.owner.login] : [],
+      organization: entry.owner?.login ?? null,
+      sourceType: 'repository' as const,
+    }];
+  });
+}
+
+function parseDataCite(raw: unknown): Array<Omit<SearchHit, 'score'>> {
+  const data = raw as { data?: Array<{
+    id?: string; attributes?: {
+      titles?: Array<{ title?: string }>; url?: string; publisher?: string; publicationYear?: number;
+      creators?: Array<{ name?: string }>; types?: { resourceTypeGeneral?: string };
+    };
+  }> };
+  return (data.data ?? []).flatMap((entry) => {
+    const attributes = entry.attributes ?? {};
+    const title = cleanText(attributes.titles?.[0]?.title, 240);
+    const url = safePublicUrl(attributes.url ?? (entry.id ? `https://doi.org/${String(entry.id).replace(/^https?:\/\/doi\.org\//iu, '')}` : null));
+    if (!title || !url) return [];
+    return [{
+      providerId: 'datacite', title, url, snippet: cleanText(`${attributes.types?.resourceTypeGeneral ?? 'Dataset'} published by ${attributes.publisher ?? 'unknown publisher'}`, 500),
+      publishedAt: attributes.publicationYear ? `${attributes.publicationYear}-01-01` : null,
+      authors: (attributes.creators ?? []).map((creator) => cleanText(creator.name, 120)).filter(Boolean).slice(0, 8),
+      organization: attributes.publisher ? cleanText(attributes.publisher, 160) : null,
+      sourceType: 'dataset' as const,
+    }];
+  });
+}
+
+function parseStackExchange(raw: unknown): Array<Omit<SearchHit, 'score'>> {
+  const data = raw as { items?: Array<{ title?: string; link?: string; creation_date?: number; score?: number; owner?: { display_name?: string }; tags?: string[] }> };
+  return (data.items ?? []).flatMap((entry) => {
+    const title = cleanText(entry.title, 240);
+    const url = safePublicUrl(entry.link);
+    if (!title || !url) return [];
+    return [{
+      providerId: 'stackexchange', title, url,
+      snippet: cleanText(`Community question; score ${Number(entry.score ?? 0)}; tags ${(entry.tags ?? []).join(', ')}`, 500),
+      publishedAt: Number.isFinite(entry.creation_date) ? new Date(Number(entry.creation_date) * 1_000).toISOString() : null,
+      authors: entry.owner?.display_name ? [cleanText(entry.owner.display_name, 120)] : [],
+      sourceType: 'community' as const,
+    }];
+  });
+}
+
+function parseGooglePatents(raw: unknown): Array<Omit<SearchHit, 'score'>> {
+  const data = raw as { results?: { cluster?: Array<{ result?: Array<{
+    id?: string; patent?: { title?: string; snippet?: string; publication_date?: string; inventor?: string; assignee?: string; publication_number?: string };
+  }> }> } };
+  return (data.results?.cluster ?? []).flatMap((cluster) => cluster.result ?? []).flatMap((entry) => {
+    const patent = entry.patent ?? {};
+    const title = cleanText(patent.title, 240);
+    const number = cleanText(patent.publication_number ?? String(entry.id ?? '').replace(/^patent\//u, '').split('/')[0], 80);
+    const url = safePublicUrl(number ? `https://patents.google.com/patent/${encodeURIComponent(number)}/en` : null);
+    if (!title || !url) return [];
+    return [{
+      providerId: 'patents', title, url, snippet: cleanText(patent.snippet, 1_000),
+      publishedAt: patent.publication_date ?? null,
+      authors: patent.inventor ? [cleanText(patent.inventor, 200)] : [],
+      organization: patent.assignee ? cleanText(patent.assignee, 200) : null,
+      sourceType: 'patent' as const,
+    }];
   });
 }
 
@@ -248,6 +364,65 @@ const PROVIDERS: ProviderDefinition[] = [
       const response = await safeFetch(url, { timeoutMs, maxBytes: 512 * 1024, headers: { 'user-agent': 'WORA-Personal/0.2 public research' } });
       if (response.status >= 400) throw new Error(`HTTP ${response.status}`);
       return parseHackerNews(JSON.parse(response.body.toString('utf8'))).map((hit) => ({ ...hit, score: scoreHit(hit, query) }));
+    },
+  },
+  {
+    status: { id: 'openalex', label: 'OpenAlex scholarly works', kind: 'scholarly', requiresKey: false,
+      limitations: ['OpenAlex metadata and abstracts vary by publisher; the landing page may impose its own access controls.'] },
+    enabled: (env) => !disabled(env, 'openalex') && (env['NODE_ENV'] !== 'test' || Boolean(env['WORA_SEARCH_OPENALEX_URL'])),
+    async search({ query, timeoutMs }, env) {
+      const url = `${endpoint(env, 'WORA_SEARCH_OPENALEX_URL', 'https://api.openalex.org/works')}?search=${encode(query)}&per-page=${MAX_RESULTS_PER_PROVIDER}&select=id,doi,title,publication_date,authorships,primary_location,abstract_inverted_index`;
+      const response = await safeFetch(url, { timeoutMs, maxBytes: 768 * 1024, headers: { 'user-agent': 'WORA-Personal/0.2 public research (mailto:owner@localhost)' } });
+      if (response.status >= 400) throw new Error(`HTTP ${response.status}`);
+      return parseOpenAlex(JSON.parse(response.body.toString('utf8'))).map((hit) => ({ ...hit, score: scoreHit(hit, query) }));
+    },
+  },
+  {
+    status: { id: 'github', label: 'GitHub public repositories', kind: 'repository', requiresKey: false,
+      limitations: ['Repository metadata is not code review; popularity is not correctness. No private repository is accessed.'] },
+    enabled: (env) => !disabled(env, 'github') && (env['NODE_ENV'] !== 'test' || Boolean(env['WORA_SEARCH_GITHUB_URL'])),
+    async search({ query, timeoutMs }, env) {
+      const url = `${endpoint(env, 'WORA_SEARCH_GITHUB_URL', 'https://api.github.com/search/repositories')}?q=${encode(query)}&sort=stars&order=desc&per_page=${MAX_RESULTS_PER_PROVIDER}`;
+      const headers: Record<string, string> = { accept: 'application/vnd.github+json', 'user-agent': 'WORA-Personal/0.2 public research' };
+      const token = (env['GITHUB_TOKEN'] ?? env['WORA_GITHUB_TOKEN'])?.trim();
+      if (token) headers.authorization = `Bearer ${token}`;
+      const response = await safeFetch(url, { timeoutMs, maxBytes: 768 * 1024, headers });
+      if (response.status >= 400) throw new Error(`HTTP ${response.status}`);
+      return parseGithub(JSON.parse(response.body.toString('utf8'))).map((hit) => ({ ...hit, score: scoreHit(hit, query) }));
+    },
+  },
+  {
+    status: { id: 'datacite', label: 'DataCite research datasets', kind: 'dataset', requiresKey: false,
+      limitations: ['Dataset metadata does not prove data quality or license compatibility; inspect the dataset record before reuse.'] },
+    enabled: (env) => !disabled(env, 'datacite') && (env['NODE_ENV'] !== 'test' || Boolean(env['WORA_SEARCH_DATACITE_URL'])),
+    async search({ query, timeoutMs }, env) {
+      const url = `${endpoint(env, 'WORA_SEARCH_DATACITE_URL', 'https://api.datacite.org/dois')}?query=${encode(query)}&page[size]=${MAX_RESULTS_PER_PROVIDER}`;
+      const response = await safeFetch(url, { timeoutMs, maxBytes: 768 * 1024, headers: { 'user-agent': 'WORA-Personal/0.2 public research' } });
+      if (response.status >= 400) throw new Error(`HTTP ${response.status}`);
+      return parseDataCite(JSON.parse(response.body.toString('utf8'))).map((hit) => ({ ...hit, score: scoreHit(hit, query) }));
+    },
+  },
+  {
+    status: { id: 'stackexchange', label: 'Stack Exchange technical communities', kind: 'community', requiresKey: false,
+      limitations: ['Community answers are anecdotal and may be outdated, promotional or incorrect.'] },
+    enabled: (env) => !disabled(env, 'stackexchange') && (env['NODE_ENV'] !== 'test' || Boolean(env['WORA_SEARCH_STACKEXCHANGE_URL'])),
+    async search({ query, timeoutMs }, env) {
+      const url = `${endpoint(env, 'WORA_SEARCH_STACKEXCHANGE_URL', 'https://api.stackexchange.com/2.3/search/advanced')}?order=desc&sort=relevance&q=${encode(query)}&site=stackoverflow&pagesize=${MAX_RESULTS_PER_PROVIDER}`;
+      const response = await safeFetch(url, { timeoutMs, maxBytes: 768 * 1024, headers: { 'user-agent': 'WORA-Personal/0.2 public research' } });
+      if (response.status >= 400) throw new Error(`HTTP ${response.status}`);
+      return parseStackExchange(JSON.parse(response.body.toString('utf8'))).map((hit) => ({ ...hit, score: scoreHit(hit, query) }));
+    },
+  },
+  {
+    status: { id: 'patents', label: 'Google Patents public search', kind: 'patent', requiresKey: false,
+      limitations: ['Patent search results are metadata and snippets; claims require legal and technical review.'] },
+    enabled: (env) => !disabled(env, 'patents') && (env['NODE_ENV'] !== 'test' || Boolean(env['WORA_SEARCH_PATENTS_URL'])),
+    async search({ query, timeoutMs }, env) {
+      const base = endpoint(env, 'WORA_SEARCH_PATENTS_URL', 'https://patents.google.com/xhr/query');
+      const target = encode(`q=${query}&num=${MAX_RESULTS_PER_PROVIDER}`);
+      const response = await safeFetch(`${base}?url=${target}`, { timeoutMs, maxBytes: 768 * 1024, headers: { 'user-agent': 'Mozilla/5.0 (compatible; WORA-Personal/0.2)' } });
+      if (response.status >= 400) throw new Error(`HTTP ${response.status}`);
+      return parseGooglePatents(JSON.parse(response.body.toString('utf8'))).map((hit) => ({ ...hit, score: scoreHit(hit, query) }));
     },
   },
 ];
@@ -324,15 +499,26 @@ export async function discoverSources(input: {
     .slice(0, maxSources * 3);
   const selected: DiscoveredSource[] = [];
   const hosts = new Set<string>();
-  for (const hit of results) {
-    if (selected.length >= maxSources) break;
+  const addSelected = (hit: SearchHit): boolean => {
+    if (selected.length >= maxSources) return false;
     let host = '';
-    try { host = new URL(hit.url).hostname; } catch { continue; }
-    if (hosts.has(host) && selected.length < 2) continue;
+    try { host = new URL(hit.url).hostname; } catch { return false; }
+    if (hosts.has(host)) return false;
     hosts.add(host);
     const digest = createHash('sha256').update(`${hit.url}\n${hit.title}\n${hit.snippet}`).digest('hex');
     selected.push({ ...hit, id: `src_${digest.slice(0, 16)}`, digest });
+    return true;
+  };
+  // One strongest result per provider first, so a high-volume scholarly index
+  // cannot crowd out repositories, datasets, patents or community evidence.
+  const byProvider = new Map<string, SearchHit[]>();
+  for (const hit of results) {
+    const list = byProvider.get(hit.providerId) ?? [];
+    list.push(hit);
+    byProvider.set(hit.providerId, list);
   }
+  for (const hits of byProvider.values()) addSelected(hits[0]!);
+  for (const hit of results) addSelected(hit);
   return {
     schemaVersion: SEARCH_SCHEMA_VERSION,
     objective, queries, providers: statuses, attempts, results, selected, limitations,

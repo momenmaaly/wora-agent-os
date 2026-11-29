@@ -38,6 +38,41 @@ before(async () => {
       res.end(`<feed><entry><id>http://arxiv.org/abs/2601.00001</id><title>Reliable agents benchmark</title><summary>We evaluate agent reliability on public tasks.</summary><published>2026-01-03T00:00:00Z</published></entry></feed>`);
       return;
     }
+    if (req.url?.startsWith('/openalex')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ results: [
+        { id: 'https://openalex.org/W1', doi: 'https://doi.org/10.5555/openalex', title: 'OpenAlex reliability study', publication_date: '2026-02-01', authorships: [{ author: { display_name: 'Ada Researcher' } }], primary_location: { landing_page_url: 'https://example.org/openalex', source: { display_name: 'Journal of Tests' } }, abstract_inverted_index: { Reliable: [0], agents: [1], matter: [2] } },
+      ] }));
+      return;
+    }
+    if (req.url?.startsWith('/github')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ items: [
+        { full_name: 'wora/reliable-agent', html_url: 'https://github.com/wora/reliable-agent', description: 'Reliable agent runtime', pushed_at: '2026-02-02T00:00:00Z', owner: { login: 'wora' }, topics: ['agents'] },
+      ] }));
+      return;
+    }
+    if (req.url?.startsWith('/datacite')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ data: [
+        { id: '10.5555/dataset', attributes: { titles: [{ title: 'Agent reliability dataset' }], url: 'https://example.org/dataset', publisher: 'WORA Data', publicationYear: 2026, creators: [{ name: 'Data Author' }], types: { resourceTypeGeneral: 'Dataset' } } },
+      ] }));
+      return;
+    }
+    if (req.url?.startsWith('/stackexchange')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ items: [
+        { title: 'How to evaluate agent reliability?', link: 'https://stackoverflow.com/q/1', creation_date: 1767225600, score: 12, owner: { display_name: 'Dev' }, tags: ['agents'] },
+      ] }));
+      return;
+    }
+    if (req.url?.startsWith('/patents')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ results: { cluster: [{ result: [
+        { id: 'patent/US1234567B2/en', patent: { title: 'Reliable autonomous agent system', snippet: 'A system for reliable autonomous agents.', publication_date: '2026-03-01', inventor: 'Inventor One', assignee: 'WORA Labs', publication_number: 'US1234567B2' } },
+      ] }] } }));
+      return;
+    }
     if (req.url?.startsWith('/hn')) {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ hits: [
@@ -56,6 +91,11 @@ before(async () => {
   process.env['WORA_SEARCH_CROSSREF_URL'] = `${base}/crossref`;
   process.env['WORA_SEARCH_ARXIV_URL'] = `${base}/arxiv`;
   process.env['WORA_SEARCH_HN_URL'] = `${base}/hn`;
+  process.env['WORA_SEARCH_OPENALEX_URL'] = `${base}/openalex`;
+  process.env['WORA_SEARCH_GITHUB_URL'] = `${base}/github`;
+  process.env['WORA_SEARCH_DATACITE_URL'] = `${base}/datacite`;
+  process.env['WORA_SEARCH_STACKEXCHANGE_URL'] = `${base}/stackexchange`;
+  process.env['WORA_SEARCH_PATENTS_URL'] = `${base}/patents`;
 });
 
 after(async () => {
@@ -69,12 +109,17 @@ function searchParam(url: URL, key: string): string {
 
 test('search discovers sources through multiple public providers with canonical dedupe and honest limits', { timeout: 30_000 }, async () => {
   const { discoverSources } = await import('./search-provider.js');
-  const result = await discoverSources({ objective: 'How reliable are autonomous research agents in 2026?', maxQueries: 2, maxSources: 4, timeoutMs: 5_000 });
+  const result = await discoverSources({ objective: 'How reliable are autonomous research agents in 2026?', maxQueries: 2, maxSources: 8, timeoutMs: 5_000 });
   assert.ok(result.queries.length >= 2);
   assert.equal(result.selected.length >= 2, true, JSON.stringify(result));
   assert.ok(result.selected.some((source) => source.url.includes('wikipedia.org')));
   assert.ok(result.selected.some((source) => source.url.includes('doi.org')));
   assert.ok(result.selected.some((source) => source.url.includes('arxiv.org')));
+  assert.ok(result.results.some((source) => source.providerId === 'openalex' && source.authors?.includes('Ada Researcher')));
+  assert.ok(result.results.some((source) => source.providerId === 'github' && source.sourceType === 'repository'));
+  assert.ok(result.results.some((source) => source.providerId === 'datacite' && source.sourceType === 'dataset'));
+  assert.ok(result.results.some((source) => source.providerId === 'stackexchange'));
+  assert.ok(result.results.some((source) => source.providerId === 'patents' && source.sourceType === 'patent'));
   const urls = result.selected.map((source) => source.url);
   assert.equal(new Set(urls).size, urls.length);
   assert.ok(result.results.every((hit) => /^https?:\/\//u.test(hit.url)));
