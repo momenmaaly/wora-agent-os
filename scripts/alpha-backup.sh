@@ -32,6 +32,13 @@ chmod 600 "$OUT/env.backup"
 if [[ -d "$ROOT/nginx/ssl" ]]; then
   tar czf "$OUT/nginx-ssl.tgz" -C "$ROOT/nginx/ssl" .
 fi
-"${COMPOSE[@]}" start
+(
+  cd "$OUT"
+  FILES=(mongo.archive os-data.tgz runtime-data.tgz redis-data.tgz mongo-data.tgz env.backup)
+  [[ -f nginx-ssl.tgz ]] && FILES+=(nginx-ssl.tgz)
+  sha256sum "${FILES[@]}" > manifest.sha256
+)
+"${COMPOSE[@]}" start mongo redis runtime-docker client
+"${COMPOSE[@]}" up -d --no-deps api os-worker nginx
 echo "Backup complete: $OUT"
 echo "This backup contains secrets and private runtime data. Keep it encrypted and offline."

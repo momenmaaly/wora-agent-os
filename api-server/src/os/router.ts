@@ -33,6 +33,10 @@ import { createResearchDossier, getResearchDossier, listResearchDossiers } from 
 import { discoverSources, refineQueries, searchProviderStatuses } from './search-provider.js';
 import { abandonDiscovery, autonomySnapshot, autonomyTick, getAutonomyState, listDiscoveries, runDiscoveryCycle, setAutonomyEnabled } from './autonomy.js';
 import { listEngineeringCycles, runEngineeringCycle } from './engineering.js';
+import { operationsSnapshot, pauseOperations, resumeOperations, stopOperations, tickOperations } from './operations.js';
+import { modelProbeHistory, modelRegistrySnapshot, probeModelProviders, selectModelForTask } from './model-registry.js';
+import { briefingTick, generateBriefing, getBriefing, latestBriefing, listBriefings, nextBriefingAt, placeBriefingCall, recordVoiceCallStatus, recordVoiceResponse, voiceStatus, verifyVoiceToken, briefingTwiml } from './briefing.js';
+import { decideCapability, discoverCapabilityCandidates, evaluateCapabilityCandidate, getCapabilityCandidate, listCapabilityCandidates } from './capability-discovery.js';
 import { analyzeProblemReasoning, buildDeterministicReasoning, filterReasoningForActor } from './reasoning-engine.js';
 import { addReasoningEvidence, getReasoningModel, listReasoningVersions } from './reasoning-store.js';
 import { reasoningProviderStatus } from './reasoning-provider.js';
@@ -157,6 +161,7 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
   const production = options.production ?? isProductionEnv(process.env);
   const router = Router();
   router.use(express.json({ limit: '512kb' }));
+  router.use(express.urlencoded({ extended: false, limit: '256kb' }));
   router.use((req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     const supplied = req.header('x-correlation-id');
@@ -180,7 +185,24 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
       (req.method === 'POST' && /^\/devices\/[^/]+\/jobs\/[^/]+\/(?:heartbeat|complete)$/.test(p))
     );
   };
+  const isVoiceWebhookRoute = (req: express.Request) => {
+    const p = req.path.replace(/\/+$/, '');
+    return (req.method === 'GET' && /^\/voice\/twiml\/[^/]+$/.test(p)) ||
+      (req.method === 'POST' && (p === '/voice/respond' || p === '/voice/status'));
+  };
   router.use((req, res, next) => {
+    if (isVoiceWebhookRoute(req)) {
+      const token = typeof req.query['token'] === 'string' ? req.query['token'] : typeof (req.body as Record<string, unknown> | undefined)?.['token'] === 'string' ? String((req.body as Record<string, unknown>)['token']) : '';
+      const verified = verifyVoiceToken(token);
+      if (!verified.ok || !verified.briefingId) { res.status(401).json({ error: verified.reason }); return; }
+      const row = getOsDb().prepare('SELECT workspace_id FROM os_briefings WHERE id = ?').get(verified.briefingId) as { workspace_id?: string } | undefined;
+      if (!row?.workspace_id) { res.status(404).json({ error: 'Briefing not found for voice token' }); return; }
+      res.locals['workspaceId'] = row.workspace_id;
+      res.locals['actor'] = 'voice-webhook';
+      res.locals['role'] = 'member';
+      next();
+      return;
+    }
     if (isDeviceCredentialRoute(req)) {
       // Workspace authority comes from the device record itself, never from the caller.
       const deviceId = req.path.split('/')[2] ?? '';
@@ -201,7 +223,7 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
   // RBAC v1: every authenticated workspace member resolves to a role.
   // viewer = read-only; member = standard mutations; admin/owner = settings-class mutations.
   router.use((req, res, next) => {
-    if (isDeviceCredentialRoute(req)) { next(); return; }
+    if (isDeviceCredentialRoute(req) || isVoiceWebhookRoute(req)) { next(); return; }
     const ws = res.locals['workspaceId'] as string;
     const role = getWorkspaceRole(ws, (res.locals['actor'] as string) ?? 'user');
     res.locals['role'] = role;
@@ -1950,6 +1972,155 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
       const record = abandonDiscovery(workspace(res), param(req, 'id'), actor(res), body.reason);
       if (!record) { res.status(404).json({ error: 'Discovery not found' }); return; }
       res.json(record);
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  }));
+
+  /* ─── WORA Personal: autonomous operations control plane ─── */
+  router.get('/operations', asyncWrap((_req, res) => {
+    res.json(operationsSnapshot(workspace(res)));
+  }));
+
+  router.get('/operations/continuous', asyncWrap((_req, res) => {
+    res.json(operationsSnapshot(workspace(res)).continuous);
+  }));
+
+  router.post('/operations/pause', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ reason: z.string().trim().max(500).optional() }).strict().parse(req.body ?? {});
+    res.json({ control: 'paused', state: pauseOperations(workspace(res), actor(res), body.reason) });
+  }));
+
+  router.post('/operations/resume', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ reason: z.string().trim().max(500).optional() }).strict().parse(req.body ?? {});
+    res.json({ control: 'running', state: resumeOperations(workspace(res), actor(res), body.reason) });
+  }));
+
+  router.post('/operations/stop', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ reason: z.string().trim().max(500).optional() }).strict().parse(req.body ?? {});
+    res.json({ control: 'stopped', ...stopOperations(workspace(res), actor(res), body.reason) });
+  }));
+
+  router.post('/operations/tick', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 3, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ force: z.boolean().optional() }).strict().parse(req.body ?? {});
+    res.json(await tickOperations(workspace(res), actor(res), body.force));
+  }));
+
+  /* ─── Model registry: read-only discovery, no paid completion ─── */
+  router.get('/models/registry', asyncWrap((_req, res) => {
+    res.json(modelRegistrySnapshot());
+  }));
+
+  router.get('/models/history', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 50;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 200) { res.status(400).json({ error: 'limit must be between 1 and 200' }); return; }
+    res.json({ probes: modelProbeHistory(workspace(res), rawLimit) });
+  }));
+
+  router.post('/models/probe', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 3, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    res.json(await probeModelProviders({ workspaceId: workspace(res), actor: actor(res) }));
+  }));
+
+  router.post('/models/select', asyncWrap((req, res) => {
+    const body = z.object({
+      task: z.string().trim().min(3).max(4_000),
+      required: z.array(z.enum(['general', 'reasoning', 'coding', 'research', 'math', 'vision', 'embedding', 'speech_to_text', 'text_to_speech'])).max(8).optional(),
+    }).strict().parse(req.body ?? {});
+    res.json(selectModelForTask({ task: body.task, required: body.required }));
+  }));
+
+  /* ─── Owner briefings and voice delivery ─── */
+  router.get('/voice/status', asyncWrap((_req, res) => {
+    res.json({ ...voiceStatus(), timezone: 'Africa/Cairo', scheduleHour: 22, next: nextBriefingAt() });
+  }));
+
+  router.get('/briefings', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 20;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    res.json({ briefings: listBriefings(workspace(res), rawLimit), latest: latestBriefing(workspace(res)) });
+  }));
+
+  router.get('/briefings/latest', asyncWrap((_req, res) => {
+    res.json({ briefing: latestBriefing(workspace(res)), voice: voiceStatus() });
+  }));
+
+  router.post('/briefings/run', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 3, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ deliver: z.boolean().optional() }).strict().parse(req.body ?? {});
+    const briefing = generateBriefing({ workspaceId: workspace(res), actor: actor(res) });
+    const delivery = body.deliver ? await placeBriefingCall({ workspaceId: workspace(res), briefing }) : null;
+    res.status(201).json({ briefing: getBriefing(workspace(res), briefing.id), delivery });
+  }));
+
+  router.get('/voice/twiml/:id', asyncWrap((req, res) => {
+    const briefing = getBriefing(workspace(res), param(req, 'id'));
+    if (!briefing) { res.status(404).type('text/plain').send('Briefing not found'); return; }
+    res.type('text/xml').send(briefingTwiml(briefing, process.env['WORA_PUBLIC_BASE_URL'] ?? 'https://invalid.local'));
+  }));
+
+  router.post('/voice/respond', asyncWrap((req, res) => {
+    const body = z.object({ SpeechResult: z.string().max(5_000).optional(), token: z.string().min(10).max(2_000).optional() }).passthrough().parse(req.body ?? {});
+    const token = body.token ?? (typeof req.query['token'] === 'string' ? req.query['token'] : '');
+    const verified = verifyVoiceToken(token);
+    const result = verified.ok && verified.briefingId
+      ? recordVoiceResponse({ workspaceId: workspace(res), briefingId: verified.briefingId, speech: body.SpeechResult ?? '', token })
+      : { ok: false, reason: verified.reason };
+    const accepted = result.ok;
+    res.type('text/xml').send(`<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Zeina" language="ar-EG">${accepted ? 'تم تسجيل تعليماتك.' : 'تعذر تسجيل الرد.'}</Say></Response>`);
+  }));
+
+  router.post('/voice/status', asyncWrap(async (req, res) => {
+    const body = z.object({ CallSid: z.string().max(200).optional(), CallStatus: z.string().max(40).optional(), token: z.string().min(10).max(2_000).optional() }).passthrough().parse(req.body ?? {});
+    const token = body.token ?? (typeof req.query['token'] === 'string' ? req.query['token'] : '');
+    const verified = verifyVoiceToken(token);
+    if (!verified.ok) { res.status(401).json({ error: verified.reason }); return; }
+    if (body.CallSid) recordVoiceCallStatus({ workspaceId: workspace(res), providerCallId: body.CallSid, callStatus: body.CallStatus ?? 'unknown' });
+    res.status(204).end();
+  }));
+
+  /* ─── Dynamic capability discovery and owner decisions ─── */
+  router.get('/capabilities/candidates', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 50;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 200) { res.status(400).json({ error: 'limit must be between 1 and 200' }); return; }
+    const status = typeof req.query['status'] === 'string' ? req.query['status'] : undefined;
+    if (status && !['discovered', 'evaluated', 'monitor', 'adopted', 'rejected'].includes(status)) { res.status(400).json({ error: 'invalid candidate status' }); return; }
+    res.json({ candidates: listCapabilityCandidates(workspace(res), rawLimit, status as never) });
+  }));
+
+  router.post('/capabilities/discover', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 3, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ topics: z.array(z.string().trim().min(3).max(500)).min(1).max(3).optional() }).strict().parse(req.body ?? {});
+    res.status(201).json(await discoverCapabilityCandidates({ workspaceId: workspace(res), actor: actor(res), topics: body.topics }));
+  }));
+
+  router.post('/capabilities/candidates/:id/evaluate', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const candidate = await evaluateCapabilityCandidate({ workspaceId: workspace(res), id: param(req, 'id'), actor: actor(res) });
+    if (!candidate) { res.status(404).json({ error: 'Candidate not found' }); return; }
+    res.json(candidate);
+  }));
+
+  router.post('/capabilities/candidates/:id/decision', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ decision: z.enum(['adopt', 'reject', 'monitor']), reason: z.string().trim().min(3).max(1_000) }).strict().parse(req.body ?? {});
+    try {
+      const candidate = decideCapability({ workspaceId: workspace(res), id: param(req, 'id'), actor: actor(res), decision: body.decision, reason: body.reason });
+      if (!candidate) { res.status(404).json({ error: 'Candidate not found' }); return; }
+      res.json(candidate);
     } catch (err) {
       res.status(409).json({ error: err instanceof Error ? err.message : String(err) });
     }

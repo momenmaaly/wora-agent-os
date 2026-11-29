@@ -8,6 +8,7 @@ import { OsApiError, osApi, type ApprovalRecord, type MissionDetail, type Missio
 import { useI18n } from '../i18n/I18nContext.js';
 import { AlphaDemoPanel } from './AlphaDemoPanel.js';
 import { PersonalAutonomyPanel } from './PersonalAutonomyPanel.js';
+import { OperationsPanel } from './OperationsPanel.js';
 import { Button, RiskBadge, StateMessage, StatusBadge } from './ui.js';
 
 type Translate = (path: string) => string;
@@ -471,6 +472,8 @@ export function ExecutionCenter() {
       <AlphaDemoPanel onCompleted={openMission} />
 
       <PersonalAutonomyPanel onMission={openMission} />
+
+      <OperationsPanel onMission={openMission} />
 
       {plannerStatus && (
         <div className="os-examples" aria-label={t('execution.plannerTitle')}>

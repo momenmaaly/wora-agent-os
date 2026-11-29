@@ -30,6 +30,10 @@ export async function assertProductionRuntimeReady(env: NodeJS.ProcessEnv = proc
   const { browserAvailability } = await import('./browser.js');
   const browser = await browserAvailability();
   if (!browser.available) {
+    if (env['WORA_ALLOW_DEGRADED_BROWSER'] === '1') {
+      console.warn(JSON.stringify({ event: 'runtime.browser.degraded', reason: browser.reason, note: 'API starts; browser capability remains blocked and is reported honestly.' }));
+      return;
+    }
     throw new Error(`Runtime readiness: isolated browser is not operational: ${browser.reason}`);
   }
 }

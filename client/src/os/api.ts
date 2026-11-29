@@ -658,6 +658,45 @@ export interface ResearchProgram {
   version: number; createdAt: string; updatedAt: string;
 }
 
+
+export interface OperationsSnapshot {
+  schemaVersion: '1.0'; generatedAt: string; workspaceId: string; control: 'running' | 'paused' | 'stopped';
+  autonomy: PersonalAutonomyState;
+  scheduler: { executor: string; durableStore: boolean; missionLeases: boolean; taskLeases: boolean; checkpoints: boolean; activeMissionLeases: number; activeTaskLeases: number; limits: ExecutionLimits };
+  queue: { missions: Record<string, number>; tasks: Record<string, number>; pendingObjectives: number; activeMissionIds: string[] };
+  objectives: Array<{ id: string; objective: string; score: number; status: string; sourceCount: number }>;
+  recovery: RecoveryReport;
+  continuous: { id: string | null; startedAt: string | null; lastHeartbeatAt: string | null; longestGapMs: number; durationMs: number; cycles: number; status: 'running' | 'stopped' | 'not_started'; notes: string };
+  persistence: { durableStore: boolean; databasePath: string; backupDirectoryExists: boolean };
+  blockers: Array<{ source: string; detail: string; at: string }>;
+  limitations: string[];
+}
+
+export interface ModelRegistrySnapshot {
+  schemaVersion: '1.0'; generatedAt: string;
+  providers: Array<{ id: string; label: string; kind: 'cloud' | 'local'; configured: boolean; reachable: boolean; modelCount: number; reason: string; discovery: string }>;
+  models: Array<{ id: string; provider: string; label: string; capabilities: string[]; status: 'verified' | 'configured_unverified' | 'blocked' | 'not_configured'; detail: string }>;
+  planner: { configured: boolean; provider: string | null; model: string | null; reason: string | null };
+  deterministicFallback: boolean; limitations: string[];
+}
+
+export interface BriefingRecord {
+  id: string; scheduledFor: string; timezone: string; status: string; summary: string;
+  sections: { accomplishments: string[]; research: string[]; models: string[]; engineering: string[]; missions: string[]; health: string[]; failures: string[]; priorities: string[]; ownerActions: string[] };
+  deliveryStatus: string; deliveryError: string | null; attempts: number; deliveredAt: string | null; createdAt: string;
+}
+
+export interface VoiceStatus {
+  provider: string | null; configured: boolean; delivery: 'ready' | 'blocked'; missing: string[];
+  publicWebhookConfigured: boolean; ownerPhoneConfigured: boolean;
+  lastCall: Record<string, unknown> | null; limitations: string[]; timezone?: string; scheduleHour?: number; next?: { iso: string; local: string };
+}
+
+export interface CapabilityCandidate {
+  id: string; name: string; sourceUrl: string; kind: string; status: string; relevance: number;
+  securityNotes: string[]; decisionReason: string; createdAt: string;
+}
+
 export const osApi = {
   state: () => request<OsState>('/state'),
   runtimeStatus: () => request<RuntimeStatus>('/runtime/status'),
@@ -694,6 +733,19 @@ export const osApi = {
     request<{ acted: boolean; reason: string; discovery?: DiscoveryRecord; missionId?: string; dossierStatus?: string }>('/autonomy/tick', { method: 'POST', body: JSON.stringify({ force }) }),
   abandonDiscovery: (id: string, reason?: string) =>
     request<DiscoveryRecord>(`/autonomy/discoveries/${encodeURIComponent(id)}/abandon`, { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
+  operations: () => request<OperationsSnapshot>('/operations'),
+  pauseOperations: (reason?: string) => request<{ control: string; state: PersonalAutonomyState }>('/operations/pause', { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
+  resumeOperations: (reason?: string) => request<{ control: string; state: PersonalAutonomyState }>('/operations/resume', { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
+  stopOperations: (reason?: string) => request<{ control: string; state: PersonalAutonomyState; cancelled: string[] }>('/operations/stop', { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
+  modelRegistry: () => request<ModelRegistrySnapshot>('/models/registry'),
+  probeModels: () => request<ModelRegistrySnapshot>('/models/probe', { method: 'POST', body: '{}' }),
+  voiceStatus: () => request<VoiceStatus>('/voice/status'),
+  briefings: (limit = 20) => request<{ briefings: BriefingRecord[]; latest: BriefingRecord | null }>(`/briefings?limit=${limit}`),
+  runBriefing: (deliver = false) => request<{ briefing: BriefingRecord; delivery: Record<string, unknown> | null }>('/briefings/run', { method: 'POST', body: JSON.stringify({ deliver }) }),
+  capabilityCandidates: (limit = 50) => request<{ candidates: CapabilityCandidate[] }>(`/capabilities/candidates?limit=${limit}`),
+  discoverCapabilities: (topics?: string[]) => request<{ candidates: CapabilityCandidate[]; failures: string[] }>('/capabilities/discover', { method: 'POST', body: JSON.stringify(topics?.length ? { topics } : {}) }),
+  evaluateCapability: (id: string) => request<CapabilityCandidate>(`/capabilities/candidates/${encodeURIComponent(id)}/evaluate`, { method: 'POST', body: '{}' }),
+  decideCapability: (id: string, decision: 'adopt' | 'reject' | 'monitor', reason: string) => request<CapabilityCandidate>(`/capabilities/candidates/${encodeURIComponent(id)}/decision`, { method: 'POST', body: JSON.stringify({ decision, reason }) }),
   runAlphaDemo: () => request<AlphaDemoResult>('/system/alpha-demo', { method: 'POST', body: '{}' }),
   researchPrograms: (limit = 50) => request<{ programs: ResearchProgram[] }>(`/research-programs?limit=${limit}`),
   researchProgram: (id: string) => request<ResearchProgram>(`/research-programs/${encodeURIComponent(id)}`),

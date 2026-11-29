@@ -618,6 +618,80 @@ CREATE TABLE IF NOT EXISTS os_task_checkpoints (
 );
 CREATE INDEX IF NOT EXISTS idx_os_task_checkpoints_task ON os_task_checkpoints(workspace_id, task_id, created_at);
 
+CREATE TABLE IF NOT EXISTS os_briefings (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  scheduled_for TEXT NOT NULL,
+  timezone TEXT NOT NULL DEFAULT 'Africa/Cairo',
+  status TEXT NOT NULL DEFAULT 'scheduled',
+  summary TEXT NOT NULL DEFAULT '',
+  sections TEXT NOT NULL DEFAULT '{}',
+  delivery_status TEXT NOT NULL DEFAULT 'not_attempted',
+  delivery_error TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  delivered_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(workspace_id, scheduled_for)
+);
+CREATE INDEX IF NOT EXISTS idx_os_briefings_ws ON os_briefings(workspace_id, scheduled_for DESC);
+
+CREATE TABLE IF NOT EXISTS os_voice_calls (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  briefing_id TEXT,
+  provider TEXT NOT NULL,
+  provider_call_id TEXT,
+  status TEXT NOT NULL,
+  to_last4 TEXT NOT NULL DEFAULT '',
+  speech_result TEXT,
+  error TEXT,
+  started_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_voice_calls_ws ON os_voice_calls(workspace_id, started_at DESC);
+
+CREATE TABLE IF NOT EXISTS os_model_probes (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  status TEXT NOT NULL,
+  latency_ms INTEGER,
+  detail TEXT NOT NULL DEFAULT '',
+  checked_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_model_probes_ws ON os_model_probes(workspace_id, checked_at DESC);
+
+CREATE TABLE IF NOT EXISTS os_capability_candidates (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  source_url TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'public-source',
+  status TEXT NOT NULL DEFAULT 'discovered',
+  relevance REAL NOT NULL DEFAULT 0,
+  security_notes TEXT NOT NULL DEFAULT '[]',
+  evidence TEXT NOT NULL DEFAULT '{}',
+  decision_reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_capability_candidates_ws ON os_capability_candidates(workspace_id, status, relevance);
+
+CREATE TABLE IF NOT EXISTS os_continuous_tests (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  started_at TEXT NOT NULL,
+  last_heartbeat_at TEXT NOT NULL,
+  longest_gap_ms INTEGER NOT NULL DEFAULT 0,
+  cycles INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'running',
+  notes TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_os_continuous_tests_ws ON os_continuous_tests(workspace_id);
+
 CREATE TABLE IF NOT EXISTS os_runtime_leases (
   id TEXT PRIMARY KEY,
   owner_id TEXT NOT NULL,

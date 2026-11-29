@@ -32,5 +32,6 @@ for volume in os-data runtime-data redis-data mongo-data; do
     -v "$BACKUP:/backup:ro" \
     alpine:3.20 sh -ec "rm -rf /data/* /data/.[!.]* /data/..?* 2>/dev/null || true; tar xzf /backup/${volume}.tgz -C /data"
 done
-"${COMPOSE[@]}" up -d
-echo "Restore complete. Run scripts/alpha-start.sh or wait for /ready."
+"${COMPOSE[@]}" start mongo redis runtime-docker client
+"${COMPOSE[@]}" up -d --no-deps api os-worker nginx
+echo "Restore complete. Core services are starting; browser bootstrap remains optional/degraded."
