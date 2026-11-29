@@ -17,7 +17,7 @@ ENV NODE_ENV=production
 
 # Docker CLI talks only to the dedicated runtime daemon; the host socket is
 # never mounted into this container. git is required by marketplace sync.
-RUN apk add --no-cache docker-cli git util-linux ca-certificates
+RUN apk add --no-cache docker-cli git util-linux ca-certificates patch
 
 COPY --from=builder --chown=node:node /workspace/api-server/dist ./dist
 COPY --from=builder --chown=node:node /workspace/api-server/node_modules ./node_modules
