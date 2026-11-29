@@ -16,7 +16,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { getOsDb, audit, newId, nowIso } from './db.js';
 import { openWorkspaceFile, resolveInWorkspace, workspacePath } from './workspace.js';
-import { safeFetch } from '../lib/safe-fetch.js';
+import { safeFetch, resolveWebFetchMaxBytes } from '../lib/safe-fetch.js';
 import { solveAssignment, solveEmployeeSchedule, solveLp, type LpModel } from './ortools.js';
 import { solveShortestPath, type GraphModel } from './graph.js';
 import { solveMaxFlow, solveMinCostFlow, solveBipartiteMatching, type MaxFlowModel, type MinCostFlowModel, type BipartiteModel } from './network-flow.js';
@@ -984,7 +984,7 @@ const fetchReadTool: ToolDefinition = {
   environment: 'host',
   timeoutMs: 12_000,
   async execute(input: z.infer<typeof fetchReadSchema>) {
-    const response = await safeFetch(input.url, { timeoutMs: 8_000, maxBytes: 512 * 1024 });
+    const response = await safeFetch(input.url, { timeoutMs: 8_000, maxBytes: resolveWebFetchMaxBytes() });
     const contentType = response.contentType.split(';')[0]?.trim().toLowerCase() ?? '';
     const textual = !contentType || contentType.startsWith('text/')
       || ['application/json', 'application/ld+json', 'application/xml', 'application/xhtml+xml', 'application/rss+xml', 'application/atom+xml'].includes(contentType);

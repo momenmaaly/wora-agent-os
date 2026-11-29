@@ -2,8 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SafeFetchError, assertSafeUrl, isBlockedAddress, isBlockedHostname,
-  resolveRedirectTarget, safeFetch, safeLookup, safeLookupWithResolver, validateResolvedAddresses,
+  resolveRedirectTarget, resolveWebFetchMaxBytes, safeFetch, safeLookup, safeLookupWithResolver, validateResolvedAddresses,
+  WEB_FETCH_DEFAULT_MAX_BYTES, WEB_FETCH_HARD_MAX_BYTES,
 } from './safe-fetch.js';
+
+test('web fetch limit defaults to 2 MiB and clamps to a 4 MiB hard maximum', () => {
+  assert.equal(resolveWebFetchMaxBytes({}), WEB_FETCH_DEFAULT_MAX_BYTES);
+  assert.equal(resolveWebFetchMaxBytes({ WORA_WEB_FETCH_MAX_BYTES: '3145728' }), 3 * 1024 * 1024);
+  assert.equal(resolveWebFetchMaxBytes({ WORA_WEB_FETCH_MAX_BYTES: '8388608' }), WEB_FETCH_HARD_MAX_BYTES);
+  assert.equal(resolveWebFetchMaxBytes({ WORA_WEB_FETCH_MAX_BYTES: 'not-a-number' }), WEB_FETCH_DEFAULT_MAX_BYTES);
+  assert.equal(resolveWebFetchMaxBytes({ WORA_WEB_FETCH_MAX_BYTES: '0' }), WEB_FETCH_DEFAULT_MAX_BYTES);
+});
 
 test('ssrf: blocks loopback, private, link-local, CGNAT, multicast and reserved IPv4', () => {
   const blocked = [

@@ -35,3 +35,28 @@ test('operations control changes durable autonomy state and reports an honest co
   assert.equal(stopped.state.enabled, false);
   assert.equal(operations.operationsControl(WS), 'stopped');
 });
+
+test('continuous operation reports delayed and stale heartbeats honestly', async () => {
+  const operations = await import('./operations.js');
+  const WS = 'wora-continuous-stale-test';
+  const now = Date.parse('2026-11-29T12:00:00.000Z');
+  operations.heartbeatContinuousTest(WS, now);
+
+  const delayed = operations.continuousTestStatus(WS, now + 20_000, 15_000);
+  assert.equal(delayed.status, 'running');
+  assert.equal(delayed.health, 'delayed');
+  assert.equal(delayed.healthy, true);
+
+  const stale = operations.continuousTestStatus(WS, now + 45_001, 15_000);
+  assert.equal(stale.status, 'stale');
+  assert.equal(stale.health, 'stale');
+  assert.equal(stale.healthy, false);
+  assert.equal(stale.heartbeatAgeMs, 45_001);
+  assert.equal(stale.staleAfterMs, 45_000);
+
+  operations.touchContinuousTest(WS, now + 45_000);
+  const refreshed = operations.continuousTestStatus(WS, now + 45_000, 15_000);
+  assert.equal(refreshed.status, 'running');
+  assert.equal(refreshed.health, 'healthy');
+  assert.equal(refreshed.cycles, 1, 'in-cycle progress must not inflate the cycle count');
+});

@@ -695,7 +695,14 @@ export interface OperationsSnapshot {
   queue: { missions: Record<string, number>; tasks: Record<string, number>; pendingObjectives: number; activeMissionIds: string[] };
   objectives: Array<{ id: string; objective: string; score: number; status: string; sourceCount: number }>;
   recovery: RecoveryReport;
-  continuous: { id: string | null; startedAt: string | null; lastHeartbeatAt: string | null; longestGapMs: number; durationMs: number; cycles: number; status: 'running' | 'stopped' | 'not_started'; notes: string };
+  continuous: {
+    id: string | null; startedAt: string | null; lastHeartbeatAt: string | null;
+    longestGapMs: number; durationMs: number; cycles: number;
+    status: 'running' | 'stale' | 'stopped' | 'not_started';
+    health: 'healthy' | 'delayed' | 'stale' | 'stopped' | 'not_started';
+    healthy: boolean; heartbeatAgeMs: number | null; expectedIntervalMs: number; staleAfterMs: number;
+    notes: string;
+  };
   persistence: { durableStore: boolean; databasePath: string; backupDirectoryExists: boolean };
   blockers: Array<{ source: string; detail: string; at: string }>;
   limitations: string[];

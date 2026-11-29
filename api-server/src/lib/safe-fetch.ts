@@ -69,6 +69,23 @@ const MAX_BYTES = 512 * 1024;
 const DEFAULT_TIMEOUT_MS = 8_000;
 const ALLOWED_PORTS = new Set(['', '80', '443']);
 
+/** Web-page reads are larger than generic fetches but remain hard-bounded. */
+export const WEB_FETCH_DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
+export const WEB_FETCH_HARD_MAX_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Resolve the owner-configurable cap for `web.fetch_read`.
+ *
+ * Invalid or non-positive values fall back to 2 MiB. Values above 4 MiB are
+ * clamped rather than accepted, so no environment setting can remove the
+ * streaming cap or bypass SSRF/redirect/timeout protections.
+ */
+export function resolveWebFetchMaxBytes(env: NodeJS.ProcessEnv = process.env): number {
+  const configured = Number(env['WORA_WEB_FETCH_MAX_BYTES'] ?? '');
+  if (!Number.isFinite(configured) || configured <= 0) return WEB_FETCH_DEFAULT_MAX_BYTES;
+  return Math.min(Math.max(Math.trunc(configured), 1), WEB_FETCH_HARD_MAX_BYTES);
+}
+
 /** Test-only extra ports, paired with the loopback allowance below. */
 function allowedPortsForFetch(): ReadonlySet<string> {
   if (!allowPrivateForTests()) return ALLOWED_PORTS;

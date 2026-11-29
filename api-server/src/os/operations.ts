@@ -12,6 +12,7 @@ import { getAutonomyState, setAutonomyEnabled, autonomyTick, listDiscoveries, ty
 import { cancelMission } from './orchestrator.js';
 import { recoveryReport } from './recovery.js';
 import { getExecutionLimits, listMissionLeases, listTaskLeases } from './task-queue.js';
+import { evaluateWorkerHealth, normalizeWorkerIntervalMs, type WorkerHealthStatus } from './worker-health.js';
 
 export type OperationsControl = 'running' | 'paused' | 'stopped';
 
@@ -52,7 +53,12 @@ export interface ContinuousTestRecord {
   longestGapMs: number;
   durationMs: number;
   cycles: number;
-  status: 'running' | 'stopped' | 'not_started';
+  status: 'running' | 'stale' | 'stopped' | 'not_started';
+  health: WorkerHealthStatus;
+  healthy: boolean;
+  heartbeatAgeMs: number | null;
+  expectedIntervalMs: number;
+  staleAfterMs: number;
   notes: string;
 }
 
@@ -63,6 +69,13 @@ function counts(table: 'os_missions' | 'os_tasks', workspaceId: string): Record<
 
 function activeMissionIds(workspaceId: string): string[] {
   return (getOsDb().prepare("SELECT id FROM os_missions WHERE workspace_id = ? AND status IN ('planning','running','awaiting_approval','paused') ORDER BY updated_at DESC LIMIT 20").all(workspaceId) as Array<{ id: string }>).map((row) => row.id);
+}
+
+/** Record progress inside a long worker cycle without inflating the cycle count. */
+export function touchContinuousTest(workspaceId: string, now = Date.now()): void {
+  const stamp = new Date(now).toISOString();
+  getOsDb().prepare('UPDATE os_continuous_tests SET last_heartbeat_at = ?, updated_at = ? WHERE workspace_id = ?')
+    .run(stamp, stamp, workspaceId);
 }
 
 /** Record one real worker heartbeat. The longest observed gap is evidence, not a claim of uptime. */
@@ -84,16 +97,40 @@ export function heartbeatContinuousTest(workspaceId: string, now = Date.now()): 
   return continuousTestStatus(workspaceId, now);
 }
 
-export function continuousTestStatus(workspaceId: string, now = Date.now()): ContinuousTestRecord {
+export function continuousTestStatus(workspaceId: string, now = Date.now(), intervalMs?: number): ContinuousTestRecord {
   const row = getOsDb().prepare('SELECT * FROM os_continuous_tests WHERE workspace_id = ?').get(workspaceId) as Record<string, unknown> | undefined;
-  if (!row) return { id: null, startedAt: null, lastHeartbeatAt: null, longestGapMs: 0, durationMs: 0, cycles: 0, status: 'not_started', notes: 'The seven-day test begins on the first worker heartbeat.' };
+  const expectedIntervalMs = normalizeWorkerIntervalMs(intervalMs ?? process.env['WORA_OS_WORKER_INTERVAL_MS']);
+  if (!row) {
+    return {
+      id: null, startedAt: null, lastHeartbeatAt: null, longestGapMs: 0, durationMs: 0, cycles: 0,
+      status: 'not_started', health: 'not_started', healthy: false, heartbeatAgeMs: null,
+      expectedIntervalMs, staleAfterMs: expectedIntervalMs * 3,
+      notes: 'The seven-day test begins on the first worker heartbeat.',
+    };
+  }
   const started = Date.parse(String(row['started_at']));
   const last = Date.parse(String(row['last_heartbeat_at']));
+  const health = evaluateWorkerHealth({
+    lastHeartbeatAt: row['last_heartbeat_at'] ? String(row['last_heartbeat_at']) : null,
+    cycles: Number(row['cycles'] ?? 0),
+    storedStatus: String(row['status'] ?? 'not_started'),
+    now,
+    intervalMs: expectedIntervalMs,
+  });
+  const status: ContinuousTestRecord['status'] = health.status === 'stale'
+    ? 'stale'
+    : health.status === 'stopped'
+      ? 'stopped'
+      : health.status === 'not_started'
+        ? 'not_started'
+        : 'running';
   return {
     id: String(row['id']), startedAt: String(row['started_at']), lastHeartbeatAt: String(row['last_heartbeat_at']),
     longestGapMs: Number(row['longest_gap_ms'] ?? 0), durationMs: Number.isFinite(started) && Number.isFinite(last) ? Math.max(0, last - started) : 0,
-    cycles: Number(row['cycles'] ?? 0), status: String(row['status'] ?? 'not_started') as ContinuousTestRecord['status'],
-    notes: String(row['notes'] ?? ''),
+    cycles: Number(row['cycles'] ?? 0), status,
+    health: health.status, healthy: health.healthy, heartbeatAgeMs: health.ageMs,
+    expectedIntervalMs: health.intervalMs, staleAfterMs: health.staleAfterMs,
+    notes: health.notes,
   };
 }
 
