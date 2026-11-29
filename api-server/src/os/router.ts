@@ -30,11 +30,15 @@ import { getMissionOutcome } from './outcome-verification.js';
 import { runAlphaSmoke } from '../scripts/alpha-smoke.js';
 import { runAlphaDemo } from '../scripts/alpha-demo.js';
 import { createResearchDossier, getResearchDossier, listResearchDossiers } from './research-engine.js';
+import { getExperiment, listExperiments, runDossierExperiment } from './experiment.js';
+import { knowledgeSnapshot, listKnowledge, recordKnowledge } from './knowledge.js';
+import { listObjectiveDecisions } from './objective-selection.js';
+import { GLOBAL_RESEARCH_TOPICS, globalRoadmap, refreshGlobalRoadmap } from './global-roadmap.js';
 import { discoverSources, refineQueries, searchProviderStatuses } from './search-provider.js';
 import { abandonDiscovery, autonomySnapshot, autonomyTick, getAutonomyState, listDiscoveries, runDiscoveryCycle, setAutonomyEnabled } from './autonomy.js';
 import { listEngineeringCycles, runEngineeringCycle } from './engineering.js';
 import { operationsSnapshot, pauseOperations, resumeOperations, stopOperations, tickOperations } from './operations.js';
-import { modelProbeHistory, modelRegistrySnapshot, probeModelProviders, selectModelForTask } from './model-registry.js';
+import { modelProbeHistory, modelRegistrySnapshot, probeModelProviders, selectModelForTask, testLocalModelInference } from './model-registry.js';
 import { briefingTick, generateBriefing, getBriefing, latestBriefing, listBriefings, nextBriefingAt, placeBriefingCall, recordVoiceCallStatus, recordVoiceResponse, voiceStatus, verifyVoiceToken, briefingTwiml } from './briefing.js';
 import { decideCapability, discoverCapabilityCandidates, evaluateCapabilityCandidate, getCapabilityCandidate, listCapabilityCandidates } from './capability-discovery.js';
 import { analyzeProblemReasoning, buildDeterministicReasoning, filterReasoningForActor } from './reasoning-engine.js';
@@ -2135,6 +2139,13 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     testPath: z.string().trim().min(1).max(500),
     regressionPath: z.string().trim().min(1).max(500).optional(),
     runBaselineBenchmark: z.boolean().optional(),
+    benchmark: z.object({
+      script: z.string().trim().min(1).max(500),
+      metric: z.string().trim().min(1).max(100),
+      direction: z.enum(['increase', 'decrease']).optional(),
+      minDelta: z.number().finite().min(-1_000_000).max(1_000_000).optional(),
+      args: z.array(z.string().max(500)).max(20).optional(),
+    }).strict().optional(),
     openPr: z.object({
       repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/u),
       baseBranch: z.string().trim().min(1).max(120),
@@ -2143,10 +2154,88 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     }).strict().optional(),
   }).strict();
 
+  router.post('/models/inference-test', asyncWrap(async (req, res) => {
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({
+      provider: z.enum(['ollama', 'local-openai']),
+      model: z.string().trim().min(1).max(200),
+      prompt: z.string().trim().min(1).max(4000),
+    }).strict().parse(req.body ?? {});
+    res.json(await testLocalModelInference({ ...body }));
+  }));
+
   router.get('/improvement/cycles', asyncWrap((req, res) => {
     const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 20;
     if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
     res.json({ cycles: listEngineeringCycles(workspace(res), rawLimit) });
+  }));
+
+  /* ─── WORA Personal: research experiments, knowledge and Global roadmap ─── */
+  router.get('/research/experiments', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 50;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    const dossierId = typeof req.query['dossierId'] === 'string' ? req.query['dossierId'] : undefined;
+    res.json({ experiments: listExperiments(workspace(res), rawLimit, dossierId) });
+  }));
+
+  router.get('/research/experiments/:id', asyncWrap((req, res) => {
+    const experiment = getExperiment(workspace(res), param(req, 'id'));
+    if (!experiment) { res.status(404).json({ error: 'Research experiment not found' }); return; }
+    res.json(experiment);
+  }));
+
+  router.post('/research/dossiers/:id/experiment', asyncWrap(async (req, res) => {
+    if (!rateLimit(workspace(res), 4, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ force: z.boolean().optional() }).strict().parse(req.body ?? {});
+    try {
+      const experiment = await runDossierExperiment({ workspaceId: workspace(res), dossierId: param(req, 'id'), actor: actor(res), force: body.force });
+      res.status(201).json(experiment);
+    } catch (error) {
+      res.status(422).json({ error: error instanceof Error ? error.message : String(error) });
+    }
+  }));
+
+  router.get('/knowledge', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 100;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 500) { res.status(400).json({ error: 'limit must be between 1 and 500' }); return; }
+    const kind = typeof req.query['kind'] === 'string' ? req.query['kind'] : undefined;
+    const query = typeof req.query['q'] === 'string' ? req.query['q'] : undefined;
+    res.json({ knowledge: listKnowledge(workspace(res), { kind: kind as never, query, limit: rawLimit }), snapshot: knowledgeSnapshot(workspace(res)) });
+  }));
+
+  router.post('/knowledge', asyncWrap((req, res) => {
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({
+      kind: z.enum(['observation', 'document', 'verified_fact', 'hypothesis', 'experiment_result', 'engineering_decision', 'failed_approach', 'proven_improvement']),
+      title: z.string().trim().min(1).max(500), content: z.string().trim().min(1).max(20_000),
+      provenance: z.string().max(1_000).optional(), sourceUrl: z.string().url().max(2_000).optional(),
+      sourceDigest: z.string().max(128).optional(), confidence: z.number().min(0).max(1).optional(),
+      relatedType: z.string().max(100).optional(), relatedId: z.string().max(100).optional(),
+      evidence: z.record(z.string(), z.unknown()).optional(),
+    }).strict().parse(req.body ?? {});
+    res.status(201).json(recordKnowledge({ ...body, workspaceId: workspace(res), actor: actor(res) }));
+  }));
+
+  router.get('/objectives/decisions', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 20;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    res.json({ decisions: listObjectiveDecisions(workspace(res), rawLimit) });
+  }));
+
+  router.get('/global/roadmap', asyncWrap((_req, res) => {
+    res.json(globalRoadmap(workspace(res)));
+  }));
+
+  router.post('/global/roadmap/refresh', asyncWrap((_req, res) => {
+    res.json(refreshGlobalRoadmap(workspace(res), actor(res)));
+  }));
+
+  router.post('/global/research', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 2, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ topics: z.array(z.string().trim().min(3).max(500)).min(1).max(5).optional() }).strict().parse(req.body ?? {});
+    const cycle = await runDiscoveryCycle({ workspaceId: workspace(res), actor: actor(res), topics: body.topics ?? [...GLOBAL_RESEARCH_TOPICS] });
+    res.status(201).json({ cycle, roadmap: refreshGlobalRoadmap(workspace(res), actor(res)) });
   }));
 
   router.post('/improvement/cycles', asyncWrap(async (req, res) => {

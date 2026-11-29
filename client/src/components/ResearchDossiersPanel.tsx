@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpenCheck, CircleAlert, Download, FileText, LoaderCircle, Play, RefreshCw, ShieldCheck } from 'lucide-react';
-import { OsApiError, osApi, type ResearchDossier, type ResearchDossierSummary } from '../os/api.js';
+import { BookOpenCheck, CircleAlert, Download, FileText, FlaskConical, LoaderCircle, Play, RefreshCw, ShieldCheck } from 'lucide-react';
+import { OsApiError, osApi, type ResearchDossier, type ResearchDossierSummary, type ResearchExperiment } from '../os/api.js';
 
 const STATUS: Record<ResearchDossierSummary['status'], string> = { completed: 'مكتمل', partial: 'جزئي', failed: 'فاشل' };
 const STANCE: Record<string, string> = { supports: 'يدعم', contradicts: 'يعارض', neutral: 'محايد', unclear: 'غير واضح' };
@@ -8,6 +8,9 @@ const STANCE: Record<string, string> = { supports: 'يدعم', contradicts: 'ي�
 export function ResearchDossiersPanel() {
   const [dossiers, setDossiers] = useState<ResearchDossierSummary[]>([]);
   const [selected, setSelected] = useState<ResearchDossier | null>(null);
+  const [experiments, setExperiments] = useState<ResearchExperiment[]>([]);
+  const [experiment, setExperiment] = useState<ResearchExperiment | null>(null);
+  const [experimentBusy, setExperimentBusy] = useState(false);
   const [objective, setObjective] = useState('Compare HTTP Retry-After guidance with the 503 Service Unavailable documentation');
   const [urlsText, setUrlsText] = useState('https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After\nhttps://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/503');
   const [busy, setBusy] = useState(false);
@@ -16,8 +19,9 @@ export function ResearchDossiersPanel() {
 
   const refresh = useCallback(async () => {
     try {
-      const result = await osApi.researchDossiers();
+      const [result, experimentResult] = await Promise.all([osApi.researchDossiers(), osApi.researchExperiments()]);
       setDossiers(result.dossiers);
+      setExperiments(experimentResult.experiments);
       setSelected((current) => current ?? null);
     } catch (err) {
       setError(err instanceof OsApiError ? err.message : 'تعذر تحميل ملفات البحث.');
@@ -27,8 +31,24 @@ export function ResearchDossiersPanel() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   async function open(id: string): Promise<void> {
-    try { setSelected(await osApi.researchDossier(id)); }
-    catch (err) { setError(err instanceof OsApiError ? err.message : 'تعذر تحميل الملف البحثي.'); }
+    try {
+      const dossier = await osApi.researchDossier(id);
+      setSelected(dossier);
+      setExperiment(experiments.find((item) => item.dossierId === id) ?? null);
+    } catch (err) { setError(err instanceof OsApiError ? err.message : 'تعذر تحميل الملف البحثي.'); }
+  }
+
+  async function runExperiment(): Promise<void> {
+    if (!selected || experimentBusy) return;
+    setExperimentBusy(true); setError(null); setNotice(null);
+    try {
+      const result = await osApi.runDossierExperiment(selected.id);
+      setExperiment(result);
+      setExperiments((current) => [result, ...current.filter((item) => item.id !== result.id)]);
+      setNotice(`تجربة ${result.id}: النتيجة ${result.result}.`);
+    } catch (err) {
+      setError(err instanceof OsApiError ? err.message : 'تعذر تشغيل التجربة.');
+    } finally { setExperimentBusy(false); }
   }
 
   async function create(): Promise<void> {
@@ -132,6 +152,29 @@ export function ResearchDossiersPanel() {
           {selected.contradictions.length === 0 ? <p className="subtle">لا توجد تعارضات مرشحة من الفحوص الحتمية.</p> : (
             <ul className="os-issues">{selected.contradictions.map((item) => <li key={item.id}><CircleAlert size={12} aria-hidden="true" /> {item.citationIds.join(' vs ')} · {item.note}</li>)}</ul>
           )}
+
+          <h4>التجربة البحثية</h4>
+          {!experiment && <p className="subtle">لا توجد تجربة محفوظة لهذا الملف. التجربة الحالية هي تحليل حتمي على الأدلة المخزنة، وليست دراسة خارجية جديدة.</p>}
+          {experiment && (
+            <div className="os-result panel panel-pad">
+              <div className="os-result-head">
+                <FlaskConical size={16} className={experiment.result === 'supported' ? 'os-ok' : 'os-warning'} aria-hidden="true" />
+                <h4>{experiment.id} · {experiment.result}</h4>
+                <span className="os-spec-chip">{experiment.kind}</span>
+              </div>
+              <p dir="auto">{experiment.hypothesis}</p>
+              <ul className="os-acceptance">
+                {experiment.metrics.map((metric) => (
+                  <li key={metric.name}><strong>{metric.name}</strong>: {metric.baseline.toFixed(2)} → {metric.treatment.toFixed(2)} (delta {metric.delta.toFixed(2)}) · {metric.passed ? 'اجتاز' : 'لم يجتز'}</li>
+                ))}
+              </ul>
+              <p className="subtle" dir="ltr">digest: {String(experiment.reproducible['inputDigest'] ?? '—')}</p>
+              <ul className="os-issues">{experiment.limitations.map((limitation) => <li key={limitation}>{limitation}</li>)}</ul>
+            </div>
+          )}
+          <button type="button" className="button small" onClick={() => void runExperiment()} disabled={experimentBusy}>
+            {experimentBusy ? <LoaderCircle size={13} className="os-spin" /> : <FlaskConical size={13} />} {experiment ? 'إعادة حساب التجربة' : 'تشغيل التجربة'}
+          </button>
 
           <h4>التقرير النهائي</h4>
           <pre className="os-pre" dir="ltr">{selected.reportMarkdown}</pre>

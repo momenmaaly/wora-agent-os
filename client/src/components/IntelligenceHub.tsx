@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { ResearchProgramsPanel } from './ResearchProgramsPanel.js';
 import { ResearchDossiersPanel } from './ResearchDossiersPanel.js';
+import { KnowledgeRoadmapPanel } from './KnowledgeRoadmapPanel.js';
 import {
   OsApiError, osApi,
   type BenchmarkRun, type DecisionResult, type Lesson, type LessonEvent, type MonteCarloResult, type ScheduleRequest, type ScheduleResult, type ToolInfo,
@@ -902,7 +903,7 @@ export function IntelligenceHub() {
         </div>
       )}
 
-      {tab === 'research' && <><ResearchProgramsPanel /><ResearchDossiersPanel /></>}
+      {tab === 'research' && <><ResearchProgramsPanel /><ResearchDossiersPanel /><KnowledgeRoadmapPanel /></>}
 
       {tab === 'benchmarks' && (
         <div className="os-benchmarks">

@@ -50,4 +50,42 @@ test('engineering cycle rejects a patch that traverses outside the candidate rep
   assert.equal(readFileSync(path.join(repo, 'app.mjs'), 'utf8'), 'export const greeting = "hello";\n');
 });
 
+
+const benchRepo = path.join(process.env['WORA_WORKSPACE']!, WS, 'bench-repo');
+mkdirSync(path.join(benchRepo, 'test'), { recursive: true });
+writeFileSync(path.join(benchRepo, 'package.json'), JSON.stringify({ name: 'bench-candidate', type: 'module' }));
+writeFileSync(path.join(benchRepo, 'app.mjs'), 'export const greeting = "hello";\n');
+writeFileSync(path.join(benchRepo, 'bench.mjs'), 'const score = 10;\nconsole.log(JSON.stringify({ score }));\n');
+writeFileSync(path.join(benchRepo, 'test/app.test.mjs'), `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { greeting } from '../app.mjs';\ntest('greeting', () => assert.equal(greeting, 'hello'));\n`);
+
+test('engineering cycle measures a real baseline and candidate metric', { timeout: 60_000 }, async () => {
+  const { runEngineeringCycle, listEngineeringCycles } = await import('./engineering.js');
+  const benchPatch = `--- a/bench.mjs\n+++ b/bench.mjs\n@@ -1,2 +1,2 @@\n-const score = 10;\n+const score = 20;\n console.log(JSON.stringify({ score }));\n`;
+  const cycle = await runEngineeringCycle({
+    workspaceId: WS, objective: 'Improve measured score', hypothesis: 'The candidate doubles the benchmark score',
+    repoPath: 'bench-repo', patch: benchPatch, testPath: 'test/app.test.mjs', actor: 'test',
+    benchmark: { script: 'bench.mjs', metric: 'score', direction: 'increase', minDelta: 5 },
+  });
+  assert.equal(cycle.status, 'verified-candidate', JSON.stringify(cycle));
+  assert.equal(cycle.benchmark?.comparison?.baseline, 10);
+  assert.equal(cycle.benchmark?.comparison?.candidate, 20);
+  assert.equal(cycle.benchmark?.comparison?.delta, 10);
+  assert.equal(cycle.benchmark?.comparison?.passed, true);
+  assert.ok(cycle.checks.some((check) => check.id === 'benchmark-delta' && check.status === 'passed'));
+  const listed = listEngineeringCycles(WS).find((item) => item.id === cycle.id);
+  assert.equal(listed?.benchmark?.comparison?.candidate, 20);
+});
+
+test('engineering cycle rejects a candidate that fails its benchmark threshold', { timeout: 60_000 }, async () => {
+  const { runEngineeringCycle } = await import('./engineering.js');
+  const weakPatch = `--- a/bench.mjs\n+++ b/bench.mjs\n@@ -1,2 +1,2 @@\n-const score = 10;\n+const score = 11;\n console.log(JSON.stringify({ score }));\n`;
+  const cycle = await runEngineeringCycle({
+    workspaceId: WS, objective: 'Reject an unmeasured improvement', hypothesis: 'A one-point change is not enough',
+    repoPath: 'bench-repo', patch: weakPatch, testPath: 'test/app.test.mjs', actor: 'test',
+    benchmark: { script: 'bench.mjs', metric: 'score', direction: 'increase', minDelta: 5 },
+  });
+  assert.equal(cycle.status, 'failed');
+  assert.match(String(cycle.evidence['error']), /Benchmark did not meet/u);
+});
+
 process.once('beforeExit', () => rmSync(TMP, { recursive: true, force: true }));

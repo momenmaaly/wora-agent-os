@@ -13,6 +13,7 @@ import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { resolveInWorkspace, workspacePath } from './workspace.js';
 import { runBenchmarkSuite, type BenchmarkRun } from './benchmarks.js';
 import { redactSecrets } from './secrets.js';
+import { recordEngineeringKnowledge } from './knowledge.js';
 
 export const ENGINEERING_SCHEMA_VERSION = '1.0';
 const MAX_PATCH_BYTES = 256_000;
@@ -20,6 +21,24 @@ const MAX_PATCH_FILES = 12;
 const PROTECTED = [/^\.git(?:\/|$)/u, /^node_modules(?:\/|$)/u, /(?:^|\/)\.env(?:\.|$)/u, /\.(?:pem|key|p12|pfx)$/iu];
 const PROTECTED_BRANCH = /^(?:main|master|production|release)(?:\/|$)/iu;
 const MAX_TEST_OUTPUT = 8_000;
+
+export interface EngineeringBenchmarkSpec {
+  /** Repository-relative Node script. It must print one JSON object containing the metric. */
+  script: string;
+  metric: string;
+  direction?: 'increase' | 'decrease';
+  minDelta?: number;
+  args?: string[];
+}
+
+export interface EngineeringBenchmarkComparison {
+  spec: EngineeringBenchmarkSpec;
+  baseline: number | null;
+  candidate: number | null;
+  delta: number | null;
+  passed: boolean;
+  evidence: string;
+}
 
 export interface EngineeringInput {
   workspaceId: string;
@@ -31,6 +50,7 @@ export interface EngineeringInput {
   regressionPath?: string;
   actor: string;
   runBaselineBenchmark?: boolean;
+  benchmark?: EngineeringBenchmarkSpec;
   openPr?: { repo: string; baseBranch: string; title: string; body: string; apiBase?: string };
 }
 
@@ -48,7 +68,7 @@ export interface EngineeringCycle {
   diff: string;
   changedFiles: string[];
   checks: EngineeringCheck[];
-  benchmark: { before: BenchmarkRun | null; after: BenchmarkRun | null } | null;
+  benchmark: { before: BenchmarkRun | null; after: BenchmarkRun | null; comparison?: EngineeringBenchmarkComparison | null } | null;
   evidence: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
@@ -56,6 +76,7 @@ export interface EngineeringCycle {
 
 interface CandidateResult {
   ok: boolean;
+  sourcePath: string;
   branch: string;
   candidatePath: string;
   diff: string;
@@ -153,8 +174,53 @@ async function candidate(input: EngineeringInput, id: string): Promise<Candidate
   checks.push({ id: 'isolated-branch', status: commit.code === 0 ? 'passed' : 'failed', evidence: commit.code === 0 ? `candidate committed on ${branch}` : `${init.stderr}${add.stderr}${commit.stderr}`.slice(0, 500) });
   if (commit.code !== 0) throw new Error('Unable to create the isolated candidate branch');
   return {
-    ok: true, branch, candidatePath: path.relative(workspacePath(input.workspaceId), candidatePath), diff: redaction.value,
+    ok: true, sourcePath: source, branch, candidatePath: path.relative(workspacePath(input.workspaceId), candidatePath), diff: redaction.value,
     changedFiles: validation.files, checks, output: { testOutput: after.output, branch },
+  };
+}
+
+function parseMetric(stdout: string, metric: string): number | null {
+  const lines = stdout.trim().split(/\r?\n/u).reverse();
+  for (const line of lines) {
+    try {
+      const parsed = JSON.parse(line) as Record<string, unknown>;
+      const metrics = parsed['metrics'] && typeof parsed['metrics'] === 'object' ? parsed['metrics'] as Record<string, unknown> : null;
+      const value = parsed[metric] ?? metrics?.[metric];
+      const number = Number(value);
+      if (Number.isFinite(number)) return number;
+    } catch { /* non-JSON output is not a benchmark result */ }
+  }
+  return null;
+}
+
+async function runBenchmarkScript(cwd: string, spec: EngineeringBenchmarkSpec): Promise<{ value: number | null; output: string }> {
+  const script = spec.script.replace(/\\/gu, '/');
+  if (path.isAbsolute(script) || script.split('/').includes('..') || PROTECTED.some((pattern) => pattern.test(script))) throw new Error(`Unsafe benchmark script path: ${spec.script}`);
+  const args = (spec.args ?? []).map(String).slice(0, 20);
+  const result = await run(process.execPath, [script, ...args], cwd, 120_000);
+  const output = `${result.stdout}${result.stderr}`.slice(-MAX_TEST_OUTPUT);
+  if (result.code !== 0) throw new Error(`Benchmark script failed (exit ${result.code}): ${output.slice(0, 500)}`);
+  return { value: parseMetric(result.stdout, spec.metric), output };
+}
+
+async function compareBenchmark(input: { sourcePath: string; candidatePath: string; spec: EngineeringBenchmarkSpec }): Promise<{ comparison: EngineeringBenchmarkComparison; checks: EngineeringCheck[] }> {
+  const baseline = await runBenchmarkScript(input.sourcePath, input.spec);
+  const candidate = await runBenchmarkScript(input.candidatePath, input.spec);
+  const direction = input.spec.direction ?? 'increase';
+  const delta = baseline.value !== null && candidate.value !== null
+    ? direction === 'increase' ? candidate.value - baseline.value : baseline.value - candidate.value
+    : null;
+  const minDelta = Number.isFinite(input.spec.minDelta) ? Number(input.spec.minDelta) : 0;
+  const passed = delta !== null && delta >= minDelta;
+  const checks: EngineeringCheck[] = [
+    { id: 'benchmark-baseline', status: baseline.value !== null ? 'passed' : 'failed', evidence: baseline.value !== null ? `${input.spec.metric}=${baseline.value}` : `no numeric ${input.spec.metric} in baseline output` },
+    { id: 'benchmark-candidate', status: candidate.value !== null ? 'passed' : 'failed', evidence: candidate.value !== null ? `${input.spec.metric}=${candidate.value}` : `no numeric ${input.spec.metric} in candidate output` },
+    { id: 'benchmark-delta', status: passed ? 'passed' : 'failed', evidence: delta === null ? 'benchmark values unavailable' : `${direction} delta=${delta} (required >= ${minDelta})` },
+  ];
+  if (!passed) throw new Error(`Benchmark did not meet the required ${direction} delta: ${checks[2]?.evidence}`);
+  return {
+    comparison: { spec: input.spec, baseline: baseline.value, candidate: candidate.value, delta, passed, evidence: `baseline=${baseline.value}, candidate=${candidate.value}, delta=${delta}, direction=${direction}` },
+    checks,
   };
 }
 
@@ -214,6 +280,12 @@ export async function runEngineeringCycle(input: EngineeringInput): Promise<Engi
     }
     candidateResult = await candidate(input, id);
     checks.push(...candidateResult.checks);
+    if (input.benchmark) {
+      const candidateAbsolute = path.join(workspacePath(input.workspaceId), candidateResult.candidatePath);
+      const comparison = await compareBenchmark({ sourcePath: candidateResult.sourcePath, candidatePath: candidateAbsolute, spec: input.benchmark });
+      checks.push(...comparison.checks);
+      benchmark = { ...(benchmark ?? { before: null, after: null }), comparison: comparison.comparison };
+    }
     if (input.openPr) {
       const root = path.join(workspacePath(input.workspaceId), candidateResult.candidatePath);
       const files = candidateResult.changedFiles.map((file) => ({ path: file, content: readFileSync(path.join(root, file), 'utf8') }));
@@ -233,16 +305,22 @@ export async function runEngineeringCycle(input: EngineeringInput): Promise<Engi
     id, workspaceId: input.workspaceId, objective: input.objective.slice(0, 2_000), hypothesis: input.hypothesis.slice(0, 2_000),
     status, branch: candidateResult?.branch ?? null, candidatePath: candidateResult?.candidatePath ?? null,
     prUrl, diff: candidateResult?.diff ?? '', changedFiles: candidateResult?.changedFiles ?? [], checks,
-    benchmark, evidence: { error: error ? redactSecrets(error).value.slice(0, 1_000) : null, candidate: { ...(candidateResult?.output ?? {}), candidatePath: candidateResult?.candidatePath ?? null, branch: candidateResult?.branch ?? null }, pr: input.openPr ? { repo: input.openPr.repo, baseBranch: input.openPr.baseBranch } : null },
+    benchmark, evidence: { error: error ? redactSecrets(error).value.slice(0, 1_000) : null, candidate: { ...(candidateResult?.output ?? {}), candidatePath: candidateResult?.candidatePath ?? null, branch: candidateResult?.branch ?? null }, benchmark: benchmark?.comparison ?? null, pr: input.openPr ? { repo: input.openPr.repo, baseBranch: input.openPr.baseBranch } : null },
     createdAt: now, updatedAt: nowIso(),
   };
   const db = getOsDb();
   db.prepare(`INSERT INTO os_improvement_cycles (id, workspace_id, objective, hypothesis, status, branch, pr_url, baseline, candidate, evidence, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(id, cycle.workspaceId, cycle.objective, cycle.hypothesis, cycle.status, cycle.branch, cycle.prUrl,
-      JSON.stringify(benchmark?.before ?? {}).slice(0, 100_000), JSON.stringify({ diff: cycle.diff, changedFiles: cycle.changedFiles, checks, candidatePath: cycle.candidatePath, branch: cycle.branch }).slice(0, 100_000),
+      JSON.stringify(benchmark?.before ?? {}).slice(0, 100_000), JSON.stringify({ diff: cycle.diff, changedFiles: cycle.changedFiles, checks, candidatePath: cycle.candidatePath, branch: cycle.branch, benchmark: cycle.benchmark }).slice(0, 100_000),
       JSON.stringify(cycle.evidence).slice(0, 20_000), cycle.createdAt, cycle.updatedAt);
   audit(db, { workspaceId: input.workspaceId, actor: input.actor, action: 'engineering.cycle', subject: id, detail: { status, branch: cycle.branch, prUrl, checks: checks.map((check) => `${check.id}:${check.status}`) } });
+  try {
+    recordEngineeringKnowledge({
+      workspaceId: input.workspaceId, cycleId: id, status, objective: input.objective, hypothesis: input.hypothesis,
+      checks: checks.map((check) => ({ id: check.id, status: check.status })), benchmark: benchmark?.comparison ?? null, actor: input.actor,
+    });
+  } catch { /* knowledge persistence must not invalidate an engineering cycle */ }
   return cycle;
 }
 
@@ -256,7 +334,7 @@ export function listEngineeringCycles(workspaceId: string, limit = 20): Engineer
     diff: String(parseJson<Record<string, unknown>>(String(row['candidate'] ?? '{}'), {})['diff'] ?? ''),
     changedFiles: parseJson<string[]>(String((parseJson<Record<string, unknown>>(String(row['candidate'] ?? '{}'), {})['changedFiles'] as string[] | undefined) ?? '[]'), []),
     checks: parseJson<EngineeringCheck[]>(String((parseJson<Record<string, unknown>>(String(row['candidate'] ?? '{}'), {})['checks'] as EngineeringCheck[] | undefined) ?? '[]'), []),
-    benchmark: null,
+    benchmark: parseJson<EngineeringCycle['benchmark']>(JSON.stringify((parseJson<Record<string, unknown>>(String(row['candidate'] ?? '{}'), {})['benchmark'] ?? null)), null),
     evidence: parseJson<Record<string, unknown>>(String(row['evidence'] ?? '{}'), {}),
     createdAt: String(row['created_at']), updatedAt: String(row['updated_at']),
   }));

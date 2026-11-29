@@ -692,6 +692,73 @@ CREATE TABLE IF NOT EXISTS os_continuous_tests (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_os_continuous_tests_ws ON os_continuous_tests(workspace_id);
 
+CREATE TABLE IF NOT EXISTS os_research_experiments (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  dossier_id TEXT NOT NULL,
+  mission_id TEXT,
+  kind TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'planned',
+  question TEXT NOT NULL DEFAULT '',
+  hypothesis TEXT NOT NULL DEFAULT '',
+  result TEXT NOT NULL DEFAULT 'inconclusive',
+  metrics TEXT NOT NULL DEFAULT '[]',
+  design TEXT NOT NULL DEFAULT '{}',
+  evidence TEXT NOT NULL DEFAULT '{}',
+  reproducible TEXT NOT NULL DEFAULT '{}',
+  limitations TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_research_experiments_ws ON os_research_experiments(workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_os_research_experiments_dossier ON os_research_experiments(workspace_id, dossier_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS os_knowledge (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL,
+  provenance TEXT NOT NULL DEFAULT '',
+  source_url TEXT,
+  source_digest TEXT,
+  confidence REAL NOT NULL DEFAULT 0.5,
+  status TEXT NOT NULL DEFAULT 'candidate',
+  related_type TEXT NOT NULL DEFAULT '',
+  related_id TEXT NOT NULL DEFAULT '',
+  evidence TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(workspace_id, kind, related_type, related_id, title)
+);
+CREATE INDEX IF NOT EXISTS idx_os_knowledge_ws ON os_knowledge(workspace_id, kind, status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS os_objective_decisions (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  selected_discovery_id TEXT,
+  candidates TEXT NOT NULL DEFAULT '[]',
+  policy TEXT NOT NULL DEFAULT '{}',
+  rationale TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_objective_decisions_ws ON os_objective_decisions(workspace_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS os_global_roadmap (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  area TEXT NOT NULL,
+  title TEXT NOT NULL,
+  need TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'researching',
+  priority REAL NOT NULL DEFAULT 0,
+  evidence TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(workspace_id, title)
+);
+CREATE INDEX IF NOT EXISTS idx_os_global_roadmap_ws ON os_global_roadmap(workspace_id, status, priority DESC);
+
 CREATE TABLE IF NOT EXISTS os_runtime_leases (
   id TEXT PRIMARY KEY,
   owner_id TEXT NOT NULL,

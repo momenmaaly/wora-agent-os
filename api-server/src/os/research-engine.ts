@@ -10,6 +10,7 @@ import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { redactSecrets } from './secrets.js';
 import { createMission, executeMission, getMissionDetail, type PlanTask } from './orchestrator.js';
 import { discoverSources, type SourceDiscovery } from './search-provider.js';
+import { recordDossierKnowledge } from './knowledge.js';
 import {
   findingFromToolOutput, planResearch, synthesizeResearch,
   type ResearchFinding, type ResearchPlan, type ResearchSynthesis,
@@ -340,6 +341,13 @@ export async function createResearchDossier(input: {
       contradictions: dossier.contradictions.length, autoDiscovered: Boolean(discovery), discoveryQueries: discovery?.queries.length ?? 0,
     },
   });
+  try {
+    recordDossierKnowledge({
+      workspaceId, dossierId: dossier.id, objective: dossier.objective, sourceCount: dossier.sources.length,
+      claimCount: dossier.claims.length, unansweredCount: dossier.unansweredQuestionIds.length,
+      sourceUrls: dossier.sources.map((source) => source.url), actor,
+    });
+  } catch { /* knowledge persistence must not invalidate a completed dossier */ }
   return stored;
 }
 

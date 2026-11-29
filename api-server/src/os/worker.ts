@@ -14,6 +14,7 @@ import { recoveryReport } from './recovery.js';
 import { autonomyTick } from './autonomy.js';
 import { briefingTick } from './briefing.js';
 import { heartbeatContinuousTest } from './operations.js';
+import { experimentTick } from './experiment.js';
 
 export interface WorkerStatus {
   mode: 'opt-in-worker';
@@ -71,6 +72,7 @@ export async function runWorkerOnce(options: { workspaceId?: string | null; acto
   if (workspaceId) {
     try { await autonomyTick({ workspaceId, actor: options.actor ?? 'os-worker' }); } catch { /* autonomy failure must not stop recovery work */ }
     try { await briefingTick({ workspaceId, actor: options.actor ?? 'os-worker' }); } catch { /* briefing generation/delivery must not stop recovery work */ }
+    try { await experimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }); } catch { /* experiment failure must not stop recovery work */ }
   }
   for (const mission of candidates) {
     const db = getOsDb();

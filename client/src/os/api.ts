@@ -615,13 +615,42 @@ export interface AutonomySnapshot {
   schemaVersion: string; state: PersonalAutonomyState; discoveries: DiscoveryRecord[]; activeMissions: number;
   limits: { dailyCreated: number; cooldownMs: number; maxDaily: number; maxActive: number }; limitations: string[];
 }
+export interface EngineeringBenchmarkComparison {
+  spec: { script: string; metric: string; direction?: 'increase' | 'decrease'; minDelta?: number; args?: string[] };
+  baseline: number | null; candidate: number | null; delta: number | null; passed: boolean; evidence: string;
+}
 export interface EngineeringCycle {
   id: string; workspaceId: string; objective: string; hypothesis: string;
   status: 'verified-candidate' | 'pr-opened' | 'failed'; branch: string | null; candidatePath: string | null;
   prUrl: string | null; diff: string; changedFiles: string[];
   checks: Array<{ id: string; status: 'passed' | 'failed'; evidence: string }>;
-  benchmark: null | { before: { summary: { total: number; passed: number; failed: number } } | null; after: unknown };
+  benchmark: null | { before: { summary: { total: number; passed: number; failed: number } } | null; after: unknown; comparison?: EngineeringBenchmarkComparison | null };
   evidence: Record<string, unknown>; createdAt: string; updatedAt: string;
+}
+export interface ExperimentMetric {
+  name: string; definition: string; direction: 'increase' | 'decrease';
+  baseline: number; treatment: number; delta: number; passed: boolean;
+}
+export interface ResearchExperiment {
+  schemaVersion: string; id: string; workspaceId: string; dossierId: string; missionId: string | null;
+  kind: 'citation_coverage_ablation'; status: 'completed' | 'failed'; question: string; hypothesis: string;
+  design: Record<string, unknown>; metrics: ExperimentMetric[]; result: 'supported' | 'rejected' | 'inconclusive';
+  evidence: Record<string, unknown>; reproducible: Record<string, unknown>; limitations: string[];
+  createdAt: string; updatedAt: string;
+}
+export interface KnowledgeRecord {
+  id: string; workspaceId: string; kind: string; title: string; content: string; provenance: string;
+  sourceUrl: string | null; sourceDigest: string | null; confidence: number;
+  status: 'candidate' | 'active' | 'revoked'; relatedType: string; relatedId: string;
+  evidence: Record<string, unknown>; createdAt: string; updatedAt: string;
+}
+export interface GlobalRoadmapItem {
+  id: string; area: string; title: string; need: string; status: string; priority: number;
+  evidence: Record<string, unknown>; createdAt: string; updatedAt: string;
+}
+export interface GlobalRoadmap {
+  schemaVersion: string; generatedAt: string; workspaceId: string; items: GlobalRoadmapItem[];
+  counts: Record<string, number>; limitations: string[];
 }
 export interface ResearchDossier {
   schemaVersion: string; id: string; workspaceId: string; version: number; objective: string;
@@ -723,6 +752,13 @@ export const osApi = {
     request<SourceDiscovery>(`/research/search?objective=${encodeURIComponent(objective)}&maxSources=${maxSources}`),
   autonomyState: () => request<AutonomySnapshot>('/autonomy'),
   engineeringCycles: (limit = 20) => request<{ cycles: EngineeringCycle[] }>(`/improvement/cycles?limit=${limit}`),
+  researchExperiments: (limit = 50, dossierId?: string) => request<{ experiments: ResearchExperiment[] }>(`/research/experiments?limit=${limit}${dossierId ? `&dossierId=${encodeURIComponent(dossierId)}` : ''}`),
+  runDossierExperiment: (id: string, force = false) => request<ResearchExperiment>(`/research/dossiers/${encodeURIComponent(id)}/experiment`, { method: 'POST', body: JSON.stringify({ force }) }),
+  knowledge: (query = '', kind?: string) => request<{ knowledge: KnowledgeRecord[]; snapshot: { counts: Record<string, number>; statuses: Record<string, number> } }>(`/knowledge?limit=100${query ? `&q=${encodeURIComponent(query)}` : ''}${kind ? `&kind=${encodeURIComponent(kind)}` : ''}`),
+  globalRoadmap: () => request<GlobalRoadmap>('/global/roadmap'),
+  refreshGlobalRoadmap: () => request<GlobalRoadmap>('/global/roadmap/refresh', { method: 'POST', body: '{}' }),
+  runGlobalResearch: (topics?: string[]) => request<{ cycle: { id: string; topics: string[]; discoveries: DiscoveryRecord[]; failures: string[] }; roadmap: GlobalRoadmap }>('/global/research', { method: 'POST', body: JSON.stringify(topics?.length ? { topics } : {}) }),
+  testLocalModel: (provider: 'ollama' | 'local-openai', model: string, prompt: string) => request<{ configured: boolean; reachable: boolean; latencyMs: number | null; responseExcerpt: string | null; error: string | null; responseDigest: string | null }>('/models/inference-test', { method: 'POST', body: JSON.stringify({ provider, model, prompt }) }),
   enableAutonomy: (settings?: Partial<{ maxDaily: number; cooldownMs: number; maxActive: number }>) =>
     request<PersonalAutonomyState>('/autonomy/enable', { method: 'POST', body: JSON.stringify(settings ?? {}) }),
   pauseAutonomy: (reason?: string) =>
@@ -730,7 +766,7 @@ export const osApi = {
   runDiscoveryCycle: (topics?: string[]) =>
     request<{ id: string; topics: string[]; discoveries: DiscoveryRecord[]; failures: string[]; createdAt: string }>('/autonomy/discover', { method: 'POST', body: JSON.stringify(topics?.length ? { topics } : {}) }),
   runAutonomyTick: (force = false) =>
-    request<{ acted: boolean; reason: string; discovery?: DiscoveryRecord; missionId?: string; dossierStatus?: string }>('/autonomy/tick', { method: 'POST', body: JSON.stringify({ force }) }),
+    request<{ acted: boolean; reason: string; discovery?: DiscoveryRecord; missionId?: string; dossierStatus?: string; experimentId?: string; experimentResult?: string }>('/autonomy/tick', { method: 'POST', body: JSON.stringify({ force }) }),
   abandonDiscovery: (id: string, reason?: string) =>
     request<DiscoveryRecord>(`/autonomy/discoveries/${encodeURIComponent(id)}/abandon`, { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
   operations: () => request<OperationsSnapshot>('/operations'),

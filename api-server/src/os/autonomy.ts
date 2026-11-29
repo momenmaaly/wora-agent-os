@@ -8,6 +8,9 @@
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { discoverSources, type DiscoveredSource, type SourceDiscovery } from './search-provider.js';
 import { createResearchDossier } from './research-engine.js';
+import { runDossierExperiment } from './experiment.js';
+import { refreshGlobalRoadmap } from './global-roadmap.js';
+import { selectObjective } from './objective-selection.js';
 
 export const AUTONOMY_SCHEMA_VERSION = '1.0';
 
@@ -151,6 +154,18 @@ function discoveryObjective(source: DiscoveredSource): string {
   return `Investigate and verify whether this public signal exposes a tractable improvement: ${title}`;
 }
 
+function topicTokens(topic: string): string[] {
+  return topic.toLowerCase().split(/[^a-z0-9]+/u).filter((token) => token.length >= 3 && !['the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'over', 'under', 'about', 'user', 'users', 'needs', 'unmet'].includes(token));
+}
+
+/** Reject a public hit that shares no domain signal with the requested topic. */
+function sourceMatchesTopic(topic: string, source: DiscoveredSource): boolean {
+  const sourceText = `${source.title} ${source.snippet}`.toLowerCase();
+  const tokens = topicTokens(topic);
+  if (!tokens.length) return true;
+  return tokens.some((token) => sourceText.includes(token));
+}
+
 function opportunityScore(source: DiscoveredSource): number {
   const text = `${source.title} ${source.snippet}`;
   const signals = (text.match(/problem|challenge|gap|missing|fail|slow|expensive|risk|unreliable|need|opportunit|benchmark|survey|study|issue|limitation/giu) ?? []).length;
@@ -204,6 +219,7 @@ export async function runDiscoveryCycle(input: { workspaceId: string; actor?: st
       }
     }
     for (const source of sources) {
+      if (!sourceMatchesTopic(search.topic, source)) continue;
       const objective = discoveryObjective(source);
       if (seen.has(objective)) continue;
       seen.add(objective);
@@ -245,18 +261,23 @@ function dailyMissionCount(workspaceId: string): number {
 }
 
 /** Select at most one objective and create a real cited research mission. */
-export async function autonomyTick(input: { workspaceId: string; actor?: string; env?: NodeJS.ProcessEnv; force?: boolean }): Promise<{ acted: boolean; reason: string; discovery?: DiscoveryRecord; missionId?: string; dossierStatus?: string; plannerFallback?: string | null }> {
+export async function autonomyTick(input: { workspaceId: string; actor?: string; env?: NodeJS.ProcessEnv; force?: boolean }): Promise<{ acted: boolean; reason: string; discovery?: DiscoveryRecord; missionId?: string; dossierStatus?: string; experimentId?: string; experimentResult?: string; plannerFallback?: string | null }> {
   const env = input.env ?? process.env;
   const state = getAutonomyState(input.workspaceId);
   if (!state.enabled) return { acted: false, reason: state.reason };
   if (!input.force && state.nextTickAt && Date.parse(state.nextTickAt) > Date.now()) return { acted: false, reason: `cooldown until ${state.nextTickAt}` };
   if (activeMissionCount(input.workspaceId) >= state.settings.maxActive) return { acted: false, reason: `active mission limit (${state.settings.maxActive}) reached` };
   if (dailyMissionCount(input.workspaceId) >= state.settings.maxDaily) return { acted: false, reason: `daily mission limit (${state.settings.maxDaily}) reached` };
-  let candidates = listDiscoveries(input.workspaceId, 20, 'proposed').filter((item) => item.sources.length > 0);
-  if (!candidates.length) {
+  let proposed = listDiscoveries(input.workspaceId, 20, 'proposed').filter((item) => item.sources.length > 0);
+  if (!proposed.length) {
     const cycle = await runDiscoveryCycle({ workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', env });
-    candidates = cycle.discoveries.filter((item) => item.sources.length > 0);
+    proposed = cycle.discoveries.filter((item) => item.sources.length > 0);
   }
+  const selection = selectObjective({ workspaceId: input.workspaceId, discoveries: proposed, actor: input.actor ?? 'autonomy' });
+  const byId = new Map(proposed.map((item) => [item.id, item]));
+  const candidates = selection.decision.candidates
+    .map((score) => byId.get(score.discoveryId))
+    .filter((item): item is DiscoveryRecord => Boolean(item));
   if (!candidates.length) {
     const db = getOsDb();
     const now = nowIso();
@@ -288,8 +309,16 @@ export async function autonomyTick(input: { workspaceId: string; actor?: string;
         .run(dossier.missionId, now, discovery.id, input.workspaceId);
       db.prepare('UPDATE os_autonomy_state SET cycles = cycles + 1, last_tick_at = ?, next_tick_at = ?, updated_at = ? WHERE workspace_id = ?')
         .run(now, new Date(Date.now() + state.settings.cooldownMs).toISOString(), now, input.workspaceId);
-      audit(db, { workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', action: 'autonomy.tick', subject: discovery.id, detail: { missionId: dossier.missionId, dossierStatus: dossier.status, sources: sources.map((source) => source.url) } });
-      return { acted: true, reason: 'created and executed a cited research mission from a discovered public source', discovery: { ...discovery, missionId: dossier.missionId, status: 'mission_created' }, missionId: dossier.missionId, dossierStatus: dossier.status, plannerFallback: 'research_dossier_public_source_discovery' };
+      let experimentId: string | undefined;
+      let experimentResult: string | undefined;
+      try {
+        const experiment = await runDossierExperiment({ workspaceId: input.workspaceId, dossierId: dossier.id, actor: input.actor ?? 'autonomy' });
+        experimentId = experiment.id;
+        experimentResult = experiment.result;
+      } catch { /* a research dossier remains valid even when its experiment cannot be computed */ }
+      try { refreshGlobalRoadmap(input.workspaceId, input.actor ?? 'autonomy'); } catch { /* roadmap refresh is additive */ }
+      audit(db, { workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', action: 'autonomy.tick', subject: discovery.id, detail: { objectiveDecisionId: selection.decision.id, missionId: dossier.missionId, dossierStatus: dossier.status, experimentId: experimentId ?? null, experimentResult: experimentResult ?? null, sources: sources.map((source) => source.url) } });
+      return { acted: true, reason: 'created and executed a cited research mission from a discovered public source', discovery: { ...discovery, missionId: dossier.missionId, status: 'mission_created' }, missionId: dossier.missionId, dossierStatus: dossier.status, experimentId, experimentResult, plannerFallback: 'research_dossier_public_source_discovery' };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       attempted.push({ id: discovery.id, reason: reason.slice(0, 300) });

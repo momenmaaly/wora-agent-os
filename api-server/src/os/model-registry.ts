@@ -5,6 +5,7 @@
  * makes a paid completion, never invents a model, and never reports a model as
  * available merely because its name appears in a static catalog.
  */
+import { createHash } from 'node:crypto';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { getPlannerStatus, type PlannerProvider } from './planner.js';
 
@@ -282,4 +283,75 @@ export function modelRegistrySummary(snapshot: ModelRegistrySnapshot): Record<st
 
 export function parseModelDetail(value: unknown): Record<string, unknown> {
   return parseJson<Record<string, unknown>>(String(value ?? '{}'), {});
+}
+
+export interface ModelInferenceTest {
+  schemaVersion: '1.0';
+  provider: 'ollama' | 'local-openai';
+  model: string;
+  configured: boolean;
+  reachable: boolean;
+  latencyMs: number | null;
+  responseDigest: string | null;
+  responseExcerpt: string | null;
+  usage: { inputTokens: number | null; outputTokens: number | null } | null;
+  error: string | null;
+  testedAt: string;
+}
+
+/**
+ * Explicit local inference check. It calls only an owner-configured local
+ * endpoint; cloud/paid providers are refused here even when a key exists.
+ */
+export async function testLocalModelInference(input: {
+  provider: 'ollama' | 'local-openai';
+  model: string;
+  prompt: string;
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+}): Promise<ModelInferenceTest> {
+  const env = input.env ?? process.env;
+  const testedAt = nowIso();
+  const prompt = input.prompt.trim().slice(0, 4_000);
+  if (!prompt) throw new Error('prompt is required');
+  if (!input.model.trim()) throw new Error('model is required');
+  const base = input.provider === 'ollama'
+    ? (env['WORA_OLLAMA_URL'] ?? 'http://127.0.0.1:11434').replace(/\/$/u, '')
+    : (env['WORA_LOCAL_MODEL_BASE_URL'] ?? '').replace(/\/$/u, '');
+  if (!base) {
+    return { schemaVersion: '1.0', provider: input.provider, model: input.model, configured: false, reachable: false, latencyMs: null, responseDigest: null, responseExcerpt: null, usage: null, error: input.provider === 'ollama' ? 'Ollama URL is not configured and the default endpoint is unavailable.' : 'WORA_LOCAL_MODEL_BASE_URL is not configured; no request was made.', testedAt };
+  }
+  const started = Date.now();
+  try {
+    const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json' };
+    const key = env['WORA_LOCAL_MODEL_API_KEY']?.trim();
+    if (key) headers.authorization = `Bearer ${key}`;
+    const url = input.provider === 'ollama' ? `${base}/api/generate` : `${base}/chat/completions`;
+    const body = input.provider === 'ollama'
+      ? { model: input.model, prompt, stream: false }
+      : { model: input.model, messages: [{ role: 'user', content: prompt }], stream: false, max_tokens: 128 };
+    const response = await (input.fetchImpl ?? fetch)(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+    const raw = await response.text();
+    const latencyMs = Date.now() - started;
+    if (!response.ok) {
+      const error = `HTTP ${response.status}: ${raw.slice(0, 300)}`;
+      getOsDb().prepare(`INSERT INTO os_model_probes (id, workspace_id, provider, model, status, latency_ms, detail, checked_at) VALUES (?, ?, ?, ?, 'blocked', ?, ?, ?)`)
+        .run(newId('mdl'), 'inference-test', input.provider, input.model, latencyMs, error, testedAt);
+      return { schemaVersion: '1.0', provider: input.provider, model: input.model, configured: true, reachable: false, latencyMs, responseDigest: null, responseExcerpt: null, usage: null, error, testedAt };
+    }
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const text = input.provider === 'ollama'
+      ? String(parsed['response'] ?? '')
+      : String((((parsed['choices'] as Array<Record<string, unknown>> | undefined)?.[0]?.['message'] as Record<string, unknown> | undefined)?.['content']) ?? '');
+    if (!text.trim()) throw new Error('provider returned no completion text');
+    const usage = parsed['usage'] && typeof parsed['usage'] === 'object' ? parsed['usage'] as Record<string, unknown> : null;
+    return {
+      schemaVersion: '1.0', provider: input.provider, model: input.model, configured: true, reachable: true,
+      latencyMs, responseDigest: createHash('sha256').update(text).digest('hex'),
+      responseExcerpt: text.slice(0, 300), usage: usage ? { inputTokens: Number(usage['prompt_tokens'] ?? usage['input_tokens'] ?? 0) || null, outputTokens: Number(usage['completion_tokens'] ?? usage['output_tokens'] ?? 0) || null } : null,
+      error: null, testedAt,
+    };
+  } catch (error) {
+    return { schemaVersion: '1.0', provider: input.provider, model: input.model, configured: true, reachable: false, latencyMs: Date.now() - started, responseDigest: null, responseExcerpt: null, usage: null, error: error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300), testedAt };
+  }
 }

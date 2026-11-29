@@ -947,6 +947,32 @@ const summaryTool: ToolDefinition = {
 /* ─── web.fetch_read ───────────────────────────────────── */
 const fetchReadSchema = z.object({ url: z.string().url().max(2000) }).strict();
 
+/** Prefer an explicit abstract/description and drop navigation chrome from fetched HTML. */
+export function extractReadableText(html: string): string {
+  const meta = (names: string[]): string => {
+    for (const name of names) {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pattern = new RegExp(`<meta[^>]+(?:name|property)=["']${escaped}["'][^>]+content=["']([^"']+)["']`, 'i');
+      const value = pattern.exec(html)?.[1];
+      if (value) return value.replace(/\s+/g, ' ').trim();
+    }
+    return '';
+  };
+  const abstract = meta(['citation_abstract', 'dc.description', 'og:description', 'description']);
+  const withoutChrome = html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<(?:nav|header|footer|aside|form)[\s\S]*?<\/(?:nav|header|footer|aside|form)>/gi, ' ');
+  const main = /<article[^>]*>([\s\S]*?)<\/article>/i.exec(withoutChrome)?.[1]
+    ?? /<main[^>]*>([\s\S]*?)<\/main>/i.exec(withoutChrome)?.[1]
+    ?? withoutChrome;
+  const body = main.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (abstract.length >= 120) return `${abstract} ${body}`.trim().slice(0, 4_000);
+  return `${abstract} ${body}`.trim().slice(0, 4_000);
+}
+
 const fetchReadTool: ToolDefinition = {
   id: 'web.fetch_read',
   name: 'Fetch & Read Web Page',
@@ -961,13 +987,8 @@ const fetchReadTool: ToolDefinition = {
     const response = await safeFetch(input.url, { timeoutMs: 8_000, maxBytes: 512 * 1024 });
     const text = response.body.toString('utf8');
     const title = /<title[^>]*>([^<]*)<\/title>/i.exec(text)?.[1]?.trim() ?? null;
-    const stripped = text
-      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    return { url: response.url, status: response.status, title, text: stripped.slice(0, 4000), truncated: stripped.length > 4000 };
+    const stripped = extractReadableText(text);
+    return { url: response.url, status: response.status, title, text: stripped, truncated: stripped.length >= 4000 };
   },
 };
 
