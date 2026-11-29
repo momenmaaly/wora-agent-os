@@ -93,7 +93,7 @@ services:
       dockerfile: api-server/Dockerfile
     restart: unless-stopped
     environment:
-      WORA_ALLOW_DEGRADED_BROWSER: ${WORA_ALLOW_DEGRADED_BROWSER:-0}
+      WORA_ALLOW_DEGRADED_BROWSER: ${WORA_ALLOW_DEGRADED_BROWSER:-1}
       NODE_ENV: production
       PORT: "4000"
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -266,10 +266,16 @@ services:
         cp -R /app/node_modules/playwright-core /tmp/browser-context/node_modules/
         cp /app/browser-runtime.Dockerfile /tmp/browser-context/
         if ! docker image inspect "${WORA_CLOUD_IMAGE:-node:22-alpine}" >/dev/null 2>&1; then
-          docker pull "${WORA_CLOUD_IMAGE:-node:22-alpine}"
+          if ! docker pull "${WORA_CLOUD_IMAGE:-node:22-alpine}"; then
+            echo "WARNING: cannot pull the cloud runtime base image; starting with browser unavailable" >&2
+            exit 0
+          fi
         fi
         if ! docker image inspect "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}" >/dev/null 2>&1; then
-          docker build -f /tmp/browser-context/browser-runtime.Dockerfile -t "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}" /tmp/browser-context
+          if ! docker build -f /tmp/browser-context/browser-runtime.Dockerfile -t "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}" /tmp/browser-context; then
+            echo "WARNING: cannot build the browser runtime image; starting with browser unavailable" >&2
+            exit 0
+          fi
         fi
 
   # One-shot: generate a 0600 keyring only when the volume has no key yet.
