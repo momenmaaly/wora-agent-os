@@ -21,6 +21,55 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4000/api/os/planner
 
 Do not put the token in shell history, logs, screenshots, or a commit.
 
+### Autonomy control is explicit
+
+A fresh installation starts with autonomy **paused**. Startup never enables it.
+After the owner token exists, enable it deliberately:
+
+```bash
+sudo scripts/alpha-autonomy-enable.sh
+```
+
+The equivalent owner-only API call is:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"reason":"owner explicitly enabled autonomy"}' \
+  http://127.0.0.1:4000/api/os/operations/resume
+```
+
+Pause it deliberately:
+
+```bash
+sudo scripts/alpha-autonomy-pause.sh
+```
+
+The equivalent owner-only API call is:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"reason":"owner paused autonomy"}' \
+  http://127.0.0.1:4000/api/os/operations/pause
+```
+
+Both decisions are persisted in SQLite. A restart, worker restart or container
+restart does not flip the owner's choice. The worker only executes autonomy when
+the persisted state is enabled.
+
+### Worker health is progress-based
+
+The worker health check reads the durable heartbeat, not merely PID 1:
+
+```bash
+sudo scripts/alpha-worker-health.sh
+curl -s http://127.0.0.1:4000/api/os/operations/continuous
+```
+
+A heartbeat within one worker interval is `healthy`. A heartbeat older than one
+interval but no older than three intervals is `delayed` and still accepted.
+Older than three intervals is `stale`; it is not reported as healthy or running.
+The Compose health check runs the same logic and restarts a stale worker.
+
 ## 2. Start, stop and inspect
 
 ```bash
@@ -67,6 +116,12 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 ```
 
 Every claim must cite a supplied source label. A fabricated label is rejected, retried once, and then replaced with a labelled deterministic fallback. Redirected sources keep the citation tied to the retrieval task, so a redirect cannot produce an invalid `[S?]` claim. Non-text responses such as PDFs are rejected honestly instead of being decoded into pseudo-evidence.
+
+`web.fetch_read` uses `WORA_WEB_FETCH_MAX_BYTES`, defaulting to `2097152`
+(2 MiB). Values above `4194304` (4 MiB) are clamped, not accepted. The
+streaming cap, SSRF checks, redirect revalidation, 8-second timeout and readable
+content-type check remain in force. A source above the active cap fails honestly
+with `RESPONSE_TOO_LARGE` instead of being truncated into false evidence.
 
 ## 5. Engineering changes
 
@@ -126,6 +181,19 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 ```
 
 On API boot, interrupted missions, browser sessions and runtime sessions are recovered idempotently. The worker can be restarted without creating duplicate task side effects because task and mission leases are persisted.
+
+Restart and verify recovery explicitly:
+
+```bash
+sudo docker compose -f docker-compose.prod.yml restart api os-worker
+sudo scripts/alpha-worker-health.sh
+sudo scripts/alpha-restart-test.sh
+```
+
+`alpha-restart-test.sh` runs a smoke mission, restarts the API and worker, and
+checks that the same mission and artifact survive. Worker health must be
+`healthy` or `delayed`; `stale` means the worker is not making progress and
+Docker will restart it.
 
 Blocked tasks are not retried automatically. Review them first:
 
@@ -190,5 +258,5 @@ The durable state is in Docker volumes `os-data` (SQLite, workspace, runtime) an
 - Container egress to some public providers and GitHub is blocked or unreliable in the current host.
 - The 1.5B CPU model is slow and sometimes shallow; the system retries once and then falls back honestly.
 - Physical Android-phone operation has not been verified on a device; the 390×844 mobile browser viewport test passes.
-- The adversarial audit environment did not contain the llama-server binary or the GGUF model, so model latency and quality could not be re-measured there. The earlier live run is the only model evidence.
+- The adversarial audit environment did not contain the llama-server binary or the GGUF model, so model latency and quality could not be re-measured there. The earlier live run is the only model evidence. Starting the model endpoint remains a separate infrastructure task; these readiness fixes do not claim it is operational.
 - Staging is a controlled filesystem slot with canary/rollback records, not a blue-green live deployment.

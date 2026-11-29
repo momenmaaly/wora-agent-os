@@ -13,9 +13,10 @@ import { getExecutionLimits, listTaskLeases, claimMissionLease, releaseMissionLe
 import { recoveryReport } from './recovery.js';
 import { autonomyTick } from './autonomy.js';
 import { briefingTick } from './briefing.js';
-import { heartbeatContinuousTest } from './operations.js';
+import { continuousTestStatus, heartbeatContinuousTest, touchContinuousTest } from './operations.js';
 import { experimentTick } from './experiment.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
+import { normalizeWorkerIntervalMs } from './worker-health.js';
 
 export interface WorkerStatus {
   mode: 'opt-in-worker';
@@ -72,9 +73,9 @@ export async function runWorkerOnce(options: { workspaceId?: string | null; acto
   // owner enables it. It creates a cited research mission, then the normal
   // worker path owns execution on the next cycle.
   if (workspaceId) {
-    try { await autonomyTick({ workspaceId, actor: options.actor ?? 'os-worker' }); } catch { /* autonomy failure must not stop recovery work */ }
-    try { await briefingTick({ workspaceId, actor: options.actor ?? 'os-worker' }); } catch { /* briefing generation/delivery must not stop recovery work */ }
-    try { await experimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }); } catch { /* experiment failure must not stop recovery work */ }
+    try { await withProgressHeartbeat(workspaceId, () => autonomyTick({ workspaceId, actor: options.actor ?? 'os-worker' })); } catch { /* autonomy failure must not stop recovery work */ }
+    try { await withProgressHeartbeat(workspaceId, () => briefingTick({ workspaceId, actor: options.actor ?? 'os-worker' })); } catch { /* briefing generation/delivery must not stop recovery work */ }
+    try { await withProgressHeartbeat(workspaceId, () => experimentTick({ workspaceId, actor: options.actor ?? 'os-worker' })); } catch { /* experiment failure must not stop recovery work */ }
   }
   const budget = workspaceId ? executionBudgetSnapshot(workspaceId) : null;
   for (const mission of candidates) {
@@ -98,10 +99,10 @@ export async function runWorkerOnce(options: { workspaceId?: string | null; acto
     if (!lease) { result.skipped.push(mission.id); continue; }
     result.attempted.push(mission.id);
     try {
-      await executeMission(mission.id, options.actor ?? 'os-worker', {
+      await withProgressHeartbeat(mission.workspace_id, () => executeMission(mission.id, options.actor ?? 'os-worker', {
         missionLeaseOwner: owner, skipMissionLease: true,
         missionLeaseTtlMs: getExecutionLimits(mission.workspace_id).leaseTtlMs,
-      });
+      }));
       const status = (db.prepare('SELECT status FROM os_missions WHERE id = ?').get(mission.id) as { status?: string } | undefined)?.status;
       if (status === 'completed') result.completed.push(mission.id);
       else result.failed.push(mission.id);
@@ -119,9 +120,22 @@ export interface WorkerHandle {
   done: Promise<void>;
 }
 
+async function withProgressHeartbeat<T>(workspaceId: string, task: () => Promise<T>): Promise<T> {
+  const progressMs = Math.max(1_000, Math.floor(normalizeWorkerIntervalMs(process.env['WORA_OS_WORKER_INTERVAL_MS']) / 3));
+  const timer = setInterval(() => {
+    try { touchContinuousTest(workspaceId); } catch { /* health check will report a stale heartbeat */ }
+  }, progressMs);
+  timer.unref?.();
+  try {
+    return await task();
+  } finally {
+    clearInterval(timer);
+  }
+}
+
 /** Start an opt-in polling worker. Abort or stop() is graceful between cycles. */
 export function startWorker(options: { workspaceId?: string | null; actor?: string; intervalMs?: number; maxMissions?: number; signal?: AbortSignal } = {}): WorkerHandle {
-  const intervalMs = Math.min(Math.max(options.intervalMs ?? 15_000, 1_000), 3_600_000);
+  const intervalMs = normalizeWorkerIntervalMs(options.intervalMs ?? process.env['WORA_OS_WORKER_INTERVAL_MS']);
   const controller = new AbortController();
   const signal = options.signal ?? controller.signal;
   let stopped = false;
@@ -145,6 +159,7 @@ export function workerSnapshot(workspaceId: string): Record<string, unknown> {
     ...workerStatus(),
     limits: getExecutionLimits(workspaceId),
     recovery: recoveryReport(workspaceId),
+    continuous: continuousTestStatus(workspaceId),
     activeLeases: listTaskLeases(workspaceId).length,
     activeMissionLeases: listMissionLeases(workspaceId).length,
     runnableMissions: runnableMissions(workspaceId).map((mission) => ({ id: mission.id, status: mission.status })),
