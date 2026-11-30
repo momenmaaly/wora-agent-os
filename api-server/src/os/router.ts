@@ -58,7 +58,7 @@ import { redactSecrets } from './secrets.js';
 import { createResearchProgram, getResearchProgram, listResearchPrograms, updateResearchProgram, addResearchWorkstream, updateResearchWorkstream, linkMissionToWorkstream } from './research-program.js';
 import { ASI_EXPERIMENT_KINDS, getAsiExperimentRun, listAsiExperimentRuns, runAsiExperiment, runAllAsiExperiments, type AsiExperimentKind } from './asi-experiments.js';
 import { bootstrapAndRunAsiProgram, generateAsiReport, getAsiProgram, latestAsiReport, asiHypotheses, asiExperimentPortfolio, asiCostPlan, asiRoadmap, refreshAsiRoadmap } from './asi-program.js';
-import { generateResearchBacklog, listResearchBacklog, listResearchManifests, listResearchRuns, listResearchCycles, listEngineeringProposals, promoteBacklogItem, researchLoopSnapshot, researchLoopTick, runResearchManifest, languageDiscoverySnapshot } from './research-loop.js';
+import { generateResearchBacklog, listResearchBacklog, listResearchManifests, listResearchRuns, listResearchCycles, listEngineeringProposals, promoteBacklogItem, researchLoopSnapshot, researchLoopTick, runResearchManifest, languageDiscoverySnapshot, ResearchLeaseConflict } from './research-loop.js';
 import { runBenchmarkSuite, listBenchmarkRuns } from './benchmarks.js';
 import { listMethodEvidence, getMethodEvidence, revokeMethodEvidence, supersedeMethodEvidence } from './method-evidence.js';
 import { runDecisionQualityBenchmark } from './decision-quality.js';
@@ -2155,7 +2155,7 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     try {
       res.status(201).json(promoteBacklogItem({ workspaceId: workspace(res), backlogId: param(req, 'id'), actor: actor(res) }));
     } catch (err) {
-      res.status(422).json({ error: err instanceof Error ? err.message : String(err) });
+      res.status(err instanceof ResearchLeaseConflict ? 409 : 422).json({ error: err instanceof Error ? err.message : String(err), code: err instanceof ResearchLeaseConflict ? err.code : undefined });
     }
   }));
 
@@ -2172,7 +2172,7 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
       const run = await runResearchManifest({ workspaceId: workspace(res), manifestId: param(req, 'id'), actor: actor(res) });
       res.status(run.status === 'failed' ? 422 : 201).json(run);
     } catch (err) {
-      res.status(422).json({ error: err instanceof Error ? err.message : String(err) });
+      res.status(err instanceof ResearchLeaseConflict ? 409 : 422).json({ error: err instanceof Error ? err.message : String(err), code: err instanceof ResearchLeaseConflict ? err.code : undefined });
     }
   }));
 

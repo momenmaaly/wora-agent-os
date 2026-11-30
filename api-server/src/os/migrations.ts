@@ -846,6 +846,61 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_cycles_ws ON os_research_cycles(workspace_id, created_at DESC)');
     },
   },
+  {
+    version: 26,
+    name: 'research-loop-leases-and-daily-admission',
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS os_research_workspace_leases (
+        workspace_id TEXT PRIMARY KEY,
+        owner_token TEXT NOT NULL,
+        fencing INTEGER NOT NULL DEFAULT 1,
+        cycle_id TEXT,
+        manifest_id TEXT,
+        acquired_at INTEGER NOT NULL,
+        heartbeat_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (fencing > 0),
+        CHECK (expires_at >= heartbeat_at)
+      )`);
+      db.exec(`CREATE TABLE IF NOT EXISTS os_research_daily_admissions (
+        workspace_id TEXT NOT NULL,
+        day TEXT NOT NULL,
+        admitted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (workspace_id, day),
+        CHECK (admitted >= 0)
+      )`);
+      db.exec(`CREATE TABLE IF NOT EXISTS os_research_run_leases (
+        workspace_id TEXT NOT NULL,
+        manifest_id TEXT NOT NULL,
+        run_key TEXT NOT NULL,
+        owner_token TEXT NOT NULL,
+        fencing INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'running',
+        attempt INTEGER NOT NULL DEFAULT 1,
+        heartbeat_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        last_error TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (workspace_id, run_key),
+        CHECK (status IN ('running','completed','failed')),
+        CHECK (fencing > 0),
+        CHECK (attempt > 0),
+        CHECK (expires_at >= heartbeat_at)
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_run_leases_manifest ON os_research_run_leases(workspace_id, manifest_id, status)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_run_leases_expiry ON os_research_run_leases(expires_at)');
+      db.exec("ALTER TABLE os_research_backlog ADD COLUMN lease_owner TEXT NOT NULL DEFAULT ''");
+      db.exec('ALTER TABLE os_research_backlog ADD COLUMN lease_fencing INTEGER NOT NULL DEFAULT 0');
+      db.exec('ALTER TABLE os_research_backlog ADD COLUMN lease_expires_at INTEGER NOT NULL DEFAULT 0');
+      db.exec("ALTER TABLE os_research_cycles ADD COLUMN owner_token TEXT NOT NULL DEFAULT ''");
+      db.exec('ALTER TABLE os_research_cycles ADD COLUMN lease_fencing INTEGER NOT NULL DEFAULT 0');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_daily_admissions_day ON os_research_daily_admissions(day, workspace_id)');
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {

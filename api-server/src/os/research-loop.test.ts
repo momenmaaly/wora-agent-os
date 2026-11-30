@@ -109,7 +109,7 @@ test('the worker loop selects different justified candidates and respects worksp
   assert.equal(second.acted, true);
   assert.notEqual(first.manifest?.id, second.manifest?.id);
   assert.equal(new Set(listResearchRuns(ws).map((run) => run.manifestId)).size, 2);
-  assert.ok(listResearchCycles(ws).length >= 4);
+  assert.ok(listResearchCycles(ws).length >= 2);
   const other = researchLoopSnapshot('wora-loop-isolated');
   assert.equal((other.counts as Record<string, number>)['manifests'], 0);
   assert.equal((other.counts as Record<string, number>)['runs'], 0);

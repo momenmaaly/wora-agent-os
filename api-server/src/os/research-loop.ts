@@ -50,6 +50,9 @@ export interface ResearchBacklogItem {
   outcome: BacklogOutcome;
   attempts: number;
   lastError: string;
+  leaseOwner: string;
+  leaseFencing: number;
+  leaseExpiresAt: number;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -104,6 +107,40 @@ export interface ResearchRun {
   createdAt: string;
 }
 
+export interface ResearchWorkspaceLease {
+  workspaceId: string;
+  ownerToken: string;
+  fencing: number;
+  cycleId: string | null;
+  manifestId: string | null;
+  acquiredAt: number;
+  heartbeatAt: number;
+  expiresAt: number;
+}
+
+export interface ResearchRunLease {
+  workspaceId: string;
+  manifestId: string;
+  runKey: string;
+  ownerToken: string;
+  fencing: number;
+  status: 'running' | 'completed' | 'failed';
+  attempt: number;
+  heartbeatAt: number;
+  expiresAt: number;
+  lastError: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export class ResearchLeaseConflict extends Error {
+  readonly code = 'research_lease_conflict';
+  constructor(message: string) {
+    super(message);
+    this.name = 'ResearchLeaseConflict';
+  }
+}
+
 export interface ResearchLoopState {
   workspaceId: string;
   cycles: number;
@@ -135,6 +172,9 @@ const DEFAULT_COOLDOWN_MS = 5 * 60_000;
 const BASE_BACKOFF_MS = 60_000;
 const MAX_BACKOFF_MS = 60 * 60_000;
 const MAX_ATTEMPTS = 3;
+const DEFAULT_LEASE_TTL_MS = 60_000;
+const MIN_LEASE_TTL_MS = 1_000;
+const MAX_LEASE_TTL_MS = 15 * 60_000;
 
 const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const clamp = (value: number): number => Math.max(0, Math.min(1, Math.round(value * 1000) / 1000));
@@ -155,6 +195,8 @@ function rowToBacklog(row: Record<string, unknown>): ResearchBacklogItem {
     failureCriteria: parseJson<string[]>(String(row['failure_criteria'] ?? '[]'), []),
     status: String(row['status']) as BacklogStatus, outcome: String(row['outcome'] ?? 'pending') as BacklogOutcome,
     attempts: Number(row['attempts'] ?? 0), lastError: String(row['last_error'] ?? ''),
+    leaseOwner: String(row['lease_owner'] ?? ''), leaseFencing: Number(row['lease_fencing'] ?? 0),
+    leaseExpiresAt: Number(row['lease_expires_at'] ?? 0),
     createdBy: String(row['created_by']), createdAt: String(row['created_at']), updatedAt: String(row['updated_at']),
   };
 }
@@ -197,6 +239,288 @@ function rowToCycle(row: Record<string, unknown>): ResearchCycle {
   };
 }
 
+function isoFromMs(ms: number): string { return new Date(ms).toISOString(); }
+function dayKey(ms: number): string { return isoFromMs(ms).slice(0, 10); }
+function boundedLeaseTtl(ttlMs?: number): number {
+  const parsed = Number(ttlMs ?? DEFAULT_LEASE_TTL_MS);
+  return Number.isFinite(parsed) ? Math.min(Math.max(Math.trunc(parsed), MIN_LEASE_TTL_MS), MAX_LEASE_TTL_MS) : DEFAULT_LEASE_TTL_MS;
+}
+function heartbeatInterval(ttlMs: number, requested?: number): number {
+  const parsed = Number(requested ?? Math.floor(ttlMs / 3));
+  return Math.max(50, Math.min(Number.isFinite(parsed) ? Math.trunc(parsed) : Math.floor(ttlMs / 3), Math.max(50, ttlMs - 1)));
+}
+function rowToWorkspaceLease(row: Record<string, unknown>): ResearchWorkspaceLease {
+  return {
+    workspaceId: String(row['workspace_id']), ownerToken: String(row['owner_token']), fencing: Number(row['fencing']),
+    cycleId: row['cycle_id'] ? String(row['cycle_id']) : null, manifestId: row['manifest_id'] ? String(row['manifest_id']) : null,
+    acquiredAt: Number(row['acquired_at']), heartbeatAt: Number(row['heartbeat_at']), expiresAt: Number(row['expires_at']),
+  };
+}
+function rowToRunLease(row: Record<string, unknown>): ResearchRunLease {
+  return {
+    workspaceId: String(row['workspace_id']), manifestId: String(row['manifest_id']), runKey: String(row['run_key']),
+    ownerToken: String(row['owner_token']), fencing: Number(row['fencing']), status: String(row['status']) as ResearchRunLease['status'],
+    attempt: Number(row['attempt']), heartbeatAt: Number(row['heartbeat_at']), expiresAt: Number(row['expires_at']),
+    lastError: String(row['last_error'] ?? ''), createdAt: String(row['created_at']), updatedAt: String(row['updated_at']),
+  };
+}
+
+export function getResearchWorkspaceLease(workspaceId: string): ResearchWorkspaceLease | null {
+  const row = getOsDb().prepare('SELECT * FROM os_research_workspace_leases WHERE workspace_id = ?').get(workspaceId) as Record<string, unknown> | undefined;
+  return row ? rowToWorkspaceLease(row) : null;
+}
+
+export function getResearchRunLease(workspaceId: string, runKey: string): ResearchRunLease | null {
+  const row = getOsDb().prepare('SELECT * FROM os_research_run_leases WHERE workspace_id = ? AND run_key = ?').get(workspaceId, runKey) as Record<string, unknown> | undefined;
+  return row ? rowToRunLease(row) : null;
+}
+
+export function getResearchDailyAdmission(workspaceId: string, nowMs = Date.now()): { day: string; admitted: number } {
+  const day = dayKey(nowMs);
+  const row = getOsDb().prepare('SELECT admitted FROM os_research_daily_admissions WHERE workspace_id = ? AND day = ?').get(workspaceId, day) as { admitted?: number } | undefined;
+  return { day, admitted: Number(row?.admitted ?? 0) };
+}
+
+/** Atomically acquire the workspace lease, reserve one daily cycle and create the
+ *  cycle row. The three operations share one SQLite IMMEDIATE transaction. */
+export function beginResearchCycle(input: { workspaceId: string; ownerToken: string; cycleId: string; ttlMs?: number; nowMs?: number; maxCyclesPerDay?: number; day?: string }): { admitted: boolean; lease?: ResearchWorkspaceLease; cycle?: ResearchCycle; reason?: string } {
+  const db = getOsDb();
+  const nowMs = input.nowMs ?? Date.now();
+  const ttl = boundedLeaseTtl(input.ttlMs);
+  const day = input.day ?? dayKey(nowMs);
+  const limit = Math.min(Math.max(Math.trunc(input.maxCyclesPerDay ?? 6), 1), 24);
+  const ts = isoFromMs(nowMs);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const existing = db.prepare('SELECT * FROM os_research_workspace_leases WHERE workspace_id = ?').get(input.workspaceId) as Record<string, unknown> | undefined;
+    if (existing && Number(existing['expires_at']) > nowMs) {
+      db.exec('ROLLBACK');
+      return { admitted: false, reason: existing['owner_token'] === input.ownerToken ? 'this worker already owns an active research cycle' : 'another worker owns the active research cycle' };
+    }
+    const admission = db.prepare(`INSERT INTO os_research_daily_admissions (workspace_id, day, admitted, created_at, updated_at)
+      VALUES (?, ?, 1, ?, ?)
+      ON CONFLICT(workspace_id, day) DO UPDATE SET admitted = os_research_daily_admissions.admitted + 1, updated_at = excluded.updated_at
+      WHERE os_research_daily_admissions.admitted < ?`).run(input.workspaceId, day, ts, ts, limit);
+    if (Number(admission.changes) !== 1) {
+      db.exec('ROLLBACK');
+      return { admitted: false, reason: `daily research cycle limit (${limit}) reached` };
+    }
+    const fencing = existing ? Number(existing['fencing']) + 1 : 1;
+    db.prepare(`INSERT INTO os_research_workspace_leases (workspace_id, owner_token, fencing, cycle_id, manifest_id, acquired_at, heartbeat_at, expires_at, updated_at)
+      VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)
+      ON CONFLICT(workspace_id) DO UPDATE SET owner_token = excluded.owner_token, fencing = excluded.fencing,
+        cycle_id = excluded.cycle_id, manifest_id = NULL, acquired_at = excluded.acquired_at, heartbeat_at = excluded.heartbeat_at,
+        expires_at = excluded.expires_at, updated_at = excluded.updated_at`)
+      .run(input.workspaceId, input.ownerToken, fencing, input.cycleId, nowMs, nowMs, nowMs + ttl, ts);
+    db.prepare(`INSERT INTO os_research_cycles (id, workspace_id, backlog_id, manifest_id, run_id, status, reason, error, started_at, completed_at, created_at, owner_token, lease_fencing)
+      VALUES (?, ?, NULL, NULL, NULL, 'started', 'workspace lease acquired and daily cycle reserved', '', ?, NULL, ?, ?, ?)`)
+      .run(input.cycleId, input.workspaceId, ts, ts, input.ownerToken, fencing);
+    db.exec('COMMIT');
+    return { admitted: true, lease: getResearchWorkspaceLease(input.workspaceId)!, cycle: rowToCycle(db.prepare('SELECT * FROM os_research_cycles WHERE id = ?').get(input.cycleId) as Record<string, unknown>) };
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
+    throw error;
+  }
+}
+
+export function renewResearchWorkspaceLease(input: { workspaceId: string; ownerToken: string; fencing: number; ttlMs?: number; nowMs?: number }): ResearchWorkspaceLease | null {
+  const nowMs = input.nowMs ?? Date.now();
+  const ttl = boundedLeaseTtl(input.ttlMs);
+  const result = getOsDb().prepare(`UPDATE os_research_workspace_leases SET heartbeat_at = ?, expires_at = ?, updated_at = ?
+    WHERE workspace_id = ? AND owner_token = ? AND fencing = ? AND expires_at > ?`)
+    .run(nowMs, nowMs + ttl, isoFromMs(nowMs), input.workspaceId, input.ownerToken, input.fencing, nowMs);
+  return Number(result.changes) === 1 ? getResearchWorkspaceLease(input.workspaceId) : null;
+}
+
+export function releaseResearchWorkspaceLease(input: { workspaceId: string; ownerToken: string; fencing: number }): boolean {
+  const result = getOsDb().prepare('DELETE FROM os_research_workspace_leases WHERE workspace_id = ? AND owner_token = ? AND fencing = ?')
+    .run(input.workspaceId, input.ownerToken, input.fencing);
+  return Number(result.changes) === 1;
+}
+
+export function recordResearchSuccess(input: { workspaceId: string; nextCycleAt: string; nowMs?: number }): ResearchLoopState {
+  const nowMs = input.nowMs ?? Date.now();
+  const ts = isoFromMs(nowMs);
+  getOsDb().prepare(`INSERT INTO os_research_state (workspace_id, cycles, failures, backoff_ms, next_cycle_at, last_cycle_at, last_error, created_at, updated_at)
+    VALUES (?, 1, 0, ?, ?, ?, '', ?, ?)
+    ON CONFLICT(workspace_id) DO UPDATE SET cycles = os_research_state.cycles + 1, failures = 0,
+      backoff_ms = excluded.backoff_ms, next_cycle_at = excluded.next_cycle_at, last_cycle_at = excluded.last_cycle_at,
+      last_error = '', updated_at = excluded.updated_at`)
+    .run(input.workspaceId, BASE_BACKOFF_MS, input.nextCycleAt, ts, ts, ts);
+  return getResearchLoopState(input.workspaceId);
+}
+
+export function recordResearchFailure(input: { workspaceId: string; lastError: string; nowMs?: number }): ResearchLoopState {
+  const db = getOsDb();
+  const nowMs = input.nowMs ?? Date.now();
+  const ts = isoFromMs(nowMs);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const row = db.prepare('SELECT failures FROM os_research_state WHERE workspace_id = ?').get(input.workspaceId) as { failures?: number } | undefined;
+    const failures = Number(row?.failures ?? 0) + 1;
+    const backoff = Math.min(BASE_BACKOFF_MS * 2 ** Math.min(failures, 8), MAX_BACKOFF_MS);
+    const next = isoFromMs(nowMs + backoff);
+    db.prepare(`INSERT INTO os_research_state (workspace_id, cycles, failures, backoff_ms, next_cycle_at, last_cycle_at, last_error, created_at, updated_at)
+      VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(workspace_id) DO UPDATE SET failures = excluded.failures, backoff_ms = excluded.backoff_ms,
+        next_cycle_at = excluded.next_cycle_at, last_cycle_at = excluded.last_cycle_at, last_error = excluded.last_error, updated_at = excluded.updated_at`)
+      .run(input.workspaceId, failures, backoff, next, ts, input.lastError.slice(0, 1000), ts, ts);
+    db.exec('COMMIT');
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
+    throw error;
+  }
+  return getResearchLoopState(input.workspaceId);
+}
+
+export function recordResearchIdle(input: { workspaceId: string; nextCycleAt: string; reason: string; nowMs?: number }): ResearchLoopState {
+  const nowMs = input.nowMs ?? Date.now();
+  const ts = isoFromMs(nowMs);
+  getOsDb().prepare(`INSERT INTO os_research_state (workspace_id, cycles, failures, backoff_ms, next_cycle_at, last_cycle_at, last_error, created_at, updated_at)
+    VALUES (?, 0, 0, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(workspace_id) DO UPDATE SET next_cycle_at = excluded.next_cycle_at, last_cycle_at = excluded.last_cycle_at,
+      last_error = excluded.last_error, updated_at = excluded.updated_at`)
+    .run(input.workspaceId, BASE_BACKOFF_MS, input.nextCycleAt, ts, input.reason.slice(0, 1000), ts, ts);
+  return getResearchLoopState(input.workspaceId);
+}
+
+/** Recover and claim one backlog item. A running item is only recovered when its
+ *  lease has actually expired; the workspace fence prevents an old owner writing. */
+export function claimResearchBacklog(input: { workspaceId: string; ownerToken: string; fencing: number; ttlMs?: number; nowMs?: number; maxAttempts?: number }): ResearchBacklogItem | null {
+  const db = getOsDb();
+  const nowMs = input.nowMs ?? Date.now();
+  const ttl = boundedLeaseTtl(input.ttlMs);
+  const maxAttempts = input.maxAttempts ?? MAX_ATTEMPTS;
+  const ts = isoFromMs(nowMs);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare(`UPDATE os_research_backlog SET status = 'ready', attempts = attempts + 1, lease_owner = '', lease_fencing = 0,
+      lease_expires_at = 0, last_error = 'expired backlog lease recovered', updated_at = ?
+      WHERE workspace_id = ? AND status = 'running' AND (lease_expires_at = 0 OR lease_expires_at <= ?)`)
+      .run(ts, input.workspaceId, nowMs);
+    const row = db.prepare(`SELECT * FROM os_research_backlog WHERE workspace_id = ? AND status IN ('proposed','ready')
+      AND attempts < ? ORDER BY priority DESC, created_at ASC LIMIT 1`).get(input.workspaceId, maxAttempts) as Record<string, unknown> | undefined;
+    if (!row) { db.exec('COMMIT'); return null; }
+    const claimed = db.prepare(`UPDATE os_research_backlog SET status = 'running', lease_owner = ?, lease_fencing = ?, lease_expires_at = ?, updated_at = ?
+      WHERE workspace_id = ? AND id = ? AND status IN ('proposed','ready')`)
+      .run(input.ownerToken, input.fencing, nowMs + ttl, ts, input.workspaceId, String(row['id']));
+    if (Number(claimed.changes) !== 1) { db.exec('ROLLBACK'); return null; }
+    db.exec('COMMIT');
+    return rowToBacklog(db.prepare('SELECT * FROM os_research_backlog WHERE workspace_id = ? AND id = ?').get(input.workspaceId, String(row['id'])) as Record<string, unknown>);
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
+    throw error;
+  }
+}
+export function claimResearchRun(input: { workspaceId: string; manifestId: string; runKey: string; ownerToken: string; ttlMs?: number; nowMs?: number }): { claimed: boolean; lease?: ResearchRunLease; existing?: ResearchRun; reason?: string } {
+  const db = getOsDb();
+  const nowMs = input.nowMs ?? Date.now();
+  const ttl = boundedLeaseTtl(input.ttlMs);
+  const ts = isoFromMs(nowMs);
+  const existingRun = db.prepare('SELECT * FROM os_research_runs WHERE workspace_id = ? AND run_key = ?').get(input.workspaceId, input.runKey) as Record<string, unknown> | undefined;
+  if (existingRun) return { claimed: false, existing: rowToRun(existingRun), reason: 'run already completed' };
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const completed = db.prepare('SELECT * FROM os_research_runs WHERE workspace_id = ? AND run_key = ?').get(input.workspaceId, input.runKey) as Record<string, unknown> | undefined;
+    if (completed) {
+      db.exec('COMMIT');
+      return { claimed: false, existing: rowToRun(completed), reason: 'run already completed' };
+    }
+    const row = db.prepare('SELECT * FROM os_research_run_leases WHERE workspace_id = ? AND run_key = ?').get(input.workspaceId, input.runKey) as Record<string, unknown> | undefined;
+    if (row) {
+      const lease = rowToRunLease(row);
+      if (lease.status === 'running' && lease.expiresAt > nowMs) {
+        db.exec('ROLLBACK');
+        return { claimed: false, reason: lease.ownerToken === input.ownerToken ? 'this worker already owns the active manifest run lease' : 'another worker owns this manifest run lease' };
+      }
+    }
+    const fencing = row ? Number(row['fencing']) + (Number(row['expires_at']) <= nowMs || String(row['status']) !== 'running' ? 1 : 0) : 1;
+    const attempt = row ? Number(row['attempt']) + (Number(row['expires_at']) <= nowMs ? 1 : 0) : 1;
+    db.prepare(`INSERT INTO os_research_run_leases (workspace_id, manifest_id, run_key, owner_token, fencing, status, attempt, heartbeat_at, expires_at, last_error, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 'running', ?, ?, ?, '', ?, ?)
+      ON CONFLICT(workspace_id, run_key) DO UPDATE SET manifest_id = excluded.manifest_id, owner_token = excluded.owner_token,
+        fencing = excluded.fencing, status = 'running', attempt = excluded.attempt, heartbeat_at = excluded.heartbeat_at,
+        expires_at = excluded.expires_at, last_error = '', updated_at = excluded.updated_at`)
+      .run(input.workspaceId, input.manifestId, input.runKey, input.ownerToken, fencing, attempt, nowMs, nowMs + ttl, ts, ts);
+    db.exec('COMMIT');
+    return { claimed: true, lease: getResearchRunLease(input.workspaceId, input.runKey)! };
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
+    throw error;
+  }
+}
+
+export function renewResearchRunLease(input: { workspaceId: string; runKey: string; ownerToken: string; fencing: number; ttlMs?: number; nowMs?: number }): ResearchRunLease | null {
+  const nowMs = input.nowMs ?? Date.now();
+  const ttl = boundedLeaseTtl(input.ttlMs);
+  const result = getOsDb().prepare(`UPDATE os_research_run_leases SET heartbeat_at = ?, expires_at = ?, updated_at = ?
+    WHERE workspace_id = ? AND run_key = ? AND owner_token = ? AND fencing = ? AND status = 'running' AND expires_at > ?`)
+    .run(nowMs, nowMs + ttl, isoFromMs(nowMs), input.workspaceId, input.runKey, input.ownerToken, input.fencing, nowMs);
+  return Number(result.changes) === 1 ? getResearchRunLease(input.workspaceId, input.runKey) : null;
+}
+
+/** Commit one run only while both the workspace fence and the manifest run fence
+ *  are still owned by this worker. A stale worker is rejected before any write. */
+export function finalizeResearchRun(input: {
+  workspaceId: string; manifestId: string; backlogId: string; runKey: string; ownerToken: string; fencing: number;
+  run: ResearchRun; manifestStatus: 'completed' | 'failed'; backlogStatus: BacklogStatus; outcome: BacklogOutcome;
+  lastError?: string; backlogGuard?: { ownerToken: string; fencing: number };
+  workspaceGuard?: { ownerToken: string; fencing: number }; nowMs?: number;
+}): ResearchRun {
+  const db = getOsDb();
+  const nowMs = input.nowMs ?? Date.now();
+  const ts = isoFromMs(nowMs);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (input.workspaceGuard) {
+      const workspaceLease = db.prepare('SELECT * FROM os_research_workspace_leases WHERE workspace_id = ?').get(input.workspaceId) as Record<string, unknown> | undefined;
+      if (!workspaceLease || String(workspaceLease['owner_token']) !== input.workspaceGuard.ownerToken || Number(workspaceLease['fencing']) !== input.workspaceGuard.fencing || Number(workspaceLease['expires_at']) <= nowMs) {
+        throw new ResearchLeaseConflict('workspace lease was lost before the research result could be committed');
+      }
+    }
+    const leaseRow = db.prepare('SELECT * FROM os_research_run_leases WHERE workspace_id = ? AND run_key = ?').get(input.workspaceId, input.runKey) as Record<string, unknown> | undefined;
+    if (!leaseRow || String(leaseRow['owner_token']) !== input.ownerToken || Number(leaseRow['fencing']) !== input.fencing || String(leaseRow['status']) !== 'running' || Number(leaseRow['expires_at']) <= nowMs) {
+      throw new ResearchLeaseConflict('manifest run lease was lost before the research result could be committed');
+    }
+    const existing = db.prepare('SELECT * FROM os_research_runs WHERE workspace_id = ? AND run_key = ?').get(input.workspaceId, input.runKey) as Record<string, unknown> | undefined;
+    if (existing) {
+      const stored = rowToRun(existing);
+      db.prepare("UPDATE os_research_run_leases SET status = ?, heartbeat_at = ?, updated_at = ? WHERE workspace_id = ? AND run_key = ? AND owner_token = ? AND fencing = ?")
+        .run(stored.status, nowMs, ts, input.workspaceId, input.runKey, input.ownerToken, input.fencing);
+      db.prepare('UPDATE os_research_manifests SET status = ?, updated_at = ? WHERE workspace_id = ? AND id = ?')
+        .run(stored.status === 'failed' ? 'failed' : 'completed', ts, input.workspaceId, input.manifestId);
+      db.prepare(`UPDATE os_research_backlog SET status = ?, outcome = ?, last_error = ?, lease_owner = '', lease_fencing = 0,
+        lease_expires_at = 0, updated_at = ? WHERE workspace_id = ? AND id = ?`)
+        .run(stored.status === 'failed' ? 'failed' : stored.result === 'refuted' ? 'rejected' : 'completed', stored.status === 'failed' ? 'failed' : stored.result,
+          stored.status === 'failed' ? 'run failed' : '', ts, input.workspaceId, input.backlogId);
+      db.exec('COMMIT');
+      return stored;
+    }
+    db.prepare(`INSERT INTO os_research_runs (id, workspace_id, manifest_id, run_key, status, result, metrics, evidence, limitations, duration_ms, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(input.run.id, input.run.workspaceId, input.run.manifestId, input.run.runKey, input.run.status, input.run.result,
+        JSON.stringify(input.run.metrics), JSON.stringify(input.run.evidence), JSON.stringify(input.run.limitations), input.run.durationMs, input.run.createdAt);
+    db.prepare("UPDATE os_research_run_leases SET status = ?, last_error = ?, heartbeat_at = ?, updated_at = ? WHERE workspace_id = ? AND run_key = ? AND owner_token = ? AND fencing = ?")
+      .run(input.run.status, (input.lastError ?? '').slice(0, 1000), nowMs, ts, input.workspaceId, input.runKey, input.ownerToken, input.fencing);
+    db.prepare('UPDATE os_research_manifests SET status = ?, updated_at = ? WHERE workspace_id = ? AND id = ?')
+      .run(input.manifestStatus, ts, input.workspaceId, input.manifestId);
+    const backlog = input.backlogGuard
+      ? db.prepare(`UPDATE os_research_backlog SET status = ?, outcome = ?, attempts = attempts + 1, last_error = ?,
+          lease_owner = '', lease_fencing = 0, lease_expires_at = 0, updated_at = ?
+          WHERE workspace_id = ? AND id = ? AND lease_owner = ? AND lease_fencing = ?`)
+        .run(input.backlogStatus, input.outcome, (input.lastError ?? '').slice(0, 1000), ts, input.workspaceId, input.backlogId, input.backlogGuard.ownerToken, input.backlogGuard.fencing)
+      : db.prepare(`UPDATE os_research_backlog SET status = ?, outcome = ?, attempts = attempts + 1, last_error = ?,
+          lease_owner = '', lease_fencing = 0, lease_expires_at = 0, updated_at = ? WHERE workspace_id = ? AND id = ?`)
+        .run(input.backlogStatus, input.outcome, (input.lastError ?? '').slice(0, 1000), ts, input.workspaceId, input.backlogId);
+    if (input.backlogGuard && Number(backlog.changes) !== 1) throw new ResearchLeaseConflict('backlog lease was lost before the research result could be committed');
+    db.exec('COMMIT');
+    return rowToRun(db.prepare('SELECT * FROM os_research_runs WHERE workspace_id = ? AND run_key = ?').get(input.workspaceId, input.runKey) as Record<string, unknown>);
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
+    throw error;
+  }
+}
+
 export function getResearchLoopState(workspaceId: string): ResearchLoopState {
   const row = getOsDb().prepare('SELECT * FROM os_research_state WHERE workspace_id = ?').get(workspaceId) as Record<string, unknown> | undefined;
   if (!row) {
@@ -209,16 +533,6 @@ export function getResearchLoopState(workspaceId: string): ResearchLoopState {
     lastCycleAt: row['last_cycle_at'] ? String(row['last_cycle_at']) : null, lastError: String(row['last_error'] ?? ''),
     createdAt: String(row['created_at']), updatedAt: String(row['updated_at']),
   };
-}
-
-function persistState(state: ResearchLoopState): ResearchLoopState {
-  const db = getOsDb();
-  db.prepare(`INSERT INTO os_research_state (workspace_id, cycles, failures, backoff_ms, next_cycle_at, last_cycle_at, last_error, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(workspace_id) DO UPDATE SET cycles = excluded.cycles, failures = excluded.failures, backoff_ms = excluded.backoff_ms,
-      next_cycle_at = excluded.next_cycle_at, last_cycle_at = excluded.last_cycle_at, last_error = excluded.last_error, updated_at = excluded.updated_at`)
-    .run(state.workspaceId, state.cycles, state.failures, state.backoffMs, state.nextCycleAt, state.lastCycleAt, state.lastError.slice(0, 1000), state.createdAt, nowIso());
-  return getResearchLoopState(state.workspaceId);
 }
 
 export function listResearchBacklog(workspaceId: string, limit = 100, status?: BacklogStatus): ResearchBacklogItem[] {
@@ -502,7 +816,7 @@ export function promoteBacklogItem(input: { workspaceId: string; backlogId: stri
   return getResearchManifest(input.workspaceId, manifest.id)!;
 }
 
-interface KernelOutput { status: ResearchRunStatus; result: ResearchResult; metrics: ResearchMetric[]; evidence: Record<string, unknown>; limitations: string[] }
+export interface KernelOutput { status: ResearchRunStatus; result: ResearchResult; metrics: ResearchMetric[]; evidence: Record<string, unknown>; limitations: string[] }
 
 async function runRoutingKernel(input: { workspaceId: string; manifest: ResearchManifest; actor: string }): Promise<KernelOutput> {
   const report = await runDecisionQualityBenchmark({ workspaceId: input.workspaceId, actor: input.actor });
@@ -678,171 +992,196 @@ export function listEngineeringProposals(workspaceId: string, limit = 20): Array
   return rows.map((row) => ({ id: row.id, name: row.name, createdAt: row.created_at, ...parseJson<Record<string, unknown>>(row.content, {}) }));
 }
 
-export async function runResearchManifest(input: { workspaceId: string; manifestId: string; actor?: string }): Promise<ResearchRun> {
+export async function runResearchManifest(input: {
+  workspaceId: string; manifestId: string; actor?: string; ownerToken?: string; leaseTtlMs?: number; heartbeatMs?: number;
+  nowMs?: number; kernel?: (input: { workspaceId: string; manifest: ResearchManifest; actor: string }) => Promise<KernelOutput>;
+  backlogGuard?: { ownerToken: string; fencing: number }; workspaceGuard?: { ownerToken: string; fencing: number };
+}): Promise<ResearchRun> {
   const actor = input.actor ?? 'research-loop';
-  const db = getOsDb();
   const manifest = getResearchManifest(input.workspaceId, input.manifestId);
   if (!manifest) throw new Error('Research manifest not found');
   if (manifest.status === 'completed') {
-    const existing = db.prepare('SELECT * FROM os_research_runs WHERE workspace_id = ? AND manifest_id = ? ORDER BY created_at DESC LIMIT 1').get(input.workspaceId, manifest.id) as Record<string, unknown> | undefined;
+    const existing = getOsDb().prepare('SELECT * FROM os_research_runs WHERE workspace_id = ? AND manifest_id = ? ORDER BY created_at DESC LIMIT 1').get(input.workspaceId, manifest.id) as Record<string, unknown> | undefined;
     if (existing) return rowToRun(existing);
   }
   if (manifest.status === 'rejected') throw new Error('Research manifest is rejected and cannot run');
   const errors = validateResearchManifest(manifest);
   if (errors.length) throw new Error(`Manifest validation failed: ${errors.join('; ')}`);
-  const runKey = `${manifest.fingerprint}:run1`;
-  const existing = db.prepare('SELECT * FROM os_research_runs WHERE workspace_id = ? AND run_key = ?').get(input.workspaceId, runKey) as Record<string, unknown> | undefined;
-  if (existing) return rowToRun(existing);
+
+  const failedRuns = Number((getOsDb().prepare("SELECT COUNT(*) AS n FROM os_research_runs WHERE workspace_id = ? AND manifest_id = ? AND status = 'failed'").get(input.workspaceId, manifest.id) as { n?: number } | undefined)?.n ?? 0);
+  const runKey = `${manifest.fingerprint}:run${failedRuns + 1}`;
+  const ownerToken = input.ownerToken ?? newId('rlo');
+  const ttlMs = boundedLeaseTtl(input.leaseTtlMs);
+  const claim = claimResearchRun({ workspaceId: input.workspaceId, manifestId: manifest.id, runKey, ownerToken, ttlMs, nowMs: input.nowMs });
+  if (!claim.claimed) {
+    if (claim.existing) return claim.existing;
+    throw new ResearchLeaseConflict(claim.reason ?? 'manifest run is owned by another worker');
+  }
+  const lease = claim.lease!;
+  let heartbeatLost = false;
   const started = Date.now();
-  const startedAt = nowIso();
-  db.prepare("UPDATE os_research_manifests SET status = 'running', updated_at = ? WHERE workspace_id = ? AND id = ?").run(startedAt, input.workspaceId, manifest.id);
-  db.prepare("UPDATE os_research_backlog SET status = 'running', updated_at = ? WHERE workspace_id = ? AND id = ?").run(startedAt, input.workspaceId, manifest.backlogId);
-  let output: KernelOutput;
+  const clock = () => input.nowMs === undefined ? Date.now() : input.nowMs + (Date.now() - started);
+  const timer = setInterval(() => {
+    const renewed = renewResearchRunLease({ workspaceId: input.workspaceId, runKey, ownerToken, fencing: lease.fencing, ttlMs, nowMs: clock() });
+    if (!renewed) heartbeatLost = true;
+  }, heartbeatInterval(ttlMs, input.heartbeatMs));
+  timer.unref?.();
+
   try {
-    output = await executeKernel({ workspaceId: input.workspaceId, manifest, actor });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const output = input.kernel
+      ? await input.kernel({ workspaceId: input.workspaceId, manifest, actor })
+      : await executeKernel({ workspaceId: input.workspaceId, manifest, actor });
+    if (heartbeatLost) throw new ResearchLeaseConflict('manifest run lease heartbeat was lost during execution');
     const run: ResearchRun = {
+      id: newId('rrn'), workspaceId: input.workspaceId, manifestId: manifest.id, runKey, status: output.status, result: output.result,
+      metrics: output.metrics, evidence: redactSecrets(output.evidence).value, limitations: output.limitations, durationMs: Date.now() - started, createdAt: nowIso(),
+    };
+    const finalized = finalizeResearchRun({
+      workspaceId: input.workspaceId, manifestId: manifest.id, backlogId: manifest.backlogId, runKey, ownerToken, fencing: lease.fencing,
+      run, manifestStatus: 'completed', backlogStatus: output.result === 'refuted' ? 'rejected' : 'completed', outcome: output.result,
+      lastError: output.result === 'supported' ? '' : 'result is not supporting evidence', backlogGuard: input.backlogGuard,
+      workspaceGuard: input.workspaceGuard, nowMs: clock(),
+    });
+    try {
+      recordKnowledge({
+        workspaceId: input.workspaceId, kind: output.result === 'supported' ? 'experiment_result' : output.result === 'refuted' ? 'failed_approach' : 'experiment_result',
+        title: `research-run:${finalized.id}`, content: `Research run ${finalized.id} for "${manifest.title}" returned ${output.result}.`,
+        provenance: `research-loop:${manifest.id}`, relatedType: 'research-run', relatedId: finalized.id,
+        confidence: output.result === 'supported' ? 0.65 : output.result === 'refuted' ? 0.5 : 0.3,
+        evidence: { metrics: finalized.metrics, limitations: finalized.limitations, reproducible: manifest.reproducibility }, actor,
+      });
+      if (output.result === 'supported') recordEngineeringProposal({ workspaceId: input.workspaceId, manifest, run: finalized, actor });
+    } catch { /* the committed run remains authoritative if an additive record fails */ }
+    audit(getOsDb(), { workspaceId: input.workspaceId, actor, action: 'research.run.completed', subject: finalized.id, detail: { manifestId: manifest.id, result: finalized.result, metrics: finalized.metrics.map((metric) => `${metric.name}:${metric.baseline}->${metric.treatment}`) } });
+    return finalized;
+  } catch (error) {
+    if (error instanceof ResearchLeaseConflict) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    const failedRun: ResearchRun = {
       id: newId('rrn'), workspaceId: input.workspaceId, manifestId: manifest.id, runKey, status: 'failed', result: 'inconclusive',
       metrics: [], evidence: { error: message.slice(0, 1000) }, limitations: ['The kernel failed before producing a valid result.'], durationMs: Date.now() - started, createdAt: nowIso(),
     };
-    db.prepare(`INSERT INTO os_research_runs (id, workspace_id, manifest_id, run_key, status, result, metrics, evidence, limitations, duration_ms, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(run.id, run.workspaceId, run.manifestId, run.runKey, run.status, run.result, JSON.stringify(run.metrics), JSON.stringify(run.evidence), JSON.stringify(run.limitations), run.durationMs, run.createdAt);
-    db.prepare("UPDATE os_research_manifests SET status = 'failed', updated_at = ? WHERE workspace_id = ? AND id = ?").run(nowIso(), input.workspaceId, manifest.id);
-    db.prepare("UPDATE os_research_backlog SET status = 'failed', outcome = 'failed', attempts = attempts + 1, last_error = ?, updated_at = ? WHERE workspace_id = ? AND id = ?")
-      .run(message.slice(0, 1000), nowIso(), input.workspaceId, manifest.backlogId);
-    audit(db, { workspaceId: input.workspaceId, actor, action: 'research.run.failed', subject: run.id, detail: { manifestId: manifest.id, error: message.slice(0, 500) } });
-    return run;
+    const finalized = finalizeResearchRun({
+      workspaceId: input.workspaceId, manifestId: manifest.id, backlogId: manifest.backlogId, runKey, ownerToken, fencing: lease.fencing,
+      run: failedRun, manifestStatus: 'failed', backlogStatus: 'failed', outcome: 'failed', lastError: message,
+      backlogGuard: input.backlogGuard, workspaceGuard: input.workspaceGuard, nowMs: clock(),
+    });
+    audit(getOsDb(), { workspaceId: input.workspaceId, actor, action: 'research.run.failed', subject: finalized.id, detail: { manifestId: manifest.id, error: message.slice(0, 500) } });
+    return finalized;
+  } finally {
+    clearInterval(timer);
   }
-  const run: ResearchRun = {
-    id: newId('rrn'), workspaceId: input.workspaceId, manifestId: manifest.id, runKey, status: output.status, result: output.result,
-    metrics: output.metrics, evidence: redactSecrets(output.evidence).value, limitations: output.limitations, durationMs: Date.now() - started, createdAt: nowIso(),
-  };
-  db.prepare(`INSERT INTO os_research_runs (id, workspace_id, manifest_id, run_key, status, result, metrics, evidence, limitations, duration_ms, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(run.id, run.workspaceId, run.manifestId, run.runKey, run.status, run.result, JSON.stringify(run.metrics), JSON.stringify(run.evidence), JSON.stringify(run.limitations), run.durationMs, run.createdAt);
-  const backlogStatus: BacklogStatus = output.result === 'refuted' ? 'rejected' : 'completed';
-  db.prepare('UPDATE os_research_manifests SET status = ?, updated_at = ? WHERE workspace_id = ? AND id = ?').run('completed', nowIso(), input.workspaceId, manifest.id);
-  db.prepare('UPDATE os_research_backlog SET status = ?, outcome = ?, attempts = attempts + 1, last_error = ?, updated_at = ? WHERE workspace_id = ? AND id = ?')
-    .run(backlogStatus, output.result, output.result === 'supported' ? '' : 'result is not supporting evidence', nowIso(), input.workspaceId, manifest.backlogId);
-  recordKnowledge({
-    workspaceId: input.workspaceId, kind: output.result === 'supported' ? 'experiment_result' : output.result === 'refuted' ? 'failed_approach' : 'experiment_result',
-    title: `research-run:${run.id}`, content: `Research run ${run.id} for "${manifest.title}" returned ${output.result}.`,
-    provenance: `research-loop:${manifest.id}`, relatedType: 'research-run', relatedId: run.id,
-    confidence: output.result === 'supported' ? 0.65 : output.result === 'refuted' ? 0.5 : 0.3,
-    evidence: { metrics: run.metrics, limitations: run.limitations, reproducible: manifest.reproducibility }, actor,
-  });
-  if (output.result === 'supported') recordEngineeringProposal({ workspaceId: input.workspaceId, manifest, run, actor });
-  audit(db, { workspaceId: input.workspaceId, actor, action: 'research.run.completed', subject: run.id, detail: { manifestId: manifest.id, result: run.result, metrics: run.metrics.map((metric) => `${metric.name}:${metric.baseline}->${metric.treatment}`) } });
-  return run;
-}
-
-function dayStart(): string {
-  const date = new Date(); date.setUTCHours(0, 0, 0, 0); return date.toISOString();
 }
 
 function cyclesToday(workspaceId: string): number {
-  return Number((getOsDb().prepare("SELECT COUNT(*) AS n FROM os_research_cycles WHERE workspace_id = ? AND status = 'started' AND created_at >= ?").get(workspaceId, dayStart()) as { n?: number } | undefined)?.n ?? 0);
+  return getResearchDailyAdmission(workspaceId).admitted;
 }
 
-function maxCyclesPerDay(): number {
-  const parsed = Number(process.env['WORA_RESEARCH_MAX_CYCLES_PER_DAY']);
+function maxCyclesPerDay(env: NodeJS.ProcessEnv = process.env): number {
+  const parsed = Number(env['WORA_RESEARCH_MAX_CYCLES_PER_DAY']);
   return Number.isFinite(parsed) ? Math.min(Math.max(Math.trunc(parsed), 1), 24) : 6;
 }
 
-function cooldownMs(): number {
-  const parsed = Number(process.env['WORA_RESEARCH_COOLDOWN_MS']);
+function cooldownMs(env: NodeJS.ProcessEnv = process.env): number {
+  const parsed = Number(env['WORA_RESEARCH_COOLDOWN_MS']);
   return Number.isFinite(parsed) ? Math.min(Math.max(Math.trunc(parsed), 60_000), 24 * 60 * 60_000) : DEFAULT_COOLDOWN_MS;
 }
 
-function recordCycle(input: { workspaceId: string; backlogId?: string | null; manifestId?: string | null; runId?: string | null; status: ResearchCycle['status']; reason?: string; error?: string; startedAt?: string }): ResearchCycle {
+function finishResearchCycle(input: { workspaceId: string; cycleId: string; status: 'completed' | 'failed' | 'skipped'; reason?: string; error?: string; manifestId?: string | null; runId?: string | null }): ResearchCycle {
   const db = getOsDb();
-  const now = nowIso();
-  const id = newId('rcy');
-  db.prepare(`INSERT INTO os_research_cycles (id, workspace_id, backlog_id, manifest_id, run_id, status, reason, error, started_at, completed_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(id, input.workspaceId, input.backlogId ?? null, input.manifestId ?? null, input.runId ?? null, input.status,
-      (input.reason ?? '').slice(0, 1000), (input.error ?? '').slice(0, 1000), input.startedAt ?? now,
-      input.status === 'started' ? null : now, now);
-  return rowToCycle(db.prepare('SELECT * FROM os_research_cycles WHERE id = ?').get(id) as Record<string, unknown>);
+  const nowText = nowIso();
+  db.prepare(`UPDATE os_research_cycles SET status = ?, reason = ?, error = ?, manifest_id = COALESCE(?, manifest_id),
+    run_id = COALESCE(?, run_id), completed_at = ? WHERE workspace_id = ? AND id = ? AND status = 'started'`)
+    .run(input.status, (input.reason ?? '').slice(0, 1000), (input.error ?? '').slice(0, 1000), input.manifestId ?? null, input.runId ?? null, nowText, input.workspaceId, input.cycleId);
+  const row = db.prepare('SELECT * FROM os_research_cycles WHERE workspace_id = ? AND id = ?').get(input.workspaceId, input.cycleId) as Record<string, unknown> | undefined;
+  if (!row) throw new Error('Research cycle not found');
+  return rowToCycle(row);
 }
 
-function nextBacklog(workspaceId: string): ResearchBacklogItem | null {
-  const db = getOsDb();
-  const row = db.prepare(`SELECT * FROM os_research_backlog WHERE workspace_id = ? AND status IN ('proposed','ready')
-    AND attempts < ? ORDER BY priority DESC, created_at ASC LIMIT 1`).get(workspaceId, MAX_ATTEMPTS) as Record<string, unknown> | undefined;
-  return row ? rowToBacklog(row) : null;
-}
-
-/** Atomically claim one candidate. SQLite serializes the write, so two workers
- *  cannot both execute the same backlog item. A stale running claim is
- *  recovered after ten minutes and counted as an attempt. */
-function claimNextBacklog(workspaceId: string): ResearchBacklogItem | null {
-  const db = getOsDb();
-  const stale = new Date(Date.now() - 10 * 60_000).toISOString();
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    db.prepare("UPDATE os_research_backlog SET status = 'ready', attempts = attempts + 1, last_error = 'stale running claim recovered', updated_at = ? WHERE workspace_id = ? AND status = 'running' AND updated_at < ?")
-      .run(nowIso(), workspaceId, stale);
-    const row = db.prepare(`SELECT * FROM os_research_backlog WHERE workspace_id = ? AND status IN ('proposed','ready')
-      AND attempts < ? ORDER BY priority DESC, created_at ASC LIMIT 1`).get(workspaceId, MAX_ATTEMPTS) as Record<string, unknown> | undefined;
-    if (!row) { db.exec('COMMIT'); return null; }
-    db.prepare("UPDATE os_research_backlog SET status = 'running', updated_at = ? WHERE workspace_id = ? AND id = ?").run(nowIso(), workspaceId, String(row['id']));
-    db.exec('COMMIT');
-    return rowToBacklog({ ...row, status: 'running', updated_at: nowIso() });
-  } catch (error) {
-    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
-    throw error;
-  }
-}
-
-export async function researchLoopTick(input: { workspaceId: string; actor?: string; force?: boolean; env?: NodeJS.ProcessEnv }): Promise<{ acted: boolean; reason: string; cycle?: ResearchCycle; manifest?: ResearchManifest; run?: ResearchRun }> {
+export async function researchLoopTick(input: {
+  workspaceId: string; actor?: string; force?: boolean; env?: NodeJS.ProcessEnv; nowMs?: number;
+  leaseTtlMs?: number; heartbeatMs?: number; ownerToken?: string; cycleId?: string;
+  kernel?: (input: { workspaceId: string; manifest: ResearchManifest; actor: string }) => Promise<KernelOutput>;
+}): Promise<{ acted: boolean; reason: string; cycle?: ResearchCycle; manifest?: ResearchManifest; run?: ResearchRun }> {
   const workspaceId = input.workspaceId;
   const actor = input.actor ?? 'research-loop';
-  const state = getResearchLoopState(workspaceId);
   const autonomy = getAutonomyState(workspaceId);
   if (!autonomy.enabled) return { acted: false, reason: 'autonomous research is paused by the owner' };
   const program = getAsiProgram(workspaceId);
   if (!program) return { acted: false, reason: 'no ASI program exists; bootstrap it before starting the research loop' };
   const budget = executionBudgetSnapshot(workspaceId);
   if (!budget.allowed) return { acted: false, reason: `execution budget stop: ${budget.stopReason}` };
+  const state = getResearchLoopState(workspaceId);
   if (!input.force && state.nextCycleAt && Date.parse(state.nextCycleAt) > Date.now()) return { acted: false, reason: `research backoff until ${state.nextCycleAt}` };
-  if (cyclesToday(workspaceId) >= maxCyclesPerDay()) return { acted: false, reason: `daily research cycle limit (${maxCyclesPerDay()}) reached` };
-  let item = claimNextBacklog(workspaceId);
-  if (!item) {
-    generateResearchBacklog({ workspaceId, actor });
-    item = claimNextBacklog(workspaceId);
-  }
-  if (!item) {
-    const next = new Date(Date.now() + cooldownMs()).toISOString();
-    persistState({ ...state, nextCycleAt: next, lastCycleAt: nowIso(), lastError: 'no eligible candidate' });
-    const cycle = recordCycle({ workspaceId, status: 'skipped', reason: 'no eligible research candidate; backlog generation produced no new question' });
-    return { acted: false, reason: cycle.reason, cycle };
-  }
-  const startedAt = nowIso();
-  const cycle = recordCycle({ workspaceId, backlogId: item.id, status: 'started', reason: 'selected highest-priority candidate', startedAt });
+
+  const ownerToken = input.ownerToken ?? newId('rlo');
+  const cycleId = input.cycleId ?? newId('rcy');
+  const ttlMs = boundedLeaseTtl(input.leaseTtlMs);
+  const begin = beginResearchCycle({
+    workspaceId, ownerToken, cycleId, ttlMs, nowMs: input.nowMs,
+    maxCyclesPerDay: maxCyclesPerDay(input.env), day: input.nowMs === undefined ? undefined : dayKey(input.nowMs),
+  });
+  if (!begin.admitted) return { acted: false, reason: begin.reason ?? 'research cycle was not admitted' };
+  const lease = begin.lease!;
+  const startedReal = Date.now();
+  const clock = () => input.nowMs === undefined ? Date.now() : input.nowMs + (Date.now() - startedReal);
+  let heartbeatLost = false;
+  const timer = setInterval(() => {
+    const renewed = renewResearchWorkspaceLease({ workspaceId, ownerToken, fencing: lease.fencing, ttlMs, nowMs: clock() });
+    if (!renewed) heartbeatLost = true;
+  }, heartbeatInterval(ttlMs, input.heartbeatMs));
+  timer.unref?.();
+
   try {
+    if (!getAutonomyState(workspaceId).enabled) {
+      finishResearchCycle({ workspaceId, cycleId, status: 'skipped', reason: 'autonomy paused after cycle admission' });
+      return { acted: false, reason: 'autonomous research is paused by the owner', cycle: begin.cycle };
+    }
+    const budgetAfterAdmission = executionBudgetSnapshot(workspaceId);
+    if (!budgetAfterAdmission.allowed) {
+      finishResearchCycle({ workspaceId, cycleId, status: 'skipped', reason: `execution budget stop: ${budgetAfterAdmission.stopReason}` });
+      return { acted: false, reason: `execution budget stop: ${budgetAfterAdmission.stopReason}`, cycle: begin.cycle };
+    }
+    let item = claimResearchBacklog({ workspaceId, ownerToken, fencing: lease.fencing, ttlMs, nowMs: input.nowMs });
+    if (!item) {
+      generateResearchBacklog({ workspaceId, actor });
+      item = claimResearchBacklog({ workspaceId, ownerToken, fencing: lease.fencing, ttlMs, nowMs: input.nowMs });
+    }
+    if (!item) {
+      const next = isoFromMs((input.nowMs ?? Date.now()) + cooldownMs(input.env));
+      recordResearchIdle({ workspaceId, nextCycleAt: next, reason: 'no eligible candidate', nowMs: input.nowMs });
+      const cycle = finishResearchCycle({ workspaceId, cycleId, status: 'skipped', reason: 'no eligible research candidate; backlog generation produced no new question' });
+      return { acted: false, reason: cycle.reason, cycle };
+    }
+    if (heartbeatLost) throw new ResearchLeaseConflict('workspace lease heartbeat was lost before the candidate started');
     const manifest = promoteBacklogItem({ workspaceId, backlogId: item.id, actor });
-    const run = await runResearchManifest({ workspaceId, manifestId: manifest.id, actor });
+    const run = await runResearchManifest({
+      workspaceId, manifestId: manifest.id, actor, ownerToken, leaseTtlMs: ttlMs, heartbeatMs: input.heartbeatMs, nowMs: input.nowMs,
+      kernel: input.kernel,
+      backlogGuard: { ownerToken, fencing: lease.fencing },
+      workspaceGuard: { ownerToken, fencing: lease.fencing },
+    });
     if (run.status === 'failed') throw new Error(`research run failed: ${String(run.evidence['error'] ?? 'unknown error').slice(0, 500)}`);
-    const now = nowIso();
-    const next = new Date(Date.now() + cooldownMs()).toISOString();
-    const updated = persistState({ ...state, cycles: state.cycles + 1, failures: 0, backoffMs: BASE_BACKOFF_MS, nextCycleAt: next, lastCycleAt: now, lastError: '' });
-    recordCycle({ workspaceId, backlogId: item.id, manifestId: manifest.id, runId: run.id, status: 'completed', reason: `${run.result}; next cycle after ${updated.nextCycleAt}`, startedAt });
+    if (heartbeatLost) throw new ResearchLeaseConflict('workspace lease heartbeat was lost during the research run');
+    const finishedAt = clock();
+    const next = isoFromMs(finishedAt + cooldownMs(input.env));
+    recordResearchSuccess({ workspaceId, nextCycleAt: next, nowMs: finishedAt });
+    const cycle = finishResearchCycle({ workspaceId, cycleId, status: 'completed', reason: `${run.result}; next cycle after ${next}`, manifestId: manifest.id, runId: run.id });
     try { refreshAsiRoadmap(workspaceId, actor); } catch { /* roadmap is additive */ }
     try { generateAsiReport({ workspaceId, period: 'weekly', actor }); } catch { /* report is additive */ }
     return { acted: true, reason: `executed ${manifest.kind}: ${run.result}`, cycle, manifest, run };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const failures = state.failures + 1;
-    const backoff = Math.min(BASE_BACKOFF_MS * 2 ** Math.min(failures, 8), MAX_BACKOFF_MS);
-    const now = nowIso();
-    persistState({ ...state, failures, backoffMs: backoff, nextCycleAt: new Date(Date.now() + backoff).toISOString(), lastCycleAt: now, lastError: message });
-    recordCycle({ workspaceId, backlogId: item.id, status: 'failed', reason: 'candidate failed before a valid run', error: message, startedAt });
+    const finishedAt = clock();
+    recordResearchFailure({ workspaceId, lastError: message, nowMs: finishedAt });
+    const cycle = finishResearchCycle({ workspaceId, cycleId, status: 'failed', reason: 'candidate failed before a valid run', error: message });
     return { acted: false, reason: `research cycle failed: ${message}`, cycle };
+  } finally {
+    clearInterval(timer);
+    releaseResearchWorkspaceLease({ workspaceId, ownerToken, fencing: lease.fencing });
   }
 }
+
 
 export function researchLoopSnapshot(workspaceId: string): Record<string, unknown> {
   const state = getResearchLoopState(workspaceId);
@@ -854,6 +1193,11 @@ export function researchLoopSnapshot(workspaceId: string): Record<string, unknow
   return {
     schemaVersion: RESEARCH_LOOP_SCHEMA_VERSION,
     state,
+    workspaceLease: (() => {
+      const lease = getResearchWorkspaceLease(workspaceId);
+      return lease ? { workspaceId: lease.workspaceId, fencing: lease.fencing, cycleId: lease.cycleId, manifestId: lease.manifestId, acquiredAt: lease.acquiredAt, heartbeatAt: lease.heartbeatAt, expiresAt: lease.expiresAt } : null;
+    })(),
+    dailyAdmission: getResearchDailyAdmission(workspaceId),
     counts: {
       proposed: backlog.filter((item) => item.status === 'proposed').length,
       ready: backlog.filter((item) => item.status === 'ready').length,
@@ -872,7 +1216,7 @@ export function researchLoopSnapshot(workspaceId: string): Record<string, unknow
     nextCandidate: backlog.find((item) => item.status === 'proposed' || item.status === 'ready') ?? null,
     latestLanguageRun: latestLanguage ?? null,
     engineeringProposals: listEngineeringProposals(workspaceId, 10),
-    limits: { maxCyclesPerDay: maxCyclesPerDay(), cooldownMs: cooldownMs(), maxAttempts: MAX_ATTEMPTS, backoffCapMs: MAX_BACKOFF_MS },
+    limits: { maxCyclesPerDay: maxCyclesPerDay(), cooldownMs: cooldownMs(), maxAttempts: MAX_ATTEMPTS, backoffCapMs: MAX_BACKOFF_MS, leaseTtlMs: DEFAULT_LEASE_TTL_MS },
     limitations: [
       'Research execution is deterministic and local; no model training, paid API or GPU is used.',
       'Generated candidates are proposals, not facts; they remain unverified until a stored run and independent verification support them.',

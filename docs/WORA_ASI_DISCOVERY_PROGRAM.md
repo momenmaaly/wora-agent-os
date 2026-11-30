@@ -266,9 +266,9 @@ Added:
 
 Changed:
 
-- `api-server/src/os/migrations.ts` — migration 24.
+- `api-server/src/os/migrations.ts` — migrations 24–26.
 - `api-server/src/os/research-program.ts` — milestones, acceptance criteria, priority, information gain, cost tier, evidence requirements and legacy normalization.
 - `api-server/src/os/router.ts` — ASI APIs.
 - `api-server/src/os/worker.ts` — ASI experiment tick.
 - `api-server/src/os/adaptive-intelligence.ts` — injectable history provider for controlled experiments.
-- `api-server/src/os/migrations.test.ts` — version 24 expectations.
+- `api-server/src/os/migrations.test.ts` — version 26 expectations and lease table checks.

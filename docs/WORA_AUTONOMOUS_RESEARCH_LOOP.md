@@ -39,13 +39,13 @@ Candidates remain `proposed` until a manifest passes validation. They are never 
 - A completed manifest cannot be re-run; a repeat call returns the stored run.
 - A refuted result marks the backlog item `rejected`; an inconclusive result marks it `completed` with outcome `inconclusive`; neither becomes supporting evidence.
 - Failed runs mark the item `failed` and count an attempt. After three attempts it is not selected again.
-- Stale `running` claims older than ten minutes are recovered and counted as an attempt.
+- A `running` item is recovered only after its explicit lease expiry; recovery increments the attempt count and requires a new workspace fence.
 
 ## 4. Bounded execution and backoff
 
-- At most one candidate is claimed and run per worker cycle.
+- At most one candidate is claimed and run per workspace at a time. The active cycle holds a durable workspace lease with a monotonically increasing fence.
 - Default cooldown: 5 minutes (`WORA_RESEARCH_COOLDOWN_MS`).
-- Default daily cap: 6 started cycles (`WORA_RESEARCH_MAX_CYCLES_PER_DAY`).
+- Default daily cap: 6 reserved cycles (`WORA_RESEARCH_MAX_CYCLES_PER_DAY`). Admission and reservation are one atomic transaction and persist across process restarts.
 - Failure backoff: 60 seconds, doubling per consecutive failure, capped at 1 hour.
 - The existing execution budget gate is checked before every cycle.
 - Autonomy is opt-in; a disabled state is a hard stop.
@@ -68,15 +68,18 @@ Runs the representation benchmark described in `docs/WORA_LANGUAGE_DISCOVERY.md`
 
 ## 6. Persistence
 
-Migration 25 adds:
+Migration 25 adds the research-loop records. Migration 26 adds the reliability controls:
 
 - `os_research_backlog` — candidate questions, provenance, ranking, status, outcome and attempts.
 - `os_research_manifests` — validated experiment contracts, splits, metrics, seed and reproducibility.
 - `os_research_runs` — run status, result, metrics, evidence and limitations.
 - `os_research_state` — cycle count, failures, backoff and next cycle.
 - `os_research_cycles` — append-only cycle history.
+- `os_research_workspace_leases` — one active cycle per workspace with owner token, fence, heartbeat and expiry.
+- `os_research_daily_admissions` — persisted per-workspace daily reservations.
+- `os_research_run_leases` — manifest run ownership, fencing, attempts, heartbeat and terminal status.
 
-All rows are workspace-scoped. Unique constraints prevent duplicate backlog items, manifests and run keys.
+All rows are workspace-scoped. Unique constraints prevent duplicate backlog items, manifests and run keys. A stale worker is rejected before it can write a result if its workspace fence or run fence has been superseded.
 
 ## 7. APIs
 
@@ -104,7 +107,7 @@ Viewer roles are denied mutations by the existing RBAC middleware. Another authe
 
 ## 8. Verified results
 
-Focused tests (44 pass, 0 fail across research-loop, API, language, ASI and migration suites) demonstrate:
+Focused reliability tests (55 pass, 0 fail across research-loop, API, language, ASI, migration and new concurrency suites) demonstrate:
 
 - backlog generation from stored gaps with provenance;
 - a second generation creates no duplicate when the first pass was not capped;
@@ -113,11 +116,18 @@ Focused tests (44 pass, 0 fail across research-loop, API, language, ASI and migr
 - unapproved paid compute is rejected and the candidate is blocked;
 - failure increments backoff and prevents immediate retry;
 - two worker cycles select different manifests;
-- concurrent ticks claim different candidates and produce no duplicate run;
+- two simultaneous ticks produce exactly one active cycle and one kernel execution;
+- concurrent state updates preserve every cycle/failure increment;
+- daily admission cannot exceed the cap at the boundary;
+- a renewed long-running lease is not reclaimed;
+- an expired lease is recovered after worker interruption;
+- an old worker cannot commit after losing its run or workspace fence;
+- two simultaneous requests for one manifest execute its kernel once;
+- separate workspaces keep independent leases, admissions and counters;
 - workspace isolation returns no runs for another workspace;
-- disabled autonomy is a hard stop.
+- owner pause and the execution budget remain hard stops.
 
-A direct verification-kernel run produced:
+The same suites also cover the real kernels. A direct verification-kernel run produced:
 
 - invalid output rejection: `0 → 1.0`
 - valid output acceptance: `1.0 → 1.0`
@@ -173,11 +183,20 @@ Optional controls:
 - Paid compute is rejected unless explicitly approved.
 - No CAPTCHA, authentication, licensing or provider-limit bypass.
 - No auto-merge, deployment or production runtime change.
-- SQLite `BEGIN IMMEDIATE` claim prevents two workers from executing the same candidate.
-- Stale claims are recovered after ten minutes.
+- Workspace lease, daily admission and cycle creation share one `BEGIN IMMEDIATE` transaction.
+- A renewable workspace heartbeat keeps a legitimate long-running experiment owned; only an expired lease is recoverable.
+- The manifest run lease is claimed before the kernel starts and fenced on every retry.
+- A stale owner cannot commit a result after losing either its workspace fence or its run fence.
 - A failed run cannot be silently treated as support.
 
-## 12. Limitations and blockers
+## 12. Known reliability limits
+
+- Lease heartbeats run on the Node event loop. A CPU-bound kernel that blocks the event loop for longer than the lease TTL can still lose its lease. Current kernels are short and bounded; the default lease is 60 seconds.
+- The kernels are small deterministic suites, not production capacity samples.
+- Run leases are recovered by executing the same bounded kernel again after an interrupted run. Existing completed evidence is never overwritten.
+- No distributed multi-database lock is implemented; SQLite is the durability boundary for one process group/volume.
+
+## 13. Limitations and blockers
 
 - The routing and verification kernels reuse existing small regression suites; they are not production samples.
 - The language benchmark is small and hand-authored.
