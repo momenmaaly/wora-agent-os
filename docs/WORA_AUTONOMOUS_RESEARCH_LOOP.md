@@ -40,10 +40,12 @@ Candidates remain `proposed` until a manifest passes validation. They are never 
 - A refuted result marks the backlog item `rejected`; an inconclusive result marks it `completed` with outcome `inconclusive`; neither becomes supporting evidence.
 - Failed runs mark the item `failed` and count an attempt. After three attempts it is not selected again.
 - A `running` item is recovered only after its explicit lease expiry; recovery increments the attempt count and requires a new workspace fence.
+- A cycle left `started` by an interrupted worker is closed as `failed` with reason `worker interrupted / lease expired` when the new worker atomically takes over the expired workspace lease. Its completed runs and evidence are retained.
 
 ## 4. Bounded execution and backoff
 
 - At most one candidate is claimed and run per workspace at a time. The active cycle holds a durable workspace lease with a monotonically increasing fence.
+- Expired-lease takeover, recovery of the previous started cycle, daily admission, the new lease and the new cycle row share one `BEGIN IMMEDIATE` transaction.
 - Default cooldown: 5 minutes (`WORA_RESEARCH_COOLDOWN_MS`).
 - Default daily cap: 6 reserved cycles (`WORA_RESEARCH_MAX_CYCLES_PER_DAY`). Admission and reservation are one atomic transaction and persist across process restarts.
 - Failure backoff: 60 seconds, doubling per consecutive failure, capped at 1 hour.
@@ -103,11 +105,11 @@ Owner/admin mutations:
 - Existing `POST /api/os/asi/program/bootstrap`
 - Existing `POST /api/os/autonomy/enable`
 
-Viewer roles are denied mutations by the existing RBAC middleware. Another authenticated workspace receives empty/404 results, not another workspace's records.
+Viewer roles are denied mutations by the existing RBAC middleware. Another authenticated workspace receives empty/404 results, not another workspace's records. Lease conflicts return `409` with a stable `code`; they are not reported as experiment failures.
 
 ## 8. Verified results
 
-Focused reliability tests (55 pass, 0 fail across research-loop, API, language, ASI, migration and new concurrency suites) demonstrate:
+Focused reliability tests (59 pass, 0 fail across research-loop, API, language, ASI, migration and new concurrency suites) demonstrate:
 
 - backlog generation from stored gaps with provenance;
 - a second generation creates no duplicate when the first pass was not capped;
@@ -119,10 +121,13 @@ Focused reliability tests (55 pass, 0 fail across research-loop, API, language, 
 - two simultaneous ticks produce exactly one active cycle and one kernel execution;
 - concurrent state updates preserve every cycle/failure increment;
 - daily admission cannot exceed the cap at the boundary;
-- a renewed long-running lease is not reclaimed;
-- an expired lease is recovered after worker interruption;
+- a renewed long-running lease is not reclaimed across a real kernel longer than the TTL;
+- a second worker is blocked while a heartbeat-renewed experiment is still running;
+- an expired lease is recovered after worker interruption and its old started cycle is closed;
+- a stale tick cannot change failure/backoff counters or modify its cycle after takeover;
 - an old worker cannot commit after losing its run or workspace fence;
-- two simultaneous requests for one manifest execute its kernel once;
+- two simultaneous requests for one manifest execute its kernel once and retain exactly one run;
+- releasing an active lease closes a still-started cycle instead of orphaning it;
 - separate workspaces keep independent leases, admissions and counters;
 - workspace isolation returns no runs for another workspace;
 - owner pause and the execution budget remain hard stops.
@@ -183,15 +188,21 @@ Optional controls:
 - Paid compute is rejected unless explicitly approved.
 - No CAPTCHA, authentication, licensing or provider-limit bypass.
 - No auto-merge, deployment or production runtime change.
-- Workspace lease, daily admission and cycle creation share one `BEGIN IMMEDIATE` transaction.
+- Workspace lease takeover, interrupted-cycle recovery, daily admission and cycle creation share one `BEGIN IMMEDIATE` transaction.
 - A renewable workspace heartbeat keeps a legitimate long-running experiment owned; only an expired lease is recoverable.
+- Expired takeover closes any still-started cycle owned by the previous fence and preserves its completed runs.
+- Cycle completion also verifies the current workspace owner, fence and unexpired lease; an old worker cannot rewrite cycle state.
+- A stale worker that loses ownership does not increment cycle/failure counters or change backoff. Lease conflicts are separated from experiment failures.
 - The manifest run lease is claimed before the kernel starts and fenced on every retry.
 - A stale owner cannot commit a result after losing either its workspace fence or its run fence.
+- Releasing an active lease closes a still-started cycle rather than leaving it orphaned.
 - A failed run cannot be silently treated as support.
 
 ## 12. Known reliability limits
 
-- Lease heartbeats run on the Node event loop. A CPU-bound kernel that blocks the event loop for longer than the lease TTL can still lose its lease. Current kernels are short and bounded; the default lease is 60 seconds.
+- Lease heartbeats run on the Node event loop. A CPU-bound kernel that blocks the event loop for longer than the lease TTL can still lose its lease; in that case the new owner closes the old cycle as interrupted. Current kernels are short and bounded; the default lease is 60 seconds.
+- Recovery closes an interrupted cycle as `failed` even if it had already committed a run; the run and its evidence remain, but the cycle does not claim completion.
+- Daily admission uses the UTC calendar day from the ISO timestamp; it is not per-workspace timezone.
 - The kernels are small deterministic suites, not production capacity samples.
 - Run leases are recovered by executing the same bounded kernel again after an interrupted run. Existing completed evidence is never overwritten.
 - No distributed multi-database lock is implemented; SQLite is the durability boundary for one process group/volume.

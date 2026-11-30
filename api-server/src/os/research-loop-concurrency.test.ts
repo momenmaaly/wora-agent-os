@@ -42,6 +42,8 @@ function deferred<T = void>(): { promise: Promise<T>; resolve: (value: T) => voi
   return { promise, resolve };
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 function firstManifest(ws: string) {
   generateResearchBacklog({ workspaceId: ws, actor: 'test' });
   const item = listResearchBacklog(ws)[0]!;
@@ -122,14 +124,21 @@ test('a renewed long-running lease is not reclaimed, and only a genuinely expire
 
 test('an expired lease can be recovered after worker interruption without duplicate admission', () => {
   const ws = `wora-concurrency-interrupted`;
-  const first = beginResearchCycle({ workspaceId: ws, ownerToken: 'interrupted', cycleId: newId('cyc'), ttlMs: 1_000, nowMs: 1_000, maxCyclesPerDay: 5 });
+  const oldCycleId = newId('cyc');
+  const first = beginResearchCycle({ workspaceId: ws, ownerToken: 'interrupted', cycleId: oldCycleId, ttlMs: 1_000, nowMs: 1_000, maxCyclesPerDay: 5 });
   assert.equal(first.admitted, true);
   const recovered = beginResearchCycle({ workspaceId: ws, ownerToken: 'recovery', cycleId: newId('cyc'), ttlMs: 1_000, nowMs: 2_500, maxCyclesPerDay: 5 });
   assert.equal(recovered.admitted, true);
+  assert.equal(recovered.recoveredCycleId, oldCycleId);
   assert.ok(recovered.lease!.fencing > first.lease!.fencing);
   assert.equal(renewResearchWorkspaceLease({ workspaceId: ws, ownerToken: 'interrupted', fencing: first.lease!.fencing, ttlMs: 1_000, nowMs: 2_500 }), null);
   assert.equal(releaseResearchWorkspaceLease({ workspaceId: ws, ownerToken: 'interrupted', fencing: first.lease!.fencing }), false);
   assert.equal(getResearchDailyAdmission(ws, 2_500).admitted, 2);
+  const oldCycle = listResearchCycles(ws).find((cycle) => cycle.id === oldCycleId)!;
+  assert.equal(oldCycle.status, 'failed');
+  assert.match(oldCycle.reason, /worker interrupted \/ lease expired/u);
+  assert.ok(oldCycle.completedAt);
+  assert.equal(listResearchRuns(ws).length, 0);
 });
 
 test('an old worker cannot commit a run after a new owner fences it', () => {
@@ -223,6 +232,100 @@ test('workspace ownership is released after a failed cycle', async () => {
   assert.match(result.reason, /controlled failure/u);
   assert.equal(getResearchWorkspaceLease(ws), null);
   assert.equal(getResearchLoopState(ws).failures, 1);
+});
+
+test('run heartbeat renews a short lease through a real long-running kernel', async () => {
+  const ws = workspace('heartbeat-run');
+  const manifest = firstManifest(ws);
+  let initialExpiry = 0;
+  const run = await runResearchManifest({
+    workspaceId: ws, manifestId: manifest.id, actor: 'test', ownerToken: 'heartbeat-run', leaseTtlMs: 1_000, heartbeatMs: 200,
+    kernel: async () => {
+      const row = getOsDb().prepare('SELECT expires_at FROM os_research_run_leases WHERE workspace_id = ? AND manifest_id = ?').get(ws, manifest.id) as { expires_at: number };
+      initialExpiry = Number(row.expires_at);
+      await sleep(2_500);
+      return supportedKernel();
+    },
+  });
+  assert.equal(run.status, 'completed');
+  assert.equal(run.result, 'supported');
+  const lease = getResearchRunLease(ws, run.runKey)!;
+  assert.equal(lease.status, 'completed');
+  assert.ok(lease.expiresAt > initialExpiry, 'the run lease must have been renewed past its original expiry');
+  assert.equal(listResearchRuns(ws).length, 1);
+  const repeated = await runResearchManifest({ workspaceId: ws, manifestId: manifest.id, actor: 'test' });
+  assert.equal(repeated.id, run.id);
+  assert.equal(listResearchRuns(ws).length, 1);
+});
+
+test('workspace heartbeat keeps a long tick owned and blocks a second worker', async () => {
+  const ws = workspace('heartbeat-tick');
+  const entered = deferred();
+  const gate = deferred();
+  const first = researchLoopTick({
+    workspaceId: ws, actor: 'heartbeat-worker', force: true, leaseTtlMs: 1_000, heartbeatMs: 200,
+    kernel: async () => { entered.resolve(); await gate.promise; await sleep(1_600); return supportedKernel(); },
+  });
+  await entered.promise;
+  await sleep(1_700);
+  const second = await researchLoopTick({ workspaceId: ws, actor: 'intruder', force: true, leaseTtlMs: 1_000, heartbeatMs: 200 });
+  assert.equal(second.acted, false);
+  assert.match(second.reason, /active research cycle/u);
+  gate.resolve();
+  const result = await first;
+  assert.equal(result.acted, true);
+  assert.equal(result.run?.status, 'completed');
+  assert.equal(listResearchRuns(ws).length, 1);
+  assert.equal(listResearchCycles(ws).filter((cycle) => cycle.status === 'started').length, 0);
+  assert.equal(getResearchWorkspaceLease(ws), null);
+  assert.equal(getResearchDailyAdmission(ws).admitted, 1);
+  const repeated = await runResearchManifest({ workspaceId: ws, manifestId: result.manifest!.id, actor: 'test' });
+  assert.equal(repeated.id, result.run!.id);
+  assert.equal(listResearchRuns(ws).length, 1);
+});
+
+test('a stale tick cannot record a failure or modify its cycle after takeover', async () => {
+  const ws = workspace('stale-accounting');
+  let oldCycleId = '';
+  let takeover: { fencing: number; cycleId: string } | null = null;
+  const result = await researchLoopTick({
+    workspaceId: ws, actor: 'old-worker', force: true, leaseTtlMs: 1_000, heartbeatMs: 200,
+    kernel: async () => {
+      const stale = getResearchWorkspaceLease(ws)!;
+      oldCycleId = String(stale.cycleId);
+      getOsDb().prepare('UPDATE os_research_workspace_leases SET heartbeat_at = 0, expires_at = 0 WHERE workspace_id = ?').run(ws);
+      const next = beginResearchCycle({ workspaceId: ws, ownerToken: 'intruder', cycleId: newId('cyc'), ttlMs: 1_000, maxCyclesPerDay: 6 });
+      assert.equal(next.admitted, true);
+      takeover = { fencing: next.lease!.fencing, cycleId: next.cycle!.id };
+      return supportedKernel();
+    },
+  });
+  assert.equal(result.acted, false);
+  assert.match(result.reason, /lease lost|lease conflict/u);
+  const state = getResearchLoopState(ws);
+  assert.equal(state.cycles, 0);
+  assert.equal(state.failures, 0);
+  const oldCycle = listResearchCycles(ws).find((cycle) => cycle.id === oldCycleId)!;
+  assert.equal(oldCycle.status, 'failed');
+  assert.match(oldCycle.reason, /worker interrupted \/ lease expired/u);
+  const newCycle = listResearchCycles(ws).find((cycle) => cycle.id === takeover!.cycleId)!;
+  assert.equal(newCycle.status, 'started');
+  assert.equal(listResearchRuns(ws).length, 0);
+  assert.equal(releaseResearchWorkspaceLease({ workspaceId: ws, ownerToken: 'intruder', fencing: takeover!.fencing }), true);
+});
+
+test('releasing an active lease closes a still-started cycle instead of orphaning it', () => {
+  const ws = `wora-concurrency-release`;
+  const now = Date.UTC(2026, 0, 5, 12, 0, 0);
+  const cycleId = newId('cyc');
+  const begun = beginResearchCycle({ workspaceId: ws, ownerToken: 'cancel', cycleId, ttlMs: 1_000, nowMs: now, maxCyclesPerDay: 5 });
+  assert.equal(begun.admitted, true);
+  assert.equal(releaseResearchWorkspaceLease({ workspaceId: ws, ownerToken: 'cancel', fencing: begun.lease!.fencing, nowMs: now + 10 }), true);
+  const cycle = listResearchCycles(ws).find((row) => row.id === cycleId)!;
+  assert.equal(cycle.status, 'failed');
+  assert.match(cycle.reason, /released ownership before cycle completion/u);
+  assert.equal(getResearchWorkspaceLease(ws), null);
+  assert.equal(getResearchLoopState(ws).failures, 0);
 });
 
 test('separate workspaces have independent leases, admissions, counters and runs', async () => {

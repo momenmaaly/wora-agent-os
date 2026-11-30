@@ -282,8 +282,8 @@ export function getResearchDailyAdmission(workspaceId: string, nowMs = Date.now(
 }
 
 /** Atomically acquire the workspace lease, reserve one daily cycle and create the
- *  cycle row. The three operations share one SQLite IMMEDIATE transaction. */
-export function beginResearchCycle(input: { workspaceId: string; ownerToken: string; cycleId: string; ttlMs?: number; nowMs?: number; maxCyclesPerDay?: number; day?: string }): { admitted: boolean; lease?: ResearchWorkspaceLease; cycle?: ResearchCycle; reason?: string } {
+ *  cycle row. Recovery, admission, lease ownership and the new cycle share one SQLite IMMEDIATE transaction. */
+export function beginResearchCycle(input: { workspaceId: string; ownerToken: string; cycleId: string; ttlMs?: number; nowMs?: number; maxCyclesPerDay?: number; day?: string }): { admitted: boolean; lease?: ResearchWorkspaceLease; cycle?: ResearchCycle; recoveredCycleId?: string; reason?: string } {
   const db = getOsDb();
   const nowMs = input.nowMs ?? Date.now();
   const ttl = boundedLeaseTtl(input.ttlMs);
@@ -305,6 +305,14 @@ export function beginResearchCycle(input: { workspaceId: string; ownerToken: str
       db.exec('ROLLBACK');
       return { admitted: false, reason: `daily research cycle limit (${limit}) reached` };
     }
+    let recoveredCycleId: string | undefined;
+    if (existing && Number(existing['expires_at']) <= nowMs && existing['cycle_id']) {
+      const recovered = db.prepare(`UPDATE os_research_cycles SET status = 'failed', reason = ?, error = ?, completed_at = ?
+        WHERE workspace_id = ? AND id = ? AND status = 'started' AND owner_token = ? AND lease_fencing = ?`)
+        .run('worker interrupted / lease expired', 'the workspace lease expired before the cycle completed', ts,
+          input.workspaceId, String(existing['cycle_id']), String(existing['owner_token']), Number(existing['fencing']));
+      if (Number(recovered.changes) === 1) recoveredCycleId = String(existing['cycle_id']);
+    }
     const fencing = existing ? Number(existing['fencing']) + 1 : 1;
     db.prepare(`INSERT INTO os_research_workspace_leases (workspace_id, owner_token, fencing, cycle_id, manifest_id, acquired_at, heartbeat_at, expires_at, updated_at)
       VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)
@@ -316,7 +324,7 @@ export function beginResearchCycle(input: { workspaceId: string; ownerToken: str
       VALUES (?, ?, NULL, NULL, NULL, 'started', 'workspace lease acquired and daily cycle reserved', '', ?, NULL, ?, ?, ?)`)
       .run(input.cycleId, input.workspaceId, ts, ts, input.ownerToken, fencing);
     db.exec('COMMIT');
-    return { admitted: true, lease: getResearchWorkspaceLease(input.workspaceId)!, cycle: rowToCycle(db.prepare('SELECT * FROM os_research_cycles WHERE id = ?').get(input.cycleId) as Record<string, unknown>) };
+    return { admitted: true, lease: getResearchWorkspaceLease(input.workspaceId)!, cycle: rowToCycle(db.prepare('SELECT * FROM os_research_cycles WHERE id = ?').get(input.cycleId) as Record<string, unknown>), recoveredCycleId };
   } catch (error) {
     try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
     throw error;
@@ -332,10 +340,28 @@ export function renewResearchWorkspaceLease(input: { workspaceId: string; ownerT
   return Number(result.changes) === 1 ? getResearchWorkspaceLease(input.workspaceId) : null;
 }
 
-export function releaseResearchWorkspaceLease(input: { workspaceId: string; ownerToken: string; fencing: number }): boolean {
-  const result = getOsDb().prepare('DELETE FROM os_research_workspace_leases WHERE workspace_id = ? AND owner_token = ? AND fencing = ?')
-    .run(input.workspaceId, input.ownerToken, input.fencing);
-  return Number(result.changes) === 1;
+export function releaseResearchWorkspaceLease(input: { workspaceId: string; ownerToken: string; fencing: number; nowMs?: number }): boolean {
+  const db = getOsDb();
+  const nowMs = input.nowMs ?? Date.now();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const row = db.prepare('SELECT expires_at FROM os_research_workspace_leases WHERE workspace_id = ? AND owner_token = ? AND fencing = ?')
+      .get(input.workspaceId, input.ownerToken, input.fencing) as { expires_at?: number } | undefined;
+    if (!row) { db.exec('COMMIT'); return false; }
+    const expired = Number(row.expires_at ?? 0) <= nowMs;
+    db.prepare(`UPDATE os_research_cycles SET status = 'failed', reason = ?, error = ?, completed_at = ?
+      WHERE workspace_id = ? AND status = 'started' AND owner_token = ? AND lease_fencing = ?`)
+      .run(expired ? 'worker interrupted / lease expired' : 'worker released ownership before cycle completion',
+        expired ? 'the workspace lease expired before the cycle completed' : 'the worker released the workspace lease before the cycle completed',
+        isoFromMs(nowMs), input.workspaceId, input.ownerToken, input.fencing);
+    const result = db.prepare('DELETE FROM os_research_workspace_leases WHERE workspace_id = ? AND owner_token = ? AND fencing = ?')
+      .run(input.workspaceId, input.ownerToken, input.fencing);
+    db.exec('COMMIT');
+    return Number(result.changes) === 1;
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
+    throw error;
+  }
 }
 
 export function recordResearchSuccess(input: { workspaceId: string; nextCycleAt: string; nowMs?: number }): ResearchLoopState {
@@ -1087,15 +1113,22 @@ function cooldownMs(env: NodeJS.ProcessEnv = process.env): number {
   return Number.isFinite(parsed) ? Math.min(Math.max(Math.trunc(parsed), 60_000), 24 * 60 * 60_000) : DEFAULT_COOLDOWN_MS;
 }
 
-function finishResearchCycle(input: { workspaceId: string; cycleId: string; status: 'completed' | 'failed' | 'skipped'; reason?: string; error?: string; manifestId?: string | null; runId?: string | null }): ResearchCycle {
+function finishResearchCycle(input: {
+  workspaceId: string; cycleId: string; ownerToken: string; fencing: number; nowMs?: number;
+  status: 'completed' | 'failed' | 'skipped'; reason?: string; error?: string; manifestId?: string | null; runId?: string | null;
+}): { cycle: ResearchCycle; committed: boolean } {
   const db = getOsDb();
-  const nowText = nowIso();
-  db.prepare(`UPDATE os_research_cycles SET status = ?, reason = ?, error = ?, manifest_id = COALESCE(?, manifest_id),
-    run_id = COALESCE(?, run_id), completed_at = ? WHERE workspace_id = ? AND id = ? AND status = 'started'`)
-    .run(input.status, (input.reason ?? '').slice(0, 1000), (input.error ?? '').slice(0, 1000), input.manifestId ?? null, input.runId ?? null, nowText, input.workspaceId, input.cycleId);
+  const nowMs = input.nowMs ?? Date.now();
+  const nowText = isoFromMs(nowMs);
+  const updated = db.prepare(`UPDATE os_research_cycles SET status = ?, reason = ?, error = ?, manifest_id = COALESCE(?, manifest_id),
+    run_id = COALESCE(?, run_id), completed_at = ?
+    WHERE workspace_id = ? AND id = ? AND status = 'started' AND owner_token = ? AND lease_fencing = ?
+      AND EXISTS (SELECT 1 FROM os_research_workspace_leases WHERE workspace_id = ? AND owner_token = ? AND fencing = ? AND expires_at > ?)`)
+    .run(input.status, (input.reason ?? '').slice(0, 1000), (input.error ?? '').slice(0, 1000), input.manifestId ?? null, input.runId ?? null, nowText,
+      input.workspaceId, input.cycleId, input.ownerToken, input.fencing, input.workspaceId, input.ownerToken, input.fencing, nowMs);
   const row = db.prepare('SELECT * FROM os_research_cycles WHERE workspace_id = ? AND id = ?').get(input.workspaceId, input.cycleId) as Record<string, unknown> | undefined;
   if (!row) throw new Error('Research cycle not found');
-  return rowToCycle(row);
+  return { cycle: rowToCycle(row), committed: Number(updated.changes) === 1 };
 }
 
 export async function researchLoopTick(input: {
@@ -1134,13 +1167,13 @@ export async function researchLoopTick(input: {
 
   try {
     if (!getAutonomyState(workspaceId).enabled) {
-      finishResearchCycle({ workspaceId, cycleId, status: 'skipped', reason: 'autonomy paused after cycle admission' });
-      return { acted: false, reason: 'autonomous research is paused by the owner', cycle: begin.cycle };
+      const finished = finishResearchCycle({ workspaceId, cycleId, ownerToken, fencing: lease.fencing, nowMs: clock(), status: 'skipped', reason: 'autonomy paused after cycle admission' });
+      return { acted: false, reason: finished.committed ? 'autonomous research is paused by the owner' : 'workspace lease was lost before the cycle could be closed', cycle: finished.cycle };
     }
     const budgetAfterAdmission = executionBudgetSnapshot(workspaceId);
     if (!budgetAfterAdmission.allowed) {
-      finishResearchCycle({ workspaceId, cycleId, status: 'skipped', reason: `execution budget stop: ${budgetAfterAdmission.stopReason}` });
-      return { acted: false, reason: `execution budget stop: ${budgetAfterAdmission.stopReason}`, cycle: begin.cycle };
+      const finished = finishResearchCycle({ workspaceId, cycleId, ownerToken, fencing: lease.fencing, nowMs: clock(), status: 'skipped', reason: `execution budget stop: ${budgetAfterAdmission.stopReason}` });
+      return { acted: false, reason: finished.committed ? `execution budget stop: ${budgetAfterAdmission.stopReason}` : 'workspace lease was lost before the cycle could be closed', cycle: finished.cycle };
     }
     let item = claimResearchBacklog({ workspaceId, ownerToken, fencing: lease.fencing, ttlMs, nowMs: input.nowMs });
     if (!item) {
@@ -1148,10 +1181,11 @@ export async function researchLoopTick(input: {
       item = claimResearchBacklog({ workspaceId, ownerToken, fencing: lease.fencing, ttlMs, nowMs: input.nowMs });
     }
     if (!item) {
+      const finished = finishResearchCycle({ workspaceId, cycleId, ownerToken, fencing: lease.fencing, nowMs: clock(), status: 'skipped', reason: 'no eligible research candidate; backlog generation produced no new question' });
+      if (!finished.committed) return { acted: false, reason: 'workspace lease was lost before the idle cycle could be recorded', cycle: finished.cycle };
       const next = isoFromMs((input.nowMs ?? Date.now()) + cooldownMs(input.env));
       recordResearchIdle({ workspaceId, nextCycleAt: next, reason: 'no eligible candidate', nowMs: input.nowMs });
-      const cycle = finishResearchCycle({ workspaceId, cycleId, status: 'skipped', reason: 'no eligible research candidate; backlog generation produced no new question' });
-      return { acted: false, reason: cycle.reason, cycle };
+      return { acted: false, reason: finished.cycle.reason, cycle: finished.cycle };
     }
     if (heartbeatLost) throw new ResearchLeaseConflict('workspace lease heartbeat was lost before the candidate started');
     const manifest = promoteBacklogItem({ workspaceId, backlogId: item.id, actor });
@@ -1165,20 +1199,27 @@ export async function researchLoopTick(input: {
     if (heartbeatLost) throw new ResearchLeaseConflict('workspace lease heartbeat was lost during the research run');
     const finishedAt = clock();
     const next = isoFromMs(finishedAt + cooldownMs(input.env));
+    const finished = finishResearchCycle({ workspaceId, cycleId, ownerToken, fencing: lease.fencing, nowMs: finishedAt, status: 'completed', reason: `${run.result}; next cycle after ${next}`, manifestId: manifest.id, runId: run.id });
+    if (!finished.committed) return { acted: false, reason: 'workspace lease was lost before the cycle completion could be recorded', cycle: finished.cycle, manifest, run };
     recordResearchSuccess({ workspaceId, nextCycleAt: next, nowMs: finishedAt });
-    const cycle = finishResearchCycle({ workspaceId, cycleId, status: 'completed', reason: `${run.result}; next cycle after ${next}`, manifestId: manifest.id, runId: run.id });
     try { refreshAsiRoadmap(workspaceId, actor); } catch { /* roadmap is additive */ }
     try { generateAsiReport({ workspaceId, period: 'weekly', actor }); } catch { /* report is additive */ }
-    return { acted: true, reason: `executed ${manifest.kind}: ${run.result}`, cycle, manifest, run };
+    return { acted: true, reason: `executed ${manifest.kind}: ${run.result}`, cycle: finished.cycle, manifest, run };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const finishedAt = clock();
+    const conflict = error instanceof ResearchLeaseConflict;
+    const finished = finishResearchCycle({
+      workspaceId, cycleId, ownerToken, fencing: lease.fencing, nowMs: finishedAt, status: 'failed',
+      reason: conflict ? 'lease ownership lost before commit' : 'candidate failed before a valid run', error: message,
+    });
+    if (!finished.committed) return { acted: false, reason: `research lease lost: ${message}`, cycle: finished.cycle };
+    if (conflict) return { acted: false, reason: `research lease conflict: ${message}`, cycle: finished.cycle };
     recordResearchFailure({ workspaceId, lastError: message, nowMs: finishedAt });
-    const cycle = finishResearchCycle({ workspaceId, cycleId, status: 'failed', reason: 'candidate failed before a valid run', error: message });
-    return { acted: false, reason: `research cycle failed: ${message}`, cycle };
+    return { acted: false, reason: `research cycle failed: ${message}`, cycle: finished.cycle };
   } finally {
     clearInterval(timer);
-    releaseResearchWorkspaceLease({ workspaceId, ownerToken, fencing: lease.fencing });
+    releaseResearchWorkspaceLease({ workspaceId, ownerToken, fencing: lease.fencing, nowMs: clock() });
   }
 }
 
