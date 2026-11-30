@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Activity, AlertTriangle, Bot, Clock3, Cpu, PhoneCall, Play, Pause, RefreshCw, Search, Square, Sparkles } from 'lucide-react';
 import {
   OsApiError, osApi, type BriefingRecord, type CapabilityCandidate, type ModelRegistrySnapshot,
-  type OperationsSnapshot, type VoiceStatus,
+  type OperationalReadinessReport, type OperationsSnapshot, type VoiceStatus,
 } from '../os/api.js';
 import { Button, StateMessage } from './ui.js';
 
@@ -15,6 +15,7 @@ function duration(ms: number): string {
 
 export function OperationsPanel({ onMission }: { onMission?: (id: string) => void }) {
   const [operations, setOperations] = useState<OperationsSnapshot | null>(null);
+  const [readiness, setReadiness] = useState<OperationalReadinessReport | null>(null);
   const [models, setModels] = useState<ModelRegistrySnapshot | null>(null);
   const [voice, setVoice] = useState<VoiceStatus | null>(null);
   const [briefing, setBriefing] = useState<BriefingRecord | null>(null);
@@ -25,10 +26,11 @@ export function OperationsPanel({ onMission }: { onMission?: (id: string) => voi
 
   const refresh = useCallback(async () => {
     try {
-      const [nextOperations, nextModels, nextVoice, nextBriefings, nextCandidates] = await Promise.all([
-        osApi.operations(), osApi.modelRegistry(), osApi.voiceStatus(), osApi.briefings(5), osApi.capabilityCandidates(10),
+      const [nextOperations, nextReadiness, nextModels, nextVoice, nextBriefings, nextCandidates] = await Promise.all([
+        osApi.operations(), osApi.operationsReadiness(), osApi.modelRegistry(), osApi.voiceStatus(), osApi.briefings(5), osApi.capabilityCandidates(10),
       ]);
       setOperations(nextOperations);
+      setReadiness(nextReadiness);
       setModels(nextModels);
       setVoice(nextVoice);
       setBriefing(nextBriefings.latest);
@@ -55,6 +57,8 @@ export function OperationsPanel({ onMission }: { onMission?: (id: string) => voi
   const control = operations?.control ?? 'paused';
   const verifiedModels = models?.models.filter((model) => model.status === 'verified') ?? [];
   const unreachable = models?.providers.filter((provider) => provider.configured && !provider.reachable) ?? [];
+  const readinessRisk = (status: string): 'low' | 'medium' | 'high' =>
+    status === 'verified' ? 'low' : status === 'disabled' ? 'medium' : 'high';
 
   return (
     <section className="panel" aria-labelledby="operations-title">
@@ -103,6 +107,16 @@ export function OperationsPanel({ onMission }: { onMission?: (id: string) => voi
               <div className="os-tool-head"><strong><Clock3 size={15} aria-hidden="true" /> Continuous operation</strong><span className={`os-risk os-risk-${operations.continuous.status === 'running' ? 'low' : 'medium'}`}>{operations.continuous.status}</span></div>
               <p className="subtle">Longest observed heartbeat gap: {duration(operations.continuous.longestGapMs)}. The seven-day target is not claimed until duration reaches seven days.</p>
               <p className="subtle" dir="ltr">{operations.persistence.databasePath}</p>
+            </article>
+            <article className="os-tool-card panel">
+              <div className="os-tool-head"><strong><Activity size={15} aria-hidden="true" /> Operational readiness</strong><span className={`os-risk os-risk-${readiness ? readinessRisk(readiness.overall === 'ready' ? 'verified' : readiness.overall === 'blocked' ? 'unavailable' : 'configured-but-unverified') : 'medium'}`}>{readiness?.overall ?? 'loading'}</span></div>
+              {readiness ? (
+                <>
+                  <p className="subtle">{readiness.counts.verified} verified · {readiness.counts['configured-but-unverified']} configured/unverified · {readiness.counts.unavailable} unavailable · {readiness.counts.disabled} disabled</p>
+                  <ul className="os-acceptance">{readiness.items.filter((entry) => entry.required).map((entry) => <li key={entry.id}><strong>{entry.label}:</strong> {entry.status} — {entry.summary}</li>)}</ul>
+                  {readiness.ownerActions.length > 0 && <p className="subtle">Next: {readiness.ownerActions[0]}</p>}
+                </>
+              ) : <p className="subtle">Readiness report has not loaded.</p>}
             </article>
             <article className="os-tool-card panel">
               <div className="os-tool-head"><strong><Bot size={15} aria-hidden="true" /> Durable queue</strong><span className="subtle">{operations.scheduler.executor}</span></div>

@@ -708,6 +708,18 @@ export interface OperationsSnapshot {
   limitations: string[];
 }
 
+export type ReadinessStatus = 'verified' | 'configured-but-unverified' | 'unavailable' | 'disabled';
+export interface ReadinessItem {
+  id: string; label: string; required: boolean; status: ReadinessStatus;
+  summary: string; evidence: string[]; blockers: string[]; details?: Record<string, unknown>;
+}
+export interface OperationalReadinessReport {
+  schemaVersion: '1.0'; generatedAt: string; workspaceId: string;
+  overall: 'ready' | 'degraded' | 'blocked'; control: 'running' | 'paused' | 'stopped';
+  counts: Record<ReadinessStatus, number>; items: ReadinessItem[];
+  ownerActions: string[]; limitations: string[];
+}
+
 export interface ModelRegistrySnapshot {
   schemaVersion: '1.0'; generatedAt: string;
   providers: Array<{ id: string; label: string; kind: 'cloud' | 'local'; configured: boolean; reachable: boolean; modelCount: number; reason: string; discovery: string }>;
@@ -777,9 +789,10 @@ export const osApi = {
   abandonDiscovery: (id: string, reason?: string) =>
     request<DiscoveryRecord>(`/autonomy/discoveries/${encodeURIComponent(id)}/abandon`, { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
   operations: () => request<OperationsSnapshot>('/operations'),
+  operationsReadiness: () => request<OperationalReadinessReport>('/operations/readiness'),
   pauseOperations: (reason?: string) => request<{ control: string; state: PersonalAutonomyState }>('/operations/pause', { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
   resumeOperations: (reason?: string) => request<{ control: string; state: PersonalAutonomyState }>('/operations/resume', { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
-  stopOperations: (reason?: string) => request<{ control: string; state: PersonalAutonomyState; cancelled: string[] }>('/operations/stop', { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
+  stopOperations: (reason?: string) => request<{ control: string; state: PersonalAutonomyState; cancelled: string[]; researchCycle?: { cancelled: boolean; cycleId: string | null; releasedFencing: number | null; runLeasesClosed: number; backlogReleased: number; reason: string } }>('/operations/stop', { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
   modelRegistry: () => request<ModelRegistrySnapshot>('/models/registry'),
   probeModels: () => request<ModelRegistrySnapshot>('/models/probe', { method: 'POST', body: '{}' }),
   voiceStatus: () => request<VoiceStatus>('/voice/status'),

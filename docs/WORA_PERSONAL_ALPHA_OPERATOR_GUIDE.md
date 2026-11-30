@@ -153,8 +153,11 @@ Defaults are conservative:
 - 24 autonomous missions per day
 - 40 task runs per mission
 - 2,000,000 estimated AI tokens per day
+- 180 autonomous research runtime minutes per day
 - $5 estimated cost per day
 - 5 consecutive failed missions
+
+A zero cost limit blocks only actual estimated spend; free deterministic research kernels remain available.
 
 Read the live budget and usage:
 
@@ -173,6 +176,25 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/
 The budget stops new autonomous work. Only missions created by the autonomy loop consume the mission and task-run budget; owner-created missions and explicit recovery remain available. Token and cost figures are estimates, not billing.
 
 Mission creation is serialized with the budget check (`BEGIN IMMEDIATE`), so two workers cannot both cross the same limit. A live 25/24 reading was an accounting defect: owner missions were counted against the autonomous budget. It is fixed and covered by sequential and two-process concurrency tests.
+
+Read the consolidated readiness report:
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  http://127.0.0.1:4000/api/os/operations/readiness
+```
+
+`overall` is `ready`, `degraded` or `blocked`. Required items are the database, scheduler leases, worker heartbeat, owner control, research loop and budget. Cloud runtime, browser, model provider and backup are optional and remain explicitly `unavailable` when their probe fails.
+
+Owner stop now revokes an active research cycle and its leases. A kernel that returns after stop cannot commit its result.
+
+Run a bounded, non-destructive soak against a temporary database:
+
+```bash
+scripts/alpha-soak.sh --cycles 120 --interval-ms 500
+```
+
+The measured 120-cycle run is recorded in `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md`. It is a 71-second bounded soak, not a 24-hour production load test.
 
 ## 7. Recovery and restart
 

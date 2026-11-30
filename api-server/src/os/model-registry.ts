@@ -95,6 +95,13 @@ function capabilitiesForModel(model: string): ModelCapability[] {
 }
 
 function providerConfigured(provider: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (provider === 'ollama') {
+    return Boolean(env['WORA_OLLAMA_URL']?.trim() || env['WORA_PLANNER_PROVIDER'] === 'ollama');
+  }
+  if (provider === 'local-openai') {
+    return Boolean(env['WORA_LOCAL_MODEL_BASE_URL']?.trim()
+      || (env['WORA_PLANNER_PROVIDER'] === 'openai-compatible' && env['WORA_PLANNER_BASE_URL']?.trim()));
+  }
   const key = ENV_KEYS[provider];
   return Boolean(key && env[key]?.trim());
 }
@@ -160,7 +167,7 @@ async function probeProvider(workspaceId: string, provider: string, env: NodeJS.
   if (!request) {
     const local = provider === 'ollama';
     return {
-      entry: { id: provider, label, kind: local ? 'local' : 'cloud', configured: local || providerConfigured(provider, env), reachable: false, modelCount: 0, reason: local ? 'Local provider is optional and was not reachable or is not running.' : `No credential configured for ${provider}; no paid request was made.`, discovery: 'not-configured' },
+      entry: { id: provider, label, kind: local ? 'local' : 'cloud', configured: providerConfigured(provider, env), reachable: false, modelCount: 0, reason: local ? 'Local provider is optional and has no configured endpoint.' : `No credential configured for ${provider}; no paid request was made.`, discovery: 'not-configured' },
       models: [],
     };
   }
@@ -222,11 +229,11 @@ function snapshotFrom(models: ModelEntry[], providers: ProviderEntry[], env: Nod
 export function modelRegistrySnapshot(input: { env?: NodeJS.ProcessEnv; history?: boolean } = {}): ModelRegistrySnapshot {
   const env = input.env ?? process.env;
   const providers: ProviderEntry[] = ['google', 'openai', 'anthropic', 'groq', 'ollama', 'local-openai'].map((provider) => {
-    const configured = provider === 'ollama' || provider === 'local-openai' || providerConfigured(provider, env);
+    const configured = providerConfigured(provider, env);
     return {
       id: provider, label: provider, kind: provider === 'ollama' || provider === 'local-openai' ? 'local' : 'cloud',
       configured, reachable: false, modelCount: 0,
-      reason: configured ? 'Not probed in this snapshot. Run a probe to verify connectivity.' : `No credential configured; unavailable.`,
+      reason: configured ? 'Not probed in this snapshot. Run a probe to verify connectivity.' : `No endpoint or credential configured; unavailable.`,
       discovery: configured ? 'static-only' : 'not-configured',
     };
   });

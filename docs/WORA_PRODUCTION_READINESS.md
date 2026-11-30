@@ -293,3 +293,18 @@ client: npx tsc --noEmit → exit 0
 6. **P2 — Planning research:** add HTN/A*/CP only behind a benchmark that shows a reproducible improvement on a named class.
 7. **P2 — Observability:** OpenTelemetry spans, migration versioning, CI and alerting.
 8. **P2 — Accessibility and i18n:** axe checks, keyboard-only browser journeys, full Arabic/English route coverage.
+
+---
+
+## 14. Issue #32 addendum — autonomous R&D readiness
+
+This addendum is separate from the earlier adversarial phase. It records the later branch `wora/issue-32-autonomous-rnd-readiness` based on merged PR #29 (`b2f9a51`).
+
+- The execution budget now includes `maxResearchRuntimeMinutesPerDay` (default 180) from persisted run durations. A zero cost limit blocks only actual estimated spend.
+- `GET /api/os/operations/readiness` exposes required and optional capabilities as `verified`, `configured-but-unverified`, `unavailable` or `disabled`, with evidence, blockers and owner actions.
+- Owner stop cancels the active research cycle and removes workspace/run leases; a gated-kernel test proves a revoked worker cannot commit.
+- `ollama` is configured by a local endpoint, not an API key. Configured providers are not marked verified until discovery returns a model.
+- A non-destructive soak (`scripts/alpha-soak.sh`) ran 120 real cycles in 70,989 ms with 125 runs and 127 cycles. It covered restart, interrupted-cycle recovery, a controlled kernel failure, a token budget stop, owner pause/resume/stop and a cold backup read-back (`integrity_check=ok`).
+- Full API suite: 705 tests, 700 pass, 5 skipped, 0 fail. Client: 71 pass. API and client builds exit 0.
+
+The soak is a bounded 71-second test, not a 24-hour production load test. Paid providers, external marketplaces and deployments were not contacted. Full evidence is in `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md`.

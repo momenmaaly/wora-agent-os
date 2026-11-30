@@ -51,6 +51,32 @@ test('execution budget stops new autonomous work at real persisted limits', asyn
   rmSync(TMP, { recursive: true, force: true });
 });
 
+test('a zero cost limit blocks only real estimated spend and research runtime is persisted', async () => {
+  const { getOsDb, newId, nowIso } = await import('./db.js');
+  const { setExecutionBudget, executionBudgetSnapshot } = await import('./execution-budget.js');
+  const { recordAiUsage } = await import('./usage.js');
+  const db = getOsDb();
+  const WS = 'budget-zero-cost-test';
+  setExecutionBudget(WS, { maxCostUsdPerDay: 0, maxResearchRuntimeMinutesPerDay: 1 }, 'owner');
+  assert.equal(executionBudgetSnapshot(WS).allowed, true, 'zero estimated spend must not block free deterministic work');
+
+  db.prepare(`INSERT INTO os_research_runs (id, workspace_id, manifest_id, run_key, status, result, metrics, evidence, limitations, duration_ms, created_at)
+    VALUES (?, ?, ?, ?, 'completed', 'supported', '[]', '{}', '[]', 60_000, ?)`)
+    .run(newId('rrn'), WS, 'manifest-budget-test', 'budget:run1', nowIso());
+  const runtimeBlocked = executionBudgetSnapshot(WS);
+  assert.equal(runtimeBlocked.allowed, false);
+  assert.match(String(runtimeBlocked.stopReason), /research runtime limit/u);
+  assert.equal(runtimeBlocked.usage.researchRuntimeMinutesToday, 1);
+
+  const paidWs = 'budget-paid-cost-test';
+  setExecutionBudget(paidWs, { maxCostUsdPerDay: 0 }, 'owner');
+  recordAiUsage({ workspaceId: paidWs, provider: 'groq', model: 'llama-3.3-70b-versatile', inputTokens: 1_000, outputTokens: 1_000 });
+  const paidBlocked = executionBudgetSnapshot(paidWs);
+  assert.equal(paidBlocked.allowed, false);
+  assert.match(String(paidBlocked.stopReason), /estimated cost limit/u);
+  assert.ok(paidBlocked.usage.costUsdToday > 0);
+});
+
 test('autonomous mission creation enforces the budget atomically while owner work stays available', async () => {
   const { getOsDb, newId, nowIso } = await import('./db.js');
   const { setExecutionBudget, executionBudgetSnapshot } = await import('./execution-budget.js');

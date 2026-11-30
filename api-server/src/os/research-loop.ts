@@ -288,7 +288,8 @@ export function beginResearchCycle(input: { workspaceId: string; ownerToken: str
   const nowMs = input.nowMs ?? Date.now();
   const ttl = boundedLeaseTtl(input.ttlMs);
   const day = input.day ?? dayKey(nowMs);
-  const limit = Math.min(Math.max(Math.trunc(input.maxCyclesPerDay ?? 6), 1), 24);
+  const ceiling = process.env['NODE_ENV'] === 'test' && process.env['WORA_RESEARCH_SOAK'] === '1' ? 200 : 24;
+  const limit = Math.min(Math.max(Math.trunc(input.maxCyclesPerDay ?? 6), 1), ceiling);
   const ts = isoFromMs(nowMs);
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -358,6 +359,72 @@ export function releaseResearchWorkspaceLease(input: { workspaceId: string; owne
       .run(input.workspaceId, input.ownerToken, input.fencing);
     db.exec('COMMIT');
     return Number(result.changes) === 1;
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
+    throw error;
+  }
+}
+
+export interface ResearchCycleCancellation {
+  cancelled: boolean;
+  cycleId: string | null;
+  releasedFencing: number | null;
+  runLeasesClosed: number;
+  backlogReleased: number;
+  reason: string;
+}
+
+/**
+ * Owner stop closes the active research cycle before the next worker boundary.
+ * The workspace and run leases are removed so a worker that is still inside a
+ * kernel cannot commit a result after ownership was revoked.
+ */
+export function cancelResearchCycle(input: { workspaceId: string; actor: string; reason?: string; nowMs?: number }): ResearchCycleCancellation {
+  const db = getOsDb();
+  const nowMs = input.nowMs ?? Date.now();
+  const ts = isoFromMs(nowMs);
+  const reason = (input.reason ?? 'stopped by owner').slice(0, 500);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const lease = db.prepare('SELECT * FROM os_research_workspace_leases WHERE workspace_id = ?').get(input.workspaceId) as Record<string, unknown> | undefined;
+    let cycleId: string | null = null;
+    let releasedFencing: number | null = null;
+    let cancelled = false;
+    if (lease) {
+      cycleId = lease['cycle_id'] ? String(lease['cycle_id']) : null;
+      releasedFencing = Number(lease['fencing']);
+      const updated = db.prepare(`UPDATE os_research_cycles SET status = 'failed', reason = ?, error = ?, completed_at = ?
+        WHERE workspace_id = ? AND status = 'started' AND owner_token = ? AND lease_fencing = ?`)
+        .run(reason, 'owner stopped autonomous operations before the cycle completed', ts,
+          input.workspaceId, String(lease['owner_token']), Number(lease['fencing']));
+      cancelled = Number(updated.changes) === 1;
+      db.prepare('DELETE FROM os_research_workspace_leases WHERE workspace_id = ? AND owner_token = ? AND fencing = ?')
+        .run(input.workspaceId, String(lease['owner_token']), Number(lease['fencing']));
+    } else {
+      const orphan = db.prepare("SELECT id FROM os_research_cycles WHERE workspace_id = ? AND status = 'started' ORDER BY created_at DESC LIMIT 1")
+        .get(input.workspaceId) as { id?: string } | undefined;
+      if (orphan?.id) {
+        cycleId = orphan.id;
+        const updated = db.prepare(`UPDATE os_research_cycles SET status = 'failed', reason = ?, error = ?, completed_at = ?
+          WHERE workspace_id = ? AND id = ? AND status = 'started'`)
+          .run(reason, 'owner stopped autonomous operations before the cycle completed', ts, input.workspaceId, orphan.id);
+        cancelled = Number(updated.changes) === 1;
+      }
+    }
+    const runs = db.prepare(`UPDATE os_research_run_leases SET status = 'failed', last_error = ?, heartbeat_at = ?, updated_at = ?
+      WHERE workspace_id = ? AND status = 'running'`).run(reason, nowMs, ts, input.workspaceId);
+    const backlog = db.prepare(`UPDATE os_research_backlog SET status = 'ready', outcome = 'pending', lease_owner = '',
+      lease_fencing = 0, lease_expires_at = 0, last_error = ?, updated_at = ?
+      WHERE workspace_id = ? AND status = 'running'`).run(reason, ts, input.workspaceId);
+    audit(db, {
+      workspaceId: input.workspaceId, actor: input.actor, action: 'operations.research.cancel', subject: cycleId ?? input.workspaceId,
+      detail: { reason, cycleId, releasedFencing, runLeasesClosed: Number(runs.changes), backlogReleased: Number(backlog.changes) },
+    });
+    db.exec('COMMIT');
+    return {
+      cancelled, cycleId, releasedFencing,
+      runLeasesClosed: Number(runs.changes), backlogReleased: Number(backlog.changes), reason,
+    };
   } catch (error) {
     try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
     throw error;
@@ -1105,7 +1172,8 @@ function cyclesToday(workspaceId: string): number {
 
 function maxCyclesPerDay(env: NodeJS.ProcessEnv = process.env): number {
   const parsed = Number(env['WORA_RESEARCH_MAX_CYCLES_PER_DAY']);
-  return Number.isFinite(parsed) ? Math.min(Math.max(Math.trunc(parsed), 1), 24) : 6;
+  const ceiling = env['NODE_ENV'] === 'test' && env['WORA_RESEARCH_SOAK'] === '1' ? 200 : 24;
+  return Number.isFinite(parsed) ? Math.min(Math.max(Math.trunc(parsed), 1), ceiling) : 6;
 }
 
 function cooldownMs(env: NodeJS.ProcessEnv = process.env): number {

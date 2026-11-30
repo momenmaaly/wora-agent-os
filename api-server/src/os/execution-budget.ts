@@ -15,6 +15,7 @@ export interface ExecutionBudget {
   maxMissionsPerDay: number;
   maxTaskRunsPerMission: number;
   maxAiTokensPerDay: number;
+  maxResearchRuntimeMinutesPerDay: number;
   maxCostUsdPerDay: number;
   maxConsecutiveFailures: number;
 }
@@ -29,6 +30,7 @@ export interface ExecutionBudgetSnapshot {
     missionsToday: number;
     taskRunsToday: number;
     aiTokensToday: number;
+    researchRuntimeMinutesToday: number;
     costUsdToday: number;
     consecutiveFailures: number;
   };
@@ -41,6 +43,7 @@ const DEFAULT_BUDGET: ExecutionBudget = {
   maxMissionsPerDay: 24,
   maxTaskRunsPerMission: 40,
   maxAiTokensPerDay: 2_000_000,
+  maxResearchRuntimeMinutesPerDay: 180,
   maxCostUsdPerDay: 5,
   maxConsecutiveFailures: 5,
 };
@@ -57,6 +60,7 @@ export function getExecutionBudget(workspaceId: string): ExecutionBudget {
     maxMissionsPerDay: Math.floor(boundedNumber(parsed.maxMissionsPerDay, DEFAULT_BUDGET.maxMissionsPerDay, 1, 1_000)),
     maxTaskRunsPerMission: Math.floor(boundedNumber(parsed.maxTaskRunsPerMission, DEFAULT_BUDGET.maxTaskRunsPerMission, 1, 10_000)),
     maxAiTokensPerDay: Math.floor(boundedNumber(parsed.maxAiTokensPerDay, DEFAULT_BUDGET.maxAiTokensPerDay, 1_000, 1_000_000_000)),
+    maxResearchRuntimeMinutesPerDay: Math.floor(boundedNumber(parsed.maxResearchRuntimeMinutesPerDay, DEFAULT_BUDGET.maxResearchRuntimeMinutesPerDay, 1, 1_440)),
     maxCostUsdPerDay: boundedNumber(parsed.maxCostUsdPerDay, DEFAULT_BUDGET.maxCostUsdPerDay, 0, 1_000_000),
     maxConsecutiveFailures: Math.floor(boundedNumber(parsed.maxConsecutiveFailures, DEFAULT_BUDGET.maxConsecutiveFailures, 1, 1_000)),
   };
@@ -67,6 +71,7 @@ export function setExecutionBudget(workspaceId: string, budget: Partial<Executio
   if (!Number.isFinite(next.maxMissionsPerDay) || next.maxMissionsPerDay < 1) throw new Error('maxMissionsPerDay must be at least 1');
   if (!Number.isFinite(next.maxTaskRunsPerMission) || next.maxTaskRunsPerMission < 1) throw new Error('maxTaskRunsPerMission must be at least 1');
   if (!Number.isFinite(next.maxAiTokensPerDay) || next.maxAiTokensPerDay < 1_000) throw new Error('maxAiTokensPerDay must be at least 1000');
+  if (!Number.isFinite(next.maxResearchRuntimeMinutesPerDay) || next.maxResearchRuntimeMinutesPerDay < 1) throw new Error('maxResearchRuntimeMinutesPerDay must be at least 1');
   if (!Number.isFinite(next.maxCostUsdPerDay) || next.maxCostUsdPerDay < 0) throw new Error('maxCostUsdPerDay must be non-negative');
   if (!Number.isFinite(next.maxConsecutiveFailures) || next.maxConsecutiveFailures < 1) throw new Error('maxConsecutiveFailures must be at least 1');
   const normalized = getExecutionBudgetFrom(next);
@@ -83,6 +88,7 @@ function getExecutionBudgetFrom(value: Partial<ExecutionBudget>): ExecutionBudge
     maxMissionsPerDay: Math.floor(boundedNumber(value.maxMissionsPerDay, DEFAULT_BUDGET.maxMissionsPerDay, 1, 1_000)),
     maxTaskRunsPerMission: Math.floor(boundedNumber(value.maxTaskRunsPerMission, DEFAULT_BUDGET.maxTaskRunsPerMission, 1, 10_000)),
     maxAiTokensPerDay: Math.floor(boundedNumber(value.maxAiTokensPerDay, DEFAULT_BUDGET.maxAiTokensPerDay, 1_000, 1_000_000_000)),
+    maxResearchRuntimeMinutesPerDay: Math.floor(boundedNumber(value.maxResearchRuntimeMinutesPerDay, DEFAULT_BUDGET.maxResearchRuntimeMinutesPerDay, 1, 1_440)),
     maxCostUsdPerDay: boundedNumber(value.maxCostUsdPerDay, DEFAULT_BUDGET.maxCostUsdPerDay, 0, 1_000_000),
     maxConsecutiveFailures: Math.floor(boundedNumber(value.maxConsecutiveFailures, DEFAULT_BUDGET.maxConsecutiveFailures, 1, 1_000)),
   };
@@ -92,6 +98,20 @@ function dayStartIso(): string {
   const date = new Date();
   date.setUTCHours(0, 0, 0, 0);
   return date.toISOString();
+}
+
+function budgetStopReason(limits: ExecutionBudget, usage: ExecutionBudgetSnapshot['usage']): string | null {
+  if (!limits.enabled) return 'execution budget is disabled by the owner';
+  if (usage.missionsToday >= limits.maxMissionsPerDay) return `daily mission limit reached (${usage.missionsToday}/${limits.maxMissionsPerDay})`;
+  if (usage.taskRunsToday >= limits.maxMissionsPerDay * limits.maxTaskRunsPerMission) return `daily task-run limit reached (${usage.taskRunsToday})`;
+  if (usage.aiTokensToday >= limits.maxAiTokensPerDay) return `daily AI token limit reached (${usage.aiTokensToday}/${limits.maxAiTokensPerDay})`;
+  if (usage.researchRuntimeMinutesToday >= limits.maxResearchRuntimeMinutesPerDay) return `daily research runtime limit reached (${usage.researchRuntimeMinutesToday}/${limits.maxResearchRuntimeMinutesPerDay} minutes)`;
+  // A zero cost limit means "no estimated spend", not "stop zero-cost work".
+  if (limits.maxCostUsdPerDay === 0 ? usage.costUsdToday > 0 : usage.costUsdToday >= limits.maxCostUsdPerDay) {
+    return `daily estimated cost limit reached (${usage.costUsdToday}/${limits.maxCostUsdPerDay})`;
+  }
+  if (usage.consecutiveFailures >= limits.maxConsecutiveFailures) return `consecutive failure limit reached (${usage.consecutiveFailures}/${limits.maxConsecutiveFailures})`;
+  return null;
 }
 
 export function executionBudgetSnapshot(workspaceId: string): ExecutionBudgetSnapshot {
@@ -105,6 +125,7 @@ export function executionBudgetSnapshot(workspaceId: string): ExecutionBudgetSna
   const taskRunsToday = one("SELECT COUNT(*) AS n FROM os_runs r JOIN os_missions m ON m.id = r.mission_id WHERE r.workspace_id = ? AND r.started_at >= ? AND m.requested_by = 'autonomy'", workspaceId, since);
   const usage = db.prepare(`SELECT COALESCE(SUM(input_tokens_est + output_tokens_est), 0) AS tokens, COALESCE(SUM(cost_usd), 0) AS cost
     FROM os_ai_usage WHERE created_at >= ? AND workspace_id = ?`).get(since, workspaceId) as { tokens?: number; cost?: number };
+  const researchRuntimeMs = one("SELECT COALESCE(SUM(duration_ms), 0) AS n FROM os_research_runs WHERE workspace_id = ? AND created_at >= ?", workspaceId, since);
   const recentMissions = db.prepare("SELECT status FROM os_missions WHERE workspace_id = ? AND requested_by = 'autonomy' ORDER BY created_at DESC LIMIT 50").all(workspaceId) as Array<{ status: string }>;
   let consecutiveFailures = 0;
   for (const mission of recentMissions) {
@@ -114,16 +135,11 @@ export function executionBudgetSnapshot(workspaceId: string): ExecutionBudgetSna
   const usageView = {
     missionsToday, taskRunsToday,
     aiTokensToday: Number(usage.tokens ?? 0),
+    researchRuntimeMinutesToday: Number((researchRuntimeMs / 60_000).toFixed(2)),
     costUsdToday: Number(Number(usage.cost ?? 0).toFixed(6)),
     consecutiveFailures,
   };
-  const stopReason = !limits.enabled ? 'execution budget is disabled by the owner'
-    : usageView.missionsToday >= limits.maxMissionsPerDay ? `daily mission limit reached (${usageView.missionsToday}/${limits.maxMissionsPerDay})`
-      : usageView.taskRunsToday >= limits.maxMissionsPerDay * limits.maxTaskRunsPerMission ? `daily task-run limit reached (${usageView.taskRunsToday})`
-        : usageView.aiTokensToday >= limits.maxAiTokensPerDay ? `daily AI token limit reached (${usageView.aiTokensToday}/${limits.maxAiTokensPerDay})`
-          : usageView.costUsdToday >= limits.maxCostUsdPerDay ? `daily estimated cost limit reached (${usageView.costUsdToday}/${limits.maxCostUsdPerDay})`
-            : usageView.consecutiveFailures >= limits.maxConsecutiveFailures ? `consecutive failure limit reached (${usageView.consecutiveFailures}/${limits.maxConsecutiveFailures})`
-              : null;
+  const stopReason = budgetStopReason(limits, usageView);
   return {
     schemaVersion: EXECUTION_BUDGET_SCHEMA_VERSION, workspaceId, allowed: stopReason === null, stopReason, limits, usage: usageView,
     generatedAt: nowIso(),
@@ -132,6 +148,7 @@ export function executionBudgetSnapshot(workspaceId: string): ExecutionBudgetSna
       'The budget stops new autonomous work. Owner-created missions and explicit recovery remain available.',
       'Only missions created by the autonomy loop consume the autonomous mission/task-run budget; owner-created missions do not.',
       'A daily task-run limit is derived from maxMissionsPerDay × maxTaskRunsPerMission; per-mission enforcement is applied by the worker.',
+      'Research runtime is measured from persisted run durations. A zero cost limit blocks only actual estimated spend; it does not block free deterministic work.',
     ],
   };
 }

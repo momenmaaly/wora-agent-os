@@ -45,6 +45,7 @@ import { inspectRepository as inspectEngineeringRepository, planEngineering } fr
 import { evaluateMission, evaluateSystem, listMissionEvaluations, listSystemEvaluations } from './evaluation-engine.js';
 import { inspectSelf } from './self-inspection.js';
 import { operationsSnapshot, pauseOperations, resumeOperations, stopOperations, tickOperations } from './operations.js';
+import { operationalReadiness } from './operational-readiness.js';
 import { modelProbeHistory, modelRegistrySnapshot, probeModelProviders, selectModelForTask, testLocalModelInference } from './model-registry.js';
 import { briefingTick, generateBriefing, getBriefing, latestBriefing, listBriefings, nextBriefingAt, placeBriefingCall, recordVoiceCallStatus, recordVoiceResponse, voiceStatus, verifyVoiceToken, briefingTwiml } from './briefing.js';
 import { decideCapability, discoverCapabilityCandidates, evaluateCapabilityCandidate, getCapabilityCandidate, listCapabilityCandidates } from './capability-discovery.js';
@@ -1159,6 +1160,7 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
       maxMissionsPerDay: z.number().int().min(1).max(1_000).optional(),
       maxTaskRunsPerMission: z.number().int().min(1).max(10_000).optional(),
       maxAiTokensPerDay: z.number().int().min(1_000).max(1_000_000_000).optional(),
+      maxResearchRuntimeMinutesPerDay: z.number().int().min(1).max(1_440).optional(),
       maxCostUsdPerDay: z.number().finite().min(0).max(1_000_000).optional(),
       maxConsecutiveFailures: z.number().int().min(1).max(1_000).optional(),
     }).strict().parse(req.body ?? {});
@@ -2215,6 +2217,10 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
 
   router.get('/operations/continuous', asyncWrap((_req, res) => {
     res.json(operationsSnapshot(workspace(res)).continuous);
+  }));
+
+  router.get('/operations/readiness', asyncWrap(async (_req, res) => {
+    res.json(await operationalReadiness(workspace(res)));
   }));
 
   router.post('/operations/pause', asyncWrap((req, res) => {

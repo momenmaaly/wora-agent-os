@@ -6,7 +6,7 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/index.mjs && esbuild src/scripts/seed.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/seed.mjs && esbuild src/scripts/issue-session.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/issue-session.mjs && esbuild src/scripts/os-worker.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/os-worker.mjs && esbuild src/runtime/browser-runner.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/browser-runner.mjs && esbuild src/scripts/init-keyring.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/init-keyring.mjs && esbuild src/scripts/local-worker.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/local-worker.mjs && esbuild src/scripts/alpha-smoke.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/alpha-smoke.mjs && esbuild src/scripts/alpha-demo.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/alpha-demo.mjs && esbuild src/scripts/worker-health.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/worker-health.mjs",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/index.mjs && esbuild src/scripts/seed.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/seed.mjs && esbuild src/scripts/issue-session.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/issue-session.mjs && esbuild src/scripts/os-worker.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/os-worker.mjs && esbuild src/runtime/browser-runner.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/browser-runner.mjs && esbuild src/scripts/init-keyring.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/init-keyring.mjs && esbuild src/scripts/local-worker.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/local-worker.mjs && esbuild src/scripts/alpha-smoke.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/alpha-smoke.mjs && esbuild src/scripts/alpha-demo.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/alpha-demo.mjs && esbuild src/scripts/worker-health.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/worker-health.mjs && esbuild src/scripts/soak.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/soak.mjs",
     "typecheck": "tsc --noEmit",
     "start": "node dist/index.mjs",
     "seed:prod": "node dist/seed.mjs",
@@ -18,7 +18,9 @@
     "worker:os": "tsx src/scripts/os-worker.ts",
     "worker:local": "tsx src/scripts/local-worker.ts",
     "worker:local:dist": "node dist/local-worker.mjs",
-    "alpha-demo": "node dist/alpha-demo.mjs"
+    "alpha-demo": "node dist/alpha-demo.mjs",
+    "soak": "tsx src/scripts/soak.ts",
+    "soak:dist": "node dist/soak.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.9.0",

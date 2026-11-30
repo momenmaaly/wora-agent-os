@@ -49,9 +49,19 @@ test('operations, model, briefing and voice webhook endpoints are real and state
   const paused = await fetch(`${base}/operations/pause`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   assert.equal(paused.status, 200);
   assert.equal(((await paused.json()) as Record<string, unknown>)['control'], 'paused');
+  const readiness = await fetch(`${base}/operations/readiness`);
+  assert.equal(readiness.status, 200);
+  const readinessBody = await readiness.json() as Record<string, unknown>;
+  assert.ok(['ready', 'degraded', 'blocked'].includes(String(readinessBody['overall'])));
+  assert.ok(Array.isArray(readinessBody['items']));
+  assert.ok((readinessBody['items'] as Array<Record<string, unknown>>).some((item) => item['id'] === 'worker'));
+  assert.equal(JSON.stringify(readinessBody).includes(process.env['AUTH_SECRET']!), false);
+
   const stopped = await fetch(`${base}/operations/stop`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   assert.equal(stopped.status, 200);
-  assert.equal(((await stopped.json()) as Record<string, unknown>)['control'], 'stopped');
+  const stoppedBody = await stopped.json() as Record<string, unknown>;
+  assert.equal(stoppedBody['control'], 'stopped');
+  assert.equal((stoppedBody['researchCycle'] as Record<string, unknown>)['cancelled'], false);
 
   const registry = await fetch(`${base}/models/registry`);
   assert.equal(registry.status, 200);

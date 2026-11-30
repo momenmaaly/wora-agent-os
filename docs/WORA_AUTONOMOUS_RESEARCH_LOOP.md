@@ -49,8 +49,11 @@ Candidates remain `proposed` until a manifest passes validation. They are never 
 - Default cooldown: 5 minutes (`WORA_RESEARCH_COOLDOWN_MS`).
 - Default daily cap: 6 reserved cycles (`WORA_RESEARCH_MAX_CYCLES_PER_DAY`). Admission and reservation are one atomic transaction and persist across process restarts.
 - Failure backoff: 60 seconds, doubling per consecutive failure, capped at 1 hour.
-- The existing execution budget gate is checked before every cycle.
+- The existing execution budget gate is checked before every cycle. It now includes `maxResearchRuntimeMinutesPerDay` (default 180), measured from persisted run durations. A zero cost limit blocks only actual estimated spend, not free local kernels.
 - Autonomy is opt-in; a disabled state is a hard stop.
+- Owner stop cancels the active cycle, removes the workspace and run leases, and returns running backlog items to `ready`. A kernel that returns after stop cannot commit.
+- `GET /api/os/operations/readiness` reports the loop as `verified`, `configured-but-unverified`, `unavailable` or `disabled` with evidence and owner actions. `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md` records the measured 120-cycle soak.
+- `WORA_RESEARCH_SOAK=1` raises the hard daily cycle ceiling to 200 only for the isolated soak harness. Production keeps the 24-cycle ceiling.
 
 ## 5. Experiment kernels
 
