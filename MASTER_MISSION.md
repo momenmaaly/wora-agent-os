@@ -15,7 +15,7 @@ hypothesis.
 | Repository | `momenmaaly/wora-agent-os` |
 | Branch | `wora/issue-32-autonomous-rnd-readiness` |
 | PR | #33, open, base `wora/personal-autonomous-rnd` |
-| Last verified commit | `dd34331` plus the model-benchmark commit |
+| Last verified commit | `9186d0f` |
 | Migration version | 28 |
 | CI | `WORA CI` success on `eb6218e` |
 | Working tree | clean at mission start |
@@ -72,6 +72,9 @@ hypothesis.
 5. Local model benchmark with `POST /api/os/models/benchmark` and
    `GET /api/os/models/benchmarks`; cloud/paid providers refused.
 6. Durable mission state and gap analysis.
+7. Extensions UI now exposes organization/project policy binding, denied
+   permissions and dependency conflicts; docs match the implemented
+   task-matched auto-load path.
 
 ## Evidence and constraints
 
