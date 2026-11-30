@@ -58,6 +58,7 @@ import { redactSecrets } from './secrets.js';
 import { createResearchProgram, getResearchProgram, listResearchPrograms, updateResearchProgram, addResearchWorkstream, updateResearchWorkstream, linkMissionToWorkstream } from './research-program.js';
 import { ASI_EXPERIMENT_KINDS, getAsiExperimentRun, listAsiExperimentRuns, runAsiExperiment, runAllAsiExperiments, type AsiExperimentKind } from './asi-experiments.js';
 import { bootstrapAndRunAsiProgram, generateAsiReport, getAsiProgram, latestAsiReport, asiHypotheses, asiExperimentPortfolio, asiCostPlan, asiRoadmap, refreshAsiRoadmap } from './asi-program.js';
+import { generateResearchBacklog, listResearchBacklog, listResearchManifests, listResearchRuns, listResearchCycles, listEngineeringProposals, promoteBacklogItem, researchLoopSnapshot, researchLoopTick, runResearchManifest, languageDiscoverySnapshot } from './research-loop.js';
 import { runBenchmarkSuite, listBenchmarkRuns } from './benchmarks.js';
 import { listMethodEvidence, getMethodEvidence, revokeMethodEvidence, supersedeMethodEvidence } from './method-evidence.js';
 import { runDecisionQualityBenchmark } from './decision-quality.js';
@@ -2127,6 +2128,84 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
     const body = z.object({ period: z.enum(['daily', 'weekly']).optional() }).strict().parse(req.body ?? {});
     res.status(201).json(generateAsiReport({ workspaceId: workspace(res), period: body.period, actor: actor(res) }));
+  }));
+
+  /* ─── WORA Personal: autonomous research discovery loop ─── */
+  router.get('/research-loop', asyncWrap((_req, res) => {
+    res.json(researchLoopSnapshot(workspace(res)));
+  }));
+
+  router.get('/research-loop/backlog', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 100;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 200) { res.status(400).json({ error: 'limit must be between 1 and 200' }); return; }
+    res.json({ items: listResearchBacklog(workspace(res), rawLimit) });
+  }));
+
+  router.post('/research-loop/backlog', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ max: z.number().int().min(1).max(32).optional() }).strict().parse(req.body ?? {});
+    const result = generateResearchBacklog({ workspaceId: workspace(res), actor: actor(res), max: body.max });
+    res.status(201).json(result);
+  }));
+
+  router.post('/research-loop/backlog/:id/promote', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    try {
+      res.status(201).json(promoteBacklogItem({ workspaceId: workspace(res), backlogId: param(req, 'id'), actor: actor(res) }));
+    } catch (err) {
+      res.status(422).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  }));
+
+  router.get('/research-loop/manifests', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 50;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    res.json({ manifests: listResearchManifests(workspace(res), rawLimit) });
+  }));
+
+  router.post('/research-loop/manifests/:id/run', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    try {
+      const run = await runResearchManifest({ workspaceId: workspace(res), manifestId: param(req, 'id'), actor: actor(res) });
+      res.status(run.status === 'failed' ? 422 : 201).json(run);
+    } catch (err) {
+      res.status(422).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  }));
+
+  router.post('/research-loop/tick', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 3, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ force: z.boolean().optional() }).strict().parse(req.body ?? {});
+    const result = await researchLoopTick({ workspaceId: workspace(res), actor: actor(res), force: body.force });
+    res.status(result.acted ? 201 : 200).json(result);
+  }));
+
+  router.get('/research-loop/runs', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 50;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    res.json({ runs: listResearchRuns(workspace(res), rawLimit) });
+  }));
+
+  router.get('/research-loop/cycles', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 50;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    res.json({ cycles: listResearchCycles(workspace(res), rawLimit) });
+  }));
+
+  router.get('/research-loop/proposals', asyncWrap((_req, res) => {
+    res.json({ proposals: listEngineeringProposals(workspace(res)) });
+  }));
+
+  router.get('/language', asyncWrap((_req, res) => {
+    res.json(languageDiscoverySnapshot());
+  }));
+
+  router.get('/language/benchmark', asyncWrap((_req, res) => {
+    res.json(languageDiscoverySnapshot().latestBenchmark);
   }));
 
   /* ─── WORA Personal: autonomous operations control plane ─── */

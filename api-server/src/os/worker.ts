@@ -17,6 +17,7 @@ import { continuousTestStatus, heartbeatContinuousTest, touchContinuousTest } fr
 import { experimentTick } from './experiment.js';
 import { asiExperimentTick } from './asi-experiments.js';
 import { getAsiProgram } from './asi-program.js';
+import { researchLoopTick } from './research-loop.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { normalizeWorkerIntervalMs } from './worker-health.js';
 
@@ -83,6 +84,9 @@ export async function runWorkerOnce(options: { workspaceId?: string | null; acto
         await withProgressHeartbeat(workspaceId, () => asiExperimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
       }
     } catch { /* ASI experiment failure must not stop recovery work */ }
+    try {
+      await withProgressHeartbeat(workspaceId, () => researchLoopTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+    } catch { /* research-loop failure must not stop recovery work */ }
   }
   const budget = workspaceId ? executionBudgetSnapshot(workspaceId) : null;
   for (const mission of candidates) {

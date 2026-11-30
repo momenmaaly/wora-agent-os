@@ -19,11 +19,11 @@ beforeEach(() => {
   db.exec('DELETE FROM os_asi_experiment_runs; DELETE FROM os_asi_program_state; DELETE FROM os_artifacts; DELETE FROM os_knowledge; DELETE FROM os_audit; DELETE FROM os_missions;');
 });
 
-test('bootstrap creates a persistent 12-workstream ASI program with milestones and criteria', () => {
+test('bootstrap creates a persistent 13-workstream ASI program with milestones and criteria', () => {
   const program = bootstrapAsiProgram({ workspaceId: WS, actor: 'test' });
   assert.equal(program.title, ASI_PROGRAM_TITLE);
   assert.equal(program.status, 'active');
-  assert.equal(program.workstreams.length, 12);
+  assert.equal(program.workstreams.length, 13);
   assert.deepEqual(program.successCriteria, ASI_PROGRAM_SUCCESS_CRITERIA);
   for (const workstream of program.workstreams) {
     assert.ok(workstream.milestones.length >= 1, `${workstream.title} has no milestone`);

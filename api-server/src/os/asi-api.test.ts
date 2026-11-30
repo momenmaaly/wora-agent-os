@@ -59,7 +59,7 @@ test('owner bootstraps the ASI program and viewer is denied', async () => {
   assert.equal(bootstrap.status, 201);
   const body = await json<{ program: { id: string; status: string; workstreams: unknown[] }; experiments: unknown[] }>(bootstrap);
   assert.equal(body.program.status, 'active');
-  assert.equal(body.program.workstreams.length, 12);
+  assert.equal(body.program.workstreams.length, 13);
   assert.equal(body.experiments.length, 0);
 
   const read = await api('/asi/program', ALICE);

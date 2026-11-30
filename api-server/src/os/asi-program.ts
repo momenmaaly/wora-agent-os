@@ -18,6 +18,7 @@ import { redactSecrets } from './secrets.js';
 
 export const ASI_PROGRAM_SCHEMA_VERSION = '1.0';
 export const ASI_PROGRAM_TITLE = 'WORA Personal — ASI Discovery & Engineering Program';
+export const LANGUAGE_WORKSTREAM_TITLE = 'Machine-native language and representation discovery';
 export const ASI_PROGRAM_OBJECTIVE = 'Discover, invent, experimentally test and progressively engineer a credible path toward ASI, while preserving verifier-gated evidence and explicit unknowns.';
 
 export const ASI_PROGRAM_SUCCESS_CRITERIA = [
@@ -224,6 +225,20 @@ const WORKSTREAMS: WorkstreamSpec[] = [
     evidenceRequired: ['Security audit', 'Verification experiment'],
   },
   {
+    key: 'language', title: 'Machine-native language and representation discovery',
+    objective: 'Test whether a new symbolic, graph, continuous or hybrid representation improves measurable task outcomes over strong existing baselines without compromising inspectability or execution safety.',
+    specialization: 'research',
+    deliverables: ['Prior-art and baseline report', 'Versioned benchmark with dev/held-out splits', 'At least two prototype representations', 'Independent evaluation report'],
+    milestones: [
+      { title: 'Prior art and baselines', acceptanceCriteria: ['Sources, claims and limitations are recorded', 'A strong baseline is implemented before candidate tuning'] },
+      { title: 'Prototype comparison', acceptanceCriteria: ['At least two materially distinct candidates are compared', 'Held-out tasks and leakage controls are declared before measurement'] },
+      { title: 'Independent evaluation', acceptanceCriteria: ['Round-trip and malformed-input properties are tested', 'Negative and inconclusive candidates are preserved'] },
+    ],
+    acceptanceCriteria: ['A schema-valid benchmark and two prototypes exist', 'A held-out comparison is recorded with limitations', 'No candidate is promoted without independent reproduction'],
+    priority: 0.9, expectedInformationGain: 0.95, costTier: 'free-local',
+    evidenceRequired: ['Prior-art sources', 'Prototype tests', 'Held-out benchmark results'],
+  },
+  {
     key: 'engineering', title: 'Engineering translation and staging',
     objective: 'Turn evidence-backed hypotheses into bounded candidate changes with tests, benchmarks, review and rollback.',
     specialization: 'software_engineer',
@@ -273,14 +288,33 @@ function persistManifest(workspaceId: string, program: ResearchProgram, actor: s
   audit(db, { workspaceId, actor, action: 'asi.program.manifest', subject: program.id, detail: { version: program.version, workstreams: program.workstreams.length } });
 }
 
+/** Upgrade a pre-language program once; a program that already has the
+ *  workstream is returned unchanged. This keeps bootstrap idempotent. */
+function ensureLanguageWorkstream(workspaceId: string, program: ResearchProgram, actor: string): ResearchProgram {
+  if (program.workstreams.some((workstream) => workstream.title === LANGUAGE_WORKSTREAM_TITLE)) return program;
+  const spec = WORKSTREAMS.find((entry) => entry.key === 'language');
+  if (!spec) return program;
+  return addResearchWorkstream({
+    workspaceId, programId: program.id, expectedVersion: program.version, actor,
+    workstream: {
+      title: spec.title, objective: spec.objective, specialization: spec.specialization,
+      deliverables: spec.deliverables, milestones: spec.milestones,
+      acceptanceCriteria: spec.acceptanceCriteria, priority: spec.priority,
+      expectedInformationGain: spec.expectedInformationGain, costTier: spec.costTier,
+      evidenceRequired: spec.evidenceRequired,
+    },
+  });
+}
+
 /** Create the program once; a second call returns the latest persisted version. */
 export function bootstrapAsiProgram(input: { workspaceId: string; actor?: string }): ResearchProgram {
   const actor = input.actor ?? 'asi-program';
   const existing = latestAsiProgram(input.workspaceId);
   if (existing) {
-    persistProgramState(input.workspaceId, existing.id);
+    const ensured = ensureLanguageWorkstream(input.workspaceId, existing, actor);
+    persistProgramState(input.workspaceId, ensured.id);
     seedAsiHypotheses(input.workspaceId, actor);
-    return existing;
+    return ensured;
   }
   let program = createResearchProgram({
     workspaceId: input.workspaceId, title: ASI_PROGRAM_TITLE, objective: ASI_PROGRAM_OBJECTIVE,

@@ -17,12 +17,12 @@ test('ASI program state survives a database close and reopen', () => {
     process.env['WORA_OS_DB'] = file;
     resetOsDbForTests();
     const created = bootstrapAsiProgram({ workspaceId: 'wora-asi-persist', actor: 'test' });
-    assert.equal(created.workstreams.length, 12);
+    assert.equal(created.workstreams.length, 13);
     resetOsDbForTests();
     const reopened = getAsiProgram('wora-asi-persist');
     assert.equal(reopened?.id, created.id);
     assert.equal(reopened?.version, created.version);
-    assert.equal(reopened?.workstreams.length, 12);
+    assert.equal(reopened?.workstreams.length, 13);
     const state = getOsDb().prepare('SELECT program_id FROM os_asi_program_state WHERE workspace_id = ?').get('wora-asi-persist') as { program_id: string };
     assert.equal(state.program_id, created.id);
   } finally {
