@@ -956,6 +956,55 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS idx_os_scheduler_ticks_status ON os_scheduler_ticks(workspace_id, status, started_at DESC)');
     },
   },
+  {
+    version: 28,
+    name: 'extensible-research-kernel-registry',
+    up(db) {
+      if (!tableExists(db, 'os_research_manifests')) return;
+      db.exec('DROP INDEX IF EXISTS idx_os_research_manifests_ws');
+      db.exec(`CREATE TABLE os_research_manifests_v28 (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        backlog_id TEXT NOT NULL,
+        fingerprint TEXT NOT NULL,
+        schema_version TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        question TEXT NOT NULL,
+        hypothesis TEXT NOT NULL,
+        baseline TEXT NOT NULL,
+        treatment TEXT NOT NULL,
+        ablation TEXT NOT NULL,
+        holdout TEXT NOT NULL,
+        holdout_cases TEXT NOT NULL DEFAULT '[]',
+        dev_cases TEXT NOT NULL DEFAULT '[]',
+        cost_tier TEXT NOT NULL DEFAULT 'free-local',
+        metrics TEXT NOT NULL DEFAULT '[]',
+        seed INTEGER NOT NULL,
+        stopping_criteria TEXT NOT NULL DEFAULT '[]',
+        reproducibility TEXT NOT NULL DEFAULT '{}',
+        status TEXT NOT NULL DEFAULT 'draft',
+        validation_errors TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(workspace_id, fingerprint),
+        CHECK (status IN ('draft','validated','running','completed','failed','rejected')),
+        CHECK (seed >= 0)
+      )`);
+      db.exec(`INSERT INTO os_research_manifests_v28 (
+        id, workspace_id, backlog_id, fingerprint, schema_version, kind, title, question, hypothesis,
+        baseline, treatment, ablation, holdout, holdout_cases, dev_cases, cost_tier, metrics, seed,
+        stopping_criteria, reproducibility, status, validation_errors, created_at, updated_at
+      ) SELECT
+        id, workspace_id, backlog_id, fingerprint, schema_version, kind, title, question, hypothesis,
+        baseline, treatment, ablation, holdout, holdout_cases, dev_cases, cost_tier, metrics, seed,
+        stopping_criteria, reproducibility, status, validation_errors, created_at, updated_at
+      FROM os_research_manifests`);
+      db.exec('DROP TABLE os_research_manifests');
+      db.exec('ALTER TABLE os_research_manifests_v28 RENAME TO os_research_manifests');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_manifests_ws ON os_research_manifests(workspace_id, status, created_at DESC)');
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {

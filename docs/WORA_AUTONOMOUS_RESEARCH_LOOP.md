@@ -57,7 +57,10 @@ Candidates remain `proposed` until a manifest passes validation. They are never 
 
 ## 5. Experiment kernels
 
-All kernels are deterministic, local and CPU-only.
+All kernels are deterministic, local and CPU-only. Kinds are registered in
+`api-server/src/os/research-kernel-registry.ts`; validation and execution both
+resolve through that registry. Adding a kernel requires a registered definition,
+declared dev/holdout cases and at least two metrics — not an `if` branch.
 
 ### `routing_holdout`
 
@@ -71,9 +74,18 @@ Runs five real tool outputs (assignment, LP, employee scheduling, TSP, VRP), the
 
 Runs the representation benchmark described in `docs/WORA_LANGUAGE_DISCOVERY.md`. It compares JSON-plan baseline, `wora-sx` and `wora-graph` on development and held-out tasks with round-trip, malformed-input and size metrics.
 
+### `extension_manifest_integrity`
+
+Measures the extension manifest boundary on declared fixtures. The baseline
+accepts every manifest; the treatment applies strict schema, compatibility and
+permission-sensitivity review; the ablation skips permission review. It records
+invalid-manifest rejection, valid-manifest acceptance, high-risk permission
+approval and held-out invalid rejection. It never installs or executes a
+package.
+
 ## 6. Persistence
 
-Migration 25 adds the research-loop records. Migration 26 adds the reliability controls:
+Migration 25 adds the research-loop records. Migration 26 adds the reliability controls. Migration 28 rebuilds `os_research_manifests` without a hardcoded kind CHECK so registered kernels can be added without weakening validation.
 
 - `os_research_backlog` — candidate questions, provenance, ranking, status, outcome and attempts.
 - `os_research_manifests` — validated experiment contracts, splits, metrics, seed and reproducibility.

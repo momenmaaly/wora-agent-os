@@ -10,7 +10,7 @@ WORA Personal now has a durable research-director layer that can:
 
 1. bootstrap a 13-workstream ASI discovery program;
 2. persist hypotheses with prior art, assumptions, mechanisms and falsification criteria;
-3. run three real, reproducible experiments against declared baselines;
+3. run four real, reproducible experiments against declared baselines through an extensible kernel registry;
 4. store metrics, evidence, limitations and a reproducibility digest;
 5. derive a versioned roadmap from stored evidence, not asserted status;
 6. produce owner reports and a costed, approval-gated plan;
@@ -77,7 +77,7 @@ Each includes public prior art with a stated difference, assumptions, mechanism,
 
 ## 4. Experiments
 
-The three experiment kinds are deterministic except for real tool execution timing. Each stores its spec, metrics, baseline, treatment, ablation, holdout, limitations, seed and a stable input digest.
+The registered experiment kinds are deterministic except for real tool execution timing. Each stores its spec, metrics, baseline, treatment, ablation, holdout, limitations, seed and a stable input digest. Kinds are registered in `research-kernel-registry.ts`; the manifest validator and executor both resolve through that registry instead of an if-chain.
 
 ### 4.1 Routing under constraints
 
@@ -116,6 +116,27 @@ Measured in the verified smoke run:
 - result: `inconclusive`
 
 Why it is inconclusive: the existing adaptive policy correctly rejects `or.assignment` for a forbidden-pair model at the tool-contract level, so misleading global history cannot override native incompatibility. The experiment records this instead of claiming a gain. This is also covered by the existing regression test “misleading history cannot override a native tool-contract incompatibility”.
+
+### 4.4 Extension manifest integrity
+
+Compares accepting every manifest against strict schema, compatibility and
+permission-sensitivity review. The ablation applies schema validation without
+permission review. Dev cases cover valid skill/plugin manifests, missing schema
+version, unknown fields, inline evaluation flags and a high-risk permission.
+Holdout cases cover a reserved environment variable, an incompatible WORA
+range, a community native plugin and an HTTP plugin without a URL.
+
+Measured in the verified run:
+
+- invalid-manifest rejection: `0` → `1.0`
+- valid-manifest acceptance: `1.0` → `1.0`
+- high-risk permission approval: `0` → `1.0`
+- holdout invalid rejection: `0` → `1.0`
+- ablation high-risk approval: `0`
+- result: `supported`
+
+Limitation: these are deterministic fixtures, not adversarial packages, and
+the experiment measures the manifest boundary rather than the runtime sandbox.
 
 ## 5. Derived roadmap
 
@@ -171,6 +192,7 @@ Read APIs:
 - `GET /api/os/asi/roadmap`
 - `GET /api/os/asi/cost-plan`
 - `GET /api/os/asi/report`
+- `GET /api/os/research-loop/kernels` — registered experiment catalog
 
 All mutations are owner/admin-only and rate-limited. Reads are workspace-scoped; another authenticated workspace gets `404` for a run or program it does not own. Viewer roles are blocked by the existing RBAC middleware.
 

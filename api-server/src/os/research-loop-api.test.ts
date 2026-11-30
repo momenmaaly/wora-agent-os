@@ -67,6 +67,16 @@ test('owner bootstraps the program and generates a provenance-backed research ba
   assert.ok(items.items.length >= body.created.length);
 });
 
+test('the research kernel catalog is readable and does not expose executable functions', async () => {
+  const response = await api('/research-loop/kernels', ALICE);
+  assert.equal(response.status, 200);
+  const body = await json<{ schemaVersion: string; kernels: Array<{ kind: string; label: string; metrics: string[] }> }>(response);
+  assert.equal(body.schemaVersion, '1.0');
+  assert.ok(body.kernels.some((kernel) => kernel.kind === 'extension_manifest_integrity'));
+  assert.ok(body.kernels.every((kernel) => kernel.metrics.length >= 2));
+  assert.ok(body.kernels.every((kernel) => !Object.prototype.hasOwnProperty.call(kernel, 'run')));
+});
+
 test('viewer is denied mutations but may read the research loop', async () => {
   setWorkspaceRole('wora-alice', 'alice', 'viewer', 'test');
   const denied = await api('/research-loop/backlog', ALICE, { method: 'POST', body: JSON.stringify({}) });
