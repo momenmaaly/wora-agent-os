@@ -184,7 +184,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
   http://127.0.0.1:4000/api/os/operations/readiness
 ```
 
-`overall` is `ready`, `degraded` or `blocked`. Required items are the database, scheduler leases, worker heartbeat, owner control, research loop and budget. Cloud runtime, browser, model provider and backup are optional and remain explicitly `unavailable` when their probe fails.
+`overall` is `ready`, `degraded` or `blocked`. Required items are the database, scheduler leases, worker heartbeat, owner control, research loop and budget. The scheduler is verified only while an unexpired mission or task lease exists; readable lease tables alone are `configured-but-unverified`. Cloud runtime, browser, model provider and backup are optional and remain explicitly `unavailable` when their probe fails.
 
 Owner stop now revokes an active research cycle and its leases. A kernel that returns after stop cannot commit its result.
 
@@ -194,7 +194,7 @@ Run a bounded, non-destructive soak against a temporary database:
 scripts/alpha-soak.sh --cycles 120 --interval-ms 500
 ```
 
-The measured 120-cycle run is recorded in `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md`. It is a 71-second bounded soak, not a 24-hour production load test.
+The measured 120-cycle run is recorded in `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md`. It is a 75-second bounded soak with a real child-process `SIGKILL` and recovery from the same file database, not a 24-hour production load test or a host reboot.
 
 ## 7. Recovery and restart
 

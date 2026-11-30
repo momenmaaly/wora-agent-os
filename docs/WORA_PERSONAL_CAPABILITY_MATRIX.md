@@ -19,7 +19,7 @@ Verified against the Part 2 branch state (base `db7a073`) and the running privat
 | Autonomous research readiness | Live | `GET /api/os/operations/readiness` returns verified/configured-unverified/unavailable/disabled items with evidence and owner actions. Required: database, scheduler, worker, owner control, research loop, budget. |
 | Owner stop revocation | Live | `stopOperations()` closes the active research cycle, removes workspace/run leases and returns running backlog to `ready`. A gated-kernel test proves a revoked worker cannot commit. |
 | Local provider truthfulness | Live | `ollama` is configured by `WORA_OLLAMA_URL` or planner selection, not by an API key. Cloud providers still require credentials; configured is not marked verified until discovery returns a model. |
-| Bounded autonomous soak | Live | 120 real cycles in 70,989 ms, 125 runs, 127 cycles, restart/interruption/failure/budget/pause/stop paths, cold backup integrity `ok`. See `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md`. Not a 24-hour load test. |
+| Bounded autonomous soak | Live | 120 real cycles in 75,361 ms, 126 persisted runs, 129 cycles, real child-process `SIGKILL` restart, interruption/failure/budget/pause/stop paths, cold backup integrity `ok`. See `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md`. Not a 24-hour load test or host reboot. |
 | Cost per verified mission | Live | `/usage` returns estimated cost and `costPerVerifiedMissionUsd`; estimate is not billing-grade. |
 | Versioned alpha benchmarks | Live | `alpha-1.0.0`: research, planning, coding, debugging; 4/4 passed. |
 | Staging canary + rollback | Live | Staging copy, failed-canary automatic removal, explicit rollback; test passes. |

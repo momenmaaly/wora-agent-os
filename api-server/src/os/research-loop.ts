@@ -313,6 +313,12 @@ export function beginResearchCycle(input: { workspaceId: string; ownerToken: str
         .run('worker interrupted / lease expired', 'the workspace lease expired before the cycle completed', ts,
           input.workspaceId, String(existing['cycle_id']), String(existing['owner_token']), Number(existing['fencing']));
       if (Number(recovered.changes) === 1) recoveredCycleId = String(existing['cycle_id']);
+      db.prepare(`UPDATE os_research_run_leases SET status = 'failed', last_error = ?,
+        heartbeat_at = CASE WHEN expires_at < ? THEN expires_at ELSE ? END, updated_at = ?
+        WHERE workspace_id = ? AND status = 'running'`).run('worker interrupted / lease expired', nowMs, nowMs, ts, input.workspaceId);
+      db.prepare(`UPDATE os_research_backlog SET status = 'ready', outcome = 'pending', lease_owner = '',
+        lease_fencing = 0, lease_expires_at = 0, last_error = ?, updated_at = ?
+        WHERE workspace_id = ? AND status = 'running'`).run('worker interrupted / lease expired', ts, input.workspaceId);
     }
     const fencing = existing ? Number(existing['fencing']) + 1 : 1;
     db.prepare(`INSERT INTO os_research_workspace_leases (workspace_id, owner_token, fencing, cycle_id, manifest_id, acquired_at, heartbeat_at, expires_at, updated_at)
@@ -411,8 +417,9 @@ export function cancelResearchCycle(input: { workspaceId: string; actor: string;
         cancelled = Number(updated.changes) === 1;
       }
     }
-    const runs = db.prepare(`UPDATE os_research_run_leases SET status = 'failed', last_error = ?, heartbeat_at = ?, updated_at = ?
-      WHERE workspace_id = ? AND status = 'running'`).run(reason, nowMs, ts, input.workspaceId);
+    const runs = db.prepare(`UPDATE os_research_run_leases SET status = 'failed', last_error = ?,
+      heartbeat_at = CASE WHEN expires_at < ? THEN expires_at ELSE ? END, updated_at = ?
+      WHERE workspace_id = ? AND status = 'running'`).run(reason, nowMs, nowMs, ts, input.workspaceId);
     const backlog = db.prepare(`UPDATE os_research_backlog SET status = 'ready', outcome = 'pending', lease_owner = '',
       lease_fencing = 0, lease_expires_at = 0, last_error = ?, updated_at = ?
       WHERE workspace_id = ? AND status = 'running'`).run(reason, ts, input.workspaceId);
@@ -1089,6 +1096,7 @@ export async function runResearchManifest(input: {
   workspaceId: string; manifestId: string; actor?: string; ownerToken?: string; leaseTtlMs?: number; heartbeatMs?: number;
   nowMs?: number; kernel?: (input: { workspaceId: string; manifest: ResearchManifest; actor: string }) => Promise<KernelOutput>;
   backlogGuard?: { ownerToken: string; fencing: number }; workspaceGuard?: { ownerToken: string; fencing: number };
+  beforeCommit?: () => void;
 }): Promise<ResearchRun> {
   const actor = input.actor ?? 'research-loop';
   const manifest = getResearchManifest(input.workspaceId, input.manifestId);
@@ -1125,6 +1133,7 @@ export async function runResearchManifest(input: {
       ? await input.kernel({ workspaceId: input.workspaceId, manifest, actor })
       : await executeKernel({ workspaceId: input.workspaceId, manifest, actor });
     if (heartbeatLost) throw new ResearchLeaseConflict('manifest run lease heartbeat was lost during execution');
+    input.beforeCommit?.();
     const run: ResearchRun = {
       id: newId('rrn'), workspaceId: input.workspaceId, manifestId: manifest.id, runKey, status: output.status, result: output.result,
       metrics: output.metrics, evidence: redactSecrets(output.evidence).value, limitations: output.limitations, durationMs: Date.now() - started, createdAt: nowIso(),
@@ -1262,6 +1271,10 @@ export async function researchLoopTick(input: {
       kernel: input.kernel,
       backlogGuard: { ownerToken, fencing: lease.fencing },
       workspaceGuard: { ownerToken, fencing: lease.fencing },
+      beforeCommit: () => {
+        const guard = executionBudgetSnapshot(workspaceId);
+        if (!guard.allowed) throw new Error(`execution budget stop: ${guard.stopReason}`);
+      },
     });
     if (run.status === 'failed') throw new Error(`research run failed: ${String(run.evidence['error'] ?? 'unknown error').slice(0, 500)}`);
     if (heartbeatLost) throw new ResearchLeaseConflict('workspace lease heartbeat was lost during the research run');

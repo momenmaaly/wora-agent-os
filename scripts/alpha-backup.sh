@@ -18,6 +18,45 @@ echo "Backing up WORA Personal to $OUT (services will pause briefly)."
 "${COMPOSE[@]}" exec -T mongo mongodump \
   --username "${MONGO_ROOT_USER:-wora}" --password "$MONGO_PASSWORD" \
   --authenticationDatabase admin --archive --gzip > "$OUT/mongo.archive"
+
+# Capture exact expectations before pausing services so the restore check can
+# assert values instead of only printing counts.
+"${COMPOSE[@]}" exec -T api node --input-type=module > "$OUT/backup-expectations.json" <<'NODE'
+import { DatabaseSync } from 'node:sqlite';
+const db = new DatabaseSync(process.env.WORA_OS_DB ?? '/app/data/wora-os.db', { readOnly: true });
+const count = (table) => {
+  try { return Number(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n); }
+  catch { return null; }
+};
+const latestRun = db.prepare(`SELECT id, status, result, duration_ms, created_at, evidence, metrics, limitations
+  FROM os_research_runs ORDER BY created_at DESC, rowid DESC LIMIT 1`).get();
+const latestCycle = db.prepare(`SELECT id, status, reason, error, started_at, completed_at, created_at
+  FROM os_research_cycles ORDER BY created_at DESC, rowid DESC LIMIT 1`).get();
+const budgetRow = db.prepare("SELECT value, workspace_id FROM os_settings WHERE key = 'execution_budget' ORDER BY updated_at DESC LIMIT 1").get();
+const control = db.prepare('SELECT workspace_id, enabled, reason, updated_at FROM os_autonomy_state ORDER BY updated_at DESC LIMIT 1').get();
+const worker = db.prepare('SELECT workspace_id, status, cycles, last_heartbeat_at, updated_at FROM os_continuous_tests ORDER BY last_heartbeat_at DESC LIMIT 1').get();
+let budget = null;
+try { budget = budgetRow?.value ? JSON.parse(budgetRow.value) : null; } catch { budget = null; }
+console.log(JSON.stringify({
+  schemaVersion: '1.0',
+  generatedAt: new Date().toISOString(),
+  migrationVersion: Number(db.prepare('PRAGMA user_version').get()?.user_version ?? 0),
+  migrationRows: count('os_schema_migrations'),
+  counts: {
+    os_missions: count('os_missions'), os_tasks: count('os_tasks'), os_artifacts: count('os_artifacts'),
+    os_research_backlog: count('os_research_backlog'), os_research_manifests: count('os_research_manifests'),
+    os_research_runs: count('os_research_runs'), os_research_cycles: count('os_research_cycles'),
+    os_research_state: count('os_research_state'), os_research_workspace_leases: count('os_research_workspace_leases'),
+    os_research_daily_admissions: count('os_research_daily_admissions'), os_autonomy_state: count('os_autonomy_state'),
+    os_continuous_tests: count('os_continuous_tests'), os_settings: count('os_settings'),
+  },
+  latestResearchRun: latestRun ?? null,
+  latestResearchCycle: latestCycle ?? null,
+  budget,
+  control: control ?? null,
+  worker: worker ?? null,
+}, null, 2));
+NODE
 "${COMPOSE[@]}" stop
 
 for volume in os-data runtime-data redis-data mongo-data; do
@@ -36,6 +75,7 @@ fi
   cd "$OUT"
   FILES=(mongo.archive os-data.tgz runtime-data.tgz redis-data.tgz mongo-data.tgz env.backup)
   [[ -f nginx-ssl.tgz ]] && FILES+=(nginx-ssl.tgz)
+  [[ -f backup-expectations.json ]] && FILES+=(backup-expectations.json)
   sha256sum "${FILES[@]}" > manifest.sha256
 )
 "${COMPOSE[@]}" start mongo redis runtime-docker client

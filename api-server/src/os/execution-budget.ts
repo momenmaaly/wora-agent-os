@@ -31,6 +31,8 @@ export interface ExecutionBudgetSnapshot {
     taskRunsToday: number;
     aiTokensToday: number;
     researchRuntimeMinutesToday: number;
+    researchRuntimeActiveMinutesToday: number;
+    researchRuntimeCompletedMinutesToday: number;
     costUsdToday: number;
     consecutiveFailures: number;
   };
@@ -94,10 +96,48 @@ function getExecutionBudgetFrom(value: Partial<ExecutionBudget>): ExecutionBudge
   };
 }
 
-function dayStartIso(): string {
-  const date = new Date();
+function dayStartMs(nowMs: number): number {
+  const date = new Date(nowMs);
   date.setUTCHours(0, 0, 0, 0);
-  return date.toISOString();
+  return date.getTime();
+}
+
+function overlapMs(startMs: number, endMs: number, sinceMs: number, nowMs: number): number {
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return 0;
+  const from = Math.max(startMs, sinceMs);
+  const to = Math.min(endMs, nowMs);
+  return Math.max(0, to - from);
+}
+
+function completedResearchRuntimeMs(workspaceId: string, sinceMs: number, nowMs: number): number {
+  const row = getOsDb().prepare(`SELECT COALESCE(SUM(
+    MAX(0, MIN(CAST(strftime('%s', created_at) AS INTEGER) * 1000 + duration_ms, ?) -
+           MAX(CAST(strftime('%s', created_at) AS INTEGER) * 1000, ?))
+  ), 0) AS n FROM os_research_runs WHERE workspace_id = ?`).get(nowMs, sinceMs, workspaceId) as { n?: number } | undefined;
+  return Number(row?.n ?? 0);
+}
+
+/**
+ * Active runtime is capped at the lease expiry. A killed worker can therefore
+ * be charged for the time it was actually alive, but an abandoned lease cannot
+ * count forever or evade the daily limit.
+ */
+function activeResearchRuntimeMs(workspaceId: string, sinceMs: number, nowMs: number): number {
+  const db = getOsDb();
+  const cycle = db.prepare(`SELECT c.started_at, l.expires_at
+    FROM os_research_cycles c
+    JOIN os_research_workspace_leases l ON l.workspace_id = c.workspace_id AND l.cycle_id = c.id
+    WHERE c.workspace_id = ? AND c.status = 'started'
+    ORDER BY c.started_at ASC LIMIT 1`).get(workspaceId) as { started_at?: string; expires_at?: number } | undefined;
+  const run = db.prepare(`SELECT created_at, expires_at FROM os_research_run_leases
+    WHERE workspace_id = ? AND status = 'running' ORDER BY created_at ASC LIMIT 1`).get(workspaceId) as { created_at?: string; expires_at?: number } | undefined;
+  const cycleMs = cycle?.started_at
+    ? overlapMs(Date.parse(cycle.started_at), Number(cycle.expires_at), sinceMs, nowMs)
+    : 0;
+  const runMs = run?.created_at
+    ? overlapMs(Date.parse(run.created_at), Number(run.expires_at), sinceMs, nowMs)
+    : 0;
+  return Math.max(cycleMs, runMs);
 }
 
 function budgetStopReason(limits: ExecutionBudget, usage: ExecutionBudgetSnapshot['usage']): string | null {
@@ -114,10 +154,12 @@ function budgetStopReason(limits: ExecutionBudget, usage: ExecutionBudgetSnapsho
   return null;
 }
 
-export function executionBudgetSnapshot(workspaceId: string): ExecutionBudgetSnapshot {
+export function executionBudgetSnapshot(workspaceId: string, options: { nowMs?: number } = {}): ExecutionBudgetSnapshot {
   const db = getOsDb();
   const limits = getExecutionBudget(workspaceId);
-  const since = dayStartIso();
+  const nowMs = options.nowMs ?? Date.now();
+  const sinceMs = dayStartMs(nowMs);
+  const since = new Date(sinceMs).toISOString();
   const one = (sql: string, ...params: Array<string | number>): number => Number((db.prepare(sql).get(...params) as { n?: number } | undefined)?.n ?? 0);
   // Only autonomous missions consume the autonomous mission budget. Owner
   // missions must remain available even when the autonomous loop is stopped.
@@ -125,7 +167,9 @@ export function executionBudgetSnapshot(workspaceId: string): ExecutionBudgetSna
   const taskRunsToday = one("SELECT COUNT(*) AS n FROM os_runs r JOIN os_missions m ON m.id = r.mission_id WHERE r.workspace_id = ? AND r.started_at >= ? AND m.requested_by = 'autonomy'", workspaceId, since);
   const usage = db.prepare(`SELECT COALESCE(SUM(input_tokens_est + output_tokens_est), 0) AS tokens, COALESCE(SUM(cost_usd), 0) AS cost
     FROM os_ai_usage WHERE created_at >= ? AND workspace_id = ?`).get(since, workspaceId) as { tokens?: number; cost?: number };
-  const researchRuntimeMs = one("SELECT COALESCE(SUM(duration_ms), 0) AS n FROM os_research_runs WHERE workspace_id = ? AND created_at >= ?", workspaceId, since);
+  const completedResearchMs = completedResearchRuntimeMs(workspaceId, sinceMs, nowMs);
+  const activeResearchMs = activeResearchRuntimeMs(workspaceId, sinceMs, nowMs);
+  const researchRuntimeMs = completedResearchMs + activeResearchMs;
   const recentMissions = db.prepare("SELECT status FROM os_missions WHERE workspace_id = ? AND requested_by = 'autonomy' ORDER BY created_at DESC LIMIT 50").all(workspaceId) as Array<{ status: string }>;
   let consecutiveFailures = 0;
   for (const mission of recentMissions) {
@@ -136,6 +180,8 @@ export function executionBudgetSnapshot(workspaceId: string): ExecutionBudgetSna
     missionsToday, taskRunsToday,
     aiTokensToday: Number(usage.tokens ?? 0),
     researchRuntimeMinutesToday: Number((researchRuntimeMs / 60_000).toFixed(2)),
+    researchRuntimeActiveMinutesToday: Number((activeResearchMs / 60_000).toFixed(2)),
+    researchRuntimeCompletedMinutesToday: Number((completedResearchMs / 60_000).toFixed(2)),
     costUsdToday: Number(Number(usage.cost ?? 0).toFixed(6)),
     consecutiveFailures,
   };
@@ -148,7 +194,7 @@ export function executionBudgetSnapshot(workspaceId: string): ExecutionBudgetSna
       'The budget stops new autonomous work. Owner-created missions and explicit recovery remain available.',
       'Only missions created by the autonomy loop consume the autonomous mission/task-run budget; owner-created missions do not.',
       'A daily task-run limit is derived from maxMissionsPerDay × maxTaskRunsPerMission; per-mission enforcement is applied by the worker.',
-      'Research runtime is measured from persisted run durations. A zero cost limit blocks only actual estimated spend; it does not block free deterministic work.',
+      'Research runtime includes completed run durations and active lease time, capped at lease expiry. A zero cost limit blocks only actual estimated spend; it does not block free deterministic work.',
     ],
   };
 }

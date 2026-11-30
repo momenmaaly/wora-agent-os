@@ -102,18 +102,37 @@ function databaseItem(workspaceId: string): ReadinessItem {
 function schedulerItem(database: ReadinessItem, workspaceId: string): ReadinessItem {
   try {
     const limits = getExecutionLimits(workspaceId);
-    const missionLeases = listMissionLeases(workspaceId).length;
-    const taskLeases = listTaskLeases(workspaceId).length;
-    const status: ReadinessStatus = database.status === 'verified' ? 'verified' : 'unavailable';
+    const nowMs = Date.now();
+    const missionLeases = listMissionLeases(workspaceId);
+    const taskLeases = listTaskLeases(workspaceId);
+    const activeMissionLeases = missionLeases.filter((lease) => lease.expiresAt > nowMs).length;
+    const activeTaskLeases = taskLeases.filter((lease) => lease.expiresAt > nowMs).length;
+    const persistedConfig = Number((getOsDb().prepare("SELECT COUNT(*) AS n FROM os_settings WHERE workspace_id = ? AND key = 'execution_limits'").get(workspaceId) as { n?: number } | undefined)?.n ?? 0) > 0;
+    const status: ReadinessStatus = database.status !== 'verified'
+      ? 'unavailable'
+      : activeMissionLeases + activeTaskLeases > 0
+        ? 'verified'
+        : 'configured-but-unverified';
+    const blockers = status === 'verified'
+      ? []
+      : status === 'unavailable'
+        ? database.blockers
+        : ['No unexpired mission or task lease was observed; readable lease tables are not proof that the scheduler is running.'];
     return item({
       id: 'scheduler', label: 'Lease-protected scheduler', required: true, status,
-      summary: status === 'verified' ? 'Mission and task leases are persisted and readable.' : 'The scheduler depends on the durable store.',
+      summary: status === 'verified'
+        ? `The scheduler is holding ${activeMissionLeases} active mission lease(s) and ${activeTaskLeases} active task lease(s).`
+        : status === 'configured-but-unverified'
+          ? 'Scheduler configuration and lease tables are readable, but no live lease proves the scheduler is running.'
+          : 'The scheduler depends on the durable store.',
       evidence: [
-        `executor=opt-in-durable-worker`, `missionLeases=${missionLeases}`, `taskLeases=${taskLeases}`,
+        `executor=opt-in-durable-worker`, `persistedConfig=${persistedConfig}`,
+        `missionLeases=${missionLeases.length}`, `activeMissionLeases=${activeMissionLeases}`,
+        `taskLeases=${taskLeases.length}`, `activeTaskLeases=${activeTaskLeases}`,
         `maxConcurrentTasks=${limits.maxConcurrentTasks}`, `leaseTtlMs=${limits.leaseTtlMs}`, `maxAttempts=${limits.maxAttempts}`,
       ],
-      blockers: status === 'verified' ? [] : database.blockers,
-      details: { limits, missionLeases, taskLeases },
+      blockers,
+      details: { limits, persistedConfig, missionLeases: missionLeases.length, taskLeases: taskLeases.length, activeMissionLeases, activeTaskLeases },
     });
   } catch (error) {
     return item({
@@ -363,6 +382,8 @@ function ownerActions(items: ReadinessItem[], control: 'running' | 'paused' | 's
   if (database?.status === 'unavailable') actions.push('Restore or repair the durable SQLite database before enabling autonomy.');
   const worker = byId.get('worker');
   if (worker?.status === 'unavailable') actions.push('Start the durable worker and verify scripts/alpha-worker-health.sh.');
+  const scheduler = byId.get('scheduler');
+  if (scheduler?.status === 'configured-but-unverified') actions.push('Observe an active mission or task lease before treating the scheduler as verified; readable lease tables are not live evidence.');
   const research = byId.get('research-loop');
   if (research?.status === 'unavailable') actions.push('Bootstrap the ASI research program before starting the research loop.');
   if (research?.status === 'disabled' || control !== 'running') actions.push('Review the budget, then resume autonomy deliberately when the owner is ready.');
@@ -407,6 +428,7 @@ export async function operationalReadiness(workspaceId: string): Promise<Operati
     limitations: [
       'The report reads current persisted state; it does not prove that an external provider will complete a future request.',
       'A configured provider is not marked verified until provider discovery returns it. No paid completion is made by this report.',
+      'The scheduler is verified only while an unexpired mission or task lease exists; persisted configuration alone is reported as configured-but-unverified.',
       'Cloud and browser runtimes are optional for deterministic local research but remain unavailable when their probe fails.',
       'Backup integrity requires the operator script; a directory existing is not proof of a restorable backup.',
       `Recovery report: ${JSON.stringify(recoveryReport(workspaceId))}`,
