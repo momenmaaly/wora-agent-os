@@ -273,3 +273,114 @@ scripts/alpha-verify-backup.sh /path/to/backup
 - `docs/WORA_PERSONAL_ALPHA_OPERATOR_GUIDE.md`
 - `docs/WORA_PERSONAL_CAPABILITY_MATRIX.md`
 - `docs/WORA_PRODUCTION_READINESS.md`
+
+---
+
+## 7. Operational autonomous research proof (measured 2026-11-23)
+
+This phase did not add another scheduler. It made the existing autonomy → discovery → dossier → experiment → follow-up chain prove itself through the real `os-worker` process.
+
+### 7.1 What changed
+
+- Source selection now reserves half of the requested slots for the strongest result per distinct provider, then fills by score with a maximum of two sources per host and two per provider. arXiv `abs/ID` and `abs/IDvN` canonicalize to one HTTPS source.
+- Autonomy derives discovery topics from the active or blocked master mission and recent `failed_approach` / open-question knowledge, instead of always using the static defaults.
+- A discovery with fewer than two sources triggers one bounded secondary public search before a dossier is created. A failed source remains visible and is never converted into a claim.
+- Every dossier experiment now passes an independent verifier (`verifyDossierExperiment`) that recomputes citations, source traceability, baseline choice, coverage metrics, result consistency and the reproducibility digest. A failed check forces `inconclusive`; it never records the proposed result.
+- A verified experiment derives a follow-up question from the root objective and persists it as a normal discovery. The durable experiment tick also persists the follow-up, so a transient autonomy failure does not lose it.
+- The objective selector tries follow-up discoveries first, then falls back to other discoveries if retrieval fails.
+- `buildResearchQualityReport` exposes measured source, claim, experiment, verification, follow-up and engineering counts. `GET /api/os/research/quality` returns it. Missing holdout evidence is reported as not applicable, not as success.
+- `npm run proof:research` runs the real three-cycle proof and writes JSON evidence. `npm run proof:engineering` runs the existing isolated engineering cycle on a bounded selection candidate.
+
+### 7.2 Real public-source run
+
+Command:
+
+```bash
+cd api-server
+npm run proof:research -- --cycles 3 --out ../docs/evidence/research-proof-2026-11-23.json
+```
+
+Result: exit `0`, all nine assertions passed.
+
+| Measurement | Result |
+| --- | --- |
+| Workspace | isolated temporary file-backed SQLite database |
+| Worker | real `tsx src/scripts/os-worker.ts` child process |
+| Cycles / dossiers / experiments | 3 / 3 / 3 |
+| Public sources | 9 total, 3 per dossier |
+| Retrieved sources | 8 / 9; one failed source retained honestly |
+| Claims with citation and source | 7 / 7 |
+| Independent verification | 3 passed, 0 failed |
+| Experiments supported / rejected / inconclusive | 0 / 3 / 0 |
+| Follow-up discoveries proposed / selected | 2 / 1 |
+| Worker restart | PID 8757 killed after the first experiment; PID 8792 resumed on the same database |
+| Database integrity | `ok` |
+| Quality report | `verified` |
+| Wall time | 131,982 ms |
+| Paid provider calls | 0 |
+
+The experiments were rejected because the treatment source set did not increase question coverage over the single highest-credibility source. That is a real negative result, not a failure hidden by the harness. The value of the run is the measured process: public discovery, multi-source dossiers, traceable claims, independent verification, durable worker restart and a persisted follow-up.
+
+### 7.3 Engineering candidate
+
+Command:
+
+```bash
+cd api-server
+npm run proof:engineering
+```
+
+Result: `verified-candidate`.
+
+| Check | Result |
+| --- | --- |
+| Patch safety / isolated copy / symlink safety | passed |
+| Patch applied | passed |
+| Targeted tests | passed |
+| Regression tests | passed |
+| Diff secret scan | passed |
+| Isolated branch | passed |
+| Benchmark baseline | 2.94 selected relevance |
+| Benchmark candidate | 4.63 selected relevance |
+| Benchmark delta | +1.69 (required +1.00) |
+
+The engineering harness runs JavaScript fixtures, so the candidate is an exact reproduction of the selection rule in an isolated repository. The accepted change was ported to `search-provider.ts` and is covered by the real search-provider tests. No branch was pushed, no PR was opened and nothing was deployed.
+
+### 7.4 Test and build results
+
+| Check | Result |
+| --- | --- |
+| Full API suite (`npm test`) | 739 tests, 734 pass, 5 skipped, 0 fail |
+| API `npm run typecheck` | exit 0 |
+| API `npm run build` | exit 0 |
+| Research proof | exit 0, 9/9 assertions |
+| Engineering proof | exit 0, 11/11 checks |
+
+### 7.5 New limitations from this phase
+
+- The proof is three cycles, not a 24-hour soak. It proves the operational chain, not long-duration stability.
+- The follow-up selection rate was 1 of 2 in the recorded run. One follow-up remained proposed; the next worker cycle would select it, but this bounded proof stopped after three experiments.
+- The citation-coverage ablation is post-hoc over captured evidence and has no holdout split. `quality.experiments.holdout.applicable` is `false`.
+- Source credibility and hypothesis specificity are deterministic heuristics, not expert or semantic judgement.
+- No model was configured in the proof. Analysis falls back to labelled deterministic extraction; model quality remains unverified.
+- The engineering candidate benchmark is a deterministic fixture, not production search traffic.
+- Public search providers can rate-limit or fail. The run retained one failed source and still produced traceable claims from the readable sources.
+
+### 7.6 Files added or changed in this phase
+
+- `api-server/src/os/search-provider.ts`
+- `api-server/src/os/search-provider.test.ts`
+- `api-server/src/os/research-engine.ts`
+- `api-server/src/os/experiment.ts`
+- `api-server/src/os/experiment.test.ts`
+- `api-server/src/os/research-followup.ts` *(new)*
+- `api-server/src/os/research-quality.ts` *(new)*
+- `api-server/src/os/autonomy.ts`
+- `api-server/src/os/autonomy.test.ts`
+- `api-server/src/os/objective-selection.ts`
+- `api-server/src/os/router.ts`
+- `api-server/src/scripts/research-proof.ts` *(new)*
+- `api-server/src/scripts/engineering-candidate-proof.ts` *(new)*
+- `api-server/package.json`
+- `docs/evidence/research-proof-2026-11-23.json` *(new)*
+- `docs/evidence/engineering-candidate-2026-11-23.json` *(new)*

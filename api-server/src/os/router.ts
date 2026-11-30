@@ -33,6 +33,7 @@ import { getMissionOutcome } from './outcome-verification.js';
 import { runAlphaSmoke } from '../scripts/alpha-smoke.js';
 import { runAlphaDemo } from '../scripts/alpha-demo.js';
 import { createResearchDossier, getResearchDossier, listResearchDossiers } from './research-engine.js';
+import { buildResearchQualityReport } from './research-quality.js';
 import { getExperiment, listExperiments, runDossierExperiment } from './experiment.js';
 import { knowledgeSnapshot, listKnowledge, recordKnowledge } from './knowledge.js';
 import { listObjectiveDecisions } from './objective-selection.js';
@@ -2095,6 +2096,10 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
   router.get('/research/providers', (_req, res) => {
     res.json({ providers: searchProviderStatuses(), queryRefinement: refineQueries('example open research objective') });
   });
+
+  router.get('/research/quality', asyncWrap((_req, res) => {
+    res.json(buildResearchQualityReport(workspace(res)));
+  }));
 
   /* ─── WORA Personal: autonomous discovery and owner control ─── */
   const autonomyOwnerOnly = (res: Response) => {

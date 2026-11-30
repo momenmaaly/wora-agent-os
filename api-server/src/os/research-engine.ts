@@ -75,6 +75,7 @@ function normalizeUrl(raw: string): string {
     if (/token|key|secret|password|signature|sig/iu.test(key)) throw new Error('Research source URLs must not contain secret-like query parameters');
   }
   url.hash = '';
+  if (url.hostname.endsWith('arxiv.org')) { url.protocol = 'https:'; url.pathname = url.pathname.replace(/v\d+$/u, ''); }
   return url.toString();
 }
 

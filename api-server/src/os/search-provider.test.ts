@@ -30,6 +30,7 @@ before(async () => {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ message: { items: [
         { title: ['Reliable autonomous research agents'], DOI: '10.1234/wora.test', abstract: 'A study of autonomous research agents.', published: { 'date-parts': [[2026, 1, 2]] } },
+        { title: ['Independent verification of autonomous agents'], DOI: '10.1234/wora.second', abstract: 'A second study of verification and reproducibility.', published: { 'date-parts': [[2026, 1, 3]] } },
       ] } }));
       return;
     }
@@ -112,8 +113,9 @@ test('search discovers sources through multiple public providers with canonical 
   const result = await discoverSources({ objective: 'How reliable are autonomous research agents in 2026?', maxQueries: 2, maxSources: 8, timeoutMs: 5_000 });
   assert.ok(result.queries.length >= 2);
   assert.equal(result.selected.length >= 2, true, JSON.stringify(result));
-  assert.ok(result.selected.some((source) => source.url.includes('wikipedia.org')));
+  assert.ok(result.results.some((source) => source.url.includes('wikipedia.org')));
   assert.ok(result.selected.some((source) => source.url.includes('doi.org')));
+  assert.ok(result.selected.filter((source) => source.url.includes('doi.org')).length >= 2, 'distinct DOI sources must not be discarded only because they share a host');
   assert.ok(result.selected.some((source) => source.url.includes('arxiv.org')));
   assert.ok(result.results.some((source) => source.providerId === 'openalex' && source.authors?.includes('Ada Researcher')));
   assert.ok(result.results.some((source) => source.providerId === 'github' && source.sourceType === 'repository'));

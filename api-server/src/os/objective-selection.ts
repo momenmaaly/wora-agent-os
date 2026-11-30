@@ -89,10 +89,11 @@ function riskPenalty(discovery: DiscoveryRecord): number {
 }
 
 export function scoreDiscovery(workspaceId: string, discovery: DiscoveryRecord): ObjectiveScore {
-  const impact = impactScore(discovery);
+  const followUp = discovery.createdBy === 'research-follow-up';
+  const impact = bounded(impactScore(discovery) + (followUp ? 0.2 : 0));
   const tractability = tractabilityScore(discovery);
   const novelty = noveltyScore(workspaceId, discovery);
-  const urgency = urgencyScore(discovery);
+  const urgency = bounded(urgencyScore(discovery) + (followUp ? 0.2 : 0));
   const evidenceQuality = evidenceScore(discovery);
   const risk = riskPenalty(discovery);
   const total = bounded(impact * POLICY.impact + tractability * POLICY.tractability + novelty * POLICY.novelty + urgency * POLICY.urgency + evidenceQuality * POLICY.evidenceQuality - risk);
@@ -105,6 +106,7 @@ export function scoreDiscovery(workspaceId: string, discovery: DiscoveryRecord):
       `novelty ${novelty.toFixed(2)} from prior missions/discoveries`,
       `urgency ${urgency.toFixed(2)} from publication recency`,
       `evidence ${evidenceQuality.toFixed(2)} from source count`,
+      followUp ? 'follow-up bonus from a verified experiment result' : 'no follow-up bonus',
       risk ? `risk penalty ${risk.toFixed(2)}` : 'no source risk penalty',
     ],
   };

@@ -124,3 +124,17 @@ test('language designs and benchmark are readable without secrets and are honest
   assert.equal(body.latestBenchmark.comparisons.find((entry) => entry.candidate === 'wora-graph')?.supported, false);
   assert.equal(JSON.stringify(body).includes(SECRET), false);
 });
+
+test('measured research quality is readable without URLs or secrets', async () => {
+  const response = await api('/research/quality', ALICE);
+  assert.equal(response.status, 200);
+  const text = await response.text();
+  const body = JSON.parse(text) as { schemaVersion: string; status: string; counts: { dossiers: number; experiments: number }; limitations: string[] };
+  assert.equal(body.schemaVersion, '1.0');
+  assert.ok(['verified', 'partial', 'unverified'].includes(body.status));
+  assert.equal(typeof body.counts.dossiers, 'number');
+  assert.equal(typeof body.counts.experiments, 'number');
+  assert.ok(body.limitations.some((line) => /holdout/iu.test(line)));
+  assert.ok(!/https?:\/\//u.test(text), 'quality report must not expose source URLs');
+  assert.ok(!/secret|token|api[_-]?key/iu.test(text), 'quality report must not expose credentials');
+});

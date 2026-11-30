@@ -127,6 +127,9 @@ function canonicalUrl(raw: string): string | null {
   for (const key of [...url.searchParams.keys()]) {
     if (/^utm_/iu.test(key) || ['ref', 'source', 'campaign'].includes(key.toLowerCase())) url.searchParams.delete(key);
   }
+  // arXiv exposes the same paper as /abs/ID and /abs/IDvN. Treat the versioned
+  // URL as the same source so it cannot become a duplicate claim.
+  if (url.hostname.endsWith('arxiv.org')) { url.protocol = 'https:'; url.pathname = url.pathname.replace(/v\d+$/u, ''); }
   return url.toString();
 }
 
@@ -498,26 +501,37 @@ export async function discoverSources(input: {
     .sort((left, right) => right.score - left.score || left.title.localeCompare(right.title))
     .slice(0, maxSources * 3);
   const selected: DiscoveredSource[] = [];
-  const hosts = new Set<string>();
+  const hostCounts = new Map<string, number>();
+  const providerCounts = new Map<string, number>();
   const addSelected = (hit: SearchHit): boolean => {
     if (selected.length >= maxSources) return false;
+    if (selected.some((entry) => entry.url === hit.url)) return false;
     let host = '';
     try { host = new URL(hit.url).hostname; } catch { return false; }
-    if (hosts.has(host)) return false;
-    hosts.add(host);
+    // Scholarly DOIs and arXiv abstracts legitimately share a host. Cap each
+    // host and provider instead of discarding every source after the first.
+    if ((hostCounts.get(host) ?? 0) >= 2) return false;
+    if ((providerCounts.get(hit.providerId) ?? 0) >= 2) return false;
+    hostCounts.set(host, (hostCounts.get(host) ?? 0) + 1);
+    providerCounts.set(hit.providerId, (providerCounts.get(hit.providerId) ?? 0) + 1);
     const digest = createHash('sha256').update(`${hit.url}\n${hit.title}\n${hit.snippet}`).digest('hex');
     selected.push({ ...hit, id: `src_${digest.slice(0, 16)}`, digest });
     return true;
   };
-  // One strongest result per provider first, so a high-volume scholarly index
-  // cannot crowd out repositories, datasets, patents or community evidence.
+  // Reserve half the slots for the strongest result from distinct providers,
+  // then fill the remainder by score. This keeps scholarly indexes from
+  // crowding out repositories or documentation without dropping distinct DOIs.
   const byProvider = new Map<string, SearchHit[]>();
   for (const hit of results) {
     const list = byProvider.get(hit.providerId) ?? [];
     list.push(hit);
     byProvider.set(hit.providerId, list);
   }
-  for (const hits of byProvider.values()) addSelected(hits[0]!);
+  const reserved = Math.min(byProvider.size, Math.ceil(maxSources / 2));
+  for (const hits of byProvider.values()) {
+    if (selected.length >= reserved) break;
+    addSelected(hits[0]!);
+  }
   for (const hit of results) addSelected(hit);
   return {
     schemaVersion: SEARCH_SCHEMA_VERSION,

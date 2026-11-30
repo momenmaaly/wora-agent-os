@@ -195,6 +195,17 @@ Optional controls:
 - `WORA_RESEARCH_MAX_CYCLES_PER_DAY` — daily started-cycle cap.
 - `POST /api/os/research-loop/tick` with `{"force":true}` for an owner-triggered cycle. Force bypasses the cooldown, not the budget or paid-resource gate.
 
+Measured operational proof:
+
+```bash
+cd api-server
+npm run proof:research -- --cycles 3 --out ../docs/evidence/research-proof-2026-11-23.json
+npm run proof:engineering
+curl -s -H "Authorization: Bearer $TOKEN" "$HOST/api/os/research/quality"
+```
+
+`proof:research` runs the real worker against a temporary file database, kills and restarts the worker after the first experiment, and records public sources, claims, independent verification, follow-ups and database integrity. `GET /api/os/research/quality` returns the same measured quality fields without URLs or secrets.
+
 ## 11. Security and reliability
 
 - Owner/admin-only mutations; viewer reads only.
