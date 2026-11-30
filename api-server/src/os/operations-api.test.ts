@@ -87,6 +87,17 @@ test('operations, model, briefing and voice webhook endpoints are real and state
   assert.equal(registryBody['deterministicFallback'], true);
   assert.ok(Array.isArray(registryBody['models']));
 
+  const benchmark = await fetch(`${base}/models/benchmark`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider: 'local-openai', model: 'unconfigured-fixture' }) });
+  assert.equal(benchmark.status, 201);
+  const benchmarkBody = await benchmark.json() as Record<string, unknown>;
+  assert.equal(benchmarkBody['status'], 'failed');
+  assert.equal(benchmarkBody['reachable'], false);
+  assert.equal(JSON.stringify(benchmarkBody).includes(process.env['AUTH_SECRET']!), false);
+  const benchmarks = await fetch(`${base}/models/benchmarks`);
+  assert.equal(benchmarks.status, 200);
+  const benchmarkList = await benchmarks.json() as Record<string, unknown>;
+  assert.ok((benchmarkList['benchmarks'] as Array<Record<string, unknown>>).some((entry) => entry['id'] === benchmarkBody['id']));
+
   const voice = await fetch(`${base}/voice/status`);
   assert.equal(voice.status, 200);
   const voiceBody = await voice.json() as Record<string, unknown>;

@@ -48,6 +48,7 @@ import { operationsSnapshot, pauseOperations, resumeOperations, stopOperations, 
 import { operationalReadiness } from './operational-readiness.js';
 import { resourceObservability, schedulerTickStatus } from './scheduler-ticks.js';
 import { modelProbeHistory, modelRegistrySnapshot, probeModelProviders, selectModelForTask, testLocalModelInference } from './model-registry.js';
+import { listModelBenchmarks, runModelBenchmark } from './model-benchmark.js';
 import { briefingTick, generateBriefing, getBriefing, latestBriefing, listBriefings, nextBriefingAt, placeBriefingCall, recordVoiceCallStatus, recordVoiceResponse, voiceStatus, verifyVoiceToken, briefingTwiml } from './briefing.js';
 import { decideCapability, discoverCapabilityCandidates, evaluateCapabilityCandidate, getCapabilityCandidate, listCapabilityCandidates } from './capability-discovery.js';
 import { analyzeProblemReasoning, buildDeterministicReasoning, filterReasoningForActor } from './reasoning-engine.js';
@@ -2417,6 +2418,22 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
       body: z.string().max(20_000),
     }).strict().optional(),
   }).strict();
+
+  router.get('/models/benchmarks', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 20;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    res.json({ benchmarks: listModelBenchmarks(workspace(res), rawLimit) });
+  }));
+
+  router.post('/models/benchmark', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 3, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({
+      provider: z.enum(['ollama', 'local-openai']),
+      model: z.string().trim().min(1).max(200),
+    }).strict().parse(req.body ?? {});
+    res.status(201).json(await runModelBenchmark({ workspaceId: workspace(res), actor: actor(res), ...body }));
+  }));
 
   router.post('/models/inference-test', asyncWrap(async (req, res) => {
     if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }

@@ -22,9 +22,9 @@ Baseline: PR #33, commit `eb6218e`, migration 27.
 | Research kernels are hardcoded in `research-loop.ts` and the manifest table CHECK constraint. | New experiment families require code edits and a migration; the system cannot register a generated experiment type safely. | P0 |
 | No registry/catalog surface for experiment kinds. | Agents and operators cannot discover what experiments are available or what each requires. | P0 |
 | No real fourth experiment kind to prove extensibility. | The registry would be unverified abstraction. | P0 |
-| No measured open-weight model benchmark comparison. | Model selection is capability-tag based, not measured on this hardware. | P1 |
+| ~~No measured open-weight model benchmark comparison.~~ | Implemented a four-task local completion benchmark with latency, JSON/tool validity and honest failure states. | Done |
 | No persistent runtime is authorized. | 24-hour operation cannot be verified. | P2 / owner |
-| Self-improvement stops at a proposal artifact. | No isolated candidate implementation or regression comparison. | P1 |
+| Self-improvement already has isolated candidate workspaces, tests, benchmarks, staging/canary and draft PR support. The remaining gap is independent long-horizon regression evidence, not the mechanism. | P2 |
 | Long-horizon evaluation is not independent. | Success claims rely on focused tests, not an external evaluation suite. | P2 |
 | No experiment generation from discovered gaps beyond keyword mapping. | The loop can generate questions but not new experiment designs. | P1 |
 

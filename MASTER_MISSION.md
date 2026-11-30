@@ -15,7 +15,7 @@ hypothesis.
 | Repository | `momenmaaly/wora-agent-os` |
 | Branch | `wora/issue-32-autonomous-rnd-readiness` |
 | PR | #33, open, base `wora/personal-autonomous-rnd` |
-| Last verified commit | `eb6218e` (plus this mission's commits) |
+| Last verified commit | `dd34331` plus the model-benchmark commit |
 | Migration version | 28 |
 | CI | `WORA CI` success on `eb6218e` |
 | Working tree | clean at mission start |
@@ -27,9 +27,9 @@ hypothesis.
 | --- | --- | --- |
 | A — Operational readiness | Implemented and tested | Persisted scheduler ticks, resource observability, pressure gating, readiness/API/UI, isolated backup boot, 120-cycle soak. 24-hour run blocked by infrastructure. |
 | B — Persistent private runtime | Blocked on owner infrastructure | Deployment procedure and thresholds documented; no persistent host is authorized. |
-| C — Open-weight model ecosystem | Partially implemented | Provider-independent registry supports cloud, Ollama and local OpenAI-compatible endpoints, discovery, selection and deterministic fallback. No model benchmark comparison yet. |
+| C — Open-weight model ecosystem | Implemented for local benchmarking | Provider-independent registry supports cloud, Ollama and local OpenAI-compatible endpoints, discovery, selection, deterministic fallback and a four-task local completion benchmark. |
 | D — Autonomous research engine | Implemented for four kernels; extensible | Registry-backed kernels, fourth real kernel, migration 28, catalog API and tests. |
-| E — Self-improvement | Partial | Research-loop engineering proposals are draft artifacts. No isolated candidate implementation/regression harness yet. |
+| E — Self-improvement | Implemented with owner gate | Isolated candidate workspace, patch checks, focused/regression tests, baseline benchmark comparison, staging/canary and draft PR support. No automatic merge or deploy. |
 | F — Autonomous operations | Partial | Durable backlog, leases, worker ticks, resource gates and recovery exist. Mission state is now durable in this file. |
 
 ## Prioritized backlog
@@ -47,13 +47,13 @@ hypothesis.
 
 ### P1 — next unblocked
 
-5. Model benchmark comparison harness for local/CPU and optional remote
-   endpoints, with measured latency, structured-output validity and tool-call
-   reliability. No paid provider call without approval.
+5. **Done:** local model benchmark harness with latency, JSON validity,
+   tool-call validity and honest failure states. Cloud/paid providers refused.
 6. Persistent-runtime deployment artifacts: health checks, restart policy,
    volume layout, backup/restore, owner-only access. No provisioning.
-7. Self-improvement isolation harness: candidate branch/worktree, focused
-   tests, baseline comparison, regression report, draft PR only.
+7. Self-improvement isolation harness already exists (`engineering.ts`,
+   `staging.ts`, `self-inspection.ts`); next step is independent regression
+   evidence and a long-horizon evaluation.
 
 ### P2 — blocked or long-horizon
 
@@ -63,9 +63,19 @@ hypothesis.
 10. Paid GPU or paid-provider experiments — require explicit owner approval and
     a written budget cap.
 
+## Completed this cycle
+
+1. Extensible research-kernel registry with four registered kernels.
+2. `extension_manifest_integrity` real experiment with dev/holdout fixtures.
+3. Migration 28 removes the hardcoded experiment-kind CHECK.
+4. `GET /api/os/research-loop/kernels` catalog.
+5. Local model benchmark with `POST /api/os/models/benchmark` and
+   `GET /api/os/models/benchmarks`; cloud/paid providers refused.
+6. Durable mission state and gap analysis.
+
 ## Evidence and constraints
 
-- API suite: 715 tests, 710 pass, 5 skipped, 0 fail at `eb6218e`.
+- API suite: 725 tests, 720 pass, 5 skipped, 0 fail at the model-benchmark commit.
 - Extensions suite: 39 pass.
 - Client suite: 71 pass.
 - Bounded soak: 120 requested cycles, 125 completed, 74,646 ms, 126 runs, 129
