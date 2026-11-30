@@ -30,7 +30,7 @@ hypothesis.
 | C — Open-weight model ecosystem | Implemented for local benchmarking | Provider-independent registry supports cloud, Ollama and local OpenAI-compatible endpoints, discovery, selection, deterministic fallback and a four-task local completion benchmark. |
 | D — Autonomous research engine | Implemented for four kernels; extensible | Registry-backed kernels, fourth real kernel, migration 28, catalog API and tests. |
 | E — Self-improvement | Implemented with owner gate | Isolated candidate workspace, patch checks, focused/regression tests, baseline benchmark comparison, staging/canary and draft PR support. No automatic merge or deploy. |
-| F — Autonomous operations | Implemented for durable mission control | Durable master-mission runtime (migration 29), persistent objectives/milestones/backlog, automatic next-task selection, restart reconciliation, budget/resource/model gates and recovery items. 24-hour continuous operation remains blocked on a persistent host. |
+| F — Autonomous operations | Implemented and bounded-verified | Durable master-mission runtime (migration 29), persistent objectives/milestones/backlog, automatic next-task selection, restart reconciliation, budget/resource/model gates and recovery items. A 30-minute real-worker run completed 428 items with 0 duplicate missions and recovered from `SIGKILL`; a 2-minute run completed 45/45 and finished the master mission. 24-hour continuous operation remains blocked on a persistent host. |
 
 ## Prioritized backlog
 
@@ -83,6 +83,12 @@ hypothesis.
 - API: `GET /api/os/mission-runtime`, `POST /api/os/mission-runtime/register`,
   `POST /api/os/mission-runtime/seed`, `POST /api/os/mission-runtime/tick`,
   backlog add/retry and master status. All mutations require admin/owner.
+- The `os-worker` script now holds a ref'ed keep-alive handle. The worker-loop
+  sleep timer is unref'ed, so without that handle Node exited between cycles.
+- `mission-runtime-process.test.ts` starts the API and worker as real processes
+  over one SQLite file, restarts the API, kills the worker during a real
+  `web.fetch_read` task, restarts it, and verifies three completed items with no
+  duplicate missions.
 - Tests: 8 runtime tests, 1 HTTP/RBAC test and the monthly budget test pass;
   migrations, worker and mission end-to-end suites pass.
 
@@ -100,17 +106,31 @@ hypothesis.
 8. Extensions UI now exposes organization/project policy binding, denied
    permissions and dependency conflicts; docs match the implemented
    task-matched auto-load path.
+9. Worker liveness fix so the real worker cannot exit between cycles when its
+   sleep timer is unref'ed.
+10. Real process-boundary proof and a bounded 30-minute soak with a real
+    `SIGKILL`, recovery, scheduler ticks, resource samples and zero duplicate
+    missions.
 
 ## Evidence and constraints
 
-- Durable runtime suite: 8/8 pass; runtime HTTP/RBAC suite: 1/1 pass.
+- Durable runtime suite: 9/9 pass (8 runtime + 1 HTTP/RBAC).
+- New process-boundary test: 1/1 pass. Existing process recovery: 1/1 pass.
+  Existing process fault matrix: 5/5 pass. Worker unit: 4/4 pass.
+  Local-worker process: 2/2 pass.
 - Budget suite: 6/6 pass, including the monthly cap.
-- Migrations: 11/11 pass. Worker + mission end-to-end: 10/10 pass.
-- Full API suite: 735 tests, 730 pass, 5 skipped, 0 fail. Previous baseline: 725 tests, 720 pass, 5 skipped.
-- Extensions suite: 39 pass.
-- Client suite: 71 pass.
-- Bounded soak: 120 requested cycles, 125 completed, 74,646 ms, 126 runs, 129
-  cycles, real `SIGKILL` restart, backup integrity `ok`.
+- Full API suite: 736 tests, 731 pass, 5 skipped, 0 fail, 98.8 s.
+- Typecheck exit 0. Production build exit 0.
+- 30-minute mission soak: 452 seeded, 428 completed, 429 real missions, 0
+  duplicate assignments, 430 scheduler ticks, 0 failed ticks, 2 worker starts,
+  real `SIGKILL` recovery in 9,078 ms, 0 USD estimated cost, master still
+  durable at the 30-minute bound.
+- 2-minute mission completion soak: 45/45 completed, 45 real missions, 0
+  duplicate assignments, 47 scheduler ticks, real `SIGKILL` recovery in
+  7,042 ms, master mission `completed`.
+- Evidence: `docs/OPERATIONAL_PROOF.md` and `docs/evidence/`.
+- Prior bounded research soak remains: 120 requested cycles, 125 completed,
+  74,646 ms, real `SIGKILL` restart, backup integrity `ok`.
 - No paid infrastructure, paid API, GPU or purchase has been made.
 - No merge, production deployment or force-push is allowed without explicit
   owner approval.

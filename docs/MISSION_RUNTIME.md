@@ -33,6 +33,11 @@ execution across workers.
 8. Persist evidence, mark milestones, update objectives and complete the master
    mission when every objective is complete.
 
+The `os-worker` script holds a ref'ed keep-alive handle because the worker-loop
+sleep timer is unref'ed. Without that handle Node exits between cycles. Process
+tests kill the detached worker by process group so a test failure cannot leave
+an orphan writing to the test database.
+
 A failed non-recovery item produces one alternative recovery item. A retryable
 infrastructure or model failure is retried up to `max_attempts`. A failed
 recovery item is blocked, not looped forever. Dependency-blocked items return
@@ -89,12 +94,30 @@ path. Manual/API calls may set `execute: true`.
 The third objective is deliberately blocked on an owner-authorized persistent
 host. The runtime does not provision infrastructure.
 
+## Operational proof
+
+`docs/OPERATIONAL_PROOF.md` records the bounded evidence:
+
+- A 30-minute real-worker run completed 428 of 452 seeded items, created 429
+  real missions with 0 duplicate assignments, recorded 430 scheduler ticks and
+  recovered from a `SIGKILL` during a real `web.fetch_read` task in 9.1 s.
+  The bounded run ended because the 30-minute limit elapsed; its remaining items
+  stayed durable.
+- A 2-minute completion run completed 45 of 45 items, recovered from the same
+  crash class in 7.0 s, and finished the master mission with 0 duplicates.
+- A separate process test restarted the API and a worker over one SQLite file,
+  then verified automatic continuation and recovery across three items.
+- Full suite: 736 tests, 731 pass, 5 skipped, 0 fail. Typecheck and build pass.
+
+Commands are in the proof file. The evidence JSON files are under
+`docs/evidence/`.
+
 ## Limits
 
 - SQLite WAL serializes writers. This is a durable single-database controller,
   not a distributed consensus scheduler.
 - A 24-hour uninterrupted claim still requires a persistent host and an actual
-  24-hour run. This implementation does not claim that result.
+  24-hour run. The bounded 30-minute and 2-minute runs do not claim that result.
 - The runtime never merges, deploys, purchases or bypasses approvals.
 - Model routing remains provider-independent and separate from package or
   mission installation.

@@ -20,6 +20,7 @@
     "worker:local:dist": "node dist/local-worker.mjs",
     "alpha-demo": "node dist/alpha-demo.mjs",
     "soak": "tsx src/scripts/soak.ts",
+    "soak:mission": "tsx src/scripts/mission-runtime-soak.ts",
     "soak:dist": "node dist/soak.mjs"
   },
   "dependencies": {

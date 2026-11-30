@@ -19,13 +19,15 @@ if (process.env['WORA_OS_DB'] === ':memory:') {
 const { startWorker, workerStatus } = await import('../os/worker.js');
 const intervalMs = Number(process.env['WORA_OS_WORKER_INTERVAL_MS'] ?? 15_000);
 const handle = startWorker({ workspaceId, intervalMs, actor: 'os-worker', maxMissions: 1 });
-const keepAlive = process.env['NODE_ENV'] === 'test' ? null : setInterval(() => undefined, 60_000);
+// The worker-loop sleep timer is unref'ed, so the process needs one ref'ed
+// handle to stay alive between cycles in every environment.
+const keepAlive = setInterval(() => undefined, 60_000);
 console.log(JSON.stringify({ event: 'worker.started', workspaceId, intervalMs, pid: process.pid, status: workerStatus() }));
 const shutdown = () => {
   handle.stop();
-  void handle.done.finally(() => { if (keepAlive) clearInterval(keepAlive); process.exit(0); });
+  void handle.done.finally(() => { clearInterval(keepAlive); process.exit(0); });
 };
 process.once('SIGTERM', shutdown);
 process.once('SIGINT', shutdown);
 await handle.done;
-if (keepAlive) clearInterval(keepAlive);
+clearInterval(keepAlive);

@@ -1,0 +1,4825 @@
+{
+  "schemaVersion": "1.0",
+  "startedAt": "2026-11-30T20:57:40.818Z",
+  "endedAt": "2026-11-30T21:27:41.312Z",
+  "durationMs": 1800494,
+  "requestedMinutes": 30,
+  "intervalMs": 4000,
+  "itemsRequested": 452,
+  "masterId": "mmn_764692ddb806444f",
+  "masterStatus": "active",
+  "backlogCounts": {
+    "completed": 428,
+    "running": 1,
+    "ready": 23
+  },
+  "missions": 429,
+  "duplicateMissionGroups": 0,
+  "automaticMissionCreations": 429,
+  "completionEvents": 428,
+  "schedulerTicks": 430,
+  "lastSchedulerTickAt": "2026-11-30T21:27:40.395Z",
+  "workerStarts": 2,
+  "workerPids": [
+    "4240",
+    "4911"
+  ],
+  "crash": {
+    "at": "2026-11-30T20:57:51.161Z",
+    "pid": 4229,
+    "recoveryStartedAt": "2026-11-30T20:57:52.983Z",
+    "completedAt": "2026-11-30T20:58:02.061Z",
+    "recoveryMs": 9078
+  },
+  "recoveryMs": 9078,
+  "budget": {
+    "allowed": true,
+    "stopReason": null,
+    "usage": {
+      "missionsToday": 429,
+      "taskRunsToday": 430,
+      "aiTokensToday": 0,
+      "researchRuntimeMinutesToday": 0,
+      "researchRuntimeActiveMinutesToday": 0,
+      "researchRuntimeCompletedMinutesToday": 0,
+      "costUsdToday": 0,
+      "costUsdThisMonth": 0,
+      "consecutiveFailures": 0
+    },
+    "limits": {
+      "enabled": true,
+      "maxMissionsPerDay": 472,
+      "maxTaskRunsPerMission": 40,
+      "maxAiTokensPerDay": 2000000,
+      "maxResearchRuntimeMinutesPerDay": 180,
+      "maxCostUsdPerDay": 5,
+      "maxCostUsdPerMonth": 30,
+      "maxConsecutiveFailures": 5
+    }
+  },
+  "worker": {
+    "mode": "opt-in-worker",
+    "durableStore": true,
+    "workerBootId": "4220:1796072260818:1",
+    "schedulerTicks": true,
+    "missionLease": true,
+    "taskLeases": true,
+    "checkpoints": true,
+    "independentWorkers": "supported-with-sqlite-serialization",
+    "limitations": [
+      "SQLite WAL serializes writes; workers are separate write clients protected by mission and task leases, not a distributed queue.",
+      "Mission leases prevent two workers from executing the same mission, but there is no cross-host consensus or queue.",
+      "A worker process killed mid-tool leaves a started checkpoint; idempotent tools may retry, side-effecting tools require manual review.",
+      "No paid queue or external service is required or configured."
+    ],
+    "limits": {
+      "maxConcurrentTasks": 1,
+      "leaseTtlMs": 1200,
+      "maxAttempts": 2
+    },
+    "recovery": {
+      "workspaceId": "mission-soak-1796072260466",
+      "interruptedMissions": 0,
+      "blockedTasks": 0,
+      "activeLeases": 0,
+      "expiredLeases": 0,
+      "startedCheckpoints": 1,
+      "pendingApprovals": 0,
+      "resumable": false
+    },
+    "continuous": {
+      "id": "run7_1adab3602d624a92",
+      "startedAt": "2026-11-30T20:57:41.494Z",
+      "lastHeartbeatAt": "2026-11-30T21:27:40.402Z",
+      "longestGapMs": 4700,
+      "durationMs": 1798908,
+      "cycles": 430,
+      "status": "running",
+      "health": "healthy",
+      "healthy": true,
+      "heartbeatAgeMs": 912,
+      "expectedIntervalMs": 15000,
+      "staleAfterMs": 45000,
+      "notes": "Worker heartbeat is within one expected interval."
+    },
+    "scheduler": {
+      "schemaVersion": "1.0",
+      "generatedAt": "2026-11-30T21:27:41.315Z",
+      "workspaceId": "mission-soak-1796072260466",
+      "configured": true,
+      "liveness": "executing",
+      "intervalMs": 15000,
+      "staleAfterMs": 45000,
+      "latest": {
+        "id": "stk_f0ad624c227b4af1",
+        "workspaceId": "mission-soak-1796072260466",
+        "schedulerId": "os-worker",
+        "workerBootId": "4911:1796072273582:1",
+        "pid": 4911,
+        "startedAt": "2026-11-30T21:27:40.395Z",
+        "completedAt": "2026-11-30T21:27:40.589Z",
+        "status": "completed",
+        "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 428\"",
+        "attempted": 1,
+        "completed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "budgetStopped": 0,
+        "resourceStopped": 0,
+        "researchActed": false,
+        "autonomyActed": false,
+        "briefingActed": false,
+        "experimentActed": false,
+        "asiExperimentActed": false,
+        "error": "",
+        "durationMs": 194,
+        "resource": {
+          "capturedAt": "2026-11-30T21:27:40.395Z",
+          "cpuUserMs": 46747,
+          "cpuSystemMs": 5261,
+          "uptimeMs": 1787525,
+          "rssBytes": 204021760,
+          "heapUsedBytes": 72985088,
+          "heapTotalBytes": 112091136,
+          "externalBytes": 6711369,
+          "constrainedMemoryBytes": 18446744073709552000,
+          "diskTotalBytes": 76887154688,
+          "diskFreeBytes": 60036145152,
+          "diskUsedBytes": 16834232320,
+          "dbBytes": 66389080,
+          "researchActiveCycles": 0,
+          "researchActiveRuns": 0,
+          "researchRuntimeMinutesToday": 0,
+          "aiRequestsToday": 0,
+          "aiTokensToday": 0,
+          "aiCostUsdToday": 0,
+          "unavailable": []
+        }
+      },
+      "latestStartedAt": "2026-11-30T21:27:40.395Z",
+      "latestCompletedAt": "2026-11-30T21:27:40.589Z",
+      "latestAgeMs": 726,
+      "currentGapMs": 920,
+      "longestGapMs": 8279,
+      "restartCount": 2,
+      "completedTicks": 429,
+      "failedTicks": 0,
+      "runningTicks": 1,
+      "recentTicks": [
+        {
+          "id": "stk_f0ad624c227b4af1",
+          "startedAt": "2026-11-30T21:27:40.395Z",
+          "completedAt": "2026-11-30T21:27:40.589Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 428\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_36b7bb00f76d46bb",
+          "startedAt": "2026-11-30T21:27:36.184Z",
+          "completedAt": "2026-11-30T21:27:36.379Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 427\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_88f8f7cc92b84525",
+          "startedAt": "2026-11-30T21:27:31.968Z",
+          "completedAt": "2026-11-30T21:27:32.164Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 426\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_0dd90d119a7142b2",
+          "startedAt": "2026-11-30T21:27:27.750Z",
+          "completedAt": "2026-11-30T21:27:27.954Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 425\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_949d420f85e14a73",
+          "startedAt": "2026-11-30T21:27:23.531Z",
+          "completedAt": "2026-11-30T21:27:23.731Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 424\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_3d582a26d71247ea",
+          "startedAt": "2026-11-30T21:27:19.291Z",
+          "completedAt": "2026-11-30T21:27:19.515Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 423\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_7c3f1e56ca7b4722",
+          "startedAt": "2026-11-30T21:27:15.066Z",
+          "completedAt": "2026-11-30T21:27:15.273Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 422\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_204d6a9afa3e4985",
+          "startedAt": "2026-11-30T21:27:10.862Z",
+          "completedAt": "2026-11-30T21:27:11.054Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 421\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_d541df14c4e44098",
+          "startedAt": "2026-11-30T21:27:06.652Z",
+          "completedAt": "2026-11-30T21:27:06.842Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 420\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_fc7aafb957f54592",
+          "startedAt": "2026-11-30T21:27:02.438Z",
+          "completedAt": "2026-11-30T21:27:02.633Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 419\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_88bcafc6e80144af",
+          "startedAt": "2026-11-30T21:26:58.219Z",
+          "completedAt": "2026-11-30T21:26:58.426Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 418\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_782790cb905c4e34",
+          "startedAt": "2026-11-30T21:26:53.993Z",
+          "completedAt": "2026-11-30T21:26:54.209Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 417\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_0c9a6a2c98da4ff1",
+          "startedAt": "2026-11-30T21:26:49.767Z",
+          "completedAt": "2026-11-30T21:26:49.988Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 416\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_3e0ade872d4f412d",
+          "startedAt": "2026-11-30T21:26:45.561Z",
+          "completedAt": "2026-11-30T21:26:45.760Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 415\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_009b625849664d14",
+          "startedAt": "2026-11-30T21:26:41.340Z",
+          "completedAt": "2026-11-30T21:26:41.546Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 414\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_311dc16bc7944e14",
+          "startedAt": "2026-11-30T21:26:37.141Z",
+          "completedAt": "2026-11-30T21:26:37.331Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 413\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_e2a0a25000c54c7e",
+          "startedAt": "2026-11-30T21:26:32.928Z",
+          "completedAt": "2026-11-30T21:26:33.128Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 412\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_f81d857af762487c",
+          "startedAt": "2026-11-30T21:26:28.725Z",
+          "completedAt": "2026-11-30T21:26:28.917Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 411\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_a2dfb0d94f0e4ae1",
+          "startedAt": "2026-11-30T21:26:24.493Z",
+          "completedAt": "2026-11-30T21:26:24.706Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 410\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_5eddb64f38d041f8",
+          "startedAt": "2026-11-30T21:26:20.293Z",
+          "completedAt": "2026-11-30T21:26:20.488Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 409\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        }
+      ],
+      "notes": [
+        "The latest completed scheduler tick performed identifiable work."
+      ]
+    },
+    "resources": {
+      "schemaVersion": "1.0",
+      "generatedAt": "2026-11-30T21:27:41.321Z",
+      "workspaceId": "mission-soak-1796072260466",
+      "source": "latest-scheduler-tick",
+      "liveness": "executing",
+      "worker": {
+        "capturedAt": "2026-11-30T21:27:40.395Z",
+        "cpuUserMs": 46747,
+        "cpuSystemMs": 5261,
+        "uptimeMs": 1787525,
+        "rssBytes": 204021760,
+        "heapUsedBytes": 72985088,
+        "heapTotalBytes": 112091136,
+        "externalBytes": 6711369,
+        "constrainedMemoryBytes": 18446744073709552000,
+        "diskTotalBytes": 76887154688,
+        "diskFreeBytes": 60036145152,
+        "diskUsedBytes": 16834232320,
+        "dbBytes": 66389080,
+        "researchActiveCycles": 0,
+        "researchActiveRuns": 0,
+        "researchRuntimeMinutesToday": 0,
+        "aiRequestsToday": 0,
+        "aiTokensToday": 0,
+        "aiCostUsdToday": 0,
+        "unavailable": []
+      },
+      "apiProcess": {
+        "capturedAt": "2026-11-30T21:27:41.321Z",
+        "cpuUserMs": 5921,
+        "cpuSystemMs": 646,
+        "uptimeMs": 1800950,
+        "rssBytes": 125116416,
+        "heapUsedBytes": 37916792,
+        "heapTotalBytes": 44457984,
+        "externalBytes": 6604334,
+        "constrainedMemoryBytes": 18446744073709552000,
+        "diskTotalBytes": 76887154688,
+        "diskFreeBytes": 60036145152,
+        "diskUsedBytes": 16834232320,
+        "dbBytes": 66389080,
+        "researchActiveCycles": 0,
+        "researchActiveRuns": 0,
+        "researchRuntimeMinutesToday": 0,
+        "aiRequestsToday": 0,
+        "aiTokensToday": 0,
+        "aiCostUsdToday": 0,
+        "unavailable": []
+      },
+      "latestTick": {
+        "id": "stk_f0ad624c227b4af1",
+        "workspaceId": "mission-soak-1796072260466",
+        "schedulerId": "os-worker",
+        "workerBootId": "4911:1796072273582:1",
+        "pid": 4911,
+        "startedAt": "2026-11-30T21:27:40.395Z",
+        "completedAt": "2026-11-30T21:27:40.589Z",
+        "status": "completed",
+        "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 428\"",
+        "attempted": 1,
+        "completed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "budgetStopped": 0,
+        "resourceStopped": 0,
+        "researchActed": false,
+        "autonomyActed": false,
+        "briefingActed": false,
+        "experimentActed": false,
+        "asiExperimentActed": false,
+        "error": "",
+        "durationMs": 194,
+        "resource": {
+          "capturedAt": "2026-11-30T21:27:40.395Z",
+          "cpuUserMs": 46747,
+          "cpuSystemMs": 5261,
+          "uptimeMs": 1787525,
+          "rssBytes": 204021760,
+          "heapUsedBytes": 72985088,
+          "heapTotalBytes": 112091136,
+          "externalBytes": 6711369,
+          "constrainedMemoryBytes": 18446744073709552000,
+          "diskTotalBytes": 76887154688,
+          "diskFreeBytes": 60036145152,
+          "diskUsedBytes": 16834232320,
+          "dbBytes": 66389080,
+          "researchActiveCycles": 0,
+          "researchActiveRuns": 0,
+          "researchRuntimeMinutesToday": 0,
+          "aiRequestsToday": 0,
+          "aiTokensToday": 0,
+          "aiCostUsdToday": 0,
+          "unavailable": []
+        }
+      },
+      "trend": {
+        "windowStart": "2026-11-30T20:57:41.487Z",
+        "windowEnd": "2026-11-30T21:27:40.395Z",
+        "sampleCount": 430,
+        "elapsedMs": 1798908,
+        "cpuMsDelta": 51191,
+        "cpuPercent": 2.85,
+        "rssBytesStart": 165355520,
+        "rssBytesEnd": 204021760,
+        "rssGrowthBytes": 38666240,
+        "diskUsedBytesStart": 16765259776,
+        "diskUsedBytesEnd": 16834232320,
+        "diskGrowthBytes": 68972544,
+        "dbBytesStart": 5553704,
+        "dbBytesEnd": 66389080,
+        "dbGrowthBytes": 60835376
+      },
+      "pressure": {
+        "blocked": false,
+        "reasons": [],
+        "thresholds": {
+          "minFreeDiskMb": 0,
+          "maxRssMb": 15832967439974
+        }
+      },
+      "restartCount": 2,
+      "unavailable": []
+    },
+    "activeLeases": 0,
+    "activeMissionLeases": 0,
+    "runnableMissions": []
+  },
+  "samples": [
+    {
+      "at": "2026-11-30T20:57:52.991Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 11558912,
+      "freeDiskBytes": 60093329408,
+      "parentHeapUsedBytes": 32068904,
+      "completed": 2,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 2
+        },
+        {
+          "status": "ready",
+          "n": 449
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T20:58:03.069Z",
+      "pid": 4900,
+      "cpuTicksDelta": 7,
+      "cpuPercentApprox": 6.95,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60075528192,
+      "parentHeapUsedBytes": 32226608,
+      "completed": 3,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 3
+        },
+        {
+          "status": "ready",
+          "n": 448
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T20:58:13.131Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60069756928,
+      "parentHeapUsedBytes": 32310088,
+      "completed": 5,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 5
+        },
+        {
+          "status": "ready",
+          "n": 446
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T20:58:23.183Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60068827136,
+      "parentHeapUsedBytes": 32367528,
+      "completed": 8,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 8
+        },
+        {
+          "status": "ready",
+          "n": 443
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T20:58:33.239Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60067942400,
+      "parentHeapUsedBytes": 32418872,
+      "completed": 10,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 10
+        },
+        {
+          "status": "ready",
+          "n": 441
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T20:58:43.297Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60067643392,
+      "parentHeapUsedBytes": 32469496,
+      "completed": 12,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 12
+        },
+        {
+          "status": "ready",
+          "n": 439
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T20:58:53.364Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60066582528,
+      "parentHeapUsedBytes": 32526880,
+      "completed": 15,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 15
+        },
+        {
+          "status": "ready",
+          "n": 436
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T20:59:03.423Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60066275328,
+      "parentHeapUsedBytes": 32577616,
+      "completed": 17,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 17
+        },
+        {
+          "status": "ready",
+          "n": 434
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T20:59:13.478Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60065083392,
+      "parentHeapUsedBytes": 32634616,
+      "completed": 20,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 20
+        },
+        {
+          "status": "ready",
+          "n": 431
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T20:59:23.533Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60064505856,
+      "parentHeapUsedBytes": 32685040,
+      "completed": 22,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 22
+        },
+        {
+          "status": "ready",
+          "n": 429
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T20:59:33.589Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60063404032,
+      "parentHeapUsedBytes": 31742960,
+      "completed": 25,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 25
+        },
+        {
+          "status": "ready",
+          "n": 426
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T20:59:43.643Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60062023680,
+      "parentHeapUsedBytes": 31799504,
+      "completed": 27,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 27
+        },
+        {
+          "status": "ready",
+          "n": 424
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T20:59:53.703Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60061478912,
+      "parentHeapUsedBytes": 31850584,
+      "completed": 29,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 29
+        },
+        {
+          "status": "ready",
+          "n": 422
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:00:03.758Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60060450816,
+      "parentHeapUsedBytes": 31907600,
+      "completed": 32,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 32
+        },
+        {
+          "status": "ready",
+          "n": 419
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:00:13.821Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60059975680,
+      "parentHeapUsedBytes": 31958176,
+      "completed": 34,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 34
+        },
+        {
+          "status": "ready",
+          "n": 417
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:00:23.881Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60058836992,
+      "parentHeapUsedBytes": 32014576,
+      "completed": 37,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 37
+        },
+        {
+          "status": "ready",
+          "n": 414
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:00:33.947Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60057669632,
+      "parentHeapUsedBytes": 32068176,
+      "completed": 39,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 39
+        },
+        {
+          "status": "ready",
+          "n": 412
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:00:44.001Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60057104384,
+      "parentHeapUsedBytes": 32122576,
+      "completed": 41,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 41
+        },
+        {
+          "status": "ready",
+          "n": 410
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:00:54.065Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60055334912,
+      "parentHeapUsedBytes": 32179168,
+      "completed": 44,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 44
+        },
+        {
+          "status": "ready",
+          "n": 407
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:01:04.134Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60055216128,
+      "parentHeapUsedBytes": 32235904,
+      "completed": 46,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 46
+        },
+        {
+          "status": "ready",
+          "n": 405
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:01:14.198Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60053446656,
+      "parentHeapUsedBytes": 31711368,
+      "completed": 49,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 49
+        },
+        {
+          "status": "ready",
+          "n": 402
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:01:24.261Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60052107264,
+      "parentHeapUsedBytes": 31767080,
+      "completed": 51,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 51
+        },
+        {
+          "status": "ready",
+          "n": 400
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:01:34.327Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60051398656,
+      "parentHeapUsedBytes": 31814576,
+      "completed": 53,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 53
+        },
+        {
+          "status": "ready",
+          "n": 398
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:01:44.381Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60050165760,
+      "parentHeapUsedBytes": 31871440,
+      "completed": 56,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 56
+        },
+        {
+          "status": "ready",
+          "n": 395
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:01:54.448Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60049518592,
+      "parentHeapUsedBytes": 31923720,
+      "completed": 58,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 58
+        },
+        {
+          "status": "ready",
+          "n": 393
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:02:04.512Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60048199680,
+      "parentHeapUsedBytes": 31976200,
+      "completed": 61,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 61
+        },
+        {
+          "status": "ready",
+          "n": 390
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:02:14.584Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60046888960,
+      "parentHeapUsedBytes": 32029864,
+      "completed": 63,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 63
+        },
+        {
+          "status": "ready",
+          "n": 388
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:02:24.647Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60046172160,
+      "parentHeapUsedBytes": 32083376,
+      "completed": 66,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 66
+        },
+        {
+          "status": "ready",
+          "n": 385
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:02:34.707Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60044836864,
+      "parentHeapUsedBytes": 32143984,
+      "completed": 68,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 68
+        },
+        {
+          "status": "ready",
+          "n": 383
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:02:44.777Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60043923456,
+      "parentHeapUsedBytes": 32191512,
+      "completed": 70,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 70
+        },
+        {
+          "status": "ready",
+          "n": 381
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:02:54.841Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60042506240,
+      "parentHeapUsedBytes": 32248104,
+      "completed": 73,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 73
+        },
+        {
+          "status": "ready",
+          "n": 378
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:03:04.915Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60041093120,
+      "parentHeapUsedBytes": 32294960,
+      "completed": 75,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 75
+        },
+        {
+          "status": "ready",
+          "n": 376
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:03:14.973Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60040343552,
+      "parentHeapUsedBytes": 32361224,
+      "completed": 78,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 78
+        },
+        {
+          "status": "ready",
+          "n": 373
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:03:25.039Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60039024640,
+      "parentHeapUsedBytes": 32409104,
+      "completed": 80,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 80
+        },
+        {
+          "status": "ready",
+          "n": 371
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:03:35.095Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60038148096,
+      "parentHeapUsedBytes": 32455928,
+      "completed": 82,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 82
+        },
+        {
+          "status": "ready",
+          "n": 369
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:03:45.152Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60036812800,
+      "parentHeapUsedBytes": 32508344,
+      "completed": 85,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 85
+        },
+        {
+          "status": "ready",
+          "n": 366
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:03:55.219Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60034629632,
+      "parentHeapUsedBytes": 32555168,
+      "completed": 87,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 87
+        },
+        {
+          "status": "ready",
+          "n": 364
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:04:05.281Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60033769472,
+      "parentHeapUsedBytes": 32607328,
+      "completed": 90,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 90
+        },
+        {
+          "status": "ready",
+          "n": 361
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:04:15.331Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60032131072,
+      "parentHeapUsedBytes": 31915968,
+      "completed": 92,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 92
+        },
+        {
+          "status": "ready",
+          "n": 359
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:04:25.399Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60031217664,
+      "parentHeapUsedBytes": 31962792,
+      "completed": 94,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 94
+        },
+        {
+          "status": "ready",
+          "n": 357
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:04:35.463Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60029775872,
+      "parentHeapUsedBytes": 32026192,
+      "completed": 97,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 97
+        },
+        {
+          "status": "ready",
+          "n": 354
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:04:45.531Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60028354560,
+      "parentHeapUsedBytes": 32087920,
+      "completed": 99,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 99
+        },
+        {
+          "status": "ready",
+          "n": 352
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:04:55.597Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60027326464,
+      "parentHeapUsedBytes": 32187232,
+      "completed": 102,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 102
+        },
+        {
+          "status": "ready",
+          "n": 349
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:05:05.667Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60025884672,
+      "parentHeapUsedBytes": 32233416,
+      "completed": 104,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 104
+        },
+        {
+          "status": "ready",
+          "n": 347
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:05:15.734Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60024365056,
+      "parentHeapUsedBytes": 32280544,
+      "completed": 107,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 107
+        },
+        {
+          "status": "ready",
+          "n": 344
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:05:25.799Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60023734272,
+      "parentHeapUsedBytes": 32331728,
+      "completed": 109,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 109
+        },
+        {
+          "status": "ready",
+          "n": 342
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:05:35.867Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60022067200,
+      "parentHeapUsedBytes": 32384712,
+      "completed": 111,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 111
+        },
+        {
+          "status": "ready",
+          "n": 340
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:05:45.933Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60020109312,
+      "parentHeapUsedBytes": 32443880,
+      "completed": 114,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 114
+        },
+        {
+          "status": "ready",
+          "n": 337
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:05:56.001Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60018417664,
+      "parentHeapUsedBytes": 32498408,
+      "completed": 116,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 116
+        },
+        {
+          "status": "ready",
+          "n": 335
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:06:06.062Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60016943104,
+      "parentHeapUsedBytes": 32549592,
+      "completed": 119,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 119
+        },
+        {
+          "status": "ready",
+          "n": 332
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:06:16.131Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60015931392,
+      "parentHeapUsedBytes": 32607936,
+      "completed": 121,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 121
+        },
+        {
+          "status": "ready",
+          "n": 330
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:06:26.202Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60014317568,
+      "parentHeapUsedBytes": 32654120,
+      "completed": 123,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 123
+        },
+        {
+          "status": "ready",
+          "n": 328
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:06:36.272Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60013338624,
+      "parentHeapUsedBytes": 32705304,
+      "completed": 126,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 126
+        },
+        {
+          "status": "ready",
+          "n": 325
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:06:46.332Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60011667456,
+      "parentHeapUsedBytes": 32751760,
+      "completed": 128,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 128
+        },
+        {
+          "status": "ready",
+          "n": 323
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:06:56.396Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60009082880,
+      "parentHeapUsedBytes": 32096600,
+      "completed": 131,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 131
+        },
+        {
+          "status": "ready",
+          "n": 320
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:07:06.459Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60007968768,
+      "parentHeapUsedBytes": 32142784,
+      "completed": 133,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 133
+        },
+        {
+          "status": "ready",
+          "n": 318
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:07:16.523Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60006223872,
+      "parentHeapUsedBytes": 32189240,
+      "completed": 135,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 135
+        },
+        {
+          "status": "ready",
+          "n": 316
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:07:26.585Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60005093376,
+      "parentHeapUsedBytes": 32240440,
+      "completed": 138,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 138
+        },
+        {
+          "status": "ready",
+          "n": 313
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:07:36.647Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60003487744,
+      "parentHeapUsedBytes": 32286624,
+      "completed": 140,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 140
+        },
+        {
+          "status": "ready",
+          "n": 311
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:07:46.714Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60001837056,
+      "parentHeapUsedBytes": 32337792,
+      "completed": 143,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 143
+        },
+        {
+          "status": "ready",
+          "n": 308
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:07:56.783Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60049567744,
+      "parentHeapUsedBytes": 32383976,
+      "completed": 145,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 145
+        },
+        {
+          "status": "ready",
+          "n": 306
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:08:06.841Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60081180672,
+      "parentHeapUsedBytes": 32430160,
+      "completed": 147,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 147
+        },
+        {
+          "status": "ready",
+          "n": 304
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:08:16.905Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60080488448,
+      "parentHeapUsedBytes": 32481392,
+      "completed": 150,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 150
+        },
+        {
+          "status": "ready",
+          "n": 301
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:08:26.967Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60080455680,
+      "parentHeapUsedBytes": 32527576,
+      "completed": 152,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 152
+        },
+        {
+          "status": "ready",
+          "n": 299
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:08:37.033Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60079886336,
+      "parentHeapUsedBytes": 32578760,
+      "completed": 155,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 155
+        },
+        {
+          "status": "ready",
+          "n": 296
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:08:47.093Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60079828992,
+      "parentHeapUsedBytes": 32625216,
+      "completed": 157,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 157
+        },
+        {
+          "status": "ready",
+          "n": 294
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:08:57.164Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60079239168,
+      "parentHeapUsedBytes": 32676400,
+      "completed": 160,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 160
+        },
+        {
+          "status": "ready",
+          "n": 291
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:09:07.233Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60072886272,
+      "parentHeapUsedBytes": 32729400,
+      "completed": 162,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 162
+        },
+        {
+          "status": "ready",
+          "n": 289
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:09:17.303Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60078604288,
+      "parentHeapUsedBytes": 32775856,
+      "completed": 164,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 164
+        },
+        {
+          "status": "ready",
+          "n": 287
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:09:27.375Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60076752896,
+      "parentHeapUsedBytes": 32827136,
+      "completed": 167,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 167
+        },
+        {
+          "status": "ready",
+          "n": 284
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:09:37.441Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60075384832,
+      "parentHeapUsedBytes": 32178224,
+      "completed": 169,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 169
+        },
+        {
+          "status": "ready",
+          "n": 282
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:09:47.506Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60074770432,
+      "parentHeapUsedBytes": 32229680,
+      "completed": 172,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 172
+        },
+        {
+          "status": "ready",
+          "n": 279
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:09:57.564Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60074201088,
+      "parentHeapUsedBytes": 32275864,
+      "completed": 174,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 174
+        },
+        {
+          "status": "ready",
+          "n": 277
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:10:07.633Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60074180608,
+      "parentHeapUsedBytes": 32322048,
+      "completed": 176,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 176
+        },
+        {
+          "status": "ready",
+          "n": 275
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:10:17.694Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60073590784,
+      "parentHeapUsedBytes": 32373504,
+      "completed": 179,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 179
+        },
+        {
+          "status": "ready",
+          "n": 272
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:10:27.763Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60073435136,
+      "parentHeapUsedBytes": 32419688,
+      "completed": 181,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 181
+        },
+        {
+          "status": "ready",
+          "n": 270
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:10:37.831Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60072931328,
+      "parentHeapUsedBytes": 32470872,
+      "completed": 184,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 184
+        },
+        {
+          "status": "ready",
+          "n": 267
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:10:47.894Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60072337408,
+      "parentHeapUsedBytes": 32517328,
+      "completed": 186,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 186
+        },
+        {
+          "status": "ready",
+          "n": 265
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:10:57.958Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60072288256,
+      "parentHeapUsedBytes": 32563224,
+      "completed": 188,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 188
+        },
+        {
+          "status": "ready",
+          "n": 263
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:11:08.023Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60071718912,
+      "parentHeapUsedBytes": 32614432,
+      "completed": 191,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 191
+        },
+        {
+          "status": "ready",
+          "n": 260
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:11:18.083Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60071129088,
+      "parentHeapUsedBytes": 32660888,
+      "completed": 193,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 193
+        },
+        {
+          "status": "ready",
+          "n": 258
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:11:28.155Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60071100416,
+      "parentHeapUsedBytes": 32712072,
+      "completed": 196,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 196
+        },
+        {
+          "status": "ready",
+          "n": 255
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:11:38.228Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60070543360,
+      "parentHeapUsedBytes": 32758256,
+      "completed": 198,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 198
+        },
+        {
+          "status": "ready",
+          "n": 253
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:11:48.284Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60070522880,
+      "parentHeapUsedBytes": 32805848,
+      "completed": 200,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 200
+        },
+        {
+          "status": "ready",
+          "n": 251
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:11:58.351Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60069933056,
+      "parentHeapUsedBytes": 32857032,
+      "completed": 203,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 203
+        },
+        {
+          "status": "ready",
+          "n": 248
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:12:08.415Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60069359616,
+      "parentHeapUsedBytes": 32903312,
+      "completed": 205,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 205
+        },
+        {
+          "status": "ready",
+          "n": 246
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:12:18.474Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60069339136,
+      "parentHeapUsedBytes": 32246192,
+      "completed": 208,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 208
+        },
+        {
+          "status": "ready",
+          "n": 243
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:12:28.545Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60068753408,
+      "parentHeapUsedBytes": 32292376,
+      "completed": 210,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 210
+        },
+        {
+          "status": "ready",
+          "n": 241
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:12:38.610Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60068237312,
+      "parentHeapUsedBytes": 32343560,
+      "completed": 213,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 213
+        },
+        {
+          "status": "ready",
+          "n": 238
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:12:48.674Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60068212736,
+      "parentHeapUsedBytes": 32389728,
+      "completed": 215,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 215
+        },
+        {
+          "status": "ready",
+          "n": 236
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:12:58.737Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60067622912,
+      "parentHeapUsedBytes": 32435944,
+      "completed": 217,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 217
+        },
+        {
+          "status": "ready",
+          "n": 234
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:13:08.799Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60067082240,
+      "parentHeapUsedBytes": 32487128,
+      "completed": 220,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 220
+        },
+        {
+          "status": "ready",
+          "n": 231
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:13:18.875Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60067057664,
+      "parentHeapUsedBytes": 32533584,
+      "completed": 222,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 222
+        },
+        {
+          "status": "ready",
+          "n": 229
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:13:28.937Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60066570240,
+      "parentHeapUsedBytes": 32584768,
+      "completed": 225,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 225
+        },
+        {
+          "status": "ready",
+          "n": 226
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:13:39.008Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60065992704,
+      "parentHeapUsedBytes": 32630952,
+      "completed": 227,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 227
+        },
+        {
+          "status": "ready",
+          "n": 224
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:13:49.072Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60065968128,
+      "parentHeapUsedBytes": 32677408,
+      "completed": 229,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 229
+        },
+        {
+          "status": "ready",
+          "n": 222
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:13:59.142Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60065386496,
+      "parentHeapUsedBytes": 32728608,
+      "completed": 232,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 232
+        },
+        {
+          "status": "ready",
+          "n": 219
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:14:09.210Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60065366016,
+      "parentHeapUsedBytes": 32774504,
+      "completed": 234,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 234
+        },
+        {
+          "status": "ready",
+          "n": 217
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:14:19.277Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60064763904,
+      "parentHeapUsedBytes": 32825960,
+      "completed": 237,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 237
+        },
+        {
+          "status": "ready",
+          "n": 214
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:14:29.340Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60064186368,
+      "parentHeapUsedBytes": 32872144,
+      "completed": 239,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 239
+        },
+        {
+          "status": "ready",
+          "n": 212
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:14:39.409Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60064165888,
+      "parentHeapUsedBytes": 32917368,
+      "completed": 241,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 241
+        },
+        {
+          "status": "ready",
+          "n": 210
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:14:49.470Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60063645696,
+      "parentHeapUsedBytes": 32968824,
+      "completed": 244,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 244
+        },
+        {
+          "status": "ready",
+          "n": 207
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:14:59.522Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60063076352,
+      "parentHeapUsedBytes": 33015008,
+      "completed": 246,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 246
+        },
+        {
+          "status": "ready",
+          "n": 205
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:15:09.589Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60063047680,
+      "parentHeapUsedBytes": 32360344,
+      "completed": 249,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 249
+        },
+        {
+          "status": "ready",
+          "n": 202
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:15:19.646Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60062478336,
+      "parentHeapUsedBytes": 32406800,
+      "completed": 251,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 251
+        },
+        {
+          "status": "ready",
+          "n": 200
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:15:29.718Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60062539776,
+      "parentHeapUsedBytes": 32452984,
+      "completed": 253,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 253
+        },
+        {
+          "status": "ready",
+          "n": 198
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:15:39.780Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60061958144,
+      "parentHeapUsedBytes": 32504168,
+      "completed": 256,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 256
+        },
+        {
+          "status": "ready",
+          "n": 195
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:15:49.845Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60061388800,
+      "parentHeapUsedBytes": 32566248,
+      "completed": 258,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 258
+        },
+        {
+          "status": "ready",
+          "n": 193
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:15:59.917Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60061351936,
+      "parentHeapUsedBytes": 32617184,
+      "completed": 261,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 261
+        },
+        {
+          "status": "ready",
+          "n": 190
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:16:09.983Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60060782592,
+      "parentHeapUsedBytes": 32663368,
+      "completed": 263,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 263
+        },
+        {
+          "status": "ready",
+          "n": 188
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:16:20.043Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60060758016,
+      "parentHeapUsedBytes": 32709824,
+      "completed": 265,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 265
+        },
+        {
+          "status": "ready",
+          "n": 186
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:16:30.104Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60060155904,
+      "parentHeapUsedBytes": 32761008,
+      "completed": 268,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 268
+        },
+        {
+          "status": "ready",
+          "n": 183
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:16:40.165Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60059664384,
+      "parentHeapUsedBytes": 32807192,
+      "completed": 270,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 270
+        },
+        {
+          "status": "ready",
+          "n": 181
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:16:50.228Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60059078656,
+      "parentHeapUsedBytes": 32858648,
+      "completed": 273,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 273
+        },
+        {
+          "status": "ready",
+          "n": 178
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:17:00.292Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60059045888,
+      "parentHeapUsedBytes": 32904832,
+      "completed": 275,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 275
+        },
+        {
+          "status": "ready",
+          "n": 176
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:17:10.353Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60058492928,
+      "parentHeapUsedBytes": 32951072,
+      "completed": 277,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 277
+        },
+        {
+          "status": "ready",
+          "n": 174
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:17:20.420Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60058456064,
+      "parentHeapUsedBytes": 33002528,
+      "completed": 280,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 280
+        },
+        {
+          "status": "ready",
+          "n": 171
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:17:30.479Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60057956352,
+      "parentHeapUsedBytes": 33048720,
+      "completed": 282,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 282
+        },
+        {
+          "status": "ready",
+          "n": 169
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:17:40.548Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60057407488,
+      "parentHeapUsedBytes": 33099904,
+      "completed": 285,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 285
+        },
+        {
+          "status": "ready",
+          "n": 166
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:17:50.611Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60057382912,
+      "parentHeapUsedBytes": 32442128,
+      "completed": 287,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 287
+        },
+        {
+          "status": "ready",
+          "n": 164
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:18:00.665Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60056813568,
+      "parentHeapUsedBytes": 32488312,
+      "completed": 290,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 290
+        },
+        {
+          "status": "ready",
+          "n": 161
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:18:10.734Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60056223744,
+      "parentHeapUsedBytes": 32539496,
+      "completed": 292,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 292
+        },
+        {
+          "status": "ready",
+          "n": 159
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:18:20.796Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60056195072,
+      "parentHeapUsedBytes": 32586000,
+      "completed": 294,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 294
+        },
+        {
+          "status": "ready",
+          "n": 157
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:18:30.860Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60055670784,
+      "parentHeapUsedBytes": 32637184,
+      "completed": 297,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 297
+        },
+        {
+          "status": "ready",
+          "n": 154
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:18:40.918Z",
+      "pid": 4900,
+      "cpuTicksDelta": 1,
+      "cpuPercentApprox": 0.99,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60055019520,
+      "parentHeapUsedBytes": 32683656,
+      "completed": 299,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 299
+        },
+        {
+          "status": "ready",
+          "n": 152
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:18:50.973Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60055007232,
+      "parentHeapUsedBytes": 32734896,
+      "completed": 302,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 302
+        },
+        {
+          "status": "ready",
+          "n": 149
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:19:01.028Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60054429696,
+      "parentHeapUsedBytes": 32781080,
+      "completed": 304,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 304
+        },
+        {
+          "status": "ready",
+          "n": 147
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:19:11.083Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60054413312,
+      "parentHeapUsedBytes": 32827536,
+      "completed": 306,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 306
+        },
+        {
+          "status": "ready",
+          "n": 145
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:19:21.138Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60053815296,
+      "parentHeapUsedBytes": 32877808,
+      "completed": 309,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 309
+        },
+        {
+          "status": "ready",
+          "n": 142
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:19:31.194Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60053241856,
+      "parentHeapUsedBytes": 32923992,
+      "completed": 311,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 311
+        },
+        {
+          "status": "ready",
+          "n": 140
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:19:41.255Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60053225472,
+      "parentHeapUsedBytes": 32973512,
+      "completed": 314,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 314
+        },
+        {
+          "status": "ready",
+          "n": 137
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:19:51.320Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60052602880,
+      "parentHeapUsedBytes": 33021688,
+      "completed": 316,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 316
+        },
+        {
+          "status": "ready",
+          "n": 135
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:20:01.386Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60052582400,
+      "parentHeapUsedBytes": 33067872,
+      "completed": 318,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 318
+        },
+        {
+          "status": "ready",
+          "n": 133
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:20:11.444Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60052000768,
+      "parentHeapUsedBytes": 33119328,
+      "completed": 321,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 321
+        },
+        {
+          "status": "ready",
+          "n": 130
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:20:21.516Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60051423232,
+      "parentHeapUsedBytes": 33165536,
+      "completed": 323,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 323
+        },
+        {
+          "status": "ready",
+          "n": 128
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:20:31.578Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60051259392,
+      "parentHeapUsedBytes": 32507720,
+      "completed": 326,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 326
+        },
+        {
+          "status": "ready",
+          "n": 125
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:20:41.649Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60050677760,
+      "parentHeapUsedBytes": 32554176,
+      "completed": 328,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 328
+        },
+        {
+          "status": "ready",
+          "n": 123
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:20:51.709Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60050653184,
+      "parentHeapUsedBytes": 32600360,
+      "completed": 330,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 330
+        },
+        {
+          "status": "ready",
+          "n": 121
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:21:01.771Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60050141184,
+      "parentHeapUsedBytes": 32651544,
+      "completed": 333,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 333
+        },
+        {
+          "status": "ready",
+          "n": 118
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:21:11.830Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60049620992,
+      "parentHeapUsedBytes": 32698056,
+      "completed": 335,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 335
+        },
+        {
+          "status": "ready",
+          "n": 116
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:21:21.887Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60049592320,
+      "parentHeapUsedBytes": 32744240,
+      "completed": 337,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 337
+        },
+        {
+          "status": "ready",
+          "n": 114
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:21:31.952Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60048977920,
+      "parentHeapUsedBytes": 32797256,
+      "completed": 340,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 340
+        },
+        {
+          "status": "ready",
+          "n": 111
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:21:42.011Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60048416768,
+      "parentHeapUsedBytes": 32844824,
+      "completed": 342,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 342
+        },
+        {
+          "status": "ready",
+          "n": 109
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:21:52.064Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60048371712,
+      "parentHeapUsedBytes": 32896008,
+      "completed": 345,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 345
+        },
+        {
+          "status": "ready",
+          "n": 106
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:22:02.122Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60047912960,
+      "parentHeapUsedBytes": 32942192,
+      "completed": 347,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 347
+        },
+        {
+          "status": "ready",
+          "n": 104
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:22:12.176Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60047364096,
+      "parentHeapUsedBytes": 32988600,
+      "completed": 349,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 349
+        },
+        {
+          "status": "ready",
+          "n": 102
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:22:22.245Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60047339520,
+      "parentHeapUsedBytes": 33039784,
+      "completed": 352,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 352
+        },
+        {
+          "status": "ready",
+          "n": 99
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:22:32.310Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60046733312,
+      "parentHeapUsedBytes": 33085968,
+      "completed": 354,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 354
+        },
+        {
+          "status": "ready",
+          "n": 97
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:22:42.376Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60046151680,
+      "parentHeapUsedBytes": 33137424,
+      "completed": 357,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 357
+        },
+        {
+          "status": "ready",
+          "n": 94
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:22:52.440Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60046127104,
+      "parentHeapUsedBytes": 33183648,
+      "completed": 359,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 359
+        },
+        {
+          "status": "ready",
+          "n": 92
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:23:02.502Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60045619200,
+      "parentHeapUsedBytes": 33229968,
+      "completed": 361,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 361
+        },
+        {
+          "status": "ready",
+          "n": 90
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:23:12.565Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60045045760,
+      "parentHeapUsedBytes": 33281424,
+      "completed": 364,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 364
+        },
+        {
+          "status": "ready",
+          "n": 87
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:23:22.624Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60045017088,
+      "parentHeapUsedBytes": 32608272,
+      "completed": 366,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 366
+        },
+        {
+          "status": "ready",
+          "n": 85
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:23:32.688Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60044447744,
+      "parentHeapUsedBytes": 32659456,
+      "completed": 369,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 369
+        },
+        {
+          "status": "ready",
+          "n": 82
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:23:42.748Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60044423168,
+      "parentHeapUsedBytes": 32705912,
+      "completed": 371,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 371
+        },
+        {
+          "status": "ready",
+          "n": 80
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:23:52.811Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60043862016,
+      "parentHeapUsedBytes": 32752184,
+      "completed": 373,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 373
+        },
+        {
+          "status": "ready",
+          "n": 78
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:24:02.873Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60043280384,
+      "parentHeapUsedBytes": 32803368,
+      "completed": 376,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 376
+        },
+        {
+          "status": "ready",
+          "n": 75
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:24:12.940Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60043264000,
+      "parentHeapUsedBytes": 32849536,
+      "completed": 378,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 378
+        },
+        {
+          "status": "ready",
+          "n": 73
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:24:23.003Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60042678272,
+      "parentHeapUsedBytes": 32900720,
+      "completed": 381,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 381
+        },
+        {
+          "status": "ready",
+          "n": 70
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:24:33.064Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60042661888,
+      "parentHeapUsedBytes": 32946904,
+      "completed": 383,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 383
+        },
+        {
+          "status": "ready",
+          "n": 68
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:24:43.129Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60042096640,
+      "parentHeapUsedBytes": 32993360,
+      "completed": 385,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 385
+        },
+        {
+          "status": "ready",
+          "n": 66
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:24:53.187Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60041601024,
+      "parentHeapUsedBytes": 33044672,
+      "completed": 388,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 388
+        },
+        {
+          "status": "ready",
+          "n": 63
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:25:03.260Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60041572352,
+      "parentHeapUsedBytes": 33114424,
+      "completed": 390,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 390
+        },
+        {
+          "status": "ready",
+          "n": 61
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:25:13.320Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60040998912,
+      "parentHeapUsedBytes": 33165880,
+      "completed": 393,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 393
+        },
+        {
+          "status": "ready",
+          "n": 58
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:25:23.379Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60040790016,
+      "parentHeapUsedBytes": 33212064,
+      "completed": 395,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 395
+        },
+        {
+          "status": "ready",
+          "n": 56
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:25:33.441Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60040769536,
+      "parentHeapUsedBytes": 33258248,
+      "completed": 397,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 397
+        },
+        {
+          "status": "ready",
+          "n": 54
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:25:43.510Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60040241152,
+      "parentHeapUsedBytes": 33309728,
+      "completed": 400,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 400
+        },
+        {
+          "status": "ready",
+          "n": 51
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:25:53.577Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60039655424,
+      "parentHeapUsedBytes": 33355912,
+      "completed": 402,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 402
+        },
+        {
+          "status": "ready",
+          "n": 49
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:26:03.626Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60039622656,
+      "parentHeapUsedBytes": 32714880,
+      "completed": 405,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 405
+        },
+        {
+          "status": "ready",
+          "n": 46
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:26:13.696Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60039086080,
+      "parentHeapUsedBytes": 32761336,
+      "completed": 407,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 407
+        },
+        {
+          "status": "ready",
+          "n": 44
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:26:23.763Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60039057408,
+      "parentHeapUsedBytes": 32807520,
+      "completed": 409,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 409
+        },
+        {
+          "status": "ready",
+          "n": 42
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:26:33.827Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60038455296,
+      "parentHeapUsedBytes": 32858784,
+      "completed": 412,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 412
+        },
+        {
+          "status": "ready",
+          "n": 39
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:26:43.894Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60037869568,
+      "parentHeapUsedBytes": 32905240,
+      "completed": 414,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 414
+        },
+        {
+          "status": "ready",
+          "n": 37
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:26:53.959Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60037853184,
+      "parentHeapUsedBytes": 32950456,
+      "completed": 416,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 416
+        },
+        {
+          "status": "ready",
+          "n": 35
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:27:04.032Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60037259264,
+      "parentHeapUsedBytes": 33001640,
+      "completed": 419,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 419
+        },
+        {
+          "status": "ready",
+          "n": 32
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:27:14.096Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60037251072,
+      "parentHeapUsedBytes": 33083656,
+      "completed": 421,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 421
+        },
+        {
+          "status": "ready",
+          "n": 30
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:27:24.163Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60036726784,
+      "parentHeapUsedBytes": 33135816,
+      "completed": 424,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 424
+        },
+        {
+          "status": "ready",
+          "n": 27
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:27:34.231Z",
+      "pid": 4900,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57143296,
+      "freeDiskBytes": 60036161536,
+      "parentHeapUsedBytes": 33181584,
+      "completed": 426,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 426
+        },
+        {
+          "status": "ready",
+          "n": 25
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "SIGKILL worker 4229 during Soak slow research 2",
+    "slow item completed after 9078 ms"
+  ],
+  "limitations": [
+    "Bounded soak, not a 24-hour run.",
+    "SQLite serializes writers; this is not a distributed queue.",
+    "Estimated cost is zero only for the deterministic local tools used here."
+  ]
+}
