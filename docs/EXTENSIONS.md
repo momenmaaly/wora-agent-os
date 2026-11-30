@@ -118,9 +118,12 @@ Lifecycle hooks are not supported and are rejected as unknown fields.
 9. **Uninstall** (`DELETE /extensions/installations/:id`) refuses while a dependent package is
    installed, then deletes tool and MCP registrations.
 
-Auto-load (`auto_load`, marketplace `autoLoad`, agent policy `autoLoad`) only controls whether approved
-metadata appears in the resolved profile's `autoLoad` lists. It never executes code and never installs a
-package.
+Auto-load (`auto_load`, marketplace `autoLoad`, agent policy `autoLoad`) is an approval filter, not an
+installer or an executor. On each task attempt the orchestrator resolves the profile, then
+`selectSkillsForTask` considers only auto-loadable skills that match the task by key, name, category,
+tag, capability or tool. Selected instructions are injected as clearly delimited untrusted context under
+a strict token budget and recorded with a digest. Plugins are already initialized by their explicit
+enable/health step; auto-load never starts a process or installs a package on its own.
 
 ## 4. Capability resolution and authorization
 
@@ -192,7 +195,8 @@ middleware before the router, and again inside the router for admin-only routes.
 - Create Skill / Create Plugin: editable JSON manifest, server-side validation with permission review,
   save locally. Remote publishing is intentionally not presented as available.
 - Agent capabilities dialog (from Agents): resolved skills/plugins/tools/permissions, blocked reasons,
-  digest, policy editing, snapshot recording and a tool test runner.
+  digest, policy editing (organization, projects, denied packages/tools/permissions, extra permissions,
+  auto-load), snapshot recording and a tool test runner. Organization binding is admin/owner-only.
 
 All actions call real endpoints. There are no decorative controls.
 
@@ -220,4 +224,4 @@ All actions call real endpoints. There are no decorative controls.
   if stronger isolation is required.
 - HTTP plugin credentials use a single bearer secret per plugin, not per-tool OAuth flows.
 - Lifecycle hooks are not supported.
-- Auto-load is metadata-only; there is no background auto-update.
+- Auto-load injects task-matched skill context but does not auto-update packages; sync and update remain explicit owner/member actions.
