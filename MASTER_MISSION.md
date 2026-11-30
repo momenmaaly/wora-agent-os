@@ -15,7 +15,7 @@ hypothesis.
 | Repository | `momenmaaly/wora-agent-os` |
 | Branch | `wora/issue-32-autonomous-rnd-readiness` |
 | PR | #33, open, base `wora/personal-autonomous-rnd` |
-| Last verified commit | see `git log -1` |
+| Last verified commit | `ba369d8` |
 | Migration version | 29 |
 | CI | `WORA CI` success on `eb6218e` |
 | Working tree | clean at mission start |
