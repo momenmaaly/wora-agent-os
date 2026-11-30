@@ -62,6 +62,7 @@ function makeBackup(): { backupDir: string; expectations: Record<string, unknown
   const count = (table: string) => Number((restored.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);
   const expectations = {
     schemaVersion: '1.0',
+    workspaceId: WS,
     migrationVersion: Number((restored.prepare('PRAGMA user_version').get() as { user_version: number }).user_version),
     migrationRows: count('os_schema_migrations'),
     counts: {
@@ -88,8 +89,10 @@ function makeBackup(): { backupDir: string; expectations: Record<string, unknown
 test('backup verifier asserts exact restored research, budget, migration and worker values', () => {
   const { backupDir } = makeBackup();
   const stdout = execFileSync('bash', [SCRIPT, backupDir], { encoding: 'utf8' });
-  assert.match(stdout, /Backup integrity and restore-read check passed/u);
-  const result = JSON.parse(stdout.slice(stdout.indexOf('{'), stdout.lastIndexOf('}') + 1)) as Record<string, unknown>;
+  assert.match(stdout, /Backup integrity, restore-read and isolated application boot passed/u);
+  const output = JSON.parse(stdout.slice(stdout.indexOf('{'), stdout.lastIndexOf('}') + 1)) as Record<string, unknown>;
+  const result = output['restoreRead'] as Record<string, unknown>;
+  const boot = output['boot'] as Record<string, unknown>;
   assert.equal(result['expectationsChecked'], true);
   assert.deepEqual(result['failures'], []);
   assert.equal(result['migrationVersion'], result['migrationRows']);
@@ -98,6 +101,10 @@ test('backup verifier asserts exact restored research, budget, migration and wor
   assert.equal((result['budget'] as Record<string, unknown>)['maxResearchRuntimeMinutesPerDay'], 90);
   assert.equal((result['control'] as Record<string, unknown>)['enabled'], 1);
   assert.equal((result['worker'] as Record<string, unknown>)['status'], 'running');
+  assert.equal(boot['ok'], true);
+  assert.equal(boot['databaseStatus'], 'verified');
+  assert.equal((boot['counts'] as Record<string, unknown>)['missions'], 1);
+  assert.ok(boot['operations']);
 });
 
 test('backup verifier fails when an expected research record does not match', () => {
@@ -108,9 +115,9 @@ test('backup verifier fails when an expected research record does not match', ()
   assert.throws(
     () => execFileSync('bash', [SCRIPT, backupDir, badPath], { encoding: 'utf8', stdio: 'pipe' }),
     (error: unknown) => {
-      const typed = error as { status?: number; stdout?: string };
+      const typed = error as { status?: number; stderr?: string };
       assert.equal(typed.status, 5);
-      assert.match(String(typed.stdout), /latestResearchRun\.id/u);
+      assert.match(String(typed.stderr), /latestResearchRun\.id/u);
       return true;
     },
   );

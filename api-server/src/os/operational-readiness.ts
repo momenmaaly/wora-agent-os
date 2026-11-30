@@ -14,6 +14,7 @@ import { operationsControl, continuousTestStatus } from './operations.js';
 import { recoveryReport } from './recovery.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { getExecutionLimits, listMissionLeases, listTaskLeases } from './task-queue.js';
+import { resourceObservability, schedulerTickStatus } from './scheduler-ticks.js';
 import { getAsiProgram } from './asi-program.js';
 import {
   getResearchDailyAdmission, getResearchLoopState, getResearchWorkspaceLease,
@@ -103,6 +104,7 @@ function schedulerItem(database: ReadinessItem, workspaceId: string): ReadinessI
   try {
     const limits = getExecutionLimits(workspaceId);
     const nowMs = Date.now();
+    const ticks = schedulerTickStatus(workspaceId, nowMs);
     const missionLeases = listMissionLeases(workspaceId);
     const taskLeases = listTaskLeases(workspaceId);
     const activeMissionLeases = missionLeases.filter((lease) => lease.expiresAt > nowMs).length;
@@ -110,34 +112,108 @@ function schedulerItem(database: ReadinessItem, workspaceId: string): ReadinessI
     const persistedConfig = Number((getOsDb().prepare("SELECT COUNT(*) AS n FROM os_settings WHERE workspace_id = ? AND key = 'execution_limits'").get(workspaceId) as { n?: number } | undefined)?.n ?? 0) > 0;
     const status: ReadinessStatus = database.status !== 'verified'
       ? 'unavailable'
-      : activeMissionLeases + activeTaskLeases > 0
+      : ticks.liveness === 'executing'
         ? 'verified'
-        : 'configured-but-unverified';
+        : ticks.liveness === 'stale'
+          ? 'unavailable'
+          : 'configured-but-unverified';
     const blockers = status === 'verified'
       ? []
       : status === 'unavailable'
-        ? database.blockers
-        : ['No unexpired mission or task lease was observed; readable lease tables are not proof that the scheduler is running.'];
+        ? database.status !== 'verified'
+          ? database.blockers
+          : ticks.notes
+        : ticks.liveness === 'not_started'
+          ? ['No scheduler tick has been recorded. A lease or heartbeat alone is not direct scheduler evidence.']
+          : ['The scheduler is alive but its latest completed tick has not performed identifiable work.'];
     return item({
       id: 'scheduler', label: 'Lease-protected scheduler', required: true, status,
       summary: status === 'verified'
-        ? `The scheduler is holding ${activeMissionLeases} active mission lease(s) and ${activeTaskLeases} active task lease(s).`
+        ? `A completed scheduler tick performed work ${ticks.latestAgeMs ?? 0}ms ago (${ticks.latest?.outcome ?? 'no outcome'}).`
         : status === 'configured-but-unverified'
-          ? 'Scheduler configuration and lease tables are readable, but no live lease proves the scheduler is running.'
-          : 'The scheduler depends on the durable store.',
+          ? `Scheduler liveness is ${ticks.liveness}; configuration is readable but a completed work tick is not yet verified.`
+          : 'The scheduler depends on the durable store or its latest tick is stale.',
       evidence: [
         `executor=opt-in-durable-worker`, `persistedConfig=${persistedConfig}`,
+        `liveness=${ticks.liveness}`, `configured=${ticks.configured}`,
+        `latestTick=${ticks.latest ? `${ticks.latest.id}:${ticks.latest.status}:${ticks.latest.outcome}` : 'none'}`,
+        `latestStartedAt=${ticks.latestStartedAt ?? 'none'}`, `latestCompletedAt=${ticks.latestCompletedAt ?? 'none'}`,
+        `latestAgeMs=${ticks.latestAgeMs ?? 'unknown'}`, `longestGapMs=${ticks.longestGapMs}`,
+        `completedTicks=${ticks.completedTicks}`, `failedTicks=${ticks.failedTicks}`, `runningTicks=${ticks.runningTicks}`,
+        `restartCount=${ticks.restartCount}`,
         `missionLeases=${missionLeases.length}`, `activeMissionLeases=${activeMissionLeases}`,
         `taskLeases=${taskLeases.length}`, `activeTaskLeases=${activeTaskLeases}`,
         `maxConcurrentTasks=${limits.maxConcurrentTasks}`, `leaseTtlMs=${limits.leaseTtlMs}`, `maxAttempts=${limits.maxAttempts}`,
       ],
       blockers,
-      details: { limits, persistedConfig, missionLeases: missionLeases.length, taskLeases: taskLeases.length, activeMissionLeases, activeTaskLeases },
+      details: { limits, persistedConfig, ticks, missionLeases: missionLeases.length, taskLeases: taskLeases.length, activeMissionLeases, activeTaskLeases },
     });
   } catch (error) {
     return item({
       id: 'scheduler', label: 'Lease-protected scheduler', required: true, status: 'unavailable',
-      summary: 'The scheduler lease state could not be read.', evidence: [], blockers: [safeMessage(error)],
+      summary: 'The scheduler tick state could not be read.', evidence: [], blockers: [safeMessage(error)],
+    });
+  }
+}
+
+function resourceItem(workspaceId: string): ReadinessItem {
+  try {
+    const observability = resourceObservability(workspaceId);
+    const latest = observability.worker;
+    const hasTick = observability.latestTick !== null;
+    const measurable = latest !== null && latest.cpuUserMs !== null && latest.rssBytes !== null
+      && latest.diskFreeBytes !== null && latest.dbBytes !== null;
+    const status: ReadinessStatus = !hasTick || !measurable
+      ? 'configured-but-unverified'
+      : observability.liveness === 'stale' || observability.pressure.blocked
+        ? 'unavailable'
+        : 'verified';
+    const formatMb = (bytes: number | null): string => bytes === null ? 'unavailable' : `${Math.round(bytes / (1024 * 1024))}MB`;
+    const trend = observability.trend;
+    return item({
+      id: 'resources', label: 'CPU, memory and storage observability', required: true, status,
+      summary: status === 'verified'
+        ? 'A recent scheduler tick recorded CPU, memory, disk and research/AI usage without resource pressure.'
+        : status === 'configured-but-unverified'
+          ? hasTick
+            ? 'The latest worker tick did not provide all core CPU, memory, disk and database measurements.'
+            : 'No scheduler tick has recorded worker resource metrics yet; only the API process fallback is available.'
+          : observability.liveness === 'stale'
+            ? 'The latest worker resource sample is stale; the scheduler is not producing new samples.'
+            : `Resource pressure is active: ${observability.pressure.reasons.join('; ')}`,
+      evidence: [
+        `source=${observability.source}`, `restartCount=${observability.restartCount}`,
+        `cpuUserMs=${latest?.cpuUserMs ?? 'unavailable'}`, `cpuSystemMs=${latest?.cpuSystemMs ?? 'unavailable'}`,
+        `uptimeMs=${latest?.uptimeMs ?? 'unavailable'}`, `rss=${formatMb(latest?.rssBytes ?? null)}`,
+        `heapUsed=${formatMb(latest?.heapUsedBytes ?? null)}`, `diskFree=${formatMb(latest?.diskFreeBytes ?? null)}`,
+        `diskUsed=${formatMb(latest?.diskUsedBytes ?? null)}`, `dbBytes=${formatMb(latest?.dbBytes ?? null)}`,
+        `researchActiveCycles=${latest?.researchActiveCycles ?? 'unavailable'}`,
+        `researchActiveRuns=${latest?.researchActiveRuns ?? 'unavailable'}`,
+        `researchRuntimeMinutesToday=${latest?.researchRuntimeMinutesToday ?? 'unavailable'}`,
+        `aiRequestsToday=${latest?.aiRequestsToday ?? 'unavailable'}`, `aiTokensToday=${latest?.aiTokensToday ?? 'unavailable'}`,
+        `aiCostUsdToday=${latest?.aiCostUsdToday ?? 'unavailable'}`,
+        `trendSamples=${trend?.sampleCount ?? 0}`,
+        `cpuPercent=${trend?.cpuPercent ?? 'unavailable'}`, `rssGrowthBytes=${trend?.rssGrowthBytes ?? 'unavailable'}`,
+        `diskGrowthBytes=${trend?.diskGrowthBytes ?? 'unavailable'}`, `dbGrowthBytes=${trend?.dbGrowthBytes ?? 'unavailable'}`,
+      ],
+      blockers: status === 'verified'
+        ? []
+        : status === 'configured-but-unverified'
+          ? hasTick
+            ? ['The latest worker tick is missing at least one core CPU, memory, disk or database measurement; inspect the unavailable fields.']
+            : ['No scheduler tick has recorded worker resource metrics; start the durable worker and let one tick complete.']
+          : observability.liveness === 'stale'
+            ? ['The latest worker resource sample is stale; restart the durable worker and observe a new tick.']
+            : observability.pressure.reasons,
+      details: {
+        source: observability.source, liveness: observability.liveness, pressure: observability.pressure, trend, restartCount: observability.restartCount,
+        worker: latest, apiProcess: observability.apiProcess, unavailable: observability.unavailable,
+      },
+    });
+  } catch (error) {
+    return item({
+      id: 'resources', label: 'CPU, memory and storage observability', required: true, status: 'unavailable',
+      summary: 'Resource measurements could not be read.', evidence: [], blockers: [safeMessage(error)],
     });
   }
 }
@@ -383,7 +459,11 @@ function ownerActions(items: ReadinessItem[], control: 'running' | 'paused' | 's
   const worker = byId.get('worker');
   if (worker?.status === 'unavailable') actions.push('Start the durable worker and verify scripts/alpha-worker-health.sh.');
   const scheduler = byId.get('scheduler');
-  if (scheduler?.status === 'configured-but-unverified') actions.push('Observe an active mission or task lease before treating the scheduler as verified; readable lease tables are not live evidence.');
+  if (scheduler?.status === 'unavailable') actions.push('Restart the durable worker; the latest scheduler tick is stale or unreadable.');
+  else if (scheduler?.status === 'configured-but-unverified') actions.push('Run the durable worker until a completed tick records identifiable work; a lease or heartbeat alone is not scheduler evidence.');
+  const resources = byId.get('resources');
+  if (resources?.status === 'unavailable') actions.push(`Resolve resource pressure before sustained autonomy: ${resources.blockers[0] ?? 'unknown pressure'}.`);
+  else if (resources?.status === 'configured-but-unverified') actions.push('Start the durable worker and let one scheduler tick record CPU, memory and disk evidence.');
   const research = byId.get('research-loop');
   if (research?.status === 'unavailable') actions.push('Bootstrap the ASI research program before starting the research loop.');
   if (research?.status === 'disabled' || control !== 'running') actions.push('Review the budget, then resume autonomy deliberately when the owner is ready.');
@@ -409,7 +489,7 @@ export async function operationalReadiness(workspaceId: string): Promise<Operati
   const research = researchItem(workspaceId, autonomy.enabled);
   const budget = budgetItem(workspaceId);
   const [cloudRuntime, browser, model] = await Promise.all([runtimeItem(), browserItem(), Promise.resolve(modelItem(workspaceId))]);
-  const items = [database, scheduler, worker, ownerControl, research, budget, cloudRuntime, browser, model, backupItem()];
+  const items = [database, scheduler, worker, ownerControl, research, budget, resourceItem(workspaceId), cloudRuntime, browser, model, backupItem()];
   const counts: Record<ReadinessStatus, number> = {
     verified: items.filter((entry) => entry.status === 'verified').length,
     'configured-but-unverified': items.filter((entry) => entry.status === 'configured-but-unverified').length,
@@ -428,7 +508,8 @@ export async function operationalReadiness(workspaceId: string): Promise<Operati
     limitations: [
       'The report reads current persisted state; it does not prove that an external provider will complete a future request.',
       'A configured provider is not marked verified until provider discovery returns it. No paid completion is made by this report.',
-      'The scheduler is verified only while an unexpired mission or task lease exists; persisted configuration alone is reported as configured-but-unverified.',
+      'The scheduler is verified only after a completed scheduler tick records identifiable work. A lease, heartbeat or readable table is not direct scheduler evidence.',
+      'Resource metrics come from the latest scheduler tick; when no tick exists the report labels the API-process fallback explicitly. Unavailable fields are listed rather than estimated.',
       'Cloud and browser runtimes are optional for deterministic local research but remain unavailable when their probe fails.',
       'Backup integrity requires the operator script; a directory existing is not proof of a restorable backup.',
       `Recovery report: ${JSON.stringify(recoveryReport(workspaceId))}`,

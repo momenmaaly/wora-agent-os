@@ -20,10 +20,16 @@ import { getAsiProgram } from './asi-program.js';
 import { researchLoopTick } from './research-loop.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { normalizeWorkerIntervalMs } from './worker-health.js';
+import {
+  beginSchedulerTick, finishSchedulerTick, newWorkerBootId, resourceObservability, resourcePressure,
+  schedulerTickStatus, type SchedulerTickWork,
+} from './scheduler-ticks.js';
 
 export interface WorkerStatus {
   mode: 'opt-in-worker';
   durableStore: boolean;
+  workerBootId: string;
+  schedulerTicks: true;
   missionLease: true;
   taskLeases: true;
   checkpoints: true;
@@ -38,12 +44,18 @@ export interface WorkerRunResult {
   failed: string[];
   skipped: string[];
   budgetStopped: string[];
+  resourceStopped: string[];
+  work: SchedulerTickWork;
 }
+
+const WORKER_BOOT_ID = newWorkerBootId();
 
 export function workerStatus(): WorkerStatus {
   return {
     mode: 'opt-in-worker',
     durableStore: process.env['WORA_OS_DB'] !== ':memory:',
+    workerBootId: WORKER_BOOT_ID,
+    schedulerTicks: true,
     missionLease: true,
     taskLeases: true,
     checkpoints: true,
@@ -68,30 +80,82 @@ function runnableMissions(workspaceId: string | null): Array<{ id: string; works
 /** Execute at most `maxMissions` resumable failed missions once. */
 export async function runWorkerOnce(options: { workspaceId?: string | null; actor?: string; maxMissions?: number } = {}): Promise<WorkerRunResult> {
   const workspaceId = options.workspaceId ?? null;
+  const work: SchedulerTickWork = {};
+  let tick: { tickId: string } | null = null;
+  if (workspaceId) {
+    try { tick = beginSchedulerTick({ workspaceId, schedulerId: options.actor ?? 'durable-worker', workerBootId: WORKER_BOOT_ID }); }
+    catch { tick = null; }
+  }
+  try {
+    const result = await runWorkerCycle(options, work);
+    if (tick && workspaceId) {
+      try { finishSchedulerTick({ tickId: tick.tickId, workspaceId, status: 'completed', work }); } catch { /* tick evidence failure must not lose completed work */ }
+    }
+    return result;
+  } catch (error) {
+    if (tick && workspaceId) {
+      try { finishSchedulerTick({ tickId: tick.tickId, workspaceId, status: 'failed', work, error: error instanceof Error ? error.message : String(error) }); }
+      catch { /* preserve the original error */ }
+    }
+    throw error;
+  }
+}
+
+async function runWorkerCycle(options: { workspaceId?: string | null; actor?: string; maxMissions?: number }, work: SchedulerTickWork): Promise<WorkerRunResult> {
+  const workspaceId = options.workspaceId ?? null;
   const maxMissions = Math.min(Math.max(options.maxMissions ?? 1, 1), 10);
-  const result: WorkerRunResult = { workspaceId, attempted: [], completed: [], failed: [], skipped: [], budgetStopped: [] };
+  const result: WorkerRunResult = { workspaceId, attempted: [], completed: [], failed: [], skipped: [], budgetStopped: [], resourceStopped: [], work };
   if (workspaceId) heartbeatContinuousTest(workspaceId);
+  const pressure = workspaceId ? resourcePressure(workspaceId) : null;
+  const resourceHeld = pressure?.blocked === true;
+  if (resourceHeld) {
+    work.resourceHeld = pressure.reasons;
+    result.resourceStopped.push('workspace');
+  }
   const candidates = runnableMissions(workspaceId).slice(0, maxMissions);
   // Autonomous discovery is a separate opt-in state; this is a no-op until the
   // owner enables it. It creates a cited research mission, then the normal
   // worker path owns execution on the next cycle.
-  if (workspaceId) {
-    try { await withProgressHeartbeat(workspaceId, () => autonomyTick({ workspaceId, actor: options.actor ?? 'os-worker' })); } catch { /* autonomy failure must not stop recovery work */ }
-    try { await withProgressHeartbeat(workspaceId, () => briefingTick({ workspaceId, actor: options.actor ?? 'os-worker' })); } catch { /* briefing generation/delivery must not stop recovery work */ }
-    try { await withProgressHeartbeat(workspaceId, () => experimentTick({ workspaceId, actor: options.actor ?? 'os-worker' })); } catch { /* experiment failure must not stop recovery work */ }
+  if (workspaceId && !resourceHeld) {
+    try {
+      const autonomy = await withProgressHeartbeat(workspaceId, () => autonomyTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      work.autonomyActed = autonomy.acted;
+    } catch { /* autonomy failure must not stop recovery work */ }
+    try {
+      const briefing = await withProgressHeartbeat(workspaceId, () => briefingTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      work.briefingActed = briefing.acted;
+    } catch { /* briefing generation/delivery must not stop recovery work */ }
+    try {
+      const experiment = await withProgressHeartbeat(workspaceId, () => experimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      work.experimentActed = experiment.acted;
+    } catch { /* experiment failure must not stop recovery work */ }
     try {
       if (getAutonomyState(workspaceId).enabled && getAsiProgram(workspaceId)) {
-        await withProgressHeartbeat(workspaceId, () => asiExperimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+        const asi = await withProgressHeartbeat(workspaceId, () => asiExperimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+        work.asiExperimentActed = asi.acted;
       }
     } catch { /* ASI experiment failure must not stop recovery work */ }
     try {
-      await withProgressHeartbeat(workspaceId, () => researchLoopTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      const research = await withProgressHeartbeat(workspaceId, () => researchLoopTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      work.researchActed = research.acted;
+      work.researchCycleId = research.cycle?.id ?? null;
+      work.researchRunId = research.run?.id ?? null;
+      work.researchStatus = research.run?.status ?? research.cycle?.status ?? null;
+      work.researchResult = research.run?.result ?? null;
     } catch { /* research-loop failure must not stop recovery work */ }
   }
   const budget = workspaceId ? executionBudgetSnapshot(workspaceId) : null;
   for (const mission of candidates) {
     const db = getOsDb();
     const missionBudget = budget ?? executionBudgetSnapshot(mission.workspace_id);
+    if (mission.requested_by === 'autonomy' && resourceHeld) {
+      result.resourceStopped.push(mission.id);
+      continue;
+    }
+    if (mission.requested_by === 'autonomy' && !missionBudget.allowed) {
+      result.budgetStopped.push(mission.id);
+      continue;
+    }
     const runCount = Number((db.prepare('SELECT COUNT(*) AS n FROM os_runs WHERE mission_id = ?').get(mission.id) as { n?: number } | undefined)?.n ?? 0);
     if (mission.requested_by === 'autonomy' && runCount >= missionBudget.limits.maxTaskRunsPerMission) {
       result.budgetStopped.push(mission.id);
@@ -123,6 +187,12 @@ export async function runWorkerOnce(options: { workspaceId?: string | null; acto
       releaseMissionLease({ workspaceId: mission.workspace_id, missionId: mission.id, ownerId: owner });
     }
   }
+  work.attempted = result.attempted;
+  work.completed = result.completed;
+  work.failed = result.failed;
+  work.skipped = result.skipped;
+  work.budgetStopped = result.budgetStopped;
+  work.resourceStopped = result.resourceStopped;
   return result;
 }
 
@@ -171,6 +241,8 @@ export function workerSnapshot(workspaceId: string): Record<string, unknown> {
     limits: getExecutionLimits(workspaceId),
     recovery: recoveryReport(workspaceId),
     continuous: continuousTestStatus(workspaceId),
+    scheduler: schedulerTickStatus(workspaceId),
+    resources: resourceObservability(workspaceId),
     activeLeases: listTaskLeases(workspaceId).length,
     activeMissionLeases: listMissionLeases(workspaceId).length,
     runnableMissions: runnableMissions(workspaceId).map((mission) => ({ id: mission.id, status: mission.status })),

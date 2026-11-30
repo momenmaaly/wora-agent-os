@@ -688,10 +688,53 @@ export interface ResearchProgram {
 }
 
 
+export interface SchedulerTickView {
+  id: string; workspaceId: string; schedulerId: string; workerBootId: string; pid: number;
+  startedAt: string; completedAt: string | null; status: 'running' | 'completed' | 'failed';
+  outcome: string; attempted: number; completed: number; failed: number; skipped: number;
+  budgetStopped: number; resourceStopped: number; researchActed: boolean; autonomyActed: boolean;
+  briefingActed: boolean; experimentActed: boolean; asiExperimentActed: boolean; error: string;
+  durationMs: number | null;
+  resource: {
+    capturedAt: string; cpuUserMs: number | null; cpuSystemMs: number | null; uptimeMs: number | null;
+    rssBytes: number | null; heapUsedBytes: number | null; heapTotalBytes: number | null; externalBytes: number | null;
+    constrainedMemoryBytes: number | null; diskTotalBytes: number | null; diskFreeBytes: number | null; diskUsedBytes: number | null;
+    dbBytes: number | null; researchActiveCycles: number | null; researchActiveRuns: number | null;
+    researchRuntimeMinutesToday: number | null; aiRequestsToday: number | null; aiTokensToday: number | null;
+    aiCostUsdToday: number | null; unavailable: Array<{ field: string; reason: string }>;
+  };
+}
+export interface SchedulerTickStatusView {
+  schemaVersion: '1.0'; generatedAt: string; workspaceId: string; configured: boolean;
+  liveness: 'not_started' | 'alive' | 'executing' | 'stale'; intervalMs: number; staleAfterMs: number;
+  latest: SchedulerTickView | null; latestStartedAt: string | null; latestCompletedAt: string | null;
+  latestAgeMs: number | null; currentGapMs: number | null; longestGapMs: number; restartCount: number;
+  completedTicks: number; failedTicks: number; runningTicks: number;
+  recentTicks: Array<Pick<SchedulerTickView, 'id' | 'startedAt' | 'completedAt' | 'status' | 'outcome' | 'attempted' | 'completed' | 'failed' | 'researchActed' | 'resourceStopped'>>;
+  notes: string[];
+}
+export interface ResourceTrendView {
+  windowStart: string; windowEnd: string; sampleCount: number; elapsedMs: number;
+  cpuMsDelta: number | null; cpuPercent: number | null;
+  rssBytesStart: number | null; rssBytesEnd: number | null; rssGrowthBytes: number | null;
+  diskUsedBytesStart: number | null; diskUsedBytesEnd: number | null; diskGrowthBytes: number | null;
+  dbBytesStart: number | null; dbBytesEnd: number | null; dbGrowthBytes: number | null;
+}
+export interface ResourceObservabilityView {
+  schemaVersion: '1.0'; generatedAt: string; workspaceId: string;
+  source: 'latest-scheduler-tick' | 'api-process-fallback';
+  liveness: 'not_started' | 'alive' | 'executing' | 'stale';
+  worker: SchedulerTickView['resource'] | null;
+  apiProcess: SchedulerTickView['resource'];
+  latestTick: SchedulerTickView | null;
+  trend: ResourceTrendView | null;
+  pressure: { blocked: boolean; reasons: string[]; thresholds: { minFreeDiskMb: number; maxRssMb: number | null } };
+  restartCount: number; unavailable: Array<{ field: string; reason: string }>;
+}
 export interface OperationsSnapshot {
   schemaVersion: '1.0'; generatedAt: string; workspaceId: string; control: 'running' | 'paused' | 'stopped';
   autonomy: PersonalAutonomyState;
-  scheduler: { executor: string; durableStore: boolean; missionLeases: boolean; taskLeases: boolean; checkpoints: boolean; activeMissionLeases: number; activeTaskLeases: number; limits: ExecutionLimits };
+  scheduler: { executor: string; durableStore: boolean; missionLeases: boolean; taskLeases: boolean; checkpoints: boolean; activeMissionLeases: number; activeTaskLeases: number; limits: ExecutionLimits; ticks: SchedulerTickStatusView; resources: ResourceObservabilityView };
   queue: { missions: Record<string, number>; tasks: Record<string, number>; pendingObjectives: number; activeMissionIds: string[] };
   objectives: Array<{ id: string; objective: string; score: number; status: string; sourceCount: number }>;
   recovery: RecoveryReport;

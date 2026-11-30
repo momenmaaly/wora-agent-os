@@ -901,6 +901,61 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_daily_admissions_day ON os_research_daily_admissions(day, workspace_id)');
     },
   },
+  {
+    version: 27,
+    name: 'scheduler-ticks-and-resource-samples',
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS os_scheduler_ticks (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        scheduler_id TEXT NOT NULL,
+        worker_boot_id TEXT NOT NULL,
+        pid INTEGER NOT NULL,
+        started_at TEXT NOT NULL,
+        completed_at TEXT,
+        status TEXT NOT NULL DEFAULT 'running',
+        outcome TEXT NOT NULL DEFAULT '',
+        attempted INTEGER NOT NULL DEFAULT 0,
+        completed INTEGER NOT NULL DEFAULT 0,
+        failed INTEGER NOT NULL DEFAULT 0,
+        skipped INTEGER NOT NULL DEFAULT 0,
+        budget_stopped INTEGER NOT NULL DEFAULT 0,
+        resource_stopped INTEGER NOT NULL DEFAULT 0,
+        research_acted INTEGER NOT NULL DEFAULT 0,
+        autonomy_acted INTEGER NOT NULL DEFAULT 0,
+        briefing_acted INTEGER NOT NULL DEFAULT 0,
+        experiment_acted INTEGER NOT NULL DEFAULT 0,
+        asi_experiment_acted INTEGER NOT NULL DEFAULT 0,
+        error TEXT NOT NULL DEFAULT '',
+        duration_ms INTEGER,
+        uptime_ms INTEGER,
+        cpu_user_ms INTEGER,
+        cpu_system_ms INTEGER,
+        rss_bytes INTEGER,
+        heap_used_bytes INTEGER,
+        heap_total_bytes INTEGER,
+        external_bytes INTEGER,
+        constrained_memory_bytes INTEGER,
+        disk_total_bytes INTEGER,
+        disk_free_bytes INTEGER,
+        disk_used_bytes INTEGER,
+        db_bytes INTEGER,
+        research_active_cycles INTEGER,
+        research_active_runs INTEGER,
+        research_runtime_minutes_today REAL,
+        ai_requests_today INTEGER,
+        ai_tokens_today INTEGER,
+        ai_cost_usd_today REAL,
+        unavailable_json TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (status IN ('running','completed','failed'))
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_scheduler_ticks_ws ON os_scheduler_ticks(workspace_id, started_at DESC)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_scheduler_ticks_boot ON os_scheduler_ticks(workspace_id, worker_boot_id)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_scheduler_ticks_status ON os_scheduler_ticks(workspace_id, status, started_at DESC)');
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {

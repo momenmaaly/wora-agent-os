@@ -46,6 +46,7 @@ import { evaluateMission, evaluateSystem, listMissionEvaluations, listSystemEval
 import { inspectSelf } from './self-inspection.js';
 import { operationsSnapshot, pauseOperations, resumeOperations, stopOperations, tickOperations } from './operations.js';
 import { operationalReadiness } from './operational-readiness.js';
+import { resourceObservability, schedulerTickStatus } from './scheduler-ticks.js';
 import { modelProbeHistory, modelRegistrySnapshot, probeModelProviders, selectModelForTask, testLocalModelInference } from './model-registry.js';
 import { briefingTick, generateBriefing, getBriefing, latestBriefing, listBriefings, nextBriefingAt, placeBriefingCall, recordVoiceCallStatus, recordVoiceResponse, voiceStatus, verifyVoiceToken, briefingTwiml } from './briefing.js';
 import { decideCapability, discoverCapabilityCandidates, evaluateCapabilityCandidate, getCapabilityCandidate, listCapabilityCandidates } from './capability-discovery.js';
@@ -2217,6 +2218,12 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
 
   router.get('/operations/continuous', asyncWrap((_req, res) => {
     res.json(operationsSnapshot(workspace(res)).continuous);
+  }));
+  router.get('/operations/scheduler', asyncWrap((_req, res) => {
+    res.json(schedulerTickStatus(workspace(res)));
+  }));
+  router.get('/operations/resources', asyncWrap((_req, res) => {
+    res.json(resourceObservability(workspace(res)));
   }));
 
   router.get('/operations/readiness', asyncWrap(async (_req, res) => {

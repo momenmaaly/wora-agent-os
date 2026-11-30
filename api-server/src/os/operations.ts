@@ -13,6 +13,7 @@ import { cancelMission } from './orchestrator.js';
 import { recoveryReport } from './recovery.js';
 import { getExecutionLimits, listMissionLeases, listTaskLeases } from './task-queue.js';
 import { evaluateWorkerHealth, normalizeWorkerIntervalMs, type WorkerHealthStatus } from './worker-health.js';
+import { resourceObservability, schedulerTickStatus, type ResourceObservability, type SchedulerTickStatus } from './scheduler-ticks.js';
 import { executionBudgetSnapshot, type ExecutionBudgetSnapshot } from './execution-budget.js';
 import { getAsiProgram } from './asi-program.js';
 import {
@@ -37,6 +38,8 @@ export interface OperationsSnapshot {
     activeMissionLeases: number;
     activeTaskLeases: number;
     limits: ReturnType<typeof getExecutionLimits>;
+    ticks: SchedulerTickStatus;
+    resources: ResourceObservability;
   };
   queue: {
     missions: Record<string, number>;
@@ -187,7 +190,7 @@ export function operationsSnapshot(workspaceId: string): OperationsSnapshot {
       executor: 'opt-in-durable-worker', durableStore: dbPath !== ':memory:' && existsSync(dbPath),
       missionLeases: true, taskLeases: true, checkpoints: true,
       activeMissionLeases: listMissionLeases(workspaceId).length, activeTaskLeases: listTaskLeases(workspaceId).length,
-      limits: getExecutionLimits(workspaceId),
+      limits: getExecutionLimits(workspaceId), ticks: schedulerTickStatus(workspaceId), resources: resourceObservability(workspaceId),
     },
     queue: { missions: missionStatuses, tasks: taskStatuses, pendingObjectives: discoveries.length, activeMissionIds: activeMissionIds(workspaceId) },
     objectives: discoveries.map((item) => ({ id: item.id, objective: item.objective, score: item.score, status: item.status, sourceCount: item.sources.length })),
@@ -236,6 +239,7 @@ export function operationsSnapshot(workspaceId: string): OperationsSnapshot {
     blockers: blockerView.slice(0, 20),
     limitations: [
       'The API does not run an unbounded in-process loop; the separate durable worker owns execution.',
+      'Scheduler liveness comes from persisted worker ticks, not from the presence of a lease. Resource metrics are the latest worker tick unless the fallback is labeled.',
       'SQLite serializes writers and mission/task leases prevent duplicate execution; this is not a distributed queue.',
       'A seven-day claim is only valid after the recorded duration reaches seven days without a restart gap.',
       'Research counts are from the current workspace only; an empty count is not evidence that a capability works.',

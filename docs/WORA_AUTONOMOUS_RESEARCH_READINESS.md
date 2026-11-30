@@ -75,13 +75,29 @@ A worker that is still inside a kernel cannot commit after the lease is removed.
 - evidence, blockers and owner actions;
 - explicit limitations.
 
-Required items are the durable database, scheduler leases, worker heartbeat, owner control, research loop and budget. Cloud runtime, browser runtime, model provider and backup are optional capabilities; their absence is reported but does not by itself block deterministic local research.
+Required items are the durable database, scheduler ticks, worker heartbeat, owner control, research loop, budget and resource observability. Cloud runtime, browser runtime, model provider and backup are optional capabilities; their absence is reported but does not by itself block deterministic local research.
 
-The scheduler item is no longer verified from readable lease tables alone. It is `verified` only while at least one unexpired mission or task lease exists. Persisted configuration without a live lease is `configured-but-unverified`, and the owner action says so explicitly. The worker heartbeat remains a separate item.
+The scheduler item is no longer verified from readable lease tables or an active lease. Every worker tick persists a start, completion, outcome and resource sample in `os_scheduler_ticks`. The scheduler is `verified` only when the latest completed tick within the stale threshold performed identifiable work. `alive` means a recent tick exists but did no identifiable work; `stale` means the latest tick is older than three worker intervals; `not_started` means no tick exists. The worker heartbeat remains a separate item.
 
 The report never includes provider keys. A test sets a fake `GEMINI_API_KEY` and asserts that the serialized report does not contain it.
 
-### 2.5 Non-destructive soak
+### 2.5 Scheduler ticks and resource observability
+
+`os_scheduler_ticks` is an additive migration (version 27). Each worker cycle records:
+
+- scheduler ID, worker boot ID, PID and start/completion timestamps;
+- outcome and counts for attempted, completed, failed, skipped, budget-stopped and resource-stopped work;
+- autonomy, briefing, experiment, ASI-experiment and research activity;
+- CPU user/system time, uptime, RSS, heap, external memory and the runtime memory constraint;
+- disk total/free/used, database plus WAL/SHM size, active research cycles/runs and research runtime minutes;
+- AI request count, token estimate and estimated cost for the current UTC day;
+- an explicit `unavailable` list for measurements the runtime cannot provide.
+
+`GET /api/os/operations/scheduler` exposes liveness, latest tick, longest gap, restart count and recent outcomes. `GET /api/os/operations/resources` exposes the latest worker sample, a 24-hour trend, pressure thresholds and unavailable fields. When no worker tick exists, the source is labeled `api-process-fallback`; it is never presented as worker evidence.
+
+Resource pressure is evaluated before autonomy, research and autonomous mission work. A blocked sample (free disk below `WORA_RESOURCE_MIN_FREE_DISK_MB`, default 256 MB, or RSS above `WORA_RESOURCE_MAX_RSS_MB`/90% of the constrained limit) pauses new autonomous work, records `resourceStopped` and leaves owner recovery available. A regression test blocks the worker with a 1 MB RSS ceiling, proves no research cycle starts and the mission is not corrupted, then clears the pressure and proves the same mission completes.
+
+### 2.6 Non-destructive soak
 
 `api-server/src/scripts/soak.ts` and `scripts/alpha-soak.sh` run against a temporary file-backed SQLite database by default. They exercise:
 
@@ -97,21 +113,22 @@ The child process writes a JSON marker before its kernel blocks. The parent reco
 
 The harness refuses to modify an existing database unless `--allow-existing-db` is explicit. `WORA_RESEARCH_SOAK=1` raises the hard daily cycle ceiling to 200 only for this isolated soak. Production keeps the normal 24-cycle ceiling.
 
-### 2.6 Backup and restore assertions
+### 2.7 Backup and restore assertions
 
 `scripts/alpha-backup.sh` now writes `backup-expectations.json` from the live API container before pausing services. It captures the migration version and row count, table counts, latest mission, latest research run (including evidence and metrics), latest research cycle, budget settings, owner control state and worker heartbeat.
 
-`scripts/alpha-verify-backup.sh` extracts the archive into an isolated temporary directory and asserts exact values from that file, not only prints counts. It also validates:
+`scripts/alpha-verify-backup.sh` extracts the archive into an isolated temporary directory and asserts exact values from that file, not only prints counts. It also boots a separate application process (`api-server/src/scripts/verify-backup-boot.ts`) against the restored database with the real readiness, operations, budget and recovery modules. It validates:
 
 - `PRAGMA integrity_check = ok`;
 - `os_schema_migrations` rows match `PRAGMA user_version`;
 - research run status, result, duration and JSON evidence/metrics;
 - budget limits are finite numbers;
-- owner control and worker state match the captured values.
+- owner control and worker state match the captured values;
+- the isolated boot reports `databaseStatus=verified`, readable operations/budget state and the expected mission count.
 
-A mismatch exits `5` and prints the failed assertion. The regression test builds a minimal valid backup, verifies the exact-value path, then tampers with the expected research run ID and asserts a non-zero failure.
+A restore mismatch exits `5` and prints the failed assertion. A boot failure exits `7`; a boot result that reports `ok=false` exits `8`. The regression test builds a minimal valid backup, verifies the exact-value and boot path, then tampers with the expected research run ID and asserts a non-zero failure.
 
-### 2.7 Vercel status diagnosis
+### 2.8 Vercel status diagnosis
 
 The GitHub commit statuses for `6308f9eb5105a37970fcdec80d9c7e64efb305e8` contain two Vercel failures created by `vercel[bot]`:
 
@@ -137,25 +154,25 @@ Result: exit `0`.
 | --- | --- |
 | Requested main cycles | 120 |
 | Recorded cycles (main + child recovery/failure/resume/post-stop) | 125 |
-| Wall duration | 75,361 ms |
+| Wall duration | 74,646 ms |
 | Persisted research runs | 126 |
 | Persisted research cycles | 129 |
-| Restart point | 2026-11-30T11:56:06.708Z |
+| Restart point | 2026-11-30T12:43:06.250Z |
 | Restart kind | real child process, `SIGKILL`, same file database |
-| Start child PID / recovery child PID | 179189 / 179203 |
-| Active cycle killed | `rcy_0f8f5766332848d2` |
+| Start child PID / recovery child PID | 202361 / 202375 |
+| Active cycle killed | `rcy_968f373aa3bf4d69` |
 | Interrupted run lease before recovery | `running`, attempt 1, expired |
-| Recovery cycle / run | `rcy_caf2492b84df46c6` / `rrn_ca651c92d3884e24` |
+| Recovery cycle / run | `rcy_6bee857f4ccb46a2` / `rrn_cb49866d1a1444e5` |
 | Recovery reason | `executed routing_holdout: supported` |
-| Interrupted cycle | `cyc_7e08982bdd5b4d7d`, recovered |
-| Controlled failure cycle | `rcy_12baf632d4f44b06` |
+| Interrupted cycle | `cyc_c713b2655cd9450d`, recovered |
+| Controlled failure cycle | `rcy_6b6f9816cec24a50` |
 | Budget stop | `daily AI token limit reached (1000/1000)` |
 | Pause gate | `autonomous research is paused by the owner` |
-| Stop cancellation | `cyc_9e0d7859c41d4c51`, `cancelled=true` |
-| Post-stop run | `rrn_084a34e73b914bbd` |
+| Stop cancellation | `cyc_c74799840f07471e`, `cancelled=true` |
+| Post-stop run | `rrn_e7970116ea6a4494` |
 | Cold backup integrity | `ok` |
 | Cold backup counts | runs 126, cycles 129, backlog 153, artifacts 392 |
-| Restored latest run | `rrn_084a34e73b914bbd` |
+| Restored latest run | `rrn_e7970116ea6a4494` |
 
 This is a bounded deterministic soak, not a 24-hour production load test. It proves the control paths and persistence under repeated cycles; it does not prove long-term memory, disk or provider stability.
 
@@ -163,12 +180,13 @@ This is a bounded deterministic soak, not a 24-hour production load test. It pro
 
 | Suite | Result |
 | --- | --- |
-| Full API suite (`npm test`) | 712 tests, 707 pass, 5 skipped, 0 fail |
+| Full API suite (`npm test`) | 715 tests, 710 pass, 5 skipped, 0 fail |
 | `operational-readiness.test.ts` | 2 pass |
 | `research-loop-concurrency.test.ts` | 19 pass |
 | `execution-budget.test.ts` | 5 pass |
 | `execution-budget-restart.test.ts` | 1 pass |
 | `backup-verification.test.ts` | 2 pass |
+| `scheduler-resources.test.ts` | 3 pass |
 | `operations-api.test.ts` | 1 pass |
 | `model-registry.test.ts` + `model-inference.test.ts` | 3 pass |
 | Client tests (`client/npm test`) | 71 pass |
@@ -182,8 +200,8 @@ This is a bounded deterministic soak, not a 24-hour production load test. It pro
 | Client `tsc --noEmit` | exit 0 |
 | Client `npm run build` | exit 0 |
 | Backup script syntax (`bash -n`) | exit 0 |
-| Synthetic backup verification | exit 0, integrity `ok`, migration version 26, exact expectations checked |
-| Bundled `dist/soak.mjs` child restart | exit 0, `SIGKILL` start PID 183244, recovery PID 183259 |
+| Synthetic backup verification | exit 0, integrity `ok`, migration version 27, exact expectations checked, isolated boot `ok` |
+| Bundled `dist/soak.mjs` child restart | exit 0, 2 requested cycles, `SIGKILL` start PID 220445, recovery PID 220460 |
 
 ## 4. Operator commands
 
@@ -210,12 +228,12 @@ scripts/alpha-verify-backup.sh /path/to/backup
 
 ## 5. Known limitations
 
-- The 120-cycle soak is about 75 seconds. A 24-hour soak still requires a long-running host and is not claimed.
+- The 120-cycle soak is about 75 seconds. A 24-hour soak still requires a persistent long-running host and is not claimed; the runtime inspection and thresholds are in `docs/WORA_SUSTAINED_OPERATION_24H.md`.
 - The restart evidence is a real child-process `SIGKILL` and recovery from the same file database, not a host, kernel or container reboot.
 - Active research runtime is capped at lease expiry. A process that dies without a heartbeat is charged only until its last lease expiry; it is not charged forever.
 - Cloud runtime, browser runtime, model provider and backup verification are optional in the readiness report. They remain `unavailable` when their probe fails; the report does not hide that.
-- The scheduler is `configured-but-unverified` until an unexpired mission or task lease exists. A heartbeat alone is reported under the separate worker item.
-- Backup verification requires the full production backup layout and `backup-expectations.json` generated by `scripts/alpha-backup.sh`. The synthetic test used a minimal valid layout.
+- The scheduler is `configured-but-unverified` until a completed scheduler tick records identifiable work. A lease or heartbeat alone is not scheduler evidence.
+- Backup verification requires the full production backup layout and `backup-expectations.json` generated by `scripts/alpha-backup.sh`, plus either `api-server/dist/verify-backup-boot.mjs` or `api-server/node_modules/.bin/tsx` for the isolated boot. The synthetic test used a minimal valid layout.
 - The soak uses `WORA_RESEARCH_SOAK=1` to raise the cycle ceiling. This is an isolated-test override, not a production default.
 - No paid model, external marketplace or deployment was contacted. Model quality and paid-provider reliability remain unverified here.
 - Vercel remains an external authorization failure for the `openhands-agent` Git author. It is not fixed by this PR and no Vercel setting was changed.
@@ -223,6 +241,9 @@ scripts/alpha-verify-backup.sh /path/to/backup
 ## 6. Files changed
 
 - `api-server/src/os/execution-budget.ts`
+- `api-server/src/os/autonomy.ts`
+- `api-server/src/os/migrations.ts`
+- `api-server/src/os/migrations.test.ts`
 - `api-server/src/os/execution-budget.test.ts`
 - `api-server/src/os/execution-budget-restart.test.ts` *(new)*
 - `api-server/src/os/model-registry.ts`
@@ -233,7 +254,12 @@ scripts/alpha-verify-backup.sh /path/to/backup
 - `api-server/src/os/operations-api.test.ts`
 - `api-server/src/os/operational-readiness.ts`
 - `api-server/src/os/operational-readiness.test.ts`
-- `api-server/src/os/backup-verification.test.ts` *(new)*
+- `api-server/src/os/backup-verification.test.ts`
+- `api-server/src/os/scheduler-resources.test.ts` *(new)*
+- `api-server/src/os/scheduler-ticks.ts` *(new)*
+- `api-server/src/scripts/verify-backup-boot.ts` *(new)*
+- `docs/WORA_SUSTAINED_OPERATION_24H.md` *(new)*
+- `docs/WORA_ACI_RESEARCH_ENGINE_DESIGN.md` *(new)*
 - `api-server/src/os/router.ts`
 - `api-server/src/scripts/soak.ts`
 - `api-server/package.json`

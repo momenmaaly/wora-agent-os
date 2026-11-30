@@ -28,6 +28,11 @@ const count = (table) => {
   try { return Number(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n); }
   catch { return null; }
 };
+const latestMission = db.prepare('SELECT id, workspace_id, objective, status, created_at FROM os_missions ORDER BY created_at DESC, rowid DESC LIMIT 1').get();
+const workspaceId = latestMission?.workspace_id
+  ?? db.prepare('SELECT workspace_id FROM os_research_runs ORDER BY created_at DESC LIMIT 1').get()?.workspace_id
+  ?? db.prepare('SELECT workspace_id FROM os_settings ORDER BY updated_at DESC LIMIT 1').get()?.workspace_id
+  ?? '';
 const latestRun = db.prepare(`SELECT id, status, result, duration_ms, created_at, evidence, metrics, limitations
   FROM os_research_runs ORDER BY created_at DESC, rowid DESC LIMIT 1`).get();
 const latestCycle = db.prepare(`SELECT id, status, reason, error, started_at, completed_at, created_at
@@ -40,6 +45,7 @@ try { budget = budgetRow?.value ? JSON.parse(budgetRow.value) : null; } catch { 
 console.log(JSON.stringify({
   schemaVersion: '1.0',
   generatedAt: new Date().toISOString(),
+  workspaceId,
   migrationVersion: Number(db.prepare('PRAGMA user_version').get()?.user_version ?? 0),
   migrationRows: count('os_schema_migrations'),
   counts: {

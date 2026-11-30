@@ -184,7 +184,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
   http://127.0.0.1:4000/api/os/operations/readiness
 ```
 
-`overall` is `ready`, `degraded` or `blocked`. Required items are the database, scheduler leases, worker heartbeat, owner control, research loop and budget. The scheduler is verified only while an unexpired mission or task lease exists; readable lease tables alone are `configured-but-unverified`. Cloud runtime, browser, model provider and backup are optional and remain explicitly `unavailable` when their probe fails.
+`overall` is `ready`, `degraded` or `blocked`. Required items are the database, scheduler ticks, worker heartbeat, owner control, research loop, budget and resource observability. The scheduler is verified only when a completed worker tick records identifiable work; an active lease or a readable table is not enough. `GET /api/os/operations/scheduler` and `GET /api/os/operations/resources` expose the tick and resource evidence directly. Cloud runtime, browser, model provider and backup are optional and remain explicitly `unavailable` when their probe fails.
 
 Owner stop now revokes an active research cycle and its leases. A kernel that returns after stop cannot commit its result.
 
@@ -194,7 +194,7 @@ Run a bounded, non-destructive soak against a temporary database:
 scripts/alpha-soak.sh --cycles 120 --interval-ms 500
 ```
 
-The measured 120-cycle run is recorded in `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md`. It is a 75-second bounded soak with a real child-process `SIGKILL` and recovery from the same file database, not a 24-hour production load test or a host reboot.
+The measured 120-cycle run is recorded in `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md`. It is a 75-second bounded soak with a real child-process `SIGKILL` and recovery from the same file database, not a 24-hour production load test or a host reboot. The 24-hour runtime inspection, thresholds and blocker are in `docs/WORA_SUSTAINED_OPERATION_24H.md`.
 
 ## 7. Recovery and restart
 
@@ -277,7 +277,7 @@ This never overwrites the running API process. A staging promotion record is not
 
 ## 10. Backup
 
-The durable state is in Docker volumes `os-data` (SQLite, workspace, runtime) and `mongo-data`. Stop writes, then copy the volumes with the normal Docker volume backup procedure for the compose project. Store backups outside the served workspace and encrypt them. Do not commit a database or a `.env` file.
+The durable state is in Docker volumes `os-data` (SQLite, workspace, runtime) and `mongo-data`. Stop writes, then copy the volumes with the normal Docker volume backup procedure for the compose project. Store backups outside the served workspace and encrypt them. Do not commit a database or a `.env` file. `scripts/alpha-verify-backup.sh` now also boots an isolated application process against the restored data and checks readiness, operations, budget and mission counts; it requires either `api-server/dist/verify-backup-boot.mjs` or `api-server/node_modules/.bin/tsx`.
 
 ## 11. Cost and secrets
 

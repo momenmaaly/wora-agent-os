@@ -17,6 +17,8 @@ const { setAutonomyEnabled } = await import('./autonomy.js');
 const { heartbeatContinuousTest, pauseOperations, resumeOperations, stopOperations } = await import('./operations.js');
 const { beginResearchCycle, getResearchWorkspaceLease, listResearchCycles, researchLoopTick } = await import('./research-loop.js');
 const { getOsDb, newId, nowIso, resetOsDbForTests } = await import('./db.js');
+const { createMission, markInterruptedMissions } = await import('./orchestrator.js');
+const { runWorkerOnce } = await import('./worker.js');
 
 const WS = 'wora-readiness-test';
 
@@ -29,21 +31,12 @@ function statusOf(report: Awaited<ReturnType<typeof operationalReadiness>>, id: 
   return report.items.find((entry) => entry.id === id)?.status ?? 'missing';
 }
 
-function holdMissionLease(workspaceId: string): void {
-  const db = getOsDb();
-  const missionId = newId('msn');
-  const ts = nowIso();
-  db.prepare(`INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, summary, created_at, updated_at)
-    VALUES (?, ?, ?, 'running', 'owner', '', ?, ?)`).run(missionId, workspaceId, 'Readiness scheduler lease fixture', ts, ts);
-  db.prepare(`INSERT INTO os_mission_leases (mission_id, workspace_id, owner_id, acquired_at, heartbeat_at, expires_at, updated_at)
-    VALUES (?, ?, 'readiness-worker', ?, ?, ?, ?)`).run(missionId, workspaceId, ts, ts, Date.now() + 60_000, ts);
-}
-
 test('readiness is honest before and after the worker, program and first research run exist', async () => {
   const fresh = await operationalReadiness(WS);
   assert.equal(statusOf(fresh, 'database'), 'verified');
   assert.equal(statusOf(fresh, 'scheduler'), 'configured-but-unverified');
-  assert.match(fresh.items.find((entry) => entry.id === 'scheduler')?.blockers.join(' ') ?? '', /not proof/u);
+  assert.match(fresh.items.find((entry) => entry.id === 'scheduler')?.blockers.join(' ') ?? '', /not direct scheduler evidence/u);
+  assert.equal(statusOf(fresh, 'resources'), 'configured-but-unverified');
   assert.equal(statusOf(fresh, 'worker'), 'unavailable');
   assert.equal(statusOf(fresh, 'research-loop'), 'unavailable');
   assert.equal(statusOf(fresh, 'owner-control'), 'configured-but-unverified');
@@ -65,9 +58,13 @@ test('readiness is honest before and after the worker, program and first researc
     kernel: async () => ({ status: 'completed' as const, result: 'supported' as const, metrics: [], evidence: { test: true }, limitations: [] }),
   });
   assert.equal(tick.acted, true, JSON.stringify(tick));
-  holdMissionLease(WS);
+  const missionId = createMission({ workspaceId: WS, objective: 'Readiness scheduler tick fixture', actor: 'test' });
+  assert.equal(markInterruptedMissions(WS), 1);
+  const worker = await runWorkerOnce({ workspaceId: WS, actor: 'test', maxMissions: 1 });
+  assert.ok(worker.attempted.includes(missionId), JSON.stringify(worker));
   const verified = await operationalReadiness(WS);
   assert.equal(statusOf(verified, 'scheduler'), 'verified');
+  assert.equal(statusOf(verified, 'resources'), 'verified');
   assert.equal(statusOf(verified, 'research-loop'), 'verified');
   assert.equal(verified.overall, 'ready');
   assert.ok(['verified', 'unavailable'].includes(statusOf(verified, 'cloud-runtime')));

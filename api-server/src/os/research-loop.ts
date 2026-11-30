@@ -14,6 +14,7 @@ import { listAsiExperimentRuns } from './asi-experiments.js';
 import { listKnowledge, recordKnowledge } from './knowledge.js';
 import { getAutonomyState, listDiscoveries } from './autonomy.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
+import { resourcePressure } from './scheduler-ticks.js';
 import { DECISION_QUALITY_CASES, runDecisionQualityBenchmark } from './decision-quality.js';
 import { runTool } from './tools.js';
 import { verifyIndependently } from './independent-verification.js';
@@ -1221,6 +1222,8 @@ export async function researchLoopTick(input: {
   if (!program) return { acted: false, reason: 'no ASI program exists; bootstrap it before starting the research loop' };
   const budget = executionBudgetSnapshot(workspaceId);
   if (!budget.allowed) return { acted: false, reason: `execution budget stop: ${budget.stopReason}` };
+  const pressure = resourcePressure(workspaceId);
+  if (pressure.blocked) return { acted: false, reason: `resource pressure: ${pressure.reasons.join('; ')}` };
   const state = getResearchLoopState(workspaceId);
   if (!input.force && state.nextCycleAt && Date.parse(state.nextCycleAt) > Date.now()) return { acted: false, reason: `research backoff until ${state.nextCycleAt}` };
 

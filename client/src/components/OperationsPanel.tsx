@@ -13,6 +13,12 @@ function duration(ms: number): string {
   return `${hours}h ${minutes % 60}m`;
 }
 
+function bytes(value: number | null | undefined): string {
+  if (value === null || value === undefined) return 'unavailable';
+  const mb = value / (1024 * 1024);
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
+}
+
 export function OperationsPanel({ onMission }: { onMission?: (id: string) => void }) {
   const [operations, setOperations] = useState<OperationsSnapshot | null>(null);
   const [readiness, setReadiness] = useState<OperationalReadinessReport | null>(null);
@@ -100,6 +106,8 @@ export function OperationsPanel({ onMission }: { onMission?: (id: string) => voi
             <span><strong>{operations.scheduler.activeTaskLeases}</strong> task leases</span>
             <span><strong>{duration(operations.continuous.durationMs)}</strong> observed continuity</span>
             <span><strong>{operations.continuous.cycles}</strong> worker cycles</span>
+            <span><strong>{operations.scheduler.ticks.liveness}</strong> scheduler</span>
+            <span><strong>{operations.scheduler.ticks.restartCount}</strong> worker boots</span>
           </div>
 
           <div className="os-tool-grid">
@@ -117,6 +125,17 @@ export function OperationsPanel({ onMission }: { onMission?: (id: string) => voi
                   {readiness.ownerActions.length > 0 && <p className="subtle">Next: {readiness.ownerActions[0]}</p>}
                 </>
               ) : <p className="subtle">Readiness report has not loaded.</p>}
+            </article>
+            <article className="os-tool-card panel">
+              <div className="os-tool-head"><strong><Cpu size={15} aria-hidden="true" /> Scheduler & resources</strong><span className={`os-risk os-risk-${operations.scheduler.ticks.liveness === 'executing' ? 'low' : operations.scheduler.ticks.liveness === 'stale' ? 'high' : 'medium'}`}>{operations.scheduler.ticks.liveness}</span></div>
+              <p className="subtle">Latest tick: {operations.scheduler.ticks.latest ? `${operations.scheduler.ticks.latest.status} · ${operations.scheduler.ticks.latest.outcome.slice(0, 140)}` : 'none recorded'}</p>
+              <p className="subtle">Age: {operations.scheduler.ticks.latestAgeMs === null ? 'unknown' : duration(operations.scheduler.ticks.latestAgeMs)} · longest gap: {duration(operations.scheduler.ticks.longestGapMs)} · restarts: {operations.scheduler.ticks.restartCount}</p>
+              <p className="subtle">Worker RSS: {bytes(operations.scheduler.resources.worker?.rssBytes ?? operations.scheduler.resources.apiProcess.rssBytes)} · disk free: {bytes(operations.scheduler.resources.worker?.diskFreeBytes ?? operations.scheduler.resources.apiProcess.diskFreeBytes)} · DB: {bytes(operations.scheduler.resources.worker?.dbBytes ?? operations.scheduler.resources.apiProcess.dbBytes)}</p>
+              <p className="subtle">Trend: CPU {operations.scheduler.resources.trend?.cpuPercent ?? 'unavailable'}% · disk growth {bytes(operations.scheduler.resources.trend?.diskGrowthBytes)} · DB growth {bytes(operations.scheduler.resources.trend?.dbGrowthBytes)}</p>
+              {operations.scheduler.resources.pressure.blocked
+                ? <p className="subtle">Resource pressure: {operations.scheduler.resources.pressure.reasons.join('; ')}</p>
+                : <p className="subtle">No resource pressure at the latest sample. Source: {operations.scheduler.resources.source}.</p>}
+              {operations.scheduler.resources.unavailable.length > 0 && <p className="subtle">Unavailable: {operations.scheduler.resources.unavailable.map((entry) => entry.field).join(', ')}</p>}
             </article>
             <article className="os-tool-card panel">
               <div className="os-tool-head"><strong><Bot size={15} aria-hidden="true" /> Durable queue</strong><span className="subtle">{operations.scheduler.executor}</span></div>

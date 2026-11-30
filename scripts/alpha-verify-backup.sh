@@ -21,7 +21,7 @@ trap 'rm -rf "$TMP"' EXIT
 tar xzf "$BACKUP/os-data.tgz" -C "$TMP"
 DB="$TMP/wora-os.db"
 [[ -s "$DB" ]] || { echo "Backup has no os-data/wora-os.db" >&2; exit 1; }
-DB_PATH="$DB" EXPECT_PATH="$EXPECT" node --input-type=module <<'NODE'
+DB_PATH="$DB" EXPECT_PATH="$EXPECT" node --input-type=module > "$TMP/restore-read.json" <<'NODE'
 import { existsSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -119,6 +119,29 @@ const result = {
 };
 console.log(JSON.stringify(result, null, 2));
 db.close();
-if (failures.length) process.exit(5);
+if (failures.length) {
+  console.error(failures.join('\n'));
+  process.exit(5);
+}
 NODE
-echo "Backup integrity and restore-read check passed: $BACKUP"
+mkdir -p "$TMP/workspace"
+BOOT_SCRIPT="$ROOT/api-server/src/scripts/verify-backup-boot.ts"
+BOOT_DIST="$ROOT/api-server/dist/verify-backup-boot.mjs"
+TSX="$ROOT/api-server/node_modules/.bin/tsx"
+if [[ -f "$BOOT_DIST" ]]; then
+  BOOT_CMD=(node "$BOOT_DIST")
+elif [[ -x "$TSX" ]]; then
+  BOOT_CMD=("$TSX" "$BOOT_SCRIPT")
+else
+  echo "Isolated boot requires api-server/dist/verify-backup-boot.mjs or api-server/node_modules/.bin/tsx; build or install dependencies before verifying a backup." >&2
+  exit 6
+fi
+WORKSPACE_ID="$(node -e 'const fs=require("node:fs"); const value=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(String(value.workspaceId ?? ""));' "$EXPECT")"
+BOOT_JSON="$TMP/backup-boot.json"
+if ! WORA_OS_DB="$DB" WORA_OS_ROLE=worker WORA_WORKSPACE="$TMP/workspace" WORA_BACKUP_WORKSPACE_ID="$WORKSPACE_ID" "${BOOT_CMD[@]}" > "$BOOT_JSON" 2> "$TMP/backup-boot.err"; then
+  cat "$TMP/backup-boot.err" >&2
+  echo "Isolated application boot against restored data failed." >&2
+  exit 7
+fi
+node -e 'const fs=require("node:fs"); const boot=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const restore=JSON.parse(fs.readFileSync(process.argv[2],"utf8")); if (!boot.ok) { console.error(JSON.stringify(boot.failures ?? boot, null, 2)); process.exit(8); } console.log(JSON.stringify({restoreRead:restore,boot:{ok:boot.ok,workspaceId:boot.workspaceId,databaseStatus:boot.databaseStatus,overall:boot.overall,control:boot.control,migrationVersion:boot.migrationVersion,counts:boot.counts,operations:boot.operations}}, null, 2));' "$BOOT_JSON" "$TMP/restore-read.json"
+echo "Backup integrity, restore-read and isolated application boot passed: $BACKUP"
