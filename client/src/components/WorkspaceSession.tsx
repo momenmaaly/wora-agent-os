@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { clearWorkspaceSession, connectWorkspace, isSessionError, readSessionToken } from '../lib/session.js';
+import { clearWorkspaceSession, connectWorkspace, consumeSessionLink, isSessionError, readSessionToken, revokeWorkspaceSession } from '../lib/session.js';
 import { useWoraStore } from '../store/useWoraStore.js';
 import { ConnectionBadge } from './OfficePeople.js';
 
@@ -11,6 +11,17 @@ export function WorkspaceSession() {
   const [error, setError] = useState('');
   const request = useRef<AbortController | null>(null);
   const hasSession = Boolean(readSessionToken());
+  useEffect(() => {
+    const linked = consumeSessionLink();
+    if (!linked || readSessionToken()) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setPending(true);
+    void connectWorkspace(linked, controller.signal)
+      .then(() => window.location.reload())
+      .catch(() => { if (!controller.signal.aborted) setError('رمز الجلسة غير صالح أو منتهي. اطلب رمزًا جديدًا من مسؤول المساحة.'); })
+      .finally(() => { request.current = null; if (!controller.signal.aborted) setPending(false); });
+  }, []);
   useEffect(() => () => request.current?.abort(), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -54,7 +65,7 @@ export function WorkspaceSession() {
     </form>}
     {hasSession && <div className="workspace-session-actions">
       {!connected && !isSessionError(connectionError) && <button className="button" type="button" disabled={pending} onClick={() => window.location.reload()}>إعادة الاتصال</button>}
-      <button className="button" type="button" disabled={pending} onClick={() => { clearWorkspaceSession(); window.location.reload(); }}>إنهاء الجلسة في المتصفح</button>
+      <button className="button" type="button" disabled={pending} onClick={() => { void revokeWorkspaceSession().finally(() => { clearWorkspaceSession(); window.location.reload(); }); }}>إنهاء الجلسة في المتصفح</button>
     </div>}
     <p className="field-note">المشاريع ومسودات الاستوديو محفوظة في هذا المتصفح ولا تُزامَن مع الخادم عند الاتصال.</p>
   </section>;

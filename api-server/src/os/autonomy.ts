@@ -1,0 +1,370 @@
+/**
+ * WORA Personal — continuous public-source discovery and autonomous objective selection.
+ *
+ * Autonomy is opt-in and owner-controlled. Every objective has a public-source
+ * basis, a bounded budget and a persisted record. No private account access,
+ * credential use, purchase or financial commitment is performed here.
+ */
+import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
+import { discoverSources, type DiscoveredSource, type SourceDiscovery } from './search-provider.js';
+import { createResearchDossier } from './research-engine.js';
+import { runDossierExperiment } from './experiment.js';
+import { refreshGlobalRoadmap } from './global-roadmap.js';
+import { selectObjective } from './objective-selection.js';
+import { evaluateMission } from './evaluation-engine.js';
+import { executionBudgetSnapshot } from './execution-budget.js';
+
+export const AUTONOMY_SCHEMA_VERSION = '1.0';
+
+export const DEFAULT_DISCOVERY_TOPICS = [
+  'unresolved reliability and evaluation problems in autonomous AI research agents',
+  'emerging scientific discovery automation research gaps and reproducibility problems',
+  'public developer tooling pain points and undocumented software engineering problems',
+] as const;
+
+export interface AutonomySettings {
+  maxDaily: number;
+  cooldownMs: number;
+  maxActive: number;
+}
+
+export interface AutonomyState {
+  workspaceId: string;
+  enabled: boolean;
+  reason: string;
+  cycles: number;
+  failures: number;
+  lastTickAt: string | null;
+  nextTickAt: string | null;
+  settings: AutonomySettings;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DiscoveryRecord {
+  id: string;
+  workspaceId: string;
+  objective: string;
+  status: 'proposed' | 'mission_created' | 'failed' | 'abandoned';
+  score: number;
+  rationale: string;
+  evidence: Array<Record<string, unknown>>;
+  sources: DiscoveredSource[];
+  missionId: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DiscoveryCycle {
+  id: string;
+  workspaceId: string;
+  topics: string[];
+  discoveries: DiscoveryRecord[];
+  searches: Array<{ topic: string; result: SourceDiscovery }>;
+  failures: string[];
+  createdAt: string;
+}
+
+export interface AutonomySnapshot {
+  schemaVersion: typeof AUTONOMY_SCHEMA_VERSION;
+  state: AutonomyState;
+  discoveries: DiscoveryRecord[];
+  activeMissions: number;
+  limits: { dailyCreated: number; cooldownMs: number; maxDaily: number; maxActive: number };
+  limitations: string[];
+}
+
+const DEFAULT_SETTINGS: AutonomySettings = { maxDaily: 3, cooldownMs: 15 * 60_000, maxActive: 1 };
+const MAX_TOPICS = 5;
+
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(Math.max(Math.trunc(number), min), max) : fallback;
+}
+
+function settings(value: unknown, env: NodeJS.ProcessEnv = process.env): AutonomySettings {
+  const source = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  return {
+    maxDaily: clampInt(source['maxDaily'] ?? env['WORA_AUTONOMY_MAX_DAILY'], 1, 20, DEFAULT_SETTINGS.maxDaily),
+    cooldownMs: clampInt(source['cooldownMs'] ?? env['WORA_AUTONOMY_COOLDOWN_MS'], 60_000, 24 * 60 * 60_000, DEFAULT_SETTINGS.cooldownMs),
+    maxActive: clampInt(source['maxActive'] ?? env['WORA_AUTONOMY_MAX_ACTIVE'], 1, 5, DEFAULT_SETTINGS.maxActive),
+  };
+}
+
+export function getAutonomyState(workspaceId: string): AutonomyState {
+  const row = getOsDb().prepare('SELECT * FROM os_autonomy_state WHERE workspace_id = ?').get(workspaceId) as Record<string, unknown> | undefined;
+  if (!row) {
+    const ts = nowIso();
+    return {
+      workspaceId, enabled: false, reason: 'disabled by default; owner must enable autonomous execution',
+      cycles: 0, failures: 0, lastTickAt: null, nextTickAt: null, settings: settings({}), createdAt: ts, updatedAt: ts,
+    };
+  }
+  return {
+    workspaceId: String(row['workspace_id']),
+    enabled: Number(row['enabled']) === 1,
+    reason: String(row['reason'] ?? ''),
+    cycles: Number(row['cycles'] ?? 0),
+    failures: Number(row['failures'] ?? 0),
+    lastTickAt: row['last_tick_at'] ? String(row['last_tick_at']) : null,
+    nextTickAt: row['next_tick_at'] ? String(row['next_tick_at']) : null,
+    settings: settings(parseJson<Record<string, unknown>>(String(row['settings'] ?? '{}'), {})),
+    createdAt: String(row['created_at']),
+    updatedAt: String(row['updated_at']),
+  };
+}
+
+export function setAutonomyEnabled(workspaceId: string, enabled: boolean, actor: string, reason?: string, input?: Partial<AutonomySettings>): AutonomyState {
+  const db = getOsDb();
+  const now = nowIso();
+  const current = getAutonomyState(workspaceId);
+  const nextSettings = settings({ ...current.settings, ...input });
+  const nextReason = reason ?? (enabled ? 'owner enabled autonomous discovery and research' : 'paused by owner');
+  db.prepare(`INSERT INTO os_autonomy_state (workspace_id, enabled, reason, cycles, failures, last_tick_at, next_tick_at, settings, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(workspace_id) DO UPDATE SET enabled = excluded.enabled, reason = excluded.reason,
+      next_tick_at = excluded.next_tick_at, settings = excluded.settings, updated_at = excluded.updated_at`)
+    .run(workspaceId, enabled ? 1 : 0, nextReason, current.cycles, current.failures, current.lastTickAt,
+      enabled ? (current.nextTickAt ?? now) : null, JSON.stringify(nextSettings), current.createdAt, now);
+  audit(db, { workspaceId, actor, action: enabled ? 'autonomy.enable' : 'autonomy.pause', subject: workspaceId, detail: { reason: nextReason, settings: nextSettings } });
+  return getAutonomyState(workspaceId);
+}
+
+function viewDiscovery(row: Record<string, unknown>): DiscoveryRecord {
+  return {
+    id: String(row['id']), workspaceId: String(row['workspace_id']), objective: String(row['objective']),
+    status: String(row['status']) as DiscoveryRecord['status'], score: Number(row['score'] ?? 0),
+    rationale: String(row['rationale'] ?? ''),
+    evidence: parseJson<Array<Record<string, unknown>>>(String(row['evidence'] ?? '[]'), []),
+    sources: parseJson<DiscoveredSource[]>(String(row['sources'] ?? '[]'), []),
+    missionId: row['mission_id'] ? String(row['mission_id']) : null,
+    createdBy: String(row['created_by'] ?? 'autonomy'), createdAt: String(row['created_at']), updatedAt: String(row['updated_at']),
+  };
+}
+
+export function listDiscoveries(workspaceId: string, limit = 20, status?: DiscoveryRecord['status']): DiscoveryRecord[] {
+  const bounded = Math.min(Math.max(Math.trunc(limit) || 20, 1), 100);
+  const rows = status
+    ? getOsDb().prepare('SELECT * FROM os_discoveries WHERE workspace_id = ? AND status = ? ORDER BY score DESC, created_at DESC LIMIT ?').all(workspaceId, status, bounded)
+    : getOsDb().prepare('SELECT * FROM os_discoveries WHERE workspace_id = ? ORDER BY score DESC, created_at DESC LIMIT ?').all(workspaceId, bounded);
+  return (rows as unknown as Array<Record<string, unknown>>).map(viewDiscovery);
+}
+
+function discoveryObjective(source: DiscoveredSource): string {
+  const title = source.title.replace(/\s+/gu, ' ').trim().slice(0, 240);
+  return `Investigate and verify whether this public signal exposes a tractable improvement: ${title}`;
+}
+
+function topicTokens(topic: string): string[] {
+  return topic.toLowerCase().split(/[^a-z0-9]+/u).filter((token) => token.length >= 3 && !['the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'over', 'under', 'about', 'user', 'users', 'needs', 'unmet'].includes(token));
+}
+
+/** Reject a public hit that shares no domain signal with the requested topic. */
+function sourceMatchesTopic(topic: string, source: DiscoveredSource): boolean {
+  const sourceText = `${source.title} ${source.snippet}`.toLowerCase();
+  const tokens = topicTokens(topic);
+  if (!tokens.length) return true;
+  return tokens.some((token) => sourceText.includes(token));
+}
+
+function opportunityScore(source: DiscoveredSource): number {
+  const text = `${source.title} ${source.snippet}`;
+  const signals = (text.match(/problem|challenge|gap|missing|fail|slow|expensive|risk|unreliable|need|opportunit|benchmark|survey|study|issue|limitation/giu) ?? []).length;
+  return Number((source.score + Math.min(signals, 5) * 0.03).toFixed(4));
+}
+
+/** Prefer sources that are likely to render as readable public pages, not DOI landing pages. */
+function sourceReadability(source: DiscoveredSource): number {
+  try {
+    const host = new URL(source.url).hostname.toLowerCase();
+    if (host.endsWith('doi.org')) return 0;
+    if (host.endsWith('arxiv.org')) return 3;
+    if (host.endsWith('wikipedia.org') || host.endsWith('wikimedia.org')) return 2;
+    if (host.endsWith('news.ycombinator.com')) return 1;
+    return 1;
+  } catch { return 0; }
+}
+
+function markDiscovery(workspaceId: string, discoveryId: string, status: 'failed' | 'mission_created', missionId: string | null, note: string): void {
+  const db = getOsDb();
+  db.prepare('UPDATE os_discoveries SET status = ?, mission_id = ?, rationale = rationale || ? , updated_at = ? WHERE workspace_id = ? AND id = ?')
+    .run(status, missionId, ` | ${note}`.slice(0, 500), nowIso(), workspaceId, discoveryId);
+}
+
+function discoveryTopics(env: NodeJS.ProcessEnv): string[] {
+  const configured = (env['WORA_DISCOVERY_TOPICS'] ?? '').split('||').map((entry) => entry.trim()).filter(Boolean);
+  return (configured.length ? configured : [...DEFAULT_DISCOVERY_TOPICS]).slice(0, MAX_TOPICS);
+}
+
+/** Observe public sources and turn the strongest signals into persisted objectives. */
+export async function runDiscoveryCycle(input: { workspaceId: string; actor?: string; topics?: string[]; env?: NodeJS.ProcessEnv }): Promise<DiscoveryCycle> {
+  const env = input.env ?? process.env;
+  const topics = (input.topics?.length ? input.topics : discoveryTopics(env)).slice(0, MAX_TOPICS);
+  const searches: Array<{ topic: string; result: SourceDiscovery }> = [];
+  const failures: string[] = [];
+  for (const topic of topics) {
+    try {
+      searches.push({ topic, result: await discoverSources({ objective: topic, maxSources: 4, maxQueries: 2, env }) });
+    } catch (error) {
+      failures.push(`${topic.slice(0, 120)}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  const db = getOsDb();
+  const created: DiscoveryRecord[] = [];
+  const seen = new Set<string>();
+  for (const search of searches) {
+    const sources: DiscoveredSource[] = [...search.result.selected];
+    for (const hit of search.result.results) {
+      if (!sources.some((source) => source.url === hit.url)) {
+        sources.push({ ...hit, id: `src_${hit.providerId}_${Math.abs(hash(hit.url)).toString(16)}`, digest: '' });
+      }
+    }
+    for (const source of sources) {
+      if (!sourceMatchesTopic(search.topic, source)) continue;
+      const objective = discoveryObjective(source);
+      if (seen.has(objective)) continue;
+      seen.add(objective);
+      const existing = db.prepare('SELECT id FROM os_discoveries WHERE workspace_id = ? AND objective = ?').get(input.workspaceId, objective) as { id?: string } | undefined;
+      if (existing?.id) continue;
+      const id = newId('dsc');
+      const now = nowIso();
+      const score = opportunityScore(source);
+      const rationale = `Public signal from ${source.providerId}: ${source.title}. Deterministic opportunity score ${score.toFixed(3)}; the source is a lead, not proof.`;
+      db.prepare(`INSERT INTO os_discoveries (id, workspace_id, objective, status, score, rationale, evidence, sources, mission_id, created_by, created_at, updated_at)
+        VALUES (?, ?, ?, 'proposed', ?, ?, ?, ?, NULL, ?, ?, ?)`)
+        .run(id, input.workspaceId, objective, score, rationale,
+          JSON.stringify([{ providerId: source.providerId, title: source.title, url: source.url, snippet: source.snippet, publishedAt: source.publishedAt }]),
+          JSON.stringify([source]), input.actor ?? 'autonomy', now, now);
+      created.push(viewDiscovery(db.prepare('SELECT * FROM os_discoveries WHERE id = ?').get(id) as Record<string, unknown>));
+    }
+  }
+  if (created.length) {
+    audit(db, { workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', action: 'autonomy.discover', subject: input.workspaceId, detail: { topics: topics.length, discoveries: created.length, failures } });
+  }
+  return { id: newId('dcy'), workspaceId: input.workspaceId, topics, discoveries: created, searches, failures, createdAt: nowIso() };
+}
+
+function hash(value: string): number {
+  let out = 0;
+  for (const char of value) out = ((out << 5) - out + char.charCodeAt(0)) | 0;
+  return out;
+}
+
+function activeMissionCount(workspaceId: string): number {
+  const row = getOsDb().prepare("SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ? AND status IN ('planning','running','awaiting_approval','paused')").get(workspaceId) as { n: number };
+  return Number(row.n);
+}
+
+function dailyMissionCount(workspaceId: string): number {
+  const start = new Date(); start.setUTCHours(0, 0, 0, 0);
+  const row = getOsDb().prepare("SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ? AND requested_by = 'autonomy' AND created_at >= ?").get(workspaceId, start.toISOString()) as { n: number };
+  return Number(row.n);
+}
+
+/** Select at most one objective and create a real cited research mission. */
+export async function autonomyTick(input: { workspaceId: string; actor?: string; env?: NodeJS.ProcessEnv; force?: boolean }): Promise<{ acted: boolean; reason: string; discovery?: DiscoveryRecord; missionId?: string; dossierStatus?: string; experimentId?: string; experimentResult?: string; missionEvaluationId?: string; plannerFallback?: string | null }> {
+  const env = input.env ?? process.env;
+  const state = getAutonomyState(input.workspaceId);
+  if (!state.enabled) return { acted: false, reason: state.reason };
+  const budget = executionBudgetSnapshot(input.workspaceId);
+  if (!budget.allowed) return { acted: false, reason: `execution budget stop: ${budget.stopReason}` };
+  if (!input.force && state.nextTickAt && Date.parse(state.nextTickAt) > Date.now()) return { acted: false, reason: `cooldown until ${state.nextTickAt}` };
+  if (activeMissionCount(input.workspaceId) >= state.settings.maxActive) return { acted: false, reason: `active mission limit (${state.settings.maxActive}) reached` };
+  if (dailyMissionCount(input.workspaceId) >= state.settings.maxDaily) return { acted: false, reason: `daily mission limit (${state.settings.maxDaily}) reached` };
+  let proposed = listDiscoveries(input.workspaceId, 20, 'proposed').filter((item) => item.sources.length > 0);
+  if (!proposed.length) {
+    const cycle = await runDiscoveryCycle({ workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', env });
+    proposed = cycle.discoveries.filter((item) => item.sources.length > 0);
+  }
+  const selection = selectObjective({ workspaceId: input.workspaceId, discoveries: proposed, actor: input.actor ?? 'autonomy' });
+  const byId = new Map(proposed.map((item) => [item.id, item]));
+  const candidates = selection.decision.candidates
+    .map((score) => byId.get(score.discoveryId))
+    .filter((item): item is DiscoveryRecord => Boolean(item));
+  if (!candidates.length) {
+    const db = getOsDb();
+    const now = nowIso();
+    db.prepare('UPDATE os_autonomy_state SET failures = failures + 1, last_tick_at = ?, next_tick_at = ?, updated_at = ? WHERE workspace_id = ?')
+      .run(now, new Date(Date.now() + state.settings.cooldownMs).toISOString(), now, input.workspaceId);
+    return { acted: false, reason: 'no public source produced a usable discovery' };
+  }
+  const attempted: Array<{ id: string; reason: string }> = [];
+  const dailyRemaining = Math.max(0, state.settings.maxDaily - dailyMissionCount(input.workspaceId));
+  for (const discovery of candidates.slice(0, Math.min(3, dailyRemaining || 1))) {
+    const sources = [...discovery.sources].sort((left, right) => sourceReadability(right) - sourceReadability(left)).slice(0, 3);
+    try {
+      const dossier = await createResearchDossier({
+        workspaceId: input.workspaceId,
+        objective: discovery.objective,
+        urls: sources.map((source) => source.url),
+        actor: input.actor ?? 'autonomy',
+        requestedBy: 'autonomy',
+      });
+      if (dossier.status === 'failed') {
+        attempted.push({ id: discovery.id, reason: 'all discovered sources failed to produce readable evidence' });
+        markDiscovery(input.workspaceId, discovery.id, 'failed', dossier.missionId, 'Autonomous research failed: all discovered sources were unreadable.');
+        audit(getOsDb(), { workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', action: 'autonomy.tick.no_evidence', subject: discovery.id, detail: { missionId: dossier.missionId } });
+        continue;
+      }
+      const db = getOsDb();
+      const now = nowIso();
+      db.prepare("UPDATE os_discoveries SET status = 'mission_created', mission_id = ?, updated_at = ? WHERE id = ? AND workspace_id = ?")
+        .run(dossier.missionId, now, discovery.id, input.workspaceId);
+      db.prepare('UPDATE os_autonomy_state SET cycles = cycles + 1, last_tick_at = ?, next_tick_at = ?, updated_at = ? WHERE workspace_id = ?')
+        .run(now, new Date(Date.now() + state.settings.cooldownMs).toISOString(), now, input.workspaceId);
+      let experimentId: string | undefined;
+      let experimentResult: string | undefined;
+      try {
+        const experiment = await runDossierExperiment({ workspaceId: input.workspaceId, dossierId: dossier.id, actor: input.actor ?? 'autonomy' });
+        experimentId = experiment.id;
+        experimentResult = experiment.result;
+      } catch { /* a research dossier remains valid even when its experiment cannot be computed */ }
+      try { refreshGlobalRoadmap(input.workspaceId, input.actor ?? 'autonomy'); } catch { /* roadmap refresh is additive */ }
+      audit(db, { workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', action: 'autonomy.tick', subject: discovery.id, detail: { objectiveDecisionId: selection.decision.id, missionId: dossier.missionId, dossierStatus: dossier.status, experimentId: experimentId ?? null, experimentResult: experimentResult ?? null, sources: sources.map((source) => source.url) } });
+      let missionEvaluationId: string | undefined;
+      try { missionEvaluationId = evaluateMission({ workspaceId: input.workspaceId, missionId: dossier.missionId, actor: input.actor ?? 'autonomy' }).id; } catch { /* evaluation is additive */ }
+      return { acted: true, reason: 'created and executed a cited research mission from a discovered public source', discovery: { ...discovery, missionId: dossier.missionId, status: 'mission_created' }, missionId: dossier.missionId, dossierStatus: dossier.status, experimentId, experimentResult, missionEvaluationId, plannerFallback: 'research_dossier_public_source_discovery' };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      attempted.push({ id: discovery.id, reason: reason.slice(0, 300) });
+      markDiscovery(input.workspaceId, discovery.id, 'failed', null, `Autonomous research failed: ${reason}`);
+      audit(getOsDb(), { workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', action: 'autonomy.tick.failed', subject: discovery.id, detail: { reason: reason.slice(0, 500) } });
+    }
+  }
+  {
+    const db = getOsDb();
+    const now = nowIso();
+    db.prepare('UPDATE os_autonomy_state SET failures = failures + 1, last_tick_at = ?, next_tick_at = ?, updated_at = ? WHERE workspace_id = ?')
+      .run(now, new Date(Date.now() + state.settings.cooldownMs).toISOString(), now, input.workspaceId);
+    return { acted: false, reason: attempted.length ? `all candidate sources were unreadable: ${attempted.map((item) => item.reason).join(' | ').slice(0, 500)}` : 'no public source produced a usable discovery' };
+  }
+}
+
+export function autonomySnapshot(workspaceId: string): AutonomySnapshot {
+  const state = getAutonomyState(workspaceId);
+  return {
+    schemaVersion: AUTONOMY_SCHEMA_VERSION,
+    state,
+    discoveries: listDiscoveries(workspaceId, 20),
+    activeMissions: activeMissionCount(workspaceId),
+    limits: { dailyCreated: dailyMissionCount(workspaceId), cooldownMs: state.settings.cooldownMs, maxDaily: state.settings.maxDaily, maxActive: state.settings.maxActive },
+    limitations: [
+      'Autonomous execution is opt-in and paused by default.',
+      'Discovery uses public APIs only; no private accounts, credentials or bypassed access controls.',
+      'Each autonomous mission creates a cited research dossier; unproductive directions remain visible and can be abandoned.',
+      'No purchase, subscription, payment or transfer is permitted without explicit owner approval.',
+    ],
+  };
+}
+
+export function abandonDiscovery(workspaceId: string, discoveryId: string, actor: string, reason = 'owner abandoned an unproductive direction'): DiscoveryRecord | null {
+  const db = getOsDb();
+  const row = db.prepare('SELECT * FROM os_discoveries WHERE workspace_id = ? AND id = ?').get(workspaceId, discoveryId) as Record<string, unknown> | undefined;
+  if (!row) return null;
+  if (row['status'] === 'mission_created') throw new Error('A discovery with a created mission cannot be abandoned; pause or cancel the mission instead');
+  db.prepare("UPDATE os_discoveries SET status = 'abandoned', rationale = rationale || ' | ' || ?, updated_at = ? WHERE workspace_id = ? AND id = ?")
+    .run(reason.slice(0, 500), nowIso(), workspaceId, discoveryId);
+  audit(db, { workspaceId, actor, action: 'autonomy.discovery.abandon', subject: discoveryId, detail: { reason: reason.slice(0, 300) } });
+  return viewDiscovery(db.prepare('SELECT * FROM os_discoveries WHERE id = ?').get(discoveryId) as Record<string, unknown>);
+}
