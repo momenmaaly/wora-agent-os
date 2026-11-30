@@ -693,6 +693,214 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS idx_os_ai_usage_workspace ON os_ai_usage(workspace_id, created_at)');
     },
   },
+  {
+    version: 24,
+    name: 'asi-research-program-and-experiment-runs',
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS os_asi_program_state (
+        workspace_id TEXT PRIMARY KEY,
+        program_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`);
+      db.exec(`CREATE TABLE IF NOT EXISTS os_asi_experiment_runs (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        spec_version TEXT NOT NULL,
+        status TEXT NOT NULL,
+        result TEXT NOT NULL,
+        hypothesis_id TEXT NOT NULL,
+        question TEXT NOT NULL,
+        metrics TEXT NOT NULL,
+        design TEXT NOT NULL,
+        evidence TEXT NOT NULL,
+        reproducible TEXT NOT NULL,
+        limitations TEXT NOT NULL,
+        duration_ms INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        CHECK (status IN ('completed', 'failed')),
+        CHECK (result IN ('supported', 'rejected', 'inconclusive')),
+        CHECK (duration_ms >= 0)
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_asi_experiment_runs_workspace ON os_asi_experiment_runs(workspace_id, kind, created_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_asi_experiment_runs_result ON os_asi_experiment_runs(workspace_id, result, created_at)');
+    },
+  },
+  {
+    version: 25,
+    name: 'autonomous-research-loop-and-language-discovery',
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS os_research_backlog (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        fingerprint TEXT NOT NULL,
+        title TEXT NOT NULL,
+        question TEXT NOT NULL,
+        provenance TEXT NOT NULL,
+        source_kind TEXT NOT NULL,
+        suggested_kind TEXT NOT NULL,
+        expected_information_gain REAL NOT NULL,
+        feasibility REAL NOT NULL,
+        relevance REAL NOT NULL,
+        cost_tier TEXT NOT NULL,
+        priority REAL NOT NULL,
+        dependencies TEXT NOT NULL DEFAULT '[]',
+        success_criteria TEXT NOT NULL DEFAULT '[]',
+        failure_criteria TEXT NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL DEFAULT 'proposed',
+        outcome TEXT NOT NULL DEFAULT 'pending',
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT NOT NULL DEFAULT '',
+        created_by TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(workspace_id, fingerprint),
+        CHECK (status IN ('proposed','ready','running','completed','failed','blocked','rejected')),
+        CHECK (outcome IN ('pending','supported','refuted','inconclusive','failed')),
+        CHECK (cost_tier IN ('free-local','existing-cloud','paid-compute')),
+        CHECK (expected_information_gain >= 0 AND expected_information_gain <= 1),
+        CHECK (feasibility >= 0 AND feasibility <= 1),
+        CHECK (relevance >= 0 AND relevance <= 1),
+        CHECK (priority >= 0),
+        CHECK (attempts >= 0)
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_backlog_queue ON os_research_backlog(workspace_id, status, priority DESC, created_at)');
+      db.exec(`CREATE TABLE IF NOT EXISTS os_research_manifests (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        backlog_id TEXT NOT NULL,
+        fingerprint TEXT NOT NULL,
+        schema_version TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        question TEXT NOT NULL,
+        hypothesis TEXT NOT NULL,
+        baseline TEXT NOT NULL,
+        treatment TEXT NOT NULL,
+        ablation TEXT NOT NULL,
+        holdout TEXT NOT NULL,
+        holdout_cases TEXT NOT NULL DEFAULT '[]',
+        dev_cases TEXT NOT NULL DEFAULT '[]',
+        cost_tier TEXT NOT NULL DEFAULT 'free-local',
+        metrics TEXT NOT NULL DEFAULT '[]',
+        seed INTEGER NOT NULL,
+        stopping_criteria TEXT NOT NULL DEFAULT '[]',
+        reproducibility TEXT NOT NULL DEFAULT '{}',
+        status TEXT NOT NULL DEFAULT 'draft',
+        validation_errors TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(workspace_id, fingerprint),
+        CHECK (status IN ('draft','validated','running','completed','failed','rejected')),
+        CHECK (kind IN ('routing_holdout','verification_mutation','language_roundtrip')),
+        CHECK (seed >= 0)
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_manifests_ws ON os_research_manifests(workspace_id, status, created_at DESC)');
+      db.exec(`CREATE TABLE IF NOT EXISTS os_research_runs (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        manifest_id TEXT NOT NULL,
+        run_key TEXT NOT NULL,
+        status TEXT NOT NULL,
+        result TEXT NOT NULL,
+        metrics TEXT NOT NULL DEFAULT '[]',
+        evidence TEXT NOT NULL DEFAULT '{}',
+        limitations TEXT NOT NULL DEFAULT '[]',
+        duration_ms INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        UNIQUE(workspace_id, run_key),
+        CHECK (status IN ('completed','failed')),
+        CHECK (result IN ('supported','refuted','inconclusive')),
+        CHECK (duration_ms >= 0)
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_runs_manifest ON os_research_runs(workspace_id, manifest_id, created_at DESC)');
+      db.exec(`CREATE TABLE IF NOT EXISTS os_research_state (
+        workspace_id TEXT PRIMARY KEY,
+        cycles INTEGER NOT NULL DEFAULT 0,
+        failures INTEGER NOT NULL DEFAULT 0,
+        backoff_ms INTEGER NOT NULL DEFAULT 60000,
+        next_cycle_at TEXT,
+        last_cycle_at TEXT,
+        last_error TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (cycles >= 0),
+        CHECK (failures >= 0),
+        CHECK (backoff_ms >= 0)
+      )`);
+      db.exec(`CREATE TABLE IF NOT EXISTS os_research_cycles (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        backlog_id TEXT,
+        manifest_id TEXT,
+        run_id TEXT,
+        status TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        error TEXT NOT NULL DEFAULT '',
+        started_at TEXT NOT NULL,
+        completed_at TEXT,
+        created_at TEXT NOT NULL,
+        CHECK (status IN ('started','completed','failed','skipped'))
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_cycles_ws ON os_research_cycles(workspace_id, created_at DESC)');
+    },
+  },
+  {
+    version: 26,
+    name: 'research-loop-leases-and-daily-admission',
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS os_research_workspace_leases (
+        workspace_id TEXT PRIMARY KEY,
+        owner_token TEXT NOT NULL,
+        fencing INTEGER NOT NULL DEFAULT 1,
+        cycle_id TEXT,
+        manifest_id TEXT,
+        acquired_at INTEGER NOT NULL,
+        heartbeat_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (fencing > 0),
+        CHECK (expires_at >= heartbeat_at)
+      )`);
+      db.exec(`CREATE TABLE IF NOT EXISTS os_research_daily_admissions (
+        workspace_id TEXT NOT NULL,
+        day TEXT NOT NULL,
+        admitted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (workspace_id, day),
+        CHECK (admitted >= 0)
+      )`);
+      db.exec(`CREATE TABLE IF NOT EXISTS os_research_run_leases (
+        workspace_id TEXT NOT NULL,
+        manifest_id TEXT NOT NULL,
+        run_key TEXT NOT NULL,
+        owner_token TEXT NOT NULL,
+        fencing INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'running',
+        attempt INTEGER NOT NULL DEFAULT 1,
+        heartbeat_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        last_error TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (workspace_id, run_key),
+        CHECK (status IN ('running','completed','failed')),
+        CHECK (fencing > 0),
+        CHECK (attempt > 0),
+        CHECK (expires_at >= heartbeat_at)
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_run_leases_manifest ON os_research_run_leases(workspace_id, manifest_id, status)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_run_leases_expiry ON os_research_run_leases(expires_at)');
+      db.exec("ALTER TABLE os_research_backlog ADD COLUMN lease_owner TEXT NOT NULL DEFAULT ''");
+      db.exec('ALTER TABLE os_research_backlog ADD COLUMN lease_fencing INTEGER NOT NULL DEFAULT 0');
+      db.exec('ALTER TABLE os_research_backlog ADD COLUMN lease_expires_at INTEGER NOT NULL DEFAULT 0');
+      db.exec("ALTER TABLE os_research_cycles ADD COLUMN owner_token TEXT NOT NULL DEFAULT ''");
+      db.exec('ALTER TABLE os_research_cycles ADD COLUMN lease_fencing INTEGER NOT NULL DEFAULT 0');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_daily_admissions_day ON os_research_daily_admissions(day, workspace_id)');
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {

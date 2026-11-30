@@ -11,10 +11,13 @@ import { getOsDb } from './db.js';
 import { executeMission } from './orchestrator.js';
 import { getExecutionLimits, listTaskLeases, claimMissionLease, releaseMissionLease, listMissionLeases } from './task-queue.js';
 import { recoveryReport } from './recovery.js';
-import { autonomyTick } from './autonomy.js';
+import { autonomyTick, getAutonomyState } from './autonomy.js';
 import { briefingTick } from './briefing.js';
 import { continuousTestStatus, heartbeatContinuousTest, touchContinuousTest } from './operations.js';
 import { experimentTick } from './experiment.js';
+import { asiExperimentTick } from './asi-experiments.js';
+import { getAsiProgram } from './asi-program.js';
+import { researchLoopTick } from './research-loop.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { normalizeWorkerIntervalMs } from './worker-health.js';
 
@@ -76,6 +79,14 @@ export async function runWorkerOnce(options: { workspaceId?: string | null; acto
     try { await withProgressHeartbeat(workspaceId, () => autonomyTick({ workspaceId, actor: options.actor ?? 'os-worker' })); } catch { /* autonomy failure must not stop recovery work */ }
     try { await withProgressHeartbeat(workspaceId, () => briefingTick({ workspaceId, actor: options.actor ?? 'os-worker' })); } catch { /* briefing generation/delivery must not stop recovery work */ }
     try { await withProgressHeartbeat(workspaceId, () => experimentTick({ workspaceId, actor: options.actor ?? 'os-worker' })); } catch { /* experiment failure must not stop recovery work */ }
+    try {
+      if (getAutonomyState(workspaceId).enabled && getAsiProgram(workspaceId)) {
+        await withProgressHeartbeat(workspaceId, () => asiExperimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      }
+    } catch { /* ASI experiment failure must not stop recovery work */ }
+    try {
+      await withProgressHeartbeat(workspaceId, () => researchLoopTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+    } catch { /* research-loop failure must not stop recovery work */ }
   }
   const budget = workspaceId ? executionBudgetSnapshot(workspaceId) : null;
   for (const mission of candidates) {
