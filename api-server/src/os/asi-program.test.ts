@@ -90,6 +90,16 @@ test('roadmap status is derived from stored experiment runs, not asserted manual
   assert.equal(asiRoadmap(WS).version, 2);
 });
 
+test('latest roadmap is deterministic when two versions share a timestamp', () => {
+  bootstrapAsiProgram({ workspaceId: WS, actor: 'test' });
+  assert.equal(refreshAsiRoadmap(WS, 'test').version, 1);
+  assert.equal(refreshAsiRoadmap(WS, 'test').version, 2);
+  getOsDb().prepare("UPDATE os_artifacts SET created_at = '2026-01-01T00:00:00.000Z' WHERE workspace_id = ? AND kind = 'asi-roadmap'").run(WS);
+  assert.equal(asiRoadmap(WS).version, 2);
+  const count = getOsDb().prepare("SELECT COUNT(*) AS n FROM os_artifacts WHERE workspace_id = ? AND kind = 'asi-roadmap'").get(WS) as { n: number };
+  assert.equal(Number(count.n), 2);
+});
+
 test('report is built from persisted records and never claims spend or ASI', async () => {
   bootstrapAsiProgram({ workspaceId: WS, actor: 'test' });
   await runAllAsiExperiments({ workspaceId: WS, actor: 'test' });

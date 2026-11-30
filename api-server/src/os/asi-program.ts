@@ -441,18 +441,26 @@ export function buildAsiRoadmap(workspaceId: string): AsiRoadmap {
 export function refreshAsiRoadmap(workspaceId: string, actor = 'asi-program'): AsiRoadmap {
   const current = buildAsiRoadmap(workspaceId);
   const db = getOsDb();
-  const count = (db.prepare("SELECT COUNT(*) AS n FROM os_artifacts WHERE workspace_id = ? AND kind = 'asi-roadmap'").get(workspaceId) as { n: number }).n;
-  const version = Number(count) + 1;
-  const roadmap = { ...current, version };
-  db.prepare(`INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at)
-    VALUES (?, NULL, ?, ?, 'asi-roadmap', ?, ?)`)
-    .run(newId('asr'), workspaceId, `asi-roadmap:v${version}`, JSON.stringify(redactSecrets(roadmap).value), roadmap.generatedAt);
-  audit(db, { workspaceId, actor, action: 'asi.roadmap.version.created', subject: `asi-roadmap:v${version}`, detail: { counts: roadmap.counts } });
-  return roadmap;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const count = (db.prepare("SELECT COUNT(*) AS n FROM os_artifacts WHERE workspace_id = ? AND kind = 'asi-roadmap'").get(workspaceId) as { n: number }).n;
+    const version = Number(count) + 1;
+    const roadmap = { ...current, version };
+    db.prepare(`INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at)
+      VALUES (?, NULL, ?, ?, 'asi-roadmap', ?, ?)`)
+      .run(newId('asr'), workspaceId, `asi-roadmap:v${version}`, JSON.stringify(redactSecrets(roadmap).value), roadmap.generatedAt);
+    audit(db, { workspaceId, actor, action: 'asi.roadmap.version.created', subject: `asi-roadmap:v${version}`, detail: { counts: roadmap.counts } });
+    db.exec('COMMIT');
+    return roadmap;
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
+    throw error;
+  }
 }
 
 export function asiRoadmap(workspaceId: string): AsiRoadmap {
-  const row = getOsDb().prepare("SELECT content FROM os_artifacts WHERE workspace_id = ? AND kind = 'asi-roadmap' ORDER BY created_at DESC LIMIT 1").get(workspaceId) as { content?: string } | undefined;
+  // Millisecond timestamps can tie; rowid keeps the most recently inserted version deterministic.
+  const row = getOsDb().prepare("SELECT content FROM os_artifacts WHERE workspace_id = ? AND kind = 'asi-roadmap' ORDER BY created_at DESC, rowid DESC LIMIT 1").get(workspaceId) as { content?: string } | undefined;
   if (row?.content) {
     const parsed = parseJson<AsiRoadmap | null>(row.content, null);
     if (parsed?.schemaVersion === '1.0') return parsed;
