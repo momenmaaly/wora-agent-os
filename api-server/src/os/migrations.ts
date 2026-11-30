@@ -693,6 +693,40 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS idx_os_ai_usage_workspace ON os_ai_usage(workspace_id, created_at)');
     },
   },
+  {
+    version: 24,
+    name: 'asi-research-program-and-experiment-runs',
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS os_asi_program_state (
+        workspace_id TEXT PRIMARY KEY,
+        program_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`);
+      db.exec(`CREATE TABLE IF NOT EXISTS os_asi_experiment_runs (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        spec_version TEXT NOT NULL,
+        status TEXT NOT NULL,
+        result TEXT NOT NULL,
+        hypothesis_id TEXT NOT NULL,
+        question TEXT NOT NULL,
+        metrics TEXT NOT NULL,
+        design TEXT NOT NULL,
+        evidence TEXT NOT NULL,
+        reproducible TEXT NOT NULL,
+        limitations TEXT NOT NULL,
+        duration_ms INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        CHECK (status IN ('completed', 'failed')),
+        CHECK (result IN ('supported', 'rejected', 'inconclusive')),
+        CHECK (duration_ms >= 0)
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_asi_experiment_runs_workspace ON os_asi_experiment_runs(workspace_id, kind, created_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_asi_experiment_runs_result ON os_asi_experiment_runs(workspace_id, result, created_at)');
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {

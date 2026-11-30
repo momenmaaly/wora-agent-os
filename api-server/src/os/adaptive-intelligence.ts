@@ -24,6 +24,7 @@ import { buildMethodEvidenceContext, contextualHistoryFor, type ContextualMethod
 export const ADAPTIVE_INTELLIGENCE_SCHEMA_VERSION = '1.0';
 
 export interface MethodHistory extends ContextualMethodHistory {}
+export type MethodHistoryProvider = (toolId: string, context: MethodEvidenceContext | null) => MethodHistory;
 
 export interface MethodCandidate {
   toolId: string;
@@ -210,13 +211,16 @@ function candidateFor(input: {
   provenAlternative?: boolean;
   exactTranslation?: boolean;
   extraReason?: string;
+  historyProvider?: MethodHistoryProvider;
 }): MethodCandidate {
   const toolId = scientificToolForKind(input.kind);
   const algorithm = algorithmFor(input.kind);
   const tool = getTool(toolId, input.workspaceId);
   const model = input.block ? modelForScientificKind(input.kind, input.block) : null;
   const formulation = formulateScientificProblem({ kind: input.kind, model: model ?? undefined, objective: input.objective });
-  const history = historyFor(input.workspaceId, toolId, input.context);
+  const history = input.historyProvider
+    ? input.historyProvider(toolId, input.context)
+    : historyFor(input.workspaceId, toolId, input.context);
   const shapeMatch = input.exactTranslation
     ? 1
     : compatible(input.shapeKind, input.kind)
@@ -287,6 +291,7 @@ function decideBranch(input: {
   profile: ProblemProfile;
   block: Record<string, unknown> | null;
   index: number;
+  historyProvider?: MethodHistoryProvider;
 }): AdaptiveBranchDecision {
   const shapeKind = structuredScientificKind(input.block);
   const evidenceContext = buildMethodEvidenceContext({ objective: input.objective, profile: input.profile, toolInput: input.block });
@@ -309,11 +314,13 @@ function decideBranch(input: {
     kind, shapeKind, selectedKind, block: input.block, profile: input.profile,
     objective: input.objective, workspaceId: input.workspaceId, context: evidenceContext,
     provenAlternative: translations.some((translation) => translation.source === kind),
+    historyProvider: input.historyProvider,
   }));
   const translatedCandidates = translations.map((translation) => candidateFor({
     kind: translation.kind, shapeKind, selectedKind, block: translation.block, profile: input.profile,
     objective: input.objective, workspaceId: input.workspaceId, context: evidenceContext,
     exactTranslation: true, extraReason: translation.reason,
+    historyProvider: input.historyProvider,
   }));
   const byTool = new Map<string, MethodCandidate>();
   for (const candidate of [...translatedCandidates, ...direct]) {
@@ -351,11 +358,13 @@ export function selectAdaptiveMethod(input: {
   objective: string;
   profile: ProblemProfile;
   blocks?: Record<string, unknown>[];
+  historyProvider?: MethodHistoryProvider;
 }): AdaptiveMethodDecision {
   const objective = input.objective.trim().slice(0, 4000);
   const blocks = input.blocks ?? extractStructuredJsonBlocks(objective);
   const branches = (blocks.length ? blocks : [null]).map((block, index) => decideBranch({
     workspaceId: input.workspaceId, objective, profile: input.profile, block, index,
+    historyProvider: input.historyProvider,
   }));
   const required = branches.some((branch) => branch.selected || branch.candidates.length > 0)
     || scientificRequired(input.profile, branches.map((branch) => branch.shapeKind).filter((kind): kind is FormulationKind => Boolean(kind)));

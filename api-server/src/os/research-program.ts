@@ -13,6 +13,14 @@ import { authorizeTool, resolveCapabilities } from '../extensions/capabilities.j
 
 export type ResearchProgramStatus = 'draft' | 'active' | 'paused' | 'completed' | 'cancelled';
 export type ResearchWorkstreamStatus = 'planned' | 'active' | 'blocked' | 'completed';
+export type ResearchCostTier = 'free-local' | 'existing-cloud' | 'paid-compute';
+
+export interface ResearchMilestone {
+  id: string;
+  title: string;
+  acceptanceCriteria: string[];
+  status: 'planned' | 'met';
+}
 
 export interface ResearchWorkstream {
   id: string;
@@ -23,6 +31,16 @@ export interface ResearchWorkstream {
   missionIds: string[];
   status: ResearchWorkstreamStatus;
   deliverables: string[];
+  /** Measurable checkpoints. A milestone is not marked met by editing text; the
+   *  program record only carries the declared contract and status. */
+  milestones: ResearchMilestone[];
+  acceptanceCriteria: string[];
+  /** 0..1 deterministic prioritization input, not a scientific probability. */
+  priority: number;
+  /** 0..1 expected information gain estimate; explicitly a planning heuristic. */
+  expectedInformationGain: number;
+  costTier: ResearchCostTier;
+  evidenceRequired: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -72,6 +90,18 @@ const clean = (value: unknown, label: string): string => {
   return result;
 };
 const unique = (values: string[]): string[] => [...new Set(values.map((v) => v.trim()).filter(Boolean))];
+const cleanList = (values: unknown, label: string, max = 30): string[] => {
+  if (values === undefined) return [];
+  if (!Array.isArray(values)) throw new Error(`${label} must be an array`);
+  return unique(values.map((value) => clean(value, label))).slice(0, max);
+};
+const unit = (value: unknown, label: string, fallback: number): number => {
+  if (value === undefined) return fallback;
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0 || number > 1) throw new Error(`${label} must be between 0 and 1`);
+  return Math.round(number * 1000) / 1000;
+};
+const COST_TIERS: ResearchCostTier[] = ['free-local', 'existing-cloud', 'paid-compute'];
 
 /** A workstream may only use a catalog specialization with a real, active,
  *  workspace-authorized agent that can execute at least one of its tools. */
@@ -100,12 +130,25 @@ function assertWorkstreamCanComplete(workspaceId: string, workstream: ResearchWo
   if (incomplete.length) throw new Error(`Workstream missions must complete first: ${incomplete.map((mission) => `${mission.id}=${mission.status}`).join(', ')}`);
 }
 
+function normalizeWorkstream(workstream: ResearchWorkstream): ResearchWorkstream {
+  return {
+    ...workstream,
+    milestones: Array.isArray(workstream.milestones) ? workstream.milestones : [],
+    acceptanceCriteria: Array.isArray(workstream.acceptanceCriteria) ? workstream.acceptanceCriteria : [],
+    priority: typeof workstream.priority === 'number' ? workstream.priority : 0.5,
+    expectedInformationGain: typeof workstream.expectedInformationGain === 'number' ? workstream.expectedInformationGain : 0.5,
+    costTier: COST_TIERS.includes(workstream.costTier) ? workstream.costTier : 'free-local',
+    evidenceRequired: Array.isArray(workstream.evidenceRequired) ? workstream.evidenceRequired : [],
+  };
+}
+
 function latestProgram(workspaceId: string, programId: string): ResearchProgram | null {
   const rows = getOsDb().prepare(`SELECT content FROM os_artifacts
     WHERE workspace_id = ? AND mission_id IS NULL AND kind = 'research-program' AND name LIKE ?`)
     .all(workspaceId, `program:${programId}:v%`) as Array<{ content: string }>;
   const versions = rows.map((row) => parseJson<ResearchProgram | null>(row.content, null))
-    .filter((item): item is ResearchProgram => Boolean(item && item.schemaVersion === '1.0' && item.workspaceId === workspaceId && item.id === programId));
+    .filter((item): item is ResearchProgram => Boolean(item && item.schemaVersion === '1.0' && item.workspaceId === workspaceId && item.id === programId))
+    .map((item) => ({ ...item!, workstreams: (item!.workstreams ?? []).map(normalizeWorkstream) }));
   return versions.sort((left, right) => right.version - left.version)[0] ?? null;
 }
 
@@ -162,7 +205,9 @@ export function listResearchPrograms(workspaceId: string, limit = 50): ResearchP
   const latest = new Map<string, ResearchProgram>();
   for (const row of rows) {
     const item = parseJson<ResearchProgram | null>(row.content, null);
-    if (item?.schemaVersion === '1.0' && item.workspaceId === workspaceId && (latest.get(item.id)?.version ?? 0) < item.version) latest.set(item.id, item);
+    if (item?.schemaVersion === '1.0' && item.workspaceId === workspaceId && (latest.get(item.id)?.version ?? 0) < item.version) {
+      latest.set(item.id, { ...item, workstreams: (item.workstreams ?? []).map(normalizeWorkstream) });
+    }
   }
   return [...latest.values()].slice(0, bounded);
 }
@@ -195,7 +240,15 @@ export function updateResearchProgram(input: {
 
 export function addResearchWorkstream(input: {
   workspaceId: string; programId: string; expectedVersion: number; actor?: string;
-  workstream: { title: string; objective: string; specialization: string; dependsOn?: string[]; deliverables?: string[] };
+  workstream: {
+    title: string; objective: string; specialization: string; dependsOn?: string[]; deliverables?: string[];
+    milestones?: Array<{ title: string; acceptanceCriteria: string[] }>;
+    acceptanceCriteria?: string[];
+    priority?: number;
+    expectedInformationGain?: number;
+    costTier?: ResearchCostTier;
+    evidenceRequired?: string[];
+  };
 }): ResearchProgram {
   const current = latestProgram(input.workspaceId, input.programId);
   if (!current) throw new Error('Research program not found');
@@ -207,12 +260,26 @@ export function addResearchWorkstream(input: {
   const dependsOn = unique(input.workstream.dependsOn ?? []);
   if (dependsOn.some((dependency) => !current.workstreams.some((item) => item.id === dependency))) throw new Error('Workstream dependency must reference an existing workstream');
   const timestamp = nowIso();
+  const costTier = input.workstream.costTier ?? 'free-local';
+  if (!COST_TIERS.includes(costTier)) throw new Error(`Unknown cost tier "${String(costTier)}"`);
+  const milestones = (input.workstream.milestones ?? []).slice(0, 20).map((milestone) => ({
+    id: newId('rms'),
+    title: clean(milestone.title, 'milestone title'),
+    acceptanceCriteria: cleanList(milestone.acceptanceCriteria, 'milestone acceptance criterion', 20),
+    status: 'planned' as const,
+  }));
   const workstream: ResearchWorkstream = {
     id, title: clean(input.workstream.title, 'workstream title'),
     objective: clean(input.workstream.objective, 'workstream objective'),
     specialization,
     dependsOn, missionIds: [], status: 'planned',
-    deliverables: unique((input.workstream.deliverables ?? []).map((v) => clean(v, 'deliverable'))).slice(0, 30),
+    deliverables: cleanList(input.workstream.deliverables, 'deliverable'),
+    milestones,
+    acceptanceCriteria: cleanList(input.workstream.acceptanceCriteria, 'acceptance criterion'),
+    priority: unit(input.workstream.priority, 'priority', 0.5),
+    expectedInformationGain: unit(input.workstream.expectedInformationGain, 'expectedInformationGain', 0.5),
+    costTier,
+    evidenceRequired: cleanList(input.workstream.evidenceRequired, 'evidence requirement'),
     createdAt: timestamp, updatedAt: timestamp,
   };
   return persist({ ...current, workstreams: [...current.workstreams, workstream], version: current.version + 1, updatedAt: timestamp }, input.actor ?? 'system');

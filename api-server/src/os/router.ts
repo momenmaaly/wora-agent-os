@@ -56,6 +56,8 @@ import { previewTeam, getTeamPlan, listSelectionDecisions, performanceReport, re
 import { listLessons, getLesson, collectCandidateLessons, evaluateLesson, promoteLesson, rejectLesson, revokeLesson, recordLessonOutcome, listLessonEvents, recordLessonApplication, listLessonApplications, evolveLessonCandidate, rollbackLessonCandidate } from './lessons.js';
 import { redactSecrets } from './secrets.js';
 import { createResearchProgram, getResearchProgram, listResearchPrograms, updateResearchProgram, addResearchWorkstream, updateResearchWorkstream, linkMissionToWorkstream } from './research-program.js';
+import { ASI_EXPERIMENT_KINDS, getAsiExperimentRun, listAsiExperimentRuns, runAsiExperiment, runAllAsiExperiments, type AsiExperimentKind } from './asi-experiments.js';
+import { bootstrapAndRunAsiProgram, generateAsiReport, getAsiProgram, latestAsiReport, asiHypotheses, asiExperimentPortfolio, asiCostPlan, asiRoadmap, refreshAsiRoadmap } from './asi-program.js';
 import { runBenchmarkSuite, listBenchmarkRuns } from './benchmarks.js';
 import { listMethodEvidence, getMethodEvidence, revokeMethodEvidence, supersedeMethodEvidence } from './method-evidence.js';
 import { runDecisionQualityBenchmark } from './decision-quality.js';
@@ -1881,6 +1883,15 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
         specialization: z.string().trim().min(1).max(120),
         dependsOn: z.array(z.string().min(1).max(120)).max(50).optional(),
         deliverables: z.array(z.string().trim().min(1).max(4000)).max(30).optional(),
+        milestones: z.array(z.object({
+          title: z.string().trim().min(1).max(1000),
+          acceptanceCriteria: z.array(z.string().trim().min(1).max(4000)).min(1).max(20),
+        }).strict()).max(20).optional(),
+        acceptanceCriteria: z.array(z.string().trim().min(1).max(4000)).max(30).optional(),
+        priority: z.number().min(0).max(1).optional(),
+        expectedInformationGain: z.number().min(0).max(1).optional(),
+        costTier: z.enum(['free-local', 'existing-cloud', 'paid-compute']).optional(),
+        evidenceRequired: z.array(z.string().trim().min(1).max(4000)).max(30).optional(),
       }).strict(),
     }).strict().parse(req.body ?? {});
     try {
@@ -2033,6 +2044,89 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     } catch (err) {
       res.status(409).json({ error: err instanceof Error ? err.message : String(err) });
     }
+  }));
+
+  /* ─── WORA Personal: ASI discovery and engineering program ─── */
+  router.get('/asi/program', asyncWrap((_req, res) => {
+    const program = getAsiProgram(workspace(res));
+    if (!program) { res.status(404).json({ error: 'ASI program not bootstrapped' }); return; }
+    res.json(program);
+  }));
+
+  router.post('/asi/program/bootstrap', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 2, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ runExperiments: z.boolean().optional() }).strict().parse(req.body ?? {});
+    try {
+      const result = await bootstrapAndRunAsiProgram({ workspaceId: workspace(res), actor: actor(res), runExperiments: body.runExperiments });
+      res.status(201).json(result);
+    } catch (err) {
+      res.status(422).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  }));
+
+  router.get('/asi/hypotheses', asyncWrap((_req, res) => {
+    res.json({ version: '1.0.0', hypotheses: asiHypotheses() });
+  }));
+
+  router.get('/asi/portfolio', asyncWrap((_req, res) => {
+    res.json({ experiments: asiExperimentPortfolio() });
+  }));
+
+  router.get('/asi/experiments', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 50;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    const kind = typeof req.query['kind'] === 'string' ? req.query['kind'] : undefined;
+    if (kind && !ASI_EXPERIMENT_KINDS.includes(kind as AsiExperimentKind)) { res.status(400).json({ error: 'invalid ASI experiment kind' }); return; }
+    res.json({ runs: listAsiExperimentRuns(workspace(res), rawLimit, kind as AsiExperimentKind | undefined) });
+  }));
+
+  router.get('/asi/experiments/:id', asyncWrap((req, res) => {
+    const run = getAsiExperimentRun(workspace(res), param(req, 'id'));
+    if (!run) { res.status(404).json({ error: 'ASI experiment run not found' }); return; }
+    res.json(run);
+  }));
+
+  router.post('/asi/experiments/:kind/run', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 2, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const kind = param(req, 'kind') as AsiExperimentKind;
+    if (!ASI_EXPERIMENT_KINDS.includes(kind)) { res.status(400).json({ error: 'invalid ASI experiment kind' }); return; }
+    const run = await runAsiExperiment({ workspaceId: workspace(res), kind, actor: actor(res) });
+    res.status(run.status === 'failed' ? 422 : 201).json(run);
+  }));
+
+  router.post('/asi/experiments/run-all', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 1, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    res.status(201).json({ runs: await runAllAsiExperiments({ workspaceId: workspace(res), actor: actor(res) }) });
+  }));
+
+  router.get('/asi/roadmap', asyncWrap((_req, res) => {
+    res.json(asiRoadmap(workspace(res)));
+  }));
+
+  router.post('/asi/roadmap/refresh', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    res.status(201).json(refreshAsiRoadmap(workspace(res), actor(res)));
+  }));
+
+  router.get('/asi/cost-plan', asyncWrap((_req, res) => {
+    res.json(asiCostPlan());
+  }));
+
+  router.get('/asi/report', asyncWrap((_req, res) => {
+    const report = latestAsiReport(workspace(res));
+    if (!report) { res.status(404).json({ error: 'No ASI report has been generated' }); return; }
+    res.json(report);
+  }));
+
+  router.post('/asi/report', asyncWrap((req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ period: z.enum(['daily', 'weekly']).optional() }).strict().parse(req.body ?? {});
+    res.status(201).json(generateAsiReport({ workspaceId: workspace(res), period: body.period, actor: actor(res) }));
   }));
 
   /* ─── WORA Personal: autonomous operations control plane ─── */
