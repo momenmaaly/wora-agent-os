@@ -207,7 +207,7 @@ export async function analyzeResearch(input: {
   const { system, user } = promptFor(input);
   const promptHash = createHash('sha256').update(`${system}\n${user}`).digest('hex').slice(0, 16);
   const started = Date.now();
-  const maxTokens = analysisBudget(input.env ?? process.env).maxTokens;
+  const maxTokens = analysisBudget(input.env ?? process.env, input.sources.length).maxTokens;
   const allowed = new Set(input.sources.map((source) => source.citation));
   let lastReason = 'provider_error';
   let lastErrors: string[] = [];
