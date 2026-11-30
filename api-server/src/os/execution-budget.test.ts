@@ -107,6 +107,20 @@ test('autonomous mission creation enforces the budget atomically while owner wor
   assert.equal(executionBudgetSnapshot(WS).usage.missionsToday, 1);
 });
 
+test('the monthly cost cap blocks estimated spend independently of the daily cap', async () => {
+  const { setExecutionBudget, executionBudgetSnapshot } = await import('./execution-budget.js');
+  const { recordAiUsage } = await import('./usage.js');
+  const WS = 'budget-monthly-cost-test';
+  setExecutionBudget(WS, { maxCostUsdPerDay: 100, maxCostUsdPerMonth: 0.0001 }, 'owner');
+  recordAiUsage({ workspaceId: WS, provider: 'groq', model: 'llama-3.3-70b-versatile', inputTokens: 1_000, outputTokens: 1_000 });
+  const snapshot = executionBudgetSnapshot(WS);
+  assert.ok(snapshot.usage.costUsdThisMonth > 0);
+  assert.ok(snapshot.usage.costUsdToday < 100);
+  assert.equal(snapshot.allowed, false);
+  assert.match(String(snapshot.stopReason), /monthly estimated cost limit/u);
+  assert.equal(snapshot.limits.maxCostUsdPerMonth, 0.0001);
+});
+
 test('active research lease time counts toward the daily runtime limit before a run is persisted', async () => {
   const { getOsDb } = await import('./db.js');
   const { setExecutionBudget, executionBudgetSnapshot } = await import('./execution-budget.js');

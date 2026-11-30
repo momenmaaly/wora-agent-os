@@ -18,6 +18,7 @@ import { experimentTick } from './experiment.js';
 import { asiExperimentTick } from './asi-experiments.js';
 import { getAsiProgram } from './asi-program.js';
 import { researchLoopTick } from './research-loop.js';
+import { missionRuntimeTick } from './mission-runtime.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { normalizeWorkerIntervalMs } from './worker-health.js';
 import {
@@ -112,6 +113,16 @@ async function runWorkerCycle(options: { workspaceId?: string | null; actor?: st
     work.resourceHeld = pressure.reasons;
     result.resourceStopped.push('workspace');
   }
+  // The durable master-mission runtime creates or reconciles its next real
+  // mission before the worker scans the queue, so a newly selected backlog item
+  // can execute in this same cycle. It uses the existing mission/task leases.
+  if (workspaceId && !resourceHeld) {
+    try {
+      const runtime = await withProgressHeartbeat(workspaceId, () => missionRuntimeTick({ workspaceId, actor: options.actor ?? 'os-worker', execute: false }));
+      work.missionRuntimeActed = runtime.acted;
+      work.missionRuntimeReason = runtime.reason;
+    } catch { /* master-mission failure must not stop recovery work */ }
+  }
   const candidates = runnableMissions(workspaceId).slice(0, maxMissions);
   // Autonomous discovery is a separate opt-in state; this is a no-op until the
   // owner enables it. It creates a cited research mission, then the normal
@@ -148,16 +159,17 @@ async function runWorkerCycle(options: { workspaceId?: string | null; actor?: st
   for (const mission of candidates) {
     const db = getOsDb();
     const missionBudget = budget ?? executionBudgetSnapshot(mission.workspace_id);
-    if (mission.requested_by === 'autonomy' && resourceHeld) {
+    const autonomousMission = mission.requested_by === 'autonomy' || mission.requested_by === 'mission-runtime';
+    if (autonomousMission && resourceHeld) {
       result.resourceStopped.push(mission.id);
       continue;
     }
-    if (mission.requested_by === 'autonomy' && !missionBudget.allowed) {
+    if (autonomousMission && !missionBudget.allowed) {
       result.budgetStopped.push(mission.id);
       continue;
     }
     const runCount = Number((db.prepare('SELECT COUNT(*) AS n FROM os_runs WHERE mission_id = ?').get(mission.id) as { n?: number } | undefined)?.n ?? 0);
-    if (mission.requested_by === 'autonomy' && runCount >= missionBudget.limits.maxTaskRunsPerMission) {
+    if (autonomousMission && runCount >= missionBudget.limits.maxTaskRunsPerMission) {
       result.budgetStopped.push(mission.id);
       continue;
     }

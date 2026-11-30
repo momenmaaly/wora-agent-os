@@ -54,6 +54,8 @@ export interface SchedulerTickWork {
   experimentActed?: boolean;
   asiExperimentActed?: boolean;
   researchActed?: boolean;
+  missionRuntimeActed?: boolean;
+  missionRuntimeReason?: string | null;
   researchCycleId?: string | null;
   researchRunId?: string | null;
   researchStatus?: string | null;
@@ -353,6 +355,7 @@ function summarizeWork(work: SchedulerTickWork, status: 'completed' | 'failed', 
     `experiment=${work.experimentActed ? 'acted' : 'idle'}`,
     `asiExperiment=${work.asiExperimentActed ? 'acted' : 'idle'}`,
   ];
+  if (work.missionRuntimeReason) parts.push(`runtime=${work.missionRuntimeReason.slice(0, 300)}`);
   if (work.researchCycleId) parts.push(`cycle=${work.researchCycleId}`);
   if (work.researchRunId) parts.push(`run=${work.researchRunId}`);
   if (work.resourceHeld?.length) parts.push(`resourceHeld=${work.resourceHeld.join(';').slice(0, 300)}`);

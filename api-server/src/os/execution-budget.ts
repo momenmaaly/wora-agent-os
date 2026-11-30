@@ -17,6 +17,7 @@ export interface ExecutionBudget {
   maxAiTokensPerDay: number;
   maxResearchRuntimeMinutesPerDay: number;
   maxCostUsdPerDay: number;
+  maxCostUsdPerMonth: number;
   maxConsecutiveFailures: number;
 }
 
@@ -34,6 +35,7 @@ export interface ExecutionBudgetSnapshot {
     researchRuntimeActiveMinutesToday: number;
     researchRuntimeCompletedMinutesToday: number;
     costUsdToday: number;
+    costUsdThisMonth: number;
     consecutiveFailures: number;
   };
   generatedAt: string;
@@ -47,6 +49,7 @@ const DEFAULT_BUDGET: ExecutionBudget = {
   maxAiTokensPerDay: 2_000_000,
   maxResearchRuntimeMinutesPerDay: 180,
   maxCostUsdPerDay: 5,
+  maxCostUsdPerMonth: 30,
   maxConsecutiveFailures: 5,
 };
 
@@ -64,6 +67,7 @@ export function getExecutionBudget(workspaceId: string): ExecutionBudget {
     maxAiTokensPerDay: Math.floor(boundedNumber(parsed.maxAiTokensPerDay, DEFAULT_BUDGET.maxAiTokensPerDay, 1_000, 1_000_000_000)),
     maxResearchRuntimeMinutesPerDay: Math.floor(boundedNumber(parsed.maxResearchRuntimeMinutesPerDay, DEFAULT_BUDGET.maxResearchRuntimeMinutesPerDay, 1, 1_440)),
     maxCostUsdPerDay: boundedNumber(parsed.maxCostUsdPerDay, DEFAULT_BUDGET.maxCostUsdPerDay, 0, 1_000_000),
+    maxCostUsdPerMonth: boundedNumber(parsed.maxCostUsdPerMonth, DEFAULT_BUDGET.maxCostUsdPerMonth, 0, 1_000_000),
     maxConsecutiveFailures: Math.floor(boundedNumber(parsed.maxConsecutiveFailures, DEFAULT_BUDGET.maxConsecutiveFailures, 1, 1_000)),
   };
 }
@@ -75,6 +79,7 @@ export function setExecutionBudget(workspaceId: string, budget: Partial<Executio
   if (!Number.isFinite(next.maxAiTokensPerDay) || next.maxAiTokensPerDay < 1_000) throw new Error('maxAiTokensPerDay must be at least 1000');
   if (!Number.isFinite(next.maxResearchRuntimeMinutesPerDay) || next.maxResearchRuntimeMinutesPerDay < 1) throw new Error('maxResearchRuntimeMinutesPerDay must be at least 1');
   if (!Number.isFinite(next.maxCostUsdPerDay) || next.maxCostUsdPerDay < 0) throw new Error('maxCostUsdPerDay must be non-negative');
+  if (!Number.isFinite(next.maxCostUsdPerMonth) || next.maxCostUsdPerMonth < 0) throw new Error('maxCostUsdPerMonth must be non-negative');
   if (!Number.isFinite(next.maxConsecutiveFailures) || next.maxConsecutiveFailures < 1) throw new Error('maxConsecutiveFailures must be at least 1');
   const normalized = getExecutionBudgetFrom(next);
   const db = getOsDb();
@@ -92,12 +97,20 @@ function getExecutionBudgetFrom(value: Partial<ExecutionBudget>): ExecutionBudge
     maxAiTokensPerDay: Math.floor(boundedNumber(value.maxAiTokensPerDay, DEFAULT_BUDGET.maxAiTokensPerDay, 1_000, 1_000_000_000)),
     maxResearchRuntimeMinutesPerDay: Math.floor(boundedNumber(value.maxResearchRuntimeMinutesPerDay, DEFAULT_BUDGET.maxResearchRuntimeMinutesPerDay, 1, 1_440)),
     maxCostUsdPerDay: boundedNumber(value.maxCostUsdPerDay, DEFAULT_BUDGET.maxCostUsdPerDay, 0, 1_000_000),
+    maxCostUsdPerMonth: boundedNumber(value.maxCostUsdPerMonth, DEFAULT_BUDGET.maxCostUsdPerMonth, 0, 1_000_000),
     maxConsecutiveFailures: Math.floor(boundedNumber(value.maxConsecutiveFailures, DEFAULT_BUDGET.maxConsecutiveFailures, 1, 1_000)),
   };
 }
 
 function dayStartMs(nowMs: number): number {
   const date = new Date(nowMs);
+  date.setUTCHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
+function monthStartMs(nowMs: number): number {
+  const date = new Date(nowMs);
+  date.setUTCDate(1);
   date.setUTCHours(0, 0, 0, 0);
   return date.getTime();
 }
@@ -150,6 +163,9 @@ function budgetStopReason(limits: ExecutionBudget, usage: ExecutionBudgetSnapsho
   if (limits.maxCostUsdPerDay === 0 ? usage.costUsdToday > 0 : usage.costUsdToday >= limits.maxCostUsdPerDay) {
     return `daily estimated cost limit reached (${usage.costUsdToday}/${limits.maxCostUsdPerDay})`;
   }
+  if (limits.maxCostUsdPerMonth === 0 ? usage.costUsdThisMonth > 0 : usage.costUsdThisMonth >= limits.maxCostUsdPerMonth) {
+    return `monthly estimated cost limit reached (${usage.costUsdThisMonth}/${limits.maxCostUsdPerMonth})`;
+  }
   if (usage.consecutiveFailures >= limits.maxConsecutiveFailures) return `consecutive failure limit reached (${usage.consecutiveFailures}/${limits.maxConsecutiveFailures})`;
   return null;
 }
@@ -160,17 +176,20 @@ export function executionBudgetSnapshot(workspaceId: string, options: { nowMs?: 
   const nowMs = options.nowMs ?? Date.now();
   const sinceMs = dayStartMs(nowMs);
   const since = new Date(sinceMs).toISOString();
+  const monthSince = new Date(monthStartMs(nowMs)).toISOString();
   const one = (sql: string, ...params: Array<string | number>): number => Number((db.prepare(sql).get(...params) as { n?: number } | undefined)?.n ?? 0);
   // Only autonomous missions consume the autonomous mission budget. Owner
   // missions must remain available even when the autonomous loop is stopped.
-  const missionsToday = one("SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ? AND requested_by = 'autonomy' AND created_at >= ?", workspaceId, since);
-  const taskRunsToday = one("SELECT COUNT(*) AS n FROM os_runs r JOIN os_missions m ON m.id = r.mission_id WHERE r.workspace_id = ? AND r.started_at >= ? AND m.requested_by = 'autonomy'", workspaceId, since);
+  const autonomousRequesters = "('autonomy','mission-runtime')";
+  const missionsToday = one(`SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ? AND requested_by IN ${autonomousRequesters} AND created_at >= ?`, workspaceId, since);
+  const taskRunsToday = one(`SELECT COUNT(*) AS n FROM os_runs r JOIN os_missions m ON m.id = r.mission_id WHERE r.workspace_id = ? AND r.started_at >= ? AND m.requested_by IN ${autonomousRequesters}`, workspaceId, since);
   const usage = db.prepare(`SELECT COALESCE(SUM(input_tokens_est + output_tokens_est), 0) AS tokens, COALESCE(SUM(cost_usd), 0) AS cost
     FROM os_ai_usage WHERE created_at >= ? AND workspace_id = ?`).get(since, workspaceId) as { tokens?: number; cost?: number };
+  const monthlyUsage = db.prepare('SELECT COALESCE(SUM(cost_usd), 0) AS cost FROM os_ai_usage WHERE created_at >= ? AND workspace_id = ?').get(monthSince, workspaceId) as { cost?: number };
   const completedResearchMs = completedResearchRuntimeMs(workspaceId, sinceMs, nowMs);
   const activeResearchMs = activeResearchRuntimeMs(workspaceId, sinceMs, nowMs);
   const researchRuntimeMs = completedResearchMs + activeResearchMs;
-  const recentMissions = db.prepare("SELECT status FROM os_missions WHERE workspace_id = ? AND requested_by = 'autonomy' ORDER BY created_at DESC LIMIT 50").all(workspaceId) as Array<{ status: string }>;
+  const recentMissions = db.prepare(`SELECT status FROM os_missions WHERE workspace_id = ? AND requested_by IN ${autonomousRequesters} ORDER BY created_at DESC LIMIT 50`).all(workspaceId) as Array<{ status: string }>;
   let consecutiveFailures = 0;
   for (const mission of recentMissions) {
     if (mission.status !== 'failed') break;
@@ -183,6 +202,7 @@ export function executionBudgetSnapshot(workspaceId: string, options: { nowMs?: 
     researchRuntimeActiveMinutesToday: Number((activeResearchMs / 60_000).toFixed(2)),
     researchRuntimeCompletedMinutesToday: Number((completedResearchMs / 60_000).toFixed(2)),
     costUsdToday: Number(Number(usage.cost ?? 0).toFixed(6)),
+    costUsdThisMonth: Number(Number(monthlyUsage.cost ?? 0).toFixed(6)),
     consecutiveFailures,
   };
   const stopReason = budgetStopReason(limits, usageView);
@@ -192,9 +212,10 @@ export function executionBudgetSnapshot(workspaceId: string, options: { nowMs?: 
     limitations: [
       'Token and cost figures are estimates from text length and an approximate price catalog; they are not billing-grade.',
       'The budget stops new autonomous work. Owner-created missions and explicit recovery remain available.',
-      'Only missions created by the autonomy loop consume the autonomous mission/task-run budget; owner-created missions do not.',
+      'Missions created by the autonomy loop or the durable master-mission runtime consume the autonomous mission/task-run budget; owner-created missions do not.',
       'A daily task-run limit is derived from maxMissionsPerDay × maxTaskRunsPerMission; per-mission enforcement is applied by the worker.',
       'Research runtime includes completed run durations and active lease time, capped at lease expiry. A zero cost limit blocks only actual estimated spend; it does not block free deterministic work.',
+      'The monthly cost cap is enforced over the current UTC calendar month and defaults to USD 30; it is an estimated-spend guardrail, not a billing system.',
     ],
   };
 }

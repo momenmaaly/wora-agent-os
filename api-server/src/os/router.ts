@@ -72,6 +72,11 @@ import { classifyAction } from './actions.js';
 import { repairRepository, inspectRepository } from './code-repair.js';
 import { recoveryReport, recoverWorkspace, listBlockedTasks, retryBlockedTask } from './recovery.js';
 import { workerSnapshot } from './worker.js';
+import {
+  addBacklogItem, getMasterMission, listBacklog, missionRuntimeSnapshot, missionRuntimeTick,
+  registerMasterMission, retryBacklogItem, seedDefaultMasterMission, setMasterStatus,
+  type BacklogKind, type MasterStatus,
+} from './mission-runtime.js';
 import { migrationStatus } from './migrations.js';
 import { SPECIALIZATIONS } from './specializations.js';
 import {
@@ -263,6 +268,12 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
       { method: 'POST', pattern: /^\/code-repair$/ },
       { method: 'POST', pattern: /^\/recovery$/ },
       { method: 'POST', pattern: /^\/recovery\/tasks\/[^/]+\/retry$/ },
+      { method: 'POST', pattern: /^\/mission-runtime\/register$/ },
+      { method: 'POST', pattern: /^\/mission-runtime\/seed$/ },
+      { method: 'POST', pattern: /^\/mission-runtime\/tick$/ },
+      { method: 'POST', pattern: /^\/mission-runtime\/backlog$/ },
+      { method: 'POST', pattern: /^\/mission-runtime\/backlog\/[^/]+\/retry$/ },
+      { method: 'POST', pattern: /^\/mission-runtime\/[^/]+\/status$/ },
       { method: 'POST', pattern: /^\/code-repair\/inspect$/ },
       { method: 'POST', pattern: /^\/devices\/pair$/ },
       { method: 'POST', pattern: /^\/devices\/[^/]+\/revoke$/ },
@@ -293,6 +304,109 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
     if (err instanceof Error && err.message.includes('SQLite writer lease')) throw err;
     logger.warn({ err }, 'interrupted-mission recovery failed');
   }
+
+  /* ─── Durable master-mission runtime ──────────────── */
+  const missionBacklogSchema = z.object({
+    title: z.string().trim().min(3).max(240),
+    objective: z.string().trim().min(10).max(4000),
+    kind: z.enum(['research', 'engineering', 'verification', 'operations', 'recovery']).optional(),
+    track: z.string().trim().min(1).max(40).nullable().optional(),
+    priority: z.number().int().min(0).max(10000).optional(),
+    objectiveId: z.string().trim().max(120).nullable().optional(),
+    milestoneId: z.string().trim().max(120).nullable().optional(),
+    dependsOn: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
+    maxAttempts: z.number().int().min(1).max(5).optional(),
+    requiresModel: z.boolean().optional(),
+    status: z.enum(['pending', 'ready', 'blocked']).optional(),
+    blockerReason: z.string().trim().max(500).optional(),
+  }).strict();
+  const masterObjectiveSchema = z.object({
+    title: z.string().trim().min(3).max(240),
+    description: z.string().trim().max(2000).optional(),
+    priority: z.number().int().min(0).max(10000).optional(),
+    milestones: z.array(z.object({ title: z.string().trim().min(3).max(240), acceptance: z.array(z.string().trim().max(400)).max(20).optional() }).strict()).max(30).optional(),
+    backlog: z.array(z.object({
+      title: z.string().trim().min(3).max(240), objective: z.string().trim().min(10).max(4000),
+      kind: z.enum(['research', 'engineering', 'verification', 'operations', 'recovery']).optional(),
+      track: z.string().trim().min(1).max(40).nullable().optional(), priority: z.number().int().min(0).max(10000).optional(),
+      status: z.enum(['pending', 'ready', 'blocked']).optional(), dependsOn: z.array(z.number().int().min(0).max(100)).max(50).optional(),
+      maxAttempts: z.number().int().min(1).max(5).optional(), requiresModel: z.boolean().optional(),
+      milestoneIndex: z.number().int().min(0).max(30).optional(), blockerReason: z.string().trim().max(500).optional(),
+    }).strict()).max(100).optional(),
+  }).strict();
+  const masterMissionSchema = z.object({
+    key: z.string().trim().regex(/^[a-z0-9][a-z0-9._-]{2,80}$/u),
+    title: z.string().trim().min(3).max(160), objective: z.string().trim().min(10).max(8000),
+    version: z.number().int().min(1).max(10000).optional(),
+    status: z.enum(['active', 'paused', 'completed', 'blocked', 'cancelled']).optional(),
+    phase: z.string().trim().max(240).optional(), budgetUsdMonth: z.number().min(0).max(1_000_000).optional(),
+    objectives: z.array(masterObjectiveSchema).max(30).optional(),
+  }).strict();
+
+  router.get('/mission-runtime', asyncWrap((req, res) => {
+    const masterId = typeof req.query['masterId'] === 'string' ? req.query['masterId'] : undefined;
+    res.json(missionRuntimeSnapshot(workspace(res), masterId));
+  }));
+
+  router.post('/mission-runtime/register', asyncWrap((req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = masterMissionSchema.parse(req.body ?? {});
+    const master = registerMasterMission(workspace(res), body as Parameters<typeof registerMasterMission>[1], actor(res));
+    res.status(201).json(missionRuntimeSnapshot(workspace(res), master.id));
+  }));
+
+  router.post('/mission-runtime/seed', asyncWrap((req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const master = seedDefaultMasterMission(workspace(res), actor(res));
+    res.status(201).json(missionRuntimeSnapshot(workspace(res), master.id));
+  }));
+
+  router.post('/mission-runtime/tick', asyncWrap(async (req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 20, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ masterId: z.string().trim().min(1).max(120).optional(), execute: z.boolean().optional() }).strict().parse(req.body ?? {});
+    const result = await missionRuntimeTick({ workspaceId: workspace(res), masterId: body.masterId, actor: actor(res), execute: body.execute });
+    res.json(result);
+  }));
+
+  router.get('/mission-runtime/:id', asyncWrap((req, res) => {
+    const master = getMasterMission(workspace(res), param(req, 'id'));
+    if (!master) { res.status(404).json({ error: 'Master mission not found' }); return; }
+    res.json(missionRuntimeSnapshot(workspace(res), master.id));
+  }));
+
+  router.get('/mission-runtime/:id/backlog', asyncWrap((req, res) => {
+    const master = getMasterMission(workspace(res), param(req, 'id'));
+    if (!master) { res.status(404).json({ error: 'Master mission not found' }); return; }
+    res.json({ backlog: listBacklog(workspace(res), master.id) });
+  }));
+
+  router.post('/mission-runtime/backlog', asyncWrap((req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 30, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = missionBacklogSchema.extend({ masterId: z.string().trim().min(1).max(120) }).parse(req.body ?? {});
+    const item = addBacklogItem(workspace(res), body.masterId, { ...body, kind: body.kind as BacklogKind | undefined }, actor(res));
+    res.status(201).json(item);
+  }));
+
+  router.post('/mission-runtime/backlog/:id/retry', asyncWrap((req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 30, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const item = retryBacklogItem(workspace(res), param(req, 'id'), actor(res));
+    if (!item) { res.status(404).json({ error: 'Backlog item not found' }); return; }
+    res.json(item);
+  }));
+
+  router.post('/mission-runtime/:id/status', asyncWrap((req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 20, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ status: z.enum(['active', 'paused', 'completed', 'blocked', 'cancelled']), reason: z.string().trim().max(500).optional() }).strict().parse(req.body ?? {});
+    const master = setMasterStatus(workspace(res), param(req, 'id'), body.status as MasterStatus, actor(res), body.reason ?? '');
+    if (!master) { res.status(404).json({ error: 'Master mission not found' }); return; }
+    res.json(master);
+  }));
 
   /* ─── Code repair, recovery and observability ──────── */
   const codeRepairSchema = z.object({

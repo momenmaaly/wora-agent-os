@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { getAutonomyState, setAutonomyEnabled, autonomyTick, listDiscoveries, type AutonomyState } from './autonomy.js';
 import { cancelMission } from './orchestrator.js';
+import { getActiveMasterMission, listMasterMissions, setMasterStatus } from './mission-runtime.js';
 import { recoveryReport } from './recovery.js';
 import { getExecutionLimits, listMissionLeases, listTaskLeases } from './task-queue.js';
 import { evaluateWorkerHealth, normalizeWorkerIntervalMs, type WorkerHealthStatus } from './worker-health.js';
@@ -248,19 +249,27 @@ export function operationsSnapshot(workspaceId: string): OperationsSnapshot {
 }
 
 export function pauseOperations(workspaceId: string, actor: string, reason = 'paused by owner'): AutonomyState {
-  return setAutonomyEnabled(workspaceId, false, actor, `paused: ${reason}`);
+  const state = setAutonomyEnabled(workspaceId, false, actor, `paused: ${reason}`);
+  const master = getActiveMasterMission(workspaceId);
+  if (master) setMasterStatus(workspaceId, master.id, 'paused', actor, `paused with operations: ${reason}`);
+  return state;
 }
 
 export function resumeOperations(workspaceId: string, actor: string, reason = 'resumed by owner'): AutonomyState {
-  return setAutonomyEnabled(workspaceId, true, actor, `running: ${reason}`);
+  const state = setAutonomyEnabled(workspaceId, true, actor, `running: ${reason}`);
+  const pausedMaster = listMasterMissions(workspaceId).find((master) => master.status === 'paused');
+  if (pausedMaster) setMasterStatus(workspaceId, pausedMaster.id, 'active', actor, `resumed with operations: ${reason}`);
+  return state;
 }
 
 /** Stop autonomy and cancel only missions it created; owner-created missions are untouched. */
 export function stopOperations(workspaceId: string, actor: string, reason = 'stopped by owner'): { state: AutonomyState; cancelled: string[]; researchCycle: ResearchCycleCancellation } {
   const db = getOsDb();
-  const rows = db.prepare("SELECT id FROM os_missions WHERE workspace_id = ? AND requested_by = 'autonomy' AND status IN ('planning','running','awaiting_approval','paused')").all(workspaceId) as Array<{ id: string }>;
+  const rows = db.prepare("SELECT id FROM os_missions WHERE workspace_id = ? AND requested_by IN ('autonomy','mission-runtime') AND status IN ('planning','running','awaiting_approval','paused')").all(workspaceId) as Array<{ id: string }>;
   const cancelled = rows.map((row) => row.id).filter((id) => cancelMission(workspaceId, id, actor));
   const state = setAutonomyEnabled(workspaceId, false, actor, `stopped: ${reason}; cancelled ${cancelled.length} autonomous mission(s)`);
+  const master = getActiveMasterMission(workspaceId);
+  if (master) setMasterStatus(workspaceId, master.id, 'paused', actor, `stopped with operations: ${reason}`);
   const researchCycle = cancelResearchCycle({ workspaceId, actor, reason: `stopped: ${reason}` });
   audit(db, { workspaceId, actor, action: 'operations.stop', subject: workspaceId, detail: { reason, cancelled, researchCycle } });
   return { state, cancelled, researchCycle };

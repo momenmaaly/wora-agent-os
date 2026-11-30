@@ -1,0 +1,808 @@
+/**
+ * WORA Personal — durable master-mission runtime.
+ *
+ * The runtime is a controller over the existing mission, task, lease,
+ * checkpoint and worker subsystems. It owns no second queue and no second
+ * scheduler: a backlog item becomes a normal `os_mission`, executed by the
+ * existing orchestrator under the existing task/mission leases.
+ */
+import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
+import { createMission, executeMission, getMissionDetail, pauseMission, resumeMission, cancelMission } from './orchestrator.js';
+import { claimMissionLease, releaseMissionLease, recoverExpiredTaskLeases, recoverExpiredMissionLeases, getExecutionLimits } from './task-queue.js';
+import { executionBudgetSnapshot, type ExecutionBudgetSnapshot } from './execution-budget.js';
+import { resourcePressure } from './scheduler-ticks.js';
+import { modelRegistrySnapshot } from './model-registry.js';
+import { classifyFailure } from './evaluation-engine.js';
+import { getMissionOutcome } from './outcome-verification.js';
+import { redactSecrets } from './secrets.js';
+
+export const MISSION_RUNTIME_SCHEMA_VERSION = '1.0';
+
+export type MasterStatus = 'active' | 'paused' | 'completed' | 'blocked' | 'cancelled';
+export type ObjectiveStatus = 'pending' | 'active' | 'completed' | 'blocked' | 'cancelled';
+export type BacklogStatus = 'pending' | 'ready' | 'running' | 'completed' | 'failed' | 'blocked' | 'cancelled';
+export type BacklogKind = 'research' | 'engineering' | 'verification' | 'operations' | 'recovery';
+
+export interface MasterMission {
+  schemaVersion: typeof MISSION_RUNTIME_SCHEMA_VERSION;
+  id: string;
+  workspaceId: string;
+  key: string;
+  title: string;
+  objective: string;
+  version: number;
+  status: MasterStatus;
+  phase: string;
+  budgetUsdMonth: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MasterObjective {
+  id: string;
+  masterId: string;
+  workspaceId: string;
+  title: string;
+  description: string;
+  priority: number;
+  status: ObjectiveStatus;
+  orderIndex: number;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+export interface MasterMilestone {
+  id: string;
+  masterId: string;
+  objectiveId: string;
+  workspaceId: string;
+  title: string;
+  acceptance: string[];
+  status: 'pending' | 'completed' | 'blocked' | 'cancelled';
+  evidence: Record<string, unknown>;
+  orderIndex: number;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+export interface BacklogItem {
+  id: string;
+  masterId: string;
+  workspaceId: string;
+  objectiveId: string | null;
+  milestoneId: string | null;
+  title: string;
+  objective: string;
+  kind: BacklogKind;
+  track: string | null;
+  priority: number;
+  status: BacklogStatus;
+  dependsOn: string[];
+  missionId: string | null;
+  attempts: number;
+  maxAttempts: number;
+  requiresModel: boolean;
+  recoveryOf: string | null;
+  blockerReason: string;
+  evidence: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+export interface MasterEvent {
+  id: string;
+  masterId: string;
+  workspaceId: string;
+  backlogId: string | null;
+  event: string;
+  detail: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface MasterMissionSpec {
+  key: string;
+  title: string;
+  objective: string;
+  version?: number;
+  status?: MasterStatus;
+  phase?: string;
+  budgetUsdMonth?: number;
+  objectives?: Array<{
+    title: string;
+    description?: string;
+    priority?: number;
+    milestones?: Array<{ title: string; acceptance?: string[] }>;
+    backlog?: Array<{
+      title: string;
+      objective: string;
+      kind?: BacklogKind;
+      track?: string | null;
+      priority?: number;
+      status?: BacklogStatus;
+      dependsOn?: number[];
+      maxAttempts?: number;
+      requiresModel?: boolean;
+      milestoneIndex?: number;
+      blockerReason?: string;
+    }>;
+  }>;
+}
+
+export interface ModelReadiness {
+  verifiedLocal: number;
+  verifiedAny: number;
+  deterministicFallback: boolean;
+  blocker: string | null;
+}
+
+export interface MissionRuntimeTickResult {
+  schemaVersion: typeof MISSION_RUNTIME_SCHEMA_VERSION;
+  generatedAt: string;
+  workspaceId: string;
+  masterId: string | null;
+  acted: boolean;
+  action: 'none' | 'reconciled' | 'created' | 'executed' | 'blocked' | 'completed';
+  reason: string;
+  backlogId: string | null;
+  missionId: string | null;
+  nextBacklogId: string | null;
+  budget: Pick<ExecutionBudgetSnapshot, 'allowed' | 'stopReason' | 'usage' | 'limits'> | null;
+  model: ModelReadiness;
+  reconciled: { expiredTaskLeases: number; expiredMissionLeases: number; completed: number; failed: number; retried: number; recovered: number };
+}
+
+const TERMINAL: BacklogStatus[] = ['completed', 'failed', 'blocked', 'cancelled'];
+
+function masterView(row: Record<string, unknown>): MasterMission {
+  return {
+    schemaVersion: MISSION_RUNTIME_SCHEMA_VERSION, id: String(row['id']), workspaceId: String(row['workspace_id']),
+    key: String(row['mission_key']), title: String(row['title']), objective: String(row['objective']),
+    version: Number(row['version'] ?? 1), status: String(row['status']) as MasterStatus,
+    phase: String(row['phase'] ?? ''), budgetUsdMonth: Number(row['budget_usd_month'] ?? 30),
+    createdBy: String(row['created_by'] ?? 'owner'), createdAt: String(row['created_at']), updatedAt: String(row['updated_at']),
+  };
+}
+
+function objectiveView(row: Record<string, unknown>): MasterObjective {
+  return {
+    id: String(row['id']), masterId: String(row['master_id']), workspaceId: String(row['workspace_id']),
+    title: String(row['title']), description: String(row['description'] ?? ''), priority: Number(row['priority'] ?? 100),
+    status: String(row['status']) as ObjectiveStatus, orderIndex: Number(row['order_index'] ?? 0),
+    createdAt: String(row['created_at']), updatedAt: String(row['updated_at']), completedAt: row['completed_at'] ? String(row['completed_at']) : null,
+  };
+}
+
+function milestoneView(row: Record<string, unknown>): MasterMilestone {
+  return {
+    id: String(row['id']), masterId: String(row['master_id']), objectiveId: String(row['objective_id']), workspaceId: String(row['workspace_id']),
+    title: String(row['title']), acceptance: parseJson<string[]>(String(row['acceptance'] ?? '[]'), []),
+    status: String(row['status']) as MasterMilestone['status'], evidence: parseJson<Record<string, unknown>>(String(row['evidence'] ?? '{}'), {}),
+    orderIndex: Number(row['order_index'] ?? 0), createdAt: String(row['created_at']), updatedAt: String(row['updated_at']),
+    completedAt: row['completed_at'] ? String(row['completed_at']) : null,
+  };
+}
+
+function backlogView(row: Record<string, unknown>): BacklogItem {
+  return {
+    id: String(row['id']), masterId: String(row['master_id']), workspaceId: String(row['workspace_id']),
+    objectiveId: row['objective_id'] ? String(row['objective_id']) : null,
+    milestoneId: row['milestone_id'] ? String(row['milestone_id']) : null,
+    title: String(row['title']), objective: String(row['objective']), kind: String(row['kind']) as BacklogKind,
+    track: row['track'] ? String(row['track']) : null, priority: Number(row['priority'] ?? 100),
+    status: String(row['status']) as BacklogStatus, dependsOn: parseJson<string[]>(String(row['depends_on'] ?? '[]'), []),
+    missionId: row['mission_id'] ? String(row['mission_id']) : null, attempts: Number(row['attempts'] ?? 0),
+    maxAttempts: Number(row['max_attempts'] ?? 2), requiresModel: Number(row['requires_model'] ?? 0) === 1,
+    recoveryOf: row['recovery_of'] ? String(row['recovery_of']) : null,
+    blockerReason: String(row['blocker_reason'] ?? ''), evidence: parseJson<Record<string, unknown>>(String(row['evidence'] ?? '{}'), {}),
+    createdAt: String(row['created_at']), updatedAt: String(row['updated_at']), completedAt: row['completed_at'] ? String(row['completed_at']) : null,
+  };
+}
+
+function eventView(row: Record<string, unknown>): MasterEvent {
+  return {
+    id: String(row['id']), masterId: String(row['master_id']), workspaceId: String(row['workspace_id']),
+    backlogId: row['backlog_id'] ? String(row['backlog_id']) : null, event: String(row['event']),
+    detail: parseJson<Record<string, unknown>>(String(row['detail'] ?? '{}'), {}), createdAt: String(row['created_at']),
+  };
+}
+
+export function recordMasterEvent(masterId: string, workspaceId: string, event: string, detail: Record<string, unknown> = {}, backlogId: string | null = null): MasterEvent {
+  const id = newId('mre');
+  const createdAt = nowIso();
+  getOsDb().prepare('INSERT INTO os_master_mission_events (id, master_id, workspace_id, backlog_id, event, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(id, masterId, workspaceId, backlogId, event.slice(0, 120), JSON.stringify(redactSecrets(detail).value).slice(0, 20_000), createdAt);
+  return { id, masterId, workspaceId, backlogId, event, detail, createdAt };
+}
+
+function listMasterEvents(workspaceId: string, masterId: string, limit = 50): MasterEvent[] {
+  const rows = getOsDb().prepare('SELECT * FROM os_master_mission_events WHERE workspace_id = ? AND master_id = ? ORDER BY created_at DESC LIMIT ?')
+    .all(workspaceId, masterId, Math.min(Math.max(limit, 1), 200));
+  return (rows as Array<Record<string, unknown>>).map(eventView);
+}
+
+export function registerMasterMission(workspaceId: string, spec: MasterMissionSpec, actor: string): MasterMission {
+  if (!/^[a-z0-9][a-z0-9._-]{2,80}$/u.test(spec.key)) throw new Error('master mission key must be lowercase alphanumeric with dots, dashes or underscores');
+  const title = spec.title.trim().slice(0, 160);
+  const objective = spec.objective.trim().slice(0, 8_000);
+  if (title.length < 3) throw new Error('master mission title is required');
+  if (objective.length < 10) throw new Error('master mission objective is required');
+  const db = getOsDb();
+  const now = nowIso();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const existing = db.prepare('SELECT * FROM os_master_missions WHERE workspace_id = ? AND mission_key = ?').get(workspaceId, spec.key) as Record<string, unknown> | undefined;
+    const masterId = existing ? String(existing['id']) : newId('mmn');
+    const versions = existing
+      ? Number((db.prepare('SELECT COALESCE(MAX(version), 0) AS n FROM os_master_mission_versions WHERE master_id = ?').get(masterId) as { n?: number } | undefined)?.n ?? 0)
+      : 0;
+    const version = spec.version ?? versions + 1;
+    if (spec.version !== undefined && spec.version <= versions) throw new Error(`master mission version ${spec.version} already exists`);
+    if (existing) {
+      db.prepare('UPDATE os_master_missions SET title = ?, objective = ?, version = ?, status = ?, phase = ?, budget_usd_month = ?, updated_at = ? WHERE id = ?')
+        .run(title, objective, version, spec.status ?? String(existing['status']), spec.phase ?? String(existing['phase'] ?? ''), spec.budgetUsdMonth ?? Number(existing['budget_usd_month'] ?? 30), now, masterId);
+    } else {
+      db.prepare('INSERT INTO os_master_missions (id, workspace_id, mission_key, title, objective, version, status, phase, budget_usd_month, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(masterId, workspaceId, spec.key, title, objective, version, spec.status ?? 'active', spec.phase ?? '', spec.budgetUsdMonth ?? 30, actor, now, now);
+    }
+    const milestoneSnapshot = (spec.objectives ?? []).flatMap((objectiveSpec) => (objectiveSpec.milestones ?? []).map((milestone) => ({ title: milestone.title, acceptance: milestone.acceptance ?? [] })));
+    db.prepare('INSERT INTO os_master_mission_versions (id, master_id, workspace_id, version, objective, milestones, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(newId('mvr'), masterId, workspaceId, version, objective, JSON.stringify(milestoneSnapshot), actor, now);
+
+    if (!existing) {
+      (spec.objectives ?? []).forEach((objectiveSpec, objectiveIndex) => {
+        const objectiveId = newId('mob');
+        db.prepare('INSERT INTO os_master_mission_objectives (id, master_id, workspace_id, title, description, priority, status, order_index, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .run(objectiveId, masterId, workspaceId, objectiveSpec.title.trim().slice(0, 240), (objectiveSpec.description ?? '').trim().slice(0, 2_000), objectiveSpec.priority ?? 100, 'pending', objectiveIndex, now, now);
+        const milestoneIds: string[] = [];
+        (objectiveSpec.milestones ?? []).forEach((milestone, milestoneIndex) => {
+          const milestoneId = newId('mml');
+          milestoneIds.push(milestoneId);
+          db.prepare('INSERT INTO os_master_mission_milestones (id, master_id, objective_id, workspace_id, title, acceptance, status, evidence, order_index, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            .run(milestoneId, masterId, objectiveId, workspaceId, milestone.title.trim().slice(0, 240), JSON.stringify(milestone.acceptance ?? []), 'pending', '{}', milestoneIndex, now, now);
+        });
+        const backlogIds: string[] = [];
+        (objectiveSpec.backlog ?? []).forEach((item) => {
+          const id = newId('bkl');
+          backlogIds.push(id);
+          db.prepare(`INSERT INTO os_master_mission_backlog
+            (id, master_id, workspace_id, objective_id, milestone_id, title, objective, kind, track, priority, status, depends_on, mission_id, attempts, max_attempts, requires_model, recovery_of, blocker_reason, evidence, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', NULL, 0, ?, ?, NULL, ?, '{}', ?, ?)`)
+            .run(id, masterId, workspaceId, objectiveId, item.milestoneIndex !== undefined ? milestoneIds[item.milestoneIndex] ?? null : null,
+              item.title.trim().slice(0, 240), item.objective.trim().slice(0, 4_000), item.kind ?? 'engineering', item.track ?? null,
+              item.priority ?? 100, item.status ?? 'pending', item.maxAttempts ?? 2, item.requiresModel ? 1 : 0, item.blockerReason ?? '', now, now);
+        });
+        (objectiveSpec.backlog ?? []).forEach((item, itemIndex) => {
+          const deps = (item.dependsOn ?? []).map((index) => backlogIds[index]).filter((value): value is string => Boolean(value));
+          if (deps.length) db.prepare('UPDATE os_master_mission_backlog SET depends_on = ? WHERE id = ?').run(JSON.stringify(deps), backlogIds[itemIndex]!);
+        });
+      });
+      recordMasterEvent(masterId, workspaceId, 'master.registered', { key: spec.key, version }, null);
+    } else {
+      recordMasterEvent(masterId, workspaceId, 'master.versioned', { key: spec.key, version }, null);
+    }
+    db.exec('COMMIT');
+    audit(db, { workspaceId, actor, action: 'mission_runtime.register', subject: masterId, detail: { key: spec.key, version } });
+    return getMasterMission(workspaceId, masterId)!;
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
+    throw error;
+  }
+}
+
+export function getMasterMission(workspaceId: string, masterId: string): MasterMission | null {
+  const row = getOsDb().prepare('SELECT * FROM os_master_missions WHERE workspace_id = ? AND id = ?').get(workspaceId, masterId) as Record<string, unknown> | undefined;
+  return row ? masterView(row) : null;
+}
+
+export function getActiveMasterMission(workspaceId: string): MasterMission | null {
+  const row = getOsDb().prepare("SELECT * FROM os_master_missions WHERE workspace_id = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 1").get(workspaceId) as Record<string, unknown> | undefined;
+  return row ? masterView(row) : null;
+}
+
+export function listMasterMissions(workspaceId: string, limit = 20): MasterMission[] {
+  const rows = getOsDb().prepare('SELECT * FROM os_master_missions WHERE workspace_id = ? ORDER BY updated_at DESC LIMIT ?').all(workspaceId, Math.min(Math.max(limit, 1), 100));
+  return (rows as Array<Record<string, unknown>>).map(masterView);
+}
+
+export function listMasterObjectives(workspaceId: string, masterId: string): MasterObjective[] {
+  const rows = getOsDb().prepare('SELECT * FROM os_master_mission_objectives WHERE workspace_id = ? AND master_id = ? ORDER BY priority DESC, order_index').all(workspaceId, masterId);
+  return (rows as Array<Record<string, unknown>>).map(objectiveView);
+}
+
+export function listMasterMilestones(workspaceId: string, masterId: string): MasterMilestone[] {
+  const rows = getOsDb().prepare('SELECT * FROM os_master_mission_milestones WHERE workspace_id = ? AND master_id = ? ORDER BY order_index').all(workspaceId, masterId);
+  return (rows as Array<Record<string, unknown>>).map(milestoneView);
+}
+
+export function listBacklog(workspaceId: string, masterId: string): BacklogItem[] {
+  const rows = getOsDb().prepare('SELECT * FROM os_master_mission_backlog WHERE workspace_id = ? AND master_id = ? ORDER BY priority DESC, created_at').all(workspaceId, masterId);
+  return (rows as Array<Record<string, unknown>>).map(backlogView);
+}
+
+export function addBacklogItem(workspaceId: string, masterId: string, input: {
+  title: string; objective: string; kind?: BacklogKind; track?: string | null; priority?: number;
+  objectiveId?: string | null; milestoneId?: string | null; dependsOn?: string[]; maxAttempts?: number;
+  requiresModel?: boolean; status?: BacklogStatus; blockerReason?: string;
+}, actor: string): BacklogItem {
+  const master = getMasterMission(workspaceId, masterId);
+  if (!master) throw new Error('Master mission not found');
+  const dependsOn = [...new Set(input.dependsOn ?? [])];
+  if (dependsOn.length) {
+    const existing = new Set(listBacklog(workspaceId, masterId).map((item) => item.id));
+    const missing = dependsOn.filter((id) => !existing.has(id));
+    if (missing.length) throw new Error(`Backlog dependencies do not belong to this master mission: ${missing.join(', ')}`);
+  }
+  const id = newId('bkl');
+  const now = nowIso();
+  getOsDb().prepare(`INSERT INTO os_master_mission_backlog
+    (id, master_id, workspace_id, objective_id, milestone_id, title, objective, kind, track, priority, status, depends_on, mission_id, attempts, max_attempts, requires_model, recovery_of, blocker_reason, evidence, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, NULL, ?, '{}', ?, ?)`)
+    .run(id, masterId, workspaceId, input.objectiveId ?? null, input.milestoneId ?? null, input.title.trim().slice(0, 240), input.objective.trim().slice(0, 4_000),
+      input.kind ?? 'engineering', input.track ?? null, input.priority ?? 100, input.status ?? 'pending', JSON.stringify(dependsOn),
+      input.maxAttempts ?? 2, input.requiresModel ? 1 : 0, input.blockerReason ?? '', now, now);
+  audit(getOsDb(), { workspaceId, actor, action: 'mission_runtime.backlog.add', subject: id, detail: { masterId, title: input.title.slice(0, 200), kind: input.kind ?? 'engineering' } });
+  recordMasterEvent(masterId, workspaceId, 'backlog.created', { title: input.title.slice(0, 200), kind: input.kind ?? 'engineering' }, id);
+  return backlogView(getOsDb().prepare('SELECT * FROM os_master_mission_backlog WHERE id = ?').get(id) as Record<string, unknown>);
+}
+
+export function setMasterStatus(workspaceId: string, masterId: string, status: MasterStatus, actor: string, reason = ''): MasterMission | null {
+  const db = getOsDb();
+  const result = db.prepare('UPDATE os_master_missions SET status = ?, updated_at = ? WHERE workspace_id = ? AND id = ?').run(status, nowIso(), workspaceId, masterId);
+  if (Number(result.changes ?? 0) === 0) return null;
+  const linked = db.prepare("SELECT mission_id FROM os_master_mission_backlog WHERE workspace_id = ? AND master_id = ? AND mission_id IS NOT NULL AND status = 'running'").all(workspaceId, masterId) as Array<{ mission_id: string }>;
+  if (status === 'paused' || status === 'cancelled') {
+    for (const row of linked) {
+      if (status === 'paused') pauseMission(workspaceId, row.mission_id, actor);
+      else cancelMission(workspaceId, row.mission_id, actor);
+    }
+    db.prepare("UPDATE os_master_mission_backlog SET status = 'blocked', blocker_reason = ?, updated_at = ? WHERE workspace_id = ? AND master_id = ? AND status IN ('pending','ready','running')")
+      .run(`master ${status}${reason ? `: ${reason}` : ''}`.slice(0, 500), nowIso(), workspaceId, masterId);
+  }
+  if (status === 'active') {
+    for (const row of linked) resumeMission(workspaceId, row.mission_id, actor);
+    db.prepare("UPDATE os_master_mission_backlog SET status = 'ready', blocker_reason = '', updated_at = ? WHERE workspace_id = ? AND master_id = ? AND status = 'blocked' AND blocker_reason LIKE 'master paused%'")
+      .run(nowIso(), workspaceId, masterId);
+  }
+  audit(db, { workspaceId, actor, action: 'mission_runtime.status', subject: masterId, detail: { status, reason: reason.slice(0, 500) } });
+  recordMasterEvent(masterId, workspaceId, `master.${status}`, { reason: reason.slice(0, 500) }, null);
+  return getMasterMission(workspaceId, masterId);
+}
+
+export function retryBacklogItem(workspaceId: string, itemId: string, actor: string): BacklogItem | null {
+  const db = getOsDb();
+  const row = db.prepare('SELECT * FROM os_master_mission_backlog WHERE workspace_id = ? AND id = ?').get(workspaceId, itemId) as Record<string, unknown> | undefined;
+  if (!row) return null;
+  const item = backlogView(row);
+  if (item.status === 'completed' || item.status === 'running') return item;
+  db.prepare("UPDATE os_master_mission_backlog SET status = 'ready', blocker_reason = '', mission_id = NULL, updated_at = ? WHERE id = ?")
+    .run(nowIso(), itemId);
+  audit(db, { workspaceId, actor, action: 'mission_runtime.backlog.retry', subject: itemId, detail: { masterId: item.masterId } });
+  recordMasterEvent(item.masterId, workspaceId, 'backlog.retry', { previousStatus: item.status }, itemId);
+  return backlogView(db.prepare('SELECT * FROM os_master_mission_backlog WHERE id = ?').get(itemId) as Record<string, unknown>);
+}
+
+export function modelReadiness(env: NodeJS.ProcessEnv = process.env): ModelReadiness {
+  const snapshot = modelRegistrySnapshot({ env });
+  const verified = snapshot.models.filter((model) => model.status === 'verified');
+  const verifiedLocal = verified.filter((model) => snapshot.providers.find((provider) => provider.id === model.provider)?.kind === 'local').length;
+  return {
+    verifiedLocal, verifiedAny: verified.length, deterministicFallback: true,
+    blocker: verifiedLocal || verified.length ? null : 'No verified local or remote model is available; deterministic CPU work continues.',
+  };
+}
+
+function recomputeBacklogStatuses(workspaceId: string, masterId: string): BacklogItem[] {
+  const db = getOsDb();
+  const items = listBacklog(workspaceId, masterId);
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const model = modelReadiness();
+  for (const item of items) {
+    const dependencyBlocked = item.status === 'blocked' && item.blockerReason.startsWith('dependency_');
+    const modelBlocked = item.status === 'blocked' && item.blockerReason.startsWith('model_unavailable');
+    if (!['pending', 'ready'].includes(item.status) && !dependencyBlocked && !modelBlocked) continue;
+    if (modelBlocked) {
+      if (model.verifiedLocal) {
+        db.prepare("UPDATE os_master_mission_backlog SET status = 'pending', blocker_reason = '', updated_at = ? WHERE id = ?").run(nowIso(), item.id);
+      }
+      continue;
+    }
+    const deps = item.dependsOn.map((id) => byId.get(id)).filter((dep): dep is BacklogItem => Boolean(dep));
+    const failed = deps.find((dep) => dep.status === 'failed' || dep.status === 'blocked' || dep.status === 'cancelled');
+    if (failed) {
+      if (item.status !== 'blocked' || !item.blockerReason.startsWith('dependency_')) {
+        db.prepare("UPDATE os_master_mission_backlog SET status = 'blocked', blocker_reason = ?, updated_at = ? WHERE id = ?")
+          .run(`dependency_${failed.status}:${failed.id}`.slice(0, 500), nowIso(), item.id);
+      }
+      continue;
+    }
+    const allDone = deps.every((dep) => dep.status === 'completed');
+    if (allDone && item.status !== 'ready') {
+      db.prepare("UPDATE os_master_mission_backlog SET status = 'ready', blocker_reason = '', updated_at = ? WHERE id = ?").run(nowIso(), item.id);
+    } else if (!allDone && item.status === 'ready') {
+      db.prepare("UPDATE os_master_mission_backlog SET status = 'pending', updated_at = ? WHERE id = ?").run(nowIso(), item.id);
+    }
+  }
+  return listBacklog(workspaceId, masterId);
+}
+
+function nextReadyBacklog(workspaceId: string, masterId: string): BacklogItem | null {
+  const items = listBacklog(workspaceId, masterId);
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const ready = items.filter((item) => {
+    if (item.status !== 'ready' && item.status !== 'pending') return false;
+    return item.dependsOn.every((id) => byId.get(id)?.status === 'completed');
+  });
+  return ready.sort((left, right) => right.priority - left.priority || left.createdAt.localeCompare(right.createdAt))[0] ?? null;
+}
+
+function objectiveStatuses(workspaceId: string, masterId: string): MasterObjective[] {
+  const db = getOsDb();
+  const objectives = listMasterObjectives(workspaceId, masterId);
+  const items = listBacklog(workspaceId, masterId);
+  for (const objective of objectives) {
+    if (objective.status === 'completed' || objective.status === 'cancelled') continue;
+    const own = items.filter((item) => item.objectiveId === objective.id);
+    if (!own.length) continue;
+    const allDone = own.every((item) => item.status === 'completed');
+    const anyActive = own.some((item) => item.status === 'running');
+    const allTerminal = own.every((item) => TERMINAL.includes(item.status));
+    const next: ObjectiveStatus = allDone ? 'completed' : anyActive ? 'active' : allTerminal ? 'blocked' : 'pending';
+    if (next !== objective.status) {
+      db.prepare('UPDATE os_master_mission_objectives SET status = ?, completed_at = ?, updated_at = ? WHERE id = ?')
+        .run(next, next === 'completed' ? nowIso() : null, nowIso(), objective.id);
+    }
+  }
+  return listMasterObjectives(workspaceId, masterId);
+}
+
+function completeBacklogItem(item: BacklogItem, actor: string): void {
+  const db = getOsDb();
+  const detail = item.missionId ? getMissionDetail(item.workspaceId, item.missionId) : null;
+  const outcome = item.missionId ? getMissionOutcome(item.workspaceId, item.missionId) : null;
+  const evidence = {
+    missionId: item.missionId, missionStatus: detail?.status ?? 'missing', outcomeStatus: detail?.outcomeStatus ?? outcome?.status ?? 'unverified',
+    artifactId: detail?.artifactId ?? null, verificationCount: detail?.verifications.length ?? 0,
+    summary: (detail?.summary ?? '').slice(0, 2_000), completedAt: nowIso(),
+  };
+  db.prepare("UPDATE os_master_mission_backlog SET status = 'completed', completed_at = ?, evidence = ?, blocker_reason = '', updated_at = ? WHERE id = ?")
+    .run(nowIso(), JSON.stringify(evidence), nowIso(), item.id);
+  if (item.milestoneId) {
+    db.prepare("UPDATE os_master_mission_milestones SET status = 'completed', evidence = ?, completed_at = ?, updated_at = ? WHERE id = ?")
+      .run(JSON.stringify(evidence), nowIso(), nowIso(), item.milestoneId);
+  }
+  recordMasterEvent(item.masterId, item.workspaceId, 'backlog.completed', { missionId: item.missionId, outcomeStatus: evidence.outcomeStatus }, item.id);
+  audit(db, { workspaceId: item.workspaceId, actor, action: 'mission_runtime.backlog.completed', subject: item.id, detail: { missionId: item.missionId, outcomeStatus: evidence.outcomeStatus } });
+}
+
+function createRecoveryItem(item: BacklogItem, reason: string): void {
+  const db = getOsDb();
+  const existing = db.prepare('SELECT id FROM os_master_mission_backlog WHERE master_id = ? AND recovery_of = ?').get(item.masterId, item.id) as { id?: string } | undefined;
+  if (existing?.id || item.kind === 'recovery') return;
+  const id = newId('bkl');
+  const now = nowIso();
+  db.prepare(`INSERT INTO os_master_mission_backlog
+    (id, master_id, workspace_id, objective_id, milestone_id, title, objective, kind, track, priority, status, depends_on, mission_id, attempts, max_attempts, requires_model, recovery_of, blocker_reason, evidence, created_at, updated_at)
+    VALUES (?, ?, ?, ?, NULL, ?, ?, 'recovery', 'generic', ?, 'ready', '[]', NULL, 0, 1, 0, ?, '', ?, ?, ?)`)
+    .run(id, item.masterId, item.workspaceId, item.objectiveId, `Diagnose and recover: ${item.title}`.slice(0, 240),
+      `Diagnose why this task failed and propose a different, verifiable approach: ${item.title}. Failure evidence: ${reason}`.slice(0, 4_000),
+      Math.max(0, item.priority - 1), item.id, JSON.stringify({ originalBacklogId: item.id, originalMissionId: item.missionId, reason: reason.slice(0, 2_000) }), now, now);
+  recordMasterEvent(item.masterId, item.workspaceId, 'backlog.recovery_created', { original: item.id, recovery: id, reason: reason.slice(0, 500) }, id);
+}
+
+function failBacklogItem(item: BacklogItem, detail: ReturnType<typeof getMissionDetail>, actor: string): 'retried' | 'recovered' | 'blocked' {
+  const db = getOsDb();
+  const message = `${detail?.summary ?? ''} ${(detail?.tasks ?? []).map((task) => `${task.status}: ${task.detail}`).join('; ')}`.slice(0, 2_000);
+  const classification = classifyFailure(message).classification;
+  const interrupted = /interrupted|process restart|lease_expired|orphaned_assignment/iu.test(message);
+  const retryable = interrupted || classification === 'infrastructure' || classification === 'model';
+  const evidence = { missionId: item.missionId, missionStatus: detail?.status ?? 'missing', classification, message, failedAt: nowIso() };
+  if (retryable && item.attempts < item.maxAttempts) {
+    db.prepare("UPDATE os_master_mission_backlog SET status = 'ready', mission_id = NULL, blocker_reason = ?, evidence = ?, updated_at = ? WHERE id = ?")
+      .run(`retryable_${classification}: ${message}`.slice(0, 500), JSON.stringify(evidence), nowIso(), item.id);
+    recordMasterEvent(item.masterId, item.workspaceId, 'backlog.retry', { classification, attempts: item.attempts, maxAttempts: item.maxAttempts }, item.id);
+    return 'retried';
+  }
+  if (item.kind !== 'recovery') {
+    db.prepare("UPDATE os_master_mission_backlog SET status = 'failed', blocker_reason = ?, evidence = ?, updated_at = ? WHERE id = ?")
+      .run(`mission_${detail?.status ?? 'failed'}: ${message}`.slice(0, 500), JSON.stringify(evidence), nowIso(), item.id);
+    createRecoveryItem(item, message);
+    recordMasterEvent(item.masterId, item.workspaceId, 'backlog.failed', { classification, missionId: item.missionId }, item.id);
+    audit(db, { workspaceId: item.workspaceId, actor, action: 'mission_runtime.backlog.failed', subject: item.id, detail: { missionId: item.missionId, classification } });
+    return 'recovered';
+  }
+  db.prepare("UPDATE os_master_mission_backlog SET status = 'blocked', blocker_reason = ?, evidence = ?, updated_at = ? WHERE id = ?")
+    .run(`recovery_failed_${classification}: ${message}`.slice(0, 500), JSON.stringify(evidence), nowIso(), item.id);
+  recordMasterEvent(item.masterId, item.workspaceId, 'backlog.blocked', { classification, missionId: item.missionId }, item.id);
+  return 'blocked';
+}
+
+function reconcileMaster(workspaceId: string, master: MasterMission, actor: string): { completed: number; failed: number; retried: number; recovered: number } {
+  const db = getOsDb();
+  let completed = 0, failed = 0, retried = 0, recovered = 0;
+  let items = recomputeBacklogStatuses(workspaceId, master.id);
+  for (const item of items) {
+    if (item.status !== 'running' || !item.missionId) continue;
+    const detail = getMissionDetail(workspaceId, item.missionId);
+    if (!detail) {
+      db.prepare("UPDATE os_master_mission_backlog SET status = 'ready', mission_id = NULL, blocker_reason = 'mission_missing', updated_at = ? WHERE id = ?").run(nowIso(), item.id);
+      continue;
+    }
+    if (detail.status === 'completed') {
+      completeBacklogItem(item, actor);
+      completed += 1;
+      continue;
+    }
+    if (detail.status === 'cancelled') {
+      db.prepare("UPDATE os_master_mission_backlog SET status = 'blocked', blocker_reason = 'mission_cancelled_by_owner', updated_at = ? WHERE id = ?").run(nowIso(), item.id);
+      recordMasterEvent(master.id, workspaceId, 'backlog.blocked', { reason: 'mission_cancelled_by_owner', missionId: item.missionId }, item.id);
+      failed += 1;
+      continue;
+    }
+    if (detail.status === 'failed') {
+      const outcome = failBacklogItem(item, detail, actor);
+      if (outcome === 'retried') retried += 1;
+      else if (outcome === 'recovered') recovered += 1;
+      else failed += 1;
+      continue;
+    }
+    if (detail.status === 'paused') {
+      db.prepare("UPDATE os_master_mission_backlog SET status = 'blocked', blocker_reason = 'mission_paused_by_owner', updated_at = ? WHERE id = ?").run(nowIso(), item.id);
+      recordMasterEvent(master.id, workspaceId, 'backlog.blocked', { reason: 'mission_paused_by_owner', missionId: item.missionId }, item.id);
+    }
+  }
+  items = recomputeBacklogStatuses(workspaceId, master.id);
+  const objectives = objectiveStatuses(workspaceId, master.id);
+  const activeObjective = objectives.find((objective) => objective.status === 'active') ?? objectives.find((objective) => objective.status === 'pending') ?? null;
+  if (activeObjective) db.prepare('UPDATE os_master_missions SET phase = ?, updated_at = ? WHERE id = ?').run(activeObjective.title.slice(0, 240), nowIso(), master.id);
+  const allObjectivesDone = objectives.length > 0 && objectives.every((objective) => objective.status === 'completed');
+  if (allObjectivesDone) {
+    db.prepare("UPDATE os_master_missions SET status = 'completed', phase = 'completed', updated_at = ? WHERE id = ? AND status = 'active'").run(nowIso(), master.id);
+    recordMasterEvent(master.id, workspaceId, 'master.completed', { objectives: objectives.length }, null);
+  } else if (!items.some((item) => ['pending', 'ready', 'running'].includes(item.status))) {
+    db.prepare("UPDATE os_master_missions SET status = 'blocked', updated_at = ? WHERE id = ? AND status = 'active'").run(nowIso(), master.id);
+  }
+  return { completed, failed, retried, recovered };
+}
+
+function claimBacklogItem(workspaceId: string, itemId: string): BacklogItem | null {
+  const db = getOsDb();
+  const result = db.prepare("UPDATE os_master_mission_backlog SET status = 'running', attempts = attempts + 1, mission_id = NULL, blocker_reason = '', updated_at = ? WHERE workspace_id = ? AND id = ? AND status IN ('pending','ready') AND mission_id IS NULL")
+    .run(nowIso(), workspaceId, itemId);
+  if (Number(result.changes ?? 0) !== 1) return null;
+  const row = db.prepare('SELECT * FROM os_master_mission_backlog WHERE id = ?').get(itemId) as Record<string, unknown>;
+  return backlogView(row);
+}
+
+function createMissionForItem(item: BacklogItem, actor: string): string | null {
+  const budget = executionBudgetSnapshot(item.workspaceId);
+  if (!budget.allowed) {
+    recordMasterEvent(item.masterId, item.workspaceId, 'runtime.budget_blocked', { reason: budget.stopReason, backlogId: item.id }, item.id);
+    getOsDb().prepare("UPDATE os_master_mission_backlog SET status = 'ready', blocker_reason = ?, updated_at = ? WHERE id = ?")
+      .run(`budget: ${budget.stopReason}`.slice(0, 500), nowIso(), item.id);
+    return null;
+  }
+  const pressure = resourcePressure(item.workspaceId);
+  if (pressure.blocked) {
+    recordMasterEvent(item.masterId, item.workspaceId, 'runtime.resource_blocked', { reasons: pressure.reasons, backlogId: item.id }, item.id);
+    getOsDb().prepare("UPDATE os_master_mission_backlog SET status = 'ready', blocker_reason = ?, updated_at = ? WHERE id = ?")
+      .run(`resource: ${pressure.reasons.join('; ')}`.slice(0, 500), nowIso(), item.id);
+    return null;
+  }
+  if (item.requiresModel) {
+    const model = modelReadiness();
+    if (!model.verifiedLocal) {
+      getOsDb().prepare("UPDATE os_master_mission_backlog SET status = 'blocked', blocker_reason = ?, updated_at = ? WHERE id = ?")
+        .run(`model_unavailable: ${model.blocker ?? 'no verified local model'}`.slice(0, 500), nowIso(), item.id);
+      recordMasterEvent(item.masterId, item.workspaceId, 'runtime.model_blocked', { backlogId: item.id, blocker: model.blocker }, item.id);
+      return null;
+    }
+  }
+  const missionId = createMission({
+    workspaceId: item.workspaceId, objective: item.objective, actor,
+    requestedBy: 'mission-runtime', track: item.track ?? undefined,
+    correlationId: `mission-runtime:${item.masterId}:${item.id}`,
+  });
+  getOsDb().prepare('UPDATE os_master_mission_backlog SET mission_id = ?, status = ?, evidence = ?, updated_at = ? WHERE id = ?')
+    .run(missionId, 'running', JSON.stringify({ missionId, createdAt: nowIso() }), nowIso(), item.id);
+  recordMasterEvent(item.masterId, item.workspaceId, 'mission.created', { missionId, backlogId: item.id, objective: item.objective.slice(0, 500) }, item.id);
+  audit(getOsDb(), { workspaceId: item.workspaceId, actor, action: 'mission_runtime.mission.create', subject: missionId, detail: { masterId: item.masterId, backlogId: item.id } });
+  return missionId;
+}
+
+async function executeMissionForItem(item: BacklogItem, actor: string): Promise<void> {
+  if (!item.missionId) return;
+  const workspaceId = item.workspaceId;
+  const owner = `mission-runtime:${process.pid}:${item.missionId}`;
+  const lease = claimMissionLease({ workspaceId, missionId: item.missionId, ownerId: owner, ttlMs: getExecutionLimits(workspaceId).leaseTtlMs });
+  if (!lease) return;
+  try {
+    await executeMission(item.missionId, actor, {
+      missionLeaseOwner: owner, skipMissionLease: true,
+      missionLeaseTtlMs: getExecutionLimits(workspaceId).leaseTtlMs,
+    });
+  } finally {
+    releaseMissionLease({ workspaceId, missionId: item.missionId, ownerId: owner });
+  }
+}
+
+export async function missionRuntimeTick(input: {
+  workspaceId: string; masterId?: string; actor?: string; execute?: boolean;
+}): Promise<MissionRuntimeTickResult> {
+  const workspaceId = input.workspaceId;
+  const actor = input.actor ?? 'mission-runtime';
+  const model = modelReadiness();
+  const master = input.masterId ? getMasterMission(workspaceId, input.masterId) : getActiveMasterMission(workspaceId);
+  const base: MissionRuntimeTickResult = {
+    schemaVersion: MISSION_RUNTIME_SCHEMA_VERSION, generatedAt: nowIso(), workspaceId, masterId: master?.id ?? null,
+    acted: false, action: 'none', reason: 'no active master mission', backlogId: null, missionId: null, nextBacklogId: null,
+    budget: null, model, reconciled: { expiredTaskLeases: 0, expiredMissionLeases: 0, completed: 0, failed: 0, retried: 0, recovered: 0 },
+  };
+  if (!master) return base;
+  if (master.status !== 'active') return { ...base, reason: `master mission is ${master.status}` };
+  const expiredTaskLeases = recoverExpiredTaskLeases(workspaceId);
+  const expiredMissionLeases = recoverExpiredMissionLeases(workspaceId);
+  const reconciled = { ...reconcileMaster(workspaceId, master, actor), expiredTaskLeases, expiredMissionLeases };
+  const budget = executionBudgetSnapshot(workspaceId);
+  const pressure = resourcePressure(workspaceId);
+  const refreshed = getMasterMission(workspaceId, master.id)!;
+  const next = nextReadyBacklog(workspaceId, master.id);
+  const result: MissionRuntimeTickResult = {
+    ...base, masterId: master.id, acted: reconciled.completed + reconciled.failed + reconciled.retried + reconciled.recovered > 0,
+    action: reconciled.completed + reconciled.failed + reconciled.retried + reconciled.recovered > 0 ? 'reconciled' : 'none',
+    reason: reconciled.completed ? `${reconciled.completed} backlog item(s) completed` : 'reconciled persisted mission state',
+    nextBacklogId: next?.id ?? null, budget: { allowed: budget.allowed, stopReason: budget.stopReason, usage: budget.usage, limits: budget.limits }, reconciled,
+  };
+  if (refreshed.status !== 'active') return { ...result, action: refreshed.status === 'completed' ? 'completed' : 'blocked', reason: `master mission is ${refreshed.status}` };
+  if (!budget.allowed) {
+    recordMasterEvent(master.id, workspaceId, 'runtime.budget_blocked', { reason: budget.stopReason }, null);
+    return { ...result, action: 'blocked', reason: `execution budget stop: ${budget.stopReason}` };
+  }
+  if (pressure.blocked) {
+    recordMasterEvent(master.id, workspaceId, 'runtime.resource_blocked', { reasons: pressure.reasons }, null);
+    return { ...result, action: 'blocked', reason: `resource pressure: ${pressure.reasons.join('; ')}` };
+  }
+  const activeItem = listBacklog(workspaceId, master.id).find((item) => item.status === 'running' && item.missionId);
+  if (activeItem) {
+    if (input.execute) {
+      const detail = getMissionDetail(workspaceId, activeItem.missionId!);
+      if (detail && ['planning', 'running', 'awaiting_approval'].includes(detail.status)) {
+        await executeMissionForItem(activeItem, actor);
+        const after = reconcileMaster(workspaceId, master, actor);
+        return {
+          ...result, acted: true, action: 'executed', backlogId: activeItem.id, missionId: activeItem.missionId,
+          reason: detail.status === 'awaiting_approval' ? 'mission is awaiting owner approval' : 'continued an active mission',
+          nextBacklogId: nextReadyBacklog(workspaceId, master.id)?.id ?? null,
+          reconciled: { ...reconciled, ...after },
+        };
+      }
+    }
+    return { ...result, acted: false, action: 'none', backlogId: activeItem.id, missionId: activeItem.missionId, reason: 'an active mission is already running' };
+  }
+  if (!next) {
+    const items = listBacklog(workspaceId, master.id);
+    const blocked = items.filter((item) => item.status === 'blocked');
+    return { ...result, action: blocked.length ? 'blocked' : 'completed', reason: blocked.length ? `no unblocked backlog item; ${blocked.length} blocked` : 'no backlog item remains' };
+  }
+  const claimed = claimBacklogItem(workspaceId, next.id);
+  if (!claimed) return { ...result, action: 'none', reason: 'backlog item was claimed by another worker' };
+  const missionId = createMissionForItem(claimed, actor);
+  if (!missionId) {
+    const item = listBacklog(workspaceId, master.id).find((candidate) => candidate.id === claimed.id);
+    return { ...result, acted: true, action: 'blocked', backlogId: claimed.id, reason: item?.blockerReason || 'mission creation was blocked' };
+  }
+  result.acted = true;
+  result.action = 'created';
+  result.backlogId = claimed.id;
+  result.missionId = missionId;
+  result.reason = `created mission for "${claimed.title}"`;
+  if (input.execute) {
+    const linked = listBacklog(workspaceId, master.id).find((item) => item.id === claimed.id)!;
+    await executeMissionForItem(linked, actor);
+    const after = reconcileMaster(workspaceId, master, actor);
+    const refreshedItem = listBacklog(workspaceId, master.id).find((item) => item.id === claimed.id);
+    result.action = 'executed';
+    result.reason = `executed "${claimed.title}" with status ${refreshedItem?.status ?? 'unknown'}`;
+    result.reconciled = { ...reconciled, ...after };
+    result.nextBacklogId = nextReadyBacklog(workspaceId, master.id)?.id ?? null;
+  }
+  return result;
+}
+
+export interface MissionRuntimeSnapshot {
+  schemaVersion: typeof MISSION_RUNTIME_SCHEMA_VERSION;
+  generatedAt: string;
+  workspaceId: string;
+  master: MasterMission | null;
+  masters: MasterMission[];
+  objectives: MasterObjective[];
+  milestones: MasterMilestone[];
+  backlog: BacklogItem[];
+  next: BacklogItem | null;
+  active: BacklogItem[];
+  events: MasterEvent[];
+  budget: ExecutionBudgetSnapshot;
+  model: ModelReadiness;
+  resource: { blocked: boolean; reasons: string[] };
+  counts: Record<string, number>;
+  limitations: string[];
+}
+
+export function missionRuntimeSnapshot(workspaceId: string, masterId?: string): MissionRuntimeSnapshot {
+  const master = masterId ? getMasterMission(workspaceId, masterId) : getActiveMasterMission(workspaceId);
+  const objectives = master ? listMasterObjectives(workspaceId, master.id) : [];
+  const milestones = master ? listMasterMilestones(workspaceId, master.id) : [];
+  const backlog = master ? listBacklog(workspaceId, master.id) : [];
+  const counts = backlog.reduce<Record<string, number>>((result, item) => { result[item.status] = (result[item.status] ?? 0) + 1; return result; }, {});
+  const pressure = resourcePressure(workspaceId);
+  return {
+    schemaVersion: MISSION_RUNTIME_SCHEMA_VERSION, generatedAt: nowIso(), workspaceId, master,
+    masters: listMasterMissions(workspaceId), objectives, milestones, backlog,
+    next: master ? nextReadyBacklog(workspaceId, master.id) : null,
+    active: backlog.filter((item) => item.status === 'running'),
+    events: master ? listMasterEvents(workspaceId, master.id, 50) : [],
+    budget: executionBudgetSnapshot(workspaceId), model: modelReadiness(),
+    resource: { blocked: pressure.blocked, reasons: pressure.reasons }, counts,
+    limitations: [
+      'The runtime is a controller over the existing mission, task, lease and worker subsystems; it is not a distributed scheduler.',
+      'A backlog item becomes a real os_mission and is executed by the existing orchestrator under the same permissions and approvals.',
+      'Blocked, model-gated or budget-stopped items remain persisted and are retried when the constraint clears; progress is not discarded.',
+      'A 24-hour claim requires actual 24-hour evidence; this snapshot does not make that claim.',
+      'Cost figures are estimated guardrails, not billing-grade accounting.',
+    ],
+  };
+}
+
+export const DEFAULT_MASTER_MISSION_SPEC: MasterMissionSpec = {
+  key: 'wora-personal-private-alpha',
+  title: 'WORA Personal — Private Alpha',
+  objective: 'Maintain and verify a durable, autonomous Private Alpha mission that researches, engineers, verifies and reports without repeated human prompts.',
+  phase: 'durable runtime verification',
+  budgetUsdMonth: 30,
+  objectives: [
+    {
+      title: 'Verify durable autonomous continuation',
+      description: 'Prove restart recovery, lease safety, automatic next-task selection and durable evidence on the real runtime.',
+      priority: 120,
+      milestones: [
+        { title: 'Restart and lease recovery verified', acceptance: ['Interrupted work is reconciled without duplicate execution', 'Expired leases cannot commit stale results'] },
+        { title: 'Automatic continuation verified', acceptance: ['A completed task selects the next unblocked task', 'A blocked task does not stop unrelated work'] },
+      ],
+      backlog: [
+        { title: 'Summarize durable runtime evidence', objective: 'Summarize the current WORA durable mission runtime evidence, including restart recovery, lease safety and automatic continuation. State only verified facts and name unresolved blockers.', kind: 'verification', track: 'generic', priority: 120, milestoneIndex: 0 },
+        { title: 'Summarize resource and financial controls', objective: 'Summarize the current WORA execution budget and resource controls. State the daily and monthly caps, what they block, and which parts are estimates rather than billing.', kind: 'verification', track: 'generic', priority: 115, milestoneIndex: 1 },
+      ],
+    },
+    {
+      title: 'Connect research and engineering findings',
+      description: 'Turn verified findings into bounded research and engineering backlog items through the existing registries.',
+      priority: 100,
+      milestones: [
+        { title: 'Research and engineering backlog linked', acceptance: ['A backlog item names its evidence and expected verification', 'No experiment is hardcoded into the scheduler'] },
+      ],
+      backlog: [
+        { title: 'Summarize research-kernel and engineering integration', objective: 'Summarize how the durable mission runtime uses the extensible research-kernel registry, research lifecycle and engineering workflows. List what is implemented and what remains untested.', kind: 'research', track: 'generic', priority: 100, milestoneIndex: 0 },
+      ],
+    },
+    {
+      title: 'Private Alpha operations',
+      description: 'Operate continuously only after a persistent host and owner-approved budget exist.',
+      priority: 80,
+      milestones: [
+        { title: 'Persistent host authorized', acceptance: ['Owner authorizes a persistent isolated host', 'Backup and restore procedure is exercised'] },
+      ],
+      backlog: [
+        { title: 'Persistent-host readiness review', objective: 'Review the persistent-host deployment requirements and list the exact owner decisions and configuration still required. Do not provision infrastructure.', kind: 'operations', track: 'generic', priority: 80, status: 'blocked', blockerReason: 'owner must authorize a persistent isolated host', milestoneIndex: 0 },
+      ],
+    },
+  ],
+};
+
+export function seedDefaultMasterMission(workspaceId: string, actor: string): MasterMission {
+  const existing = getOsDb().prepare('SELECT id FROM os_master_missions WHERE workspace_id = ? AND mission_key = ?').get(workspaceId, DEFAULT_MASTER_MISSION_SPEC.key) as { id?: string } | undefined;
+  if (existing?.id) return getMasterMission(workspaceId, existing.id)!;
+  return registerMasterMission(workspaceId, DEFAULT_MASTER_MISSION_SPEC, actor);
+}

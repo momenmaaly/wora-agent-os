@@ -1005,6 +1005,113 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS idx_os_research_manifests_ws ON os_research_manifests(workspace_id, status, created_at DESC)');
     },
   },
+  {
+    version: 29,
+    name: 'durable-master-mission-runtime',
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS os_master_missions (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        mission_key TEXT NOT NULL,
+        title TEXT NOT NULL,
+        objective TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'active',
+        phase TEXT NOT NULL DEFAULT '',
+        budget_usd_month REAL NOT NULL DEFAULT 30,
+        created_by TEXT NOT NULL DEFAULT 'owner',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(workspace_id, mission_key),
+        CHECK (status IN ('active','paused','completed','blocked','cancelled')),
+        CHECK (budget_usd_month >= 0)
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_master_missions_ws ON os_master_missions(workspace_id, status, updated_at DESC)');
+      db.exec(`CREATE TABLE IF NOT EXISTS os_master_mission_versions (
+        id TEXT PRIMARY KEY,
+        master_id TEXT NOT NULL REFERENCES os_master_missions(id) ON DELETE CASCADE,
+        workspace_id TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        objective TEXT NOT NULL,
+        milestones TEXT NOT NULL DEFAULT '[]',
+        created_by TEXT NOT NULL DEFAULT 'owner',
+        created_at TEXT NOT NULL,
+        UNIQUE(master_id, version)
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_master_versions_master ON os_master_mission_versions(master_id, version DESC)');
+      db.exec(`CREATE TABLE IF NOT EXISTS os_master_mission_objectives (
+        id TEXT PRIMARY KEY,
+        master_id TEXT NOT NULL REFERENCES os_master_missions(id) ON DELETE CASCADE,
+        workspace_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        priority INTEGER NOT NULL DEFAULT 100,
+        status TEXT NOT NULL DEFAULT 'pending',
+        order_index INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        completed_at TEXT,
+        CHECK (status IN ('pending','active','completed','blocked','cancelled'))
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_master_objectives_master ON os_master_mission_objectives(master_id, status, priority DESC, order_index)');
+      db.exec(`CREATE TABLE IF NOT EXISTS os_master_mission_milestones (
+        id TEXT PRIMARY KEY,
+        master_id TEXT NOT NULL REFERENCES os_master_missions(id) ON DELETE CASCADE,
+        objective_id TEXT NOT NULL REFERENCES os_master_mission_objectives(id) ON DELETE CASCADE,
+        workspace_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        acceptance TEXT NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL DEFAULT 'pending',
+        evidence TEXT NOT NULL DEFAULT '{}',
+        order_index INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        completed_at TEXT,
+        CHECK (status IN ('pending','completed','blocked','cancelled'))
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_master_milestones_objective ON os_master_mission_milestones(objective_id, order_index)');
+      db.exec(`CREATE TABLE IF NOT EXISTS os_master_mission_backlog (
+        id TEXT PRIMARY KEY,
+        master_id TEXT NOT NULL REFERENCES os_master_missions(id) ON DELETE CASCADE,
+        workspace_id TEXT NOT NULL,
+        objective_id TEXT REFERENCES os_master_mission_objectives(id) ON DELETE SET NULL,
+        milestone_id TEXT REFERENCES os_master_mission_milestones(id) ON DELETE SET NULL,
+        title TEXT NOT NULL,
+        objective TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'engineering',
+        track TEXT,
+        priority INTEGER NOT NULL DEFAULT 100,
+        status TEXT NOT NULL DEFAULT 'pending',
+        depends_on TEXT NOT NULL DEFAULT '[]',
+        mission_id TEXT,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        max_attempts INTEGER NOT NULL DEFAULT 2,
+        requires_model INTEGER NOT NULL DEFAULT 0,
+        recovery_of TEXT,
+        blocker_reason TEXT NOT NULL DEFAULT '',
+        evidence TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        completed_at TEXT,
+        CHECK (status IN ('pending','ready','running','completed','failed','blocked','cancelled')),
+        CHECK (attempts >= 0),
+        CHECK (max_attempts >= 1)
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_master_backlog_queue ON os_master_mission_backlog(workspace_id, master_id, status, priority DESC, created_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_master_backlog_mission ON os_master_mission_backlog(workspace_id, mission_id)');
+      db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_os_master_backlog_recovery ON os_master_mission_backlog(master_id, recovery_of) WHERE recovery_of IS NOT NULL');
+      db.exec(`CREATE TABLE IF NOT EXISTS os_master_mission_events (
+        id TEXT PRIMARY KEY,
+        master_id TEXT NOT NULL REFERENCES os_master_missions(id) ON DELETE CASCADE,
+        workspace_id TEXT NOT NULL,
+        backlog_id TEXT,
+        event TEXT NOT NULL,
+        detail TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_os_master_events_master ON os_master_mission_events(master_id, created_at DESC)');
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {

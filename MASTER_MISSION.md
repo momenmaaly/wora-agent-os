@@ -15,8 +15,8 @@ hypothesis.
 | Repository | `momenmaaly/wora-agent-os` |
 | Branch | `wora/issue-32-autonomous-rnd-readiness` |
 | PR | #33, open, base `wora/personal-autonomous-rnd` |
-| Last verified commit | `9186d0f` |
-| Migration version | 28 |
+| Last verified commit | see `git log -1` |
+| Migration version | 29 |
 | CI | `WORA CI` success on `eb6218e` |
 | Working tree | clean at mission start |
 | Runtime | ephemeral Kubernetes pod; 4 CPU, 15 GiB RAM, 25 GiB workspace; no Docker daemon, no Kubernetes control path |
@@ -30,7 +30,7 @@ hypothesis.
 | C — Open-weight model ecosystem | Implemented for local benchmarking | Provider-independent registry supports cloud, Ollama and local OpenAI-compatible endpoints, discovery, selection, deterministic fallback and a four-task local completion benchmark. |
 | D — Autonomous research engine | Implemented for four kernels; extensible | Registry-backed kernels, fourth real kernel, migration 28, catalog API and tests. |
 | E — Self-improvement | Implemented with owner gate | Isolated candidate workspace, patch checks, focused/regression tests, baseline benchmark comparison, staging/canary and draft PR support. No automatic merge or deploy. |
-| F — Autonomous operations | Partial | Durable backlog, leases, worker ticks, resource gates and recovery exist. Mission state is now durable in this file. |
+| F — Autonomous operations | Implemented for durable mission control | Durable master-mission runtime (migration 29), persistent objectives/milestones/backlog, automatic next-task selection, restart reconciliation, budget/resource/model gates and recovery items. 24-hour continuous operation remains blocked on a persistent host. |
 
 ## Prioritized backlog
 
@@ -63,6 +63,29 @@ hypothesis.
 10. Paid GPU or paid-provider experiments — require explicit owner approval and
     a written budget cap.
 
+## Durable mission runtime (implemented and tested)
+
+- Migration 29 adds `os_master_missions`, `os_master_mission_versions`,
+  `os_master_mission_objectives`, `os_master_mission_milestones`,
+  `os_master_mission_backlog` and `os_master_mission_events`.
+- `api-server/src/os/mission-runtime.ts` registers/versions a master mission,
+  reconciles linked missions, selects the next unblocked backlog item, creates
+  a real mission through the existing orchestrator, and records evidence.
+- The durable worker calls the runtime before scanning the mission queue, so a
+  newly selected item executes in the same worker cycle.
+- Failed non-recovery items create one alternative recovery item. Retryable
+  infrastructure/model failures retry up to `max_attempts`. A failed recovery
+  item is blocked rather than looped.
+- The orchestrator now rejects a result whose task lease expired or was
+  reassigned before commit.
+- The execution budget now includes a monthly estimated-spend cap (default USD
+  30) and counts `mission-runtime` missions as autonomous work.
+- API: `GET /api/os/mission-runtime`, `POST /api/os/mission-runtime/register`,
+  `POST /api/os/mission-runtime/seed`, `POST /api/os/mission-runtime/tick`,
+  backlog add/retry and master status. All mutations require admin/owner.
+- Tests: 8 runtime tests, 1 HTTP/RBAC test and the monthly budget test pass;
+  migrations, worker and mission end-to-end suites pass.
+
 ## Completed this cycle
 
 1. Extensible research-kernel registry with four registered kernels.
@@ -71,14 +94,19 @@ hypothesis.
 4. `GET /api/os/research-loop/kernels` catalog.
 5. Local model benchmark with `POST /api/os/models/benchmark` and
    `GET /api/os/models/benchmarks`; cloud/paid providers refused.
-6. Durable mission state and gap analysis.
-7. Extensions UI now exposes organization/project policy binding, denied
+6. Durable master-mission runtime with persistent objectives, milestones,
+   backlog, evidence, automatic continuation and recovery items.
+7. Monthly estimated-spend cap and runtime budget accounting.
+8. Extensions UI now exposes organization/project policy binding, denied
    permissions and dependency conflicts; docs match the implemented
    task-matched auto-load path.
 
 ## Evidence and constraints
 
-- API suite: 725 tests, 720 pass, 5 skipped, 0 fail at the model-benchmark commit.
+- Durable runtime suite: 8/8 pass; runtime HTTP/RBAC suite: 1/1 pass.
+- Budget suite: 6/6 pass, including the monthly cap.
+- Migrations: 11/11 pass. Worker + mission end-to-end: 10/10 pass.
+- Full API suite: 735 tests, 730 pass, 5 skipped, 0 fail. Previous baseline: 725 tests, 720 pass, 5 skipped.
 - Extensions suite: 39 pass.
 - Client suite: 71 pass.
 - Bounded soak: 120 requested cycles, 125 completed, 74,646 ms, 126 runs, 129
@@ -98,7 +126,7 @@ hypothesis.
 
 ## Continuation instructions
 
-1. Read this file and `docs/WORA_PRIVATE_ALPHA_GAP_ANALYSIS.md`.
+1. Read this file, `docs/MISSION_RUNTIME.md` and `docs/WORA_PRIVATE_ALPHA_GAP_ANALYSIS.md`.
 2. Check `git status`, branch, PR #33 and CI.
 3. Pick the highest-priority unblocked backlog item.
 4. Implement, test, verify and update this file.
