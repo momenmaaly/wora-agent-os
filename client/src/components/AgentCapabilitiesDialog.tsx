@@ -180,6 +180,11 @@ export function AgentCapabilitiesDialog({ agentId, agentName, onClose }: { agent
           </li>)}</ul>
         </section>}
 
+        {profile.conflicts.length > 0 && <section>
+          <h3><CircleAlert size={16} aria-hidden="true" /> {t('ext.dependencyConflicts')}</h3>
+          <ul className="ext-blocked">{profile.conflicts.map((conflict) => <li key={conflict}>{conflict}</li>)}</ul>
+        </section>}
+
         <section className="ext-policy">
           <h3>{t('ext.policy')}</h3>
           <p className="subtle">{t('ext.policyHint')}</p>
