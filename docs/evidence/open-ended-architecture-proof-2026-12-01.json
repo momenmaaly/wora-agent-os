@@ -1,0 +1,2188 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "wora-open-ended-architecture-proof",
+  "generatedAt": "2026-12-01T19:06:32.533Z",
+  "commit": "bcd7678c48136a8e2cefd1ceeaadeba94d2cc4ac",
+  "dirty": true,
+  "workspaceId": "wora-open-ended-proof",
+  "database": "/tmp/wora-open-ended-proof-FaDTjc/wora-os.db",
+  "worker": {
+    "firstPid": 729,
+    "restart": {
+      "oldPid": 729,
+      "newPid": 752,
+      "at": "2026-12-01T19:06:28.466Z"
+    },
+    "intervalMs": 1000
+  },
+  "candidate": {
+    "key": "open-ended.combined.v1",
+    "question": "Can WORA discover a reusable computational abstraction beyond its fixed primitive list?",
+    "hypothesis": "Anti-unified parameterized macros plus fitted affine operations beat fixed primitives on hidden tasks.",
+    "evaluator": "open-ended-architecture",
+    "status": "accepted",
+    "priority": 200,
+    "focus": "combined",
+    "availableAt": "2026-12-01T19:06:27.390Z",
+    "sources": 2,
+    "result": {
+      "status": "accepted",
+      "metrics": {
+        "baseline": {
+          "devSolved": 9,
+          "holdoutSolved": 4,
+          "transferSolved": 3,
+          "novelSolved": 3,
+          "abstentionsCorrect": 1,
+          "falseConfident": 0,
+          "candidatesSearched": 43689
+        },
+        "candidate": {
+          "devSolved": 11,
+          "holdoutSolved": 6,
+          "transferSolved": 5,
+          "novelSolved": 5,
+          "abstentionsCorrect": 1,
+          "falseConfident": 0,
+          "retentionSolved": 11,
+          "candidatesSearched": 60739,
+          "elapsedMs": 325,
+          "macroReuseCount": 1,
+          "macroCount": 1,
+          "affineCount": 2
+        }
+      },
+      "checks": [
+        {
+          "id": "candidate-outperforms-fixed-baseline",
+          "status": "passed",
+          "evidence": "baseline=4/6 candidate=6/6"
+        },
+        {
+          "id": "hidden-holdout",
+          "status": "passed",
+          "evidence": "candidate=6/6"
+        },
+        {
+          "id": "development-solved",
+          "status": "passed",
+          "evidence": "baseline=9/11 candidate=11/11"
+        },
+        {
+          "id": "retention",
+          "status": "passed",
+          "evidence": "before=11 after=11"
+        },
+        {
+          "id": "discovered-macro",
+          "status": "passed",
+          "evidence": "drop(k) > sortAsc"
+        },
+        {
+          "id": "macro-reuse",
+          "status": "passed",
+          "evidence": "1 holdout task(s) reused a learned macro"
+        },
+        {
+          "id": "learned-affine",
+          "status": "passed",
+          "evidence": "dev-affine-3x2:3x+2; dev-affine-4x-1:4x-1"
+        },
+        {
+          "id": "abstention",
+          "status": "passed",
+          "evidence": "hold-abstain:correct"
+        },
+        {
+          "id": "reproducible",
+          "status": "passed",
+          "evidence": "a second run produced identical predictions and programs"
+        }
+      ],
+      "verification": {
+        "status": "passed",
+        "checks": [
+          {
+            "id": "prediction-shape",
+            "status": "passed",
+            "evidence": "every prediction is null or a finite numeric list"
+          },
+          {
+            "id": "task-identity",
+            "status": "passed",
+            "evidence": "every prediction belongs to a known task"
+          },
+          {
+            "id": "replay",
+            "status": "passed",
+            "evidence": "reported programs replay to the reported predictions"
+          },
+          {
+            "id": "correctness",
+            "status": "passed",
+            "evidence": "correctness recomputes from prediction and expected value"
+          }
+        ],
+        "method": "open-ended-lab/v1 hidden holdout, independent replay and metric recomputation"
+      }
+    },
+    "createdAt": "2026-12-01T19:06:27.390Z",
+    "updatedAt": "2026-12-01T19:06:28.201Z"
+  },
+  "cycle": {
+    "schemaVersion": "1.0",
+    "id": "sic_0e7131a6c9bc4df7",
+    "workspaceId": "wora-open-ended-proof",
+    "candidateKey": "open-ended.combined.v1",
+    "question": "Can WORA discover a reusable computational abstraction beyond its fixed primitive list?",
+    "hypothesis": "Anti-unified parameterized macros plus fitted affine operations beat fixed primitives on hidden tasks.",
+    "status": "accepted",
+    "metrics": {
+      "baseline": {
+        "devSolved": 9,
+        "holdoutSolved": 4,
+        "transferSolved": 3,
+        "novelSolved": 3,
+        "abstentionsCorrect": 1,
+        "falseConfident": 0,
+        "candidatesSearched": 43689
+      },
+      "candidate": {
+        "devSolved": 11,
+        "holdoutSolved": 6,
+        "transferSolved": 5,
+        "novelSolved": 5,
+        "abstentionsCorrect": 1,
+        "falseConfident": 0,
+        "retentionSolved": 11,
+        "candidatesSearched": 60739,
+        "elapsedMs": 325,
+        "macroReuseCount": 1,
+        "macroCount": 1,
+        "affineCount": 2
+      }
+    },
+    "checks": [
+      {
+        "id": "candidate-outperforms-fixed-baseline",
+        "status": "passed",
+        "evidence": "baseline=4/6 candidate=6/6"
+      },
+      {
+        "id": "hidden-holdout",
+        "status": "passed",
+        "evidence": "candidate=6/6"
+      },
+      {
+        "id": "development-solved",
+        "status": "passed",
+        "evidence": "baseline=9/11 candidate=11/11"
+      },
+      {
+        "id": "retention",
+        "status": "passed",
+        "evidence": "before=11 after=11"
+      },
+      {
+        "id": "discovered-macro",
+        "status": "passed",
+        "evidence": "drop(k) > sortAsc"
+      },
+      {
+        "id": "macro-reuse",
+        "status": "passed",
+        "evidence": "1 holdout task(s) reused a learned macro"
+      },
+      {
+        "id": "learned-affine",
+        "status": "passed",
+        "evidence": "dev-affine-3x2:3x+2; dev-affine-4x-1:4x-1"
+      },
+      {
+        "id": "abstention",
+        "status": "passed",
+        "evidence": "hold-abstain:correct"
+      },
+      {
+        "id": "reproducible",
+        "status": "passed",
+        "evidence": "a second run produced identical predictions and programs"
+      }
+    ],
+    "verification": {
+      "status": "passed",
+      "checks": [
+        {
+          "id": "prediction-shape",
+          "status": "passed",
+          "evidence": "every prediction is null or a finite numeric list"
+        },
+        {
+          "id": "task-identity",
+          "status": "passed",
+          "evidence": "every prediction belongs to a known task"
+        },
+        {
+          "id": "replay",
+          "status": "passed",
+          "evidence": "reported programs replay to the reported predictions"
+        },
+        {
+          "id": "correctness",
+          "status": "passed",
+          "evidence": "correctness recomputes from prediction and expected value"
+        }
+      ],
+      "method": "open-ended-lab/v1 hidden holdout, independent replay and metric recomputation"
+    },
+    "evidence": {
+      "evaluationId": "oel_04dc9da0bae64e73",
+      "focus": "combined",
+      "commit": "unrecorded",
+      "discovered": {
+        "macros": [
+          {
+            "id": "macro:drop-k>sortAsc",
+            "label": "drop(k) > sortAsc",
+            "steps": [
+              {
+                "name": "drop",
+                "n": null
+              },
+              {
+                "name": "sortAsc"
+              }
+            ],
+            "discoveredFrom": [
+              "dev-drop2-sort",
+              "dev-drop3-sort"
+            ],
+            "sourcePrograms": [
+              "drop(2)>sortAsc",
+              "drop(3)>sortAsc"
+            ],
+            "derivation": "anti-unified drop(2)>sortAsc and drop(3)>sortAsc from dev-drop2-sort, dev-drop3-sort"
+          }
+        ],
+        "affineOperations": [
+          {
+            "taskId": "dev-affine-3x2",
+            "a": 3,
+            "b": 2,
+            "derivedFrom": "fit from 2 demonstrations"
+          },
+          {
+            "taskId": "dev-affine-4x-1",
+            "a": 4,
+            "b": -1,
+            "derivedFrom": "fit from 2 demonstrations"
+          }
+        ]
+      },
+      "failedTasks": [],
+      "masterLink": {
+        "linked": true,
+        "masterId": "mmn_6fe6884bd3444ec2",
+        "objectiveId": "obj_b0c9dd3f2ced4002",
+        "milestoneId": "ms_8644cdfad8284270",
+        "reason": "linked to existing master mission"
+      },
+      "nextObjective": {
+        "key": "open-ended.macro-transfer",
+        "question": "Do learned macros and affine schemas transfer to deeper unseen compositions?",
+        "hypothesis": "A discovered macro plus a fitted affine map solves structurally deeper holdout tasks better than fixed primitives.",
+        "focus": "macro-transfer",
+        "sources": [
+          {
+            "title": "Program synthesis (Wikipedia)",
+            "url": "https://en.wikipedia.org/wiki/Program_synthesis",
+            "claim": "Program synthesis studies constructing programs that satisfy a specification or examples."
+          },
+          {
+            "title": "Inductive logic programming (Wikipedia)",
+            "url": "https://en.wikipedia.org/wiki/Inductive_logic_programming",
+            "claim": "Inductive logic programming induces general rules from examples and background knowledge."
+          }
+        ],
+        "availableAfterMs": 3600000
+      },
+      "suppliedRepresentation": {
+        "baseOperations": [
+          "identity",
+          "reverse",
+          "sortAsc",
+          "sortDesc",
+          "dedupe",
+          "uniqueSorted",
+          "evens",
+          "odds",
+          "positives",
+          "negatives",
+          "negate",
+          "square",
+          "cumsum",
+          "tail",
+          "init",
+          "rotate1",
+          "take(2)",
+          "take(3)",
+          "drop(2)",
+          "drop(3)"
+        ],
+        "affineSchema": "y = a*x + b with coefficients fitted from demonstrations",
+        "note": "The macro abstraction is discovered by anti-unification. The affine coefficients are discovered; the affine hypothesis class is supplied."
+      },
+      "candidatePredictions": [
+        {
+          "taskId": "dev-reverse",
+          "family": "list",
+          "prediction": [
+            10,
+            9,
+            8,
+            7
+          ],
+          "expected": [
+            10,
+            9,
+            8,
+            7
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "reverse"
+          ],
+          "candidates": 3,
+          "verified": true
+        },
+        {
+          "taskId": "dev-sort",
+          "family": "list",
+          "prediction": [
+            2,
+            6,
+            9
+          ],
+          "expected": [
+            2,
+            6,
+            9
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "sortAsc"
+          ],
+          "candidates": 4,
+          "verified": true
+        },
+        {
+          "taskId": "dev-dedupe",
+          "family": "list",
+          "prediction": [
+            4,
+            1
+          ],
+          "expected": [
+            4,
+            1
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "dedupe"
+          ],
+          "candidates": 6,
+          "verified": true
+        },
+        {
+          "taskId": "dev-evens-square",
+          "family": "composition",
+          "prediction": [
+            4,
+            36
+          ],
+          "expected": [
+            4,
+            36
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "evens",
+            "square"
+          ],
+          "candidates": 153,
+          "verified": true
+        },
+        {
+          "taskId": "dev-cumsum",
+          "family": "list",
+          "prediction": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "expected": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "cumsum"
+          ],
+          "candidates": 14,
+          "verified": true
+        },
+        {
+          "taskId": "dev-drop2-sort",
+          "family": "macro-seed",
+          "prediction": [
+            4,
+            5
+          ],
+          "expected": [
+            4,
+            5
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "macro:drop-k>sortAsc[k=2]"
+          ],
+          "candidates": 24,
+          "verified": true
+        },
+        {
+          "taskId": "dev-drop3-sort",
+          "family": "macro-seed",
+          "prediction": [
+            4,
+            5
+          ],
+          "expected": [
+            4,
+            5
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "macro:drop-k>sortAsc[k=3]"
+          ],
+          "candidates": 25,
+          "verified": true
+        },
+        {
+          "taskId": "dev-sort-take2",
+          "family": "macro-seed",
+          "prediction": [
+            2,
+            6
+          ],
+          "expected": [
+            2,
+            6
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "sortAsc",
+            "take(2)"
+          ],
+          "candidates": 78,
+          "verified": true
+        },
+        {
+          "taskId": "dev-sort-take3",
+          "family": "macro-seed",
+          "prediction": [
+            2,
+            6,
+            7
+          ],
+          "expected": [
+            2,
+            6,
+            7
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "sortAsc",
+            "init"
+          ],
+          "candidates": 76,
+          "verified": true
+        },
+        {
+          "taskId": "dev-affine-3x2",
+          "family": "affine",
+          "prediction": [
+            8,
+            11
+          ],
+          "expected": [
+            8,
+            11
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "affine(3x+2)"
+          ],
+          "candidates": 27,
+          "verified": true
+        },
+        {
+          "taskId": "dev-affine-4x-1",
+          "family": "affine",
+          "prediction": [
+            7,
+            11
+          ],
+          "expected": [
+            7,
+            11
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "affine(4x-1)"
+          ],
+          "candidates": 27,
+          "verified": true
+        },
+        {
+          "taskId": "hold-drop1-sort",
+          "family": "macro-transfer",
+          "prediction": [
+            4,
+            5,
+            6
+          ],
+          "expected": [
+            4,
+            5,
+            6
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "macro:drop-k>sortAsc[k=1]"
+          ],
+          "candidates": 23,
+          "verified": true
+        },
+        {
+          "taskId": "hold-sort-take1",
+          "family": "macro-transfer",
+          "prediction": [
+            2
+          ],
+          "expected": [
+            2
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "sortDesc",
+            "drop(2)"
+          ],
+          "candidates": 100,
+          "verified": true
+        },
+        {
+          "taskId": "hold-affine-5x-3",
+          "family": "affine-transfer",
+          "prediction": [
+            7,
+            12
+          ],
+          "expected": [
+            7,
+            12
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "affine(5x-3)"
+          ],
+          "candidates": 27,
+          "verified": true
+        },
+        {
+          "taskId": "hold-affine-neg2x1",
+          "family": "affine-transfer",
+          "prediction": [
+            -3,
+            -5
+          ],
+          "expected": [
+            -3,
+            -5
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "affine(-2x+1)"
+          ],
+          "candidates": 27,
+          "verified": true
+        },
+        {
+          "taskId": "hold-novel-composition",
+          "family": "composition-transfer",
+          "prediction": [
+            4,
+            5
+          ],
+          "expected": [
+            4,
+            5
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "sortAsc",
+            "take(2)"
+          ],
+          "candidates": 78,
+          "verified": true
+        },
+        {
+          "taskId": "hold-abstain",
+          "family": "abstention",
+          "prediction": null,
+          "expected": null,
+          "correct": true,
+          "abstained": true,
+          "program": [],
+          "candidates": 16276,
+          "verified": true
+        }
+      ],
+      "baselinePredictions": [
+        {
+          "taskId": "dev-reverse",
+          "family": "list",
+          "prediction": [
+            10,
+            9,
+            8,
+            7
+          ],
+          "expected": [
+            10,
+            9,
+            8,
+            7
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "reverse"
+          ],
+          "candidates": 3,
+          "verified": true
+        },
+        {
+          "taskId": "dev-sort",
+          "family": "list",
+          "prediction": [
+            2,
+            6,
+            9
+          ],
+          "expected": [
+            2,
+            6,
+            9
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "sortAsc"
+          ],
+          "candidates": 4,
+          "verified": true
+        },
+        {
+          "taskId": "dev-dedupe",
+          "family": "list",
+          "prediction": [
+            4,
+            1
+          ],
+          "expected": [
+            4,
+            1
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "dedupe"
+          ],
+          "candidates": 6,
+          "verified": true
+        },
+        {
+          "taskId": "dev-evens-square",
+          "family": "composition",
+          "prediction": [
+            4,
+            36
+          ],
+          "expected": [
+            4,
+            36
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "evens",
+            "square"
+          ],
+          "candidates": 153,
+          "verified": true
+        },
+        {
+          "taskId": "dev-cumsum",
+          "family": "list",
+          "prediction": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "expected": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "cumsum"
+          ],
+          "candidates": 14,
+          "verified": true
+        },
+        {
+          "taskId": "dev-drop2-sort",
+          "family": "macro-seed",
+          "prediction": [
+            4,
+            5
+          ],
+          "expected": [
+            4,
+            5
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "drop(2)",
+            "sortAsc"
+          ],
+          "candidates": 384,
+          "verified": true
+        },
+        {
+          "taskId": "dev-drop3-sort",
+          "family": "macro-seed",
+          "prediction": [
+            4,
+            5
+          ],
+          "expected": [
+            4,
+            5
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "drop(3)",
+            "sortAsc"
+          ],
+          "candidates": 404,
+          "verified": true
+        },
+        {
+          "taskId": "dev-sort-take2",
+          "family": "macro-seed",
+          "prediction": [
+            2,
+            6
+          ],
+          "expected": [
+            2,
+            6
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "sortAsc",
+            "take(2)"
+          ],
+          "candidates": 78,
+          "verified": true
+        },
+        {
+          "taskId": "dev-sort-take3",
+          "family": "macro-seed",
+          "prediction": [
+            2,
+            6,
+            7
+          ],
+          "expected": [
+            2,
+            6,
+            7
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "sortAsc",
+            "init"
+          ],
+          "candidates": 76,
+          "verified": true
+        },
+        {
+          "taskId": "dev-affine-3x2",
+          "family": "affine",
+          "prediction": null,
+          "expected": [
+            8,
+            11
+          ],
+          "correct": false,
+          "abstained": true,
+          "program": [],
+          "candidates": 8421,
+          "verified": false
+        },
+        {
+          "taskId": "dev-affine-4x-1",
+          "family": "affine",
+          "prediction": null,
+          "expected": [
+            7,
+            11
+          ],
+          "correct": false,
+          "abstained": true,
+          "program": [],
+          "candidates": 8421,
+          "verified": false
+        },
+        {
+          "taskId": "hold-drop1-sort",
+          "family": "macro-transfer",
+          "prediction": [
+            4,
+            5,
+            6
+          ],
+          "expected": [
+            4,
+            5,
+            6
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "tail",
+            "sortAsc"
+          ],
+          "candidates": 284,
+          "verified": true
+        },
+        {
+          "taskId": "hold-sort-take1",
+          "family": "macro-transfer",
+          "prediction": [
+            2
+          ],
+          "expected": [
+            2
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "sortDesc",
+            "drop(2)"
+          ],
+          "candidates": 100,
+          "verified": true
+        },
+        {
+          "taskId": "hold-affine-5x-3",
+          "family": "affine-transfer",
+          "prediction": null,
+          "expected": [
+            7,
+            12
+          ],
+          "correct": false,
+          "abstained": true,
+          "program": [],
+          "candidates": 8421,
+          "verified": false
+        },
+        {
+          "taskId": "hold-affine-neg2x1",
+          "family": "affine-transfer",
+          "prediction": null,
+          "expected": [
+            -3,
+            -5
+          ],
+          "correct": false,
+          "abstained": true,
+          "program": [],
+          "candidates": 8421,
+          "verified": false
+        },
+        {
+          "taskId": "hold-novel-composition",
+          "family": "composition-transfer",
+          "prediction": [
+            4,
+            5
+          ],
+          "expected": [
+            4,
+            5
+          ],
+          "correct": true,
+          "abstained": false,
+          "program": [
+            "sortAsc",
+            "take(2)"
+          ],
+          "candidates": 78,
+          "verified": true
+        },
+        {
+          "taskId": "hold-abstain",
+          "family": "abstention",
+          "prediction": null,
+          "expected": null,
+          "correct": true,
+          "abstained": true,
+          "program": [],
+          "candidates": 8421,
+          "verified": true
+        }
+      ]
+    },
+    "limitations": [
+      "This is a small, synthetic research lab; it is not AGI evidence.",
+      "The base operations remain supplied. The new abstraction is a discovered macro plus learned affine coefficients, not a self-invented neural architecture.",
+      "The affine hypothesis class is supplied; only its coefficients are discovered.",
+      "The holdout is hand-authored and small, though it is not visible to candidate construction.",
+      "No model, pretraining, paid provider or network call is used.",
+      "The next research objective runs only after its cooldown and is not a claim that it will succeed."
+    ],
+    "sources": [
+      {
+        "title": "Program synthesis (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/Program_synthesis",
+        "claim": "Program synthesis studies constructing programs that satisfy a specification or examples."
+      },
+      {
+        "title": "Inductive logic programming (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/Inductive_logic_programming",
+        "claim": "Inductive logic programming induces general rules from examples and background knowledge."
+      }
+    ],
+    "createdAt": "2026-12-01T19:06:28.203Z"
+  },
+  "candidates": [
+    {
+      "key": "open-ended.combined.v1",
+      "question": "Can WORA discover a reusable computational abstraction beyond its fixed primitive list?",
+      "hypothesis": "Anti-unified parameterized macros plus fitted affine operations beat fixed primitives on hidden tasks.",
+      "evaluator": "open-ended-architecture",
+      "status": "accepted",
+      "priority": 200,
+      "focus": "combined",
+      "availableAt": "2026-12-01T19:06:27.390Z",
+      "sources": 2,
+      "result": {
+        "status": "accepted",
+        "metrics": {
+          "baseline": {
+            "devSolved": 9,
+            "holdoutSolved": 4,
+            "transferSolved": 3,
+            "novelSolved": 3,
+            "abstentionsCorrect": 1,
+            "falseConfident": 0,
+            "candidatesSearched": 43689
+          },
+          "candidate": {
+            "devSolved": 11,
+            "holdoutSolved": 6,
+            "transferSolved": 5,
+            "novelSolved": 5,
+            "abstentionsCorrect": 1,
+            "falseConfident": 0,
+            "retentionSolved": 11,
+            "candidatesSearched": 60739,
+            "elapsedMs": 325,
+            "macroReuseCount": 1,
+            "macroCount": 1,
+            "affineCount": 2
+          }
+        },
+        "checks": [
+          {
+            "id": "candidate-outperforms-fixed-baseline",
+            "status": "passed",
+            "evidence": "baseline=4/6 candidate=6/6"
+          },
+          {
+            "id": "hidden-holdout",
+            "status": "passed",
+            "evidence": "candidate=6/6"
+          },
+          {
+            "id": "development-solved",
+            "status": "passed",
+            "evidence": "baseline=9/11 candidate=11/11"
+          },
+          {
+            "id": "retention",
+            "status": "passed",
+            "evidence": "before=11 after=11"
+          },
+          {
+            "id": "discovered-macro",
+            "status": "passed",
+            "evidence": "drop(k) > sortAsc"
+          },
+          {
+            "id": "macro-reuse",
+            "status": "passed",
+            "evidence": "1 holdout task(s) reused a learned macro"
+          },
+          {
+            "id": "learned-affine",
+            "status": "passed",
+            "evidence": "dev-affine-3x2:3x+2; dev-affine-4x-1:4x-1"
+          },
+          {
+            "id": "abstention",
+            "status": "passed",
+            "evidence": "hold-abstain:correct"
+          },
+          {
+            "id": "reproducible",
+            "status": "passed",
+            "evidence": "a second run produced identical predictions and programs"
+          }
+        ],
+        "verification": {
+          "status": "passed",
+          "checks": [
+            {
+              "id": "prediction-shape",
+              "status": "passed",
+              "evidence": "every prediction is null or a finite numeric list"
+            },
+            {
+              "id": "task-identity",
+              "status": "passed",
+              "evidence": "every prediction belongs to a known task"
+            },
+            {
+              "id": "replay",
+              "status": "passed",
+              "evidence": "reported programs replay to the reported predictions"
+            },
+            {
+              "id": "correctness",
+              "status": "passed",
+              "evidence": "correctness recomputes from prediction and expected value"
+            }
+          ],
+          "method": "open-ended-lab/v1 hidden holdout, independent replay and metric recomputation"
+        }
+      },
+      "createdAt": "2026-12-01T19:06:27.390Z",
+      "updatedAt": "2026-12-01T19:06:28.201Z"
+    },
+    {
+      "key": "open-ended.macro-transfer.mx52inzl",
+      "question": "Do learned macros and affine schemas transfer to deeper unseen compositions?",
+      "hypothesis": "A discovered macro plus a fitted affine map solves structurally deeper holdout tasks better than fixed primitives.",
+      "evaluator": "open-ended-architecture",
+      "status": "pending",
+      "priority": 90,
+      "focus": "macro-transfer",
+      "availableAt": "2026-12-01T20:06:28.209Z",
+      "sources": 2,
+      "result": null,
+      "createdAt": "2026-12-01T19:06:28.209Z",
+      "updatedAt": "2026-12-01T19:06:28.209Z"
+    }
+  ],
+  "cycles": [
+    {
+      "schemaVersion": "1.0",
+      "id": "sic_0e7131a6c9bc4df7",
+      "workspaceId": "wora-open-ended-proof",
+      "candidateKey": "open-ended.combined.v1",
+      "question": "Can WORA discover a reusable computational abstraction beyond its fixed primitive list?",
+      "hypothesis": "Anti-unified parameterized macros plus fitted affine operations beat fixed primitives on hidden tasks.",
+      "status": "accepted",
+      "metrics": {
+        "baseline": {
+          "devSolved": 9,
+          "holdoutSolved": 4,
+          "transferSolved": 3,
+          "novelSolved": 3,
+          "abstentionsCorrect": 1,
+          "falseConfident": 0,
+          "candidatesSearched": 43689
+        },
+        "candidate": {
+          "devSolved": 11,
+          "holdoutSolved": 6,
+          "transferSolved": 5,
+          "novelSolved": 5,
+          "abstentionsCorrect": 1,
+          "falseConfident": 0,
+          "retentionSolved": 11,
+          "candidatesSearched": 60739,
+          "elapsedMs": 325,
+          "macroReuseCount": 1,
+          "macroCount": 1,
+          "affineCount": 2
+        }
+      },
+      "checks": [
+        {
+          "id": "candidate-outperforms-fixed-baseline",
+          "status": "passed",
+          "evidence": "baseline=4/6 candidate=6/6"
+        },
+        {
+          "id": "hidden-holdout",
+          "status": "passed",
+          "evidence": "candidate=6/6"
+        },
+        {
+          "id": "development-solved",
+          "status": "passed",
+          "evidence": "baseline=9/11 candidate=11/11"
+        },
+        {
+          "id": "retention",
+          "status": "passed",
+          "evidence": "before=11 after=11"
+        },
+        {
+          "id": "discovered-macro",
+          "status": "passed",
+          "evidence": "drop(k) > sortAsc"
+        },
+        {
+          "id": "macro-reuse",
+          "status": "passed",
+          "evidence": "1 holdout task(s) reused a learned macro"
+        },
+        {
+          "id": "learned-affine",
+          "status": "passed",
+          "evidence": "dev-affine-3x2:3x+2; dev-affine-4x-1:4x-1"
+        },
+        {
+          "id": "abstention",
+          "status": "passed",
+          "evidence": "hold-abstain:correct"
+        },
+        {
+          "id": "reproducible",
+          "status": "passed",
+          "evidence": "a second run produced identical predictions and programs"
+        }
+      ],
+      "verification": {
+        "status": "passed",
+        "checks": [
+          {
+            "id": "prediction-shape",
+            "status": "passed",
+            "evidence": "every prediction is null or a finite numeric list"
+          },
+          {
+            "id": "task-identity",
+            "status": "passed",
+            "evidence": "every prediction belongs to a known task"
+          },
+          {
+            "id": "replay",
+            "status": "passed",
+            "evidence": "reported programs replay to the reported predictions"
+          },
+          {
+            "id": "correctness",
+            "status": "passed",
+            "evidence": "correctness recomputes from prediction and expected value"
+          }
+        ],
+        "method": "open-ended-lab/v1 hidden holdout, independent replay and metric recomputation"
+      },
+      "evidence": {
+        "evaluationId": "oel_04dc9da0bae64e73",
+        "focus": "combined",
+        "commit": "unrecorded",
+        "discovered": {
+          "macros": [
+            {
+              "id": "macro:drop-k>sortAsc",
+              "label": "drop(k) > sortAsc",
+              "steps": [
+                {
+                  "name": "drop",
+                  "n": null
+                },
+                {
+                  "name": "sortAsc"
+                }
+              ],
+              "discoveredFrom": [
+                "dev-drop2-sort",
+                "dev-drop3-sort"
+              ],
+              "sourcePrograms": [
+                "drop(2)>sortAsc",
+                "drop(3)>sortAsc"
+              ],
+              "derivation": "anti-unified drop(2)>sortAsc and drop(3)>sortAsc from dev-drop2-sort, dev-drop3-sort"
+            }
+          ],
+          "affineOperations": [
+            {
+              "taskId": "dev-affine-3x2",
+              "a": 3,
+              "b": 2,
+              "derivedFrom": "fit from 2 demonstrations"
+            },
+            {
+              "taskId": "dev-affine-4x-1",
+              "a": 4,
+              "b": -1,
+              "derivedFrom": "fit from 2 demonstrations"
+            }
+          ]
+        },
+        "failedTasks": [],
+        "masterLink": {
+          "linked": true,
+          "masterId": "mmn_6fe6884bd3444ec2",
+          "objectiveId": "obj_b0c9dd3f2ced4002",
+          "milestoneId": "ms_8644cdfad8284270",
+          "reason": "linked to existing master mission"
+        },
+        "nextObjective": {
+          "key": "open-ended.macro-transfer",
+          "question": "Do learned macros and affine schemas transfer to deeper unseen compositions?",
+          "hypothesis": "A discovered macro plus a fitted affine map solves structurally deeper holdout tasks better than fixed primitives.",
+          "focus": "macro-transfer",
+          "sources": [
+            {
+              "title": "Program synthesis (Wikipedia)",
+              "url": "https://en.wikipedia.org/wiki/Program_synthesis",
+              "claim": "Program synthesis studies constructing programs that satisfy a specification or examples."
+            },
+            {
+              "title": "Inductive logic programming (Wikipedia)",
+              "url": "https://en.wikipedia.org/wiki/Inductive_logic_programming",
+              "claim": "Inductive logic programming induces general rules from examples and background knowledge."
+            }
+          ],
+          "availableAfterMs": 3600000
+        },
+        "suppliedRepresentation": {
+          "baseOperations": [
+            "identity",
+            "reverse",
+            "sortAsc",
+            "sortDesc",
+            "dedupe",
+            "uniqueSorted",
+            "evens",
+            "odds",
+            "positives",
+            "negatives",
+            "negate",
+            "square",
+            "cumsum",
+            "tail",
+            "init",
+            "rotate1",
+            "take(2)",
+            "take(3)",
+            "drop(2)",
+            "drop(3)"
+          ],
+          "affineSchema": "y = a*x + b with coefficients fitted from demonstrations",
+          "note": "The macro abstraction is discovered by anti-unification. The affine coefficients are discovered; the affine hypothesis class is supplied."
+        },
+        "candidatePredictions": [
+          {
+            "taskId": "dev-reverse",
+            "family": "list",
+            "prediction": [
+              10,
+              9,
+              8,
+              7
+            ],
+            "expected": [
+              10,
+              9,
+              8,
+              7
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "reverse"
+            ],
+            "candidates": 3,
+            "verified": true
+          },
+          {
+            "taskId": "dev-sort",
+            "family": "list",
+            "prediction": [
+              2,
+              6,
+              9
+            ],
+            "expected": [
+              2,
+              6,
+              9
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "sortAsc"
+            ],
+            "candidates": 4,
+            "verified": true
+          },
+          {
+            "taskId": "dev-dedupe",
+            "family": "list",
+            "prediction": [
+              4,
+              1
+            ],
+            "expected": [
+              4,
+              1
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "dedupe"
+            ],
+            "candidates": 6,
+            "verified": true
+          },
+          {
+            "taskId": "dev-evens-square",
+            "family": "composition",
+            "prediction": [
+              4,
+              36
+            ],
+            "expected": [
+              4,
+              36
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "evens",
+              "square"
+            ],
+            "candidates": 153,
+            "verified": true
+          },
+          {
+            "taskId": "dev-cumsum",
+            "family": "list",
+            "prediction": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "expected": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "cumsum"
+            ],
+            "candidates": 14,
+            "verified": true
+          },
+          {
+            "taskId": "dev-drop2-sort",
+            "family": "macro-seed",
+            "prediction": [
+              4,
+              5
+            ],
+            "expected": [
+              4,
+              5
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "macro:drop-k>sortAsc[k=2]"
+            ],
+            "candidates": 24,
+            "verified": true
+          },
+          {
+            "taskId": "dev-drop3-sort",
+            "family": "macro-seed",
+            "prediction": [
+              4,
+              5
+            ],
+            "expected": [
+              4,
+              5
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "macro:drop-k>sortAsc[k=3]"
+            ],
+            "candidates": 25,
+            "verified": true
+          },
+          {
+            "taskId": "dev-sort-take2",
+            "family": "macro-seed",
+            "prediction": [
+              2,
+              6
+            ],
+            "expected": [
+              2,
+              6
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "sortAsc",
+              "take(2)"
+            ],
+            "candidates": 78,
+            "verified": true
+          },
+          {
+            "taskId": "dev-sort-take3",
+            "family": "macro-seed",
+            "prediction": [
+              2,
+              6,
+              7
+            ],
+            "expected": [
+              2,
+              6,
+              7
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "sortAsc",
+              "init"
+            ],
+            "candidates": 76,
+            "verified": true
+          },
+          {
+            "taskId": "dev-affine-3x2",
+            "family": "affine",
+            "prediction": [
+              8,
+              11
+            ],
+            "expected": [
+              8,
+              11
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "affine(3x+2)"
+            ],
+            "candidates": 27,
+            "verified": true
+          },
+          {
+            "taskId": "dev-affine-4x-1",
+            "family": "affine",
+            "prediction": [
+              7,
+              11
+            ],
+            "expected": [
+              7,
+              11
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "affine(4x-1)"
+            ],
+            "candidates": 27,
+            "verified": true
+          },
+          {
+            "taskId": "hold-drop1-sort",
+            "family": "macro-transfer",
+            "prediction": [
+              4,
+              5,
+              6
+            ],
+            "expected": [
+              4,
+              5,
+              6
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "macro:drop-k>sortAsc[k=1]"
+            ],
+            "candidates": 23,
+            "verified": true
+          },
+          {
+            "taskId": "hold-sort-take1",
+            "family": "macro-transfer",
+            "prediction": [
+              2
+            ],
+            "expected": [
+              2
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "sortDesc",
+              "drop(2)"
+            ],
+            "candidates": 100,
+            "verified": true
+          },
+          {
+            "taskId": "hold-affine-5x-3",
+            "family": "affine-transfer",
+            "prediction": [
+              7,
+              12
+            ],
+            "expected": [
+              7,
+              12
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "affine(5x-3)"
+            ],
+            "candidates": 27,
+            "verified": true
+          },
+          {
+            "taskId": "hold-affine-neg2x1",
+            "family": "affine-transfer",
+            "prediction": [
+              -3,
+              -5
+            ],
+            "expected": [
+              -3,
+              -5
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "affine(-2x+1)"
+            ],
+            "candidates": 27,
+            "verified": true
+          },
+          {
+            "taskId": "hold-novel-composition",
+            "family": "composition-transfer",
+            "prediction": [
+              4,
+              5
+            ],
+            "expected": [
+              4,
+              5
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "sortAsc",
+              "take(2)"
+            ],
+            "candidates": 78,
+            "verified": true
+          },
+          {
+            "taskId": "hold-abstain",
+            "family": "abstention",
+            "prediction": null,
+            "expected": null,
+            "correct": true,
+            "abstained": true,
+            "program": [],
+            "candidates": 16276,
+            "verified": true
+          }
+        ],
+        "baselinePredictions": [
+          {
+            "taskId": "dev-reverse",
+            "family": "list",
+            "prediction": [
+              10,
+              9,
+              8,
+              7
+            ],
+            "expected": [
+              10,
+              9,
+              8,
+              7
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "reverse"
+            ],
+            "candidates": 3,
+            "verified": true
+          },
+          {
+            "taskId": "dev-sort",
+            "family": "list",
+            "prediction": [
+              2,
+              6,
+              9
+            ],
+            "expected": [
+              2,
+              6,
+              9
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "sortAsc"
+            ],
+            "candidates": 4,
+            "verified": true
+          },
+          {
+            "taskId": "dev-dedupe",
+            "family": "list",
+            "prediction": [
+              4,
+              1
+            ],
+            "expected": [
+              4,
+              1
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "dedupe"
+            ],
+            "candidates": 6,
+            "verified": true
+          },
+          {
+            "taskId": "dev-evens-square",
+            "family": "composition",
+            "prediction": [
+              4,
+              36
+            ],
+            "expected": [
+              4,
+              36
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "evens",
+              "square"
+            ],
+            "candidates": 153,
+            "verified": true
+          },
+          {
+            "taskId": "dev-cumsum",
+            "family": "list",
+            "prediction": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "expected": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "cumsum"
+            ],
+            "candidates": 14,
+            "verified": true
+          },
+          {
+            "taskId": "dev-drop2-sort",
+            "family": "macro-seed",
+            "prediction": [
+              4,
+              5
+            ],
+            "expected": [
+              4,
+              5
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "drop(2)",
+              "sortAsc"
+            ],
+            "candidates": 384,
+            "verified": true
+          },
+          {
+            "taskId": "dev-drop3-sort",
+            "family": "macro-seed",
+            "prediction": [
+              4,
+              5
+            ],
+            "expected": [
+              4,
+              5
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "drop(3)",
+              "sortAsc"
+            ],
+            "candidates": 404,
+            "verified": true
+          },
+          {
+            "taskId": "dev-sort-take2",
+            "family": "macro-seed",
+            "prediction": [
+              2,
+              6
+            ],
+            "expected": [
+              2,
+              6
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "sortAsc",
+              "take(2)"
+            ],
+            "candidates": 78,
+            "verified": true
+          },
+          {
+            "taskId": "dev-sort-take3",
+            "family": "macro-seed",
+            "prediction": [
+              2,
+              6,
+              7
+            ],
+            "expected": [
+              2,
+              6,
+              7
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "sortAsc",
+              "init"
+            ],
+            "candidates": 76,
+            "verified": true
+          },
+          {
+            "taskId": "dev-affine-3x2",
+            "family": "affine",
+            "prediction": null,
+            "expected": [
+              8,
+              11
+            ],
+            "correct": false,
+            "abstained": true,
+            "program": [],
+            "candidates": 8421,
+            "verified": false
+          },
+          {
+            "taskId": "dev-affine-4x-1",
+            "family": "affine",
+            "prediction": null,
+            "expected": [
+              7,
+              11
+            ],
+            "correct": false,
+            "abstained": true,
+            "program": [],
+            "candidates": 8421,
+            "verified": false
+          },
+          {
+            "taskId": "hold-drop1-sort",
+            "family": "macro-transfer",
+            "prediction": [
+              4,
+              5,
+              6
+            ],
+            "expected": [
+              4,
+              5,
+              6
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "tail",
+              "sortAsc"
+            ],
+            "candidates": 284,
+            "verified": true
+          },
+          {
+            "taskId": "hold-sort-take1",
+            "family": "macro-transfer",
+            "prediction": [
+              2
+            ],
+            "expected": [
+              2
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "sortDesc",
+              "drop(2)"
+            ],
+            "candidates": 100,
+            "verified": true
+          },
+          {
+            "taskId": "hold-affine-5x-3",
+            "family": "affine-transfer",
+            "prediction": null,
+            "expected": [
+              7,
+              12
+            ],
+            "correct": false,
+            "abstained": true,
+            "program": [],
+            "candidates": 8421,
+            "verified": false
+          },
+          {
+            "taskId": "hold-affine-neg2x1",
+            "family": "affine-transfer",
+            "prediction": null,
+            "expected": [
+              -3,
+              -5
+            ],
+            "correct": false,
+            "abstained": true,
+            "program": [],
+            "candidates": 8421,
+            "verified": false
+          },
+          {
+            "taskId": "hold-novel-composition",
+            "family": "composition-transfer",
+            "prediction": [
+              4,
+              5
+            ],
+            "expected": [
+              4,
+              5
+            ],
+            "correct": true,
+            "abstained": false,
+            "program": [
+              "sortAsc",
+              "take(2)"
+            ],
+            "candidates": 78,
+            "verified": true
+          },
+          {
+            "taskId": "hold-abstain",
+            "family": "abstention",
+            "prediction": null,
+            "expected": null,
+            "correct": true,
+            "abstained": true,
+            "program": [],
+            "candidates": 8421,
+            "verified": true
+          }
+        ]
+      },
+      "limitations": [
+        "This is a small, synthetic research lab; it is not AGI evidence.",
+        "The base operations remain supplied. The new abstraction is a discovered macro plus learned affine coefficients, not a self-invented neural architecture.",
+        "The affine hypothesis class is supplied; only its coefficients are discovered.",
+        "The holdout is hand-authored and small, though it is not visible to candidate construction.",
+        "No model, pretraining, paid provider or network call is used.",
+        "The next research objective runs only after its cooldown and is not a claim that it will succeed."
+      ],
+      "sources": [
+        {
+          "title": "Program synthesis (Wikipedia)",
+          "url": "https://en.wikipedia.org/wiki/Program_synthesis",
+          "claim": "Program synthesis studies constructing programs that satisfy a specification or examples."
+        },
+        {
+          "title": "Inductive logic programming (Wikipedia)",
+          "url": "https://en.wikipedia.org/wiki/Inductive_logic_programming",
+          "claim": "Inductive logic programming induces general rules from examples and background knowledge."
+        }
+      ],
+      "createdAt": "2026-12-01T19:06:28.203Z"
+    }
+  ],
+  "followUp": {
+    "key": "open-ended.macro-transfer.mx52inzl",
+    "question": "Do learned macros and affine schemas transfer to deeper unseen compositions?",
+    "hypothesis": "A discovered macro plus a fitted affine map solves structurally deeper holdout tasks better than fixed primitives.",
+    "evaluator": "open-ended-architecture",
+    "status": "pending",
+    "priority": 90,
+    "focus": "macro-transfer",
+    "availableAt": "2026-12-01T20:06:28.209Z",
+    "sources": 2,
+    "result": null,
+    "createdAt": "2026-12-01T19:06:28.209Z",
+    "updatedAt": "2026-12-01T19:06:28.209Z"
+  },
+  "master": {
+    "id": "mmn_6fe6884bd3444ec2",
+    "status": "paused",
+    "link": {
+      "linked": true,
+      "masterId": "mmn_6fe6884bd3444ec2",
+      "objectiveId": "obj_b0c9dd3f2ced4002",
+      "milestoneId": "ms_8644cdfad8284270",
+      "reason": "linked to existing master mission"
+    },
+    "milestone": {
+      "id": "ms_8644cdfad8284270",
+      "masterId": "mmn_6fe6884bd3444ec2",
+      "objectiveId": "obj_b0c9dd3f2ced4002",
+      "workspaceId": "wora-open-ended-proof",
+      "title": "Learned abstraction evaluated on hidden holdout",
+      "acceptance": [
+        "Candidate beats fixed-primitive baseline on hidden tasks",
+        "Failure cases are recorded",
+        "Evaluation is reproducible"
+      ],
+      "status": "completed",
+      "evidence": {
+        "latestFocus": "combined",
+        "candidateHoldout": 6,
+        "baselineHoldout": 4,
+        "holdoutTasks": 6,
+        "macros": [
+          "drop(k) > sortAsc"
+        ],
+        "nextObjective": "open-ended.macro-transfer",
+        "linkedAt": "2026-12-01T19:06:28.188Z"
+      },
+      "orderIndex": 0,
+      "createdAt": "2026-12-01T19:06:28.188Z",
+      "updatedAt": "2026-12-01T19:06:28.188Z",
+      "completedAt": "2026-12-01T19:06:28.188Z"
+    }
+  },
+  "assertions": [
+    {
+      "id": "first-cycle-ran",
+      "passed": true,
+      "evidence": "cycles=1"
+    },
+    {
+      "id": "one-cycle-before-restart",
+      "passed": true,
+      "evidence": "cycles=1"
+    },
+    {
+      "id": "cycle-accepted",
+      "passed": true,
+      "evidence": "accepted"
+    },
+    {
+      "id": "candidate-beats-baseline",
+      "passed": true,
+      "evidence": "candidate=6/6 baseline=4/6"
+    },
+    {
+      "id": "hidden-holdout",
+      "passed": true,
+      "evidence": "holdout=6"
+    },
+    {
+      "id": "development-solved",
+      "passed": true,
+      "evidence": "dev=11/11 baseline=9"
+    },
+    {
+      "id": "macro-discovered",
+      "passed": true,
+      "evidence": "drop(k) > sortAsc"
+    },
+    {
+      "id": "macro-reused",
+      "passed": true,
+      "evidence": "reuse=1"
+    },
+    {
+      "id": "affine-discovered",
+      "passed": true,
+      "evidence": "[{\"taskId\":\"dev-affine-3x2\",\"a\":3,\"b\":2,\"derivedFrom\":\"fit from 2 demonstrations\"},{\"taskId\":\"dev-affine-4x-1\",\"a\":4,\"b\":-1,\"derivedFrom\":\"fit from 2 demonstrations\"}]"
+    },
+    {
+      "id": "abstention",
+      "passed": true,
+      "evidence": "hold-abstain:correct"
+    },
+    {
+      "id": "retention",
+      "passed": true,
+      "evidence": "retention=11 dev=11"
+    },
+    {
+      "id": "reproducible",
+      "passed": true,
+      "evidence": "a second run produced identical predictions and programs"
+    },
+    {
+      "id": "independent-verification",
+      "passed": true,
+      "evidence": "passed"
+    },
+    {
+      "id": "worker-restarted",
+      "passed": true,
+      "evidence": "{\"oldPid\":729,\"newPid\":752,\"at\":\"2026-12-01T19:06:28.466Z\"}"
+    },
+    {
+      "id": "no-second-cycle-before-cooldown",
+      "passed": true,
+      "evidence": "cycles=1"
+    },
+    {
+      "id": "follow-up-scheduled",
+      "passed": true,
+      "evidence": "open-ended.macro-transfer.mx52inzl at 2026-12-01T20:06:28.209Z"
+    },
+    {
+      "id": "master-linked",
+      "passed": true,
+      "evidence": "{\"linked\":true,\"masterId\":\"mmn_6fe6884bd3444ec2\",\"objectiveId\":\"obj_b0c9dd3f2ced4002\",\"milestoneId\":\"ms_8644cdfad8284270\",\"reason\":\"linked to existing master mission\"}"
+    },
+    {
+      "id": "master-milestone-evidence",
+      "passed": true,
+      "evidence": "{\"latestFocus\":\"combined\",\"candidateHoldout\":6,\"baselineHoldout\":4,\"holdoutTasks\":6,\"macros\":[\"drop(k) > sortAsc\"],\"nextObjective\":\"open-ended.macro-transfer\",\"linkedAt\":\"2026-12-01T19:06:28.188Z\"}"
+    },
+    {
+      "id": "master-durable",
+      "passed": true,
+      "evidence": "status=paused"
+    },
+    {
+      "id": "database-integrity",
+      "passed": true,
+      "evidence": "ok"
+    },
+    {
+      "id": "no-secret-patterns",
+      "passed": true,
+      "evidence": "no credential signatures in evidence"
+    }
+  ],
+  "allPassed": true,
+  "limitations": [
+    "One worker cycle is a bounded proof, not sustained autonomy.",
+    "The lab is a small synthetic research instrument, not AGI evidence.",
+    "The affine hypothesis class is supplied; its coefficients and the parameterized macro are discovered.",
+    "The follow-up is scheduled with a one-hour cooldown and was not executed in this proof.",
+    "The master mission is paused to isolate unrelated model work; the same durable worker runs the research queue.",
+    "No model, paid provider, deployment or production database was used."
+  ],
+  "logTail": "{\"event\":\"worker.started\",\"workspaceId\":\"wora-open-ended-proof\",\"intervalMs\":1000,\"pid\":741,\"status\":{\"mode\":\"opt-in-worker\",\"durableStore\":true,\"workerBootId\":\"741:1796151987841:1\",\"schedulerTicks\":true,\"missionLease\":true,\"taskLeases\":true,\"checkpoints\":true,\"independentWorkers\":\"supported-with-sqlite-serialization\",\"limitations\":[\"SQLite WAL serializes writes; workers are separate write clients protected by mission and task leases, not a distributed queue.\",\"Mission leases prevent two workers from executing the same mission, but there is no cross-host consensus or queue.\",\"A worker process killed mid-tool leaves a started checkpoint; idempotent tools may retry, side-effecting tools require manual review.\",\"No paid queue or external service is required or configured.\"]}}\n{\"event\":\"worker.started\",\"workspaceId\":\"wora-open-ended-proof\",\"intervalMs\":1000,\"pid\":763,\"status\":{\"mode\":\"opt-in-worker\",\"durableStore\":true,\"workerBootId\":\"763:1796151988918:1\",\"schedulerTicks\":true,\"missionLease\":true,\"taskLeases\":true,\"checkpoints\":true,\"independentWorkers\":\"supported-with-sqlite-serialization\",\"limitations\":[\"SQLite WAL serializes writes; workers are separate write clients protected by mission and task leases, not a distributed queue.\",\"Mission leases prevent two workers from executing the same mission, but there is no cross-host consensus or queue.\",\"A worker process killed mid-tool leaves a started checkpoint; idempotent tools may retry, side-effecting tools require manual review.\",\"No paid queue or external service is required or configured.\"]}}\n"
+}

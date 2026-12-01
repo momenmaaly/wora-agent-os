@@ -97,3 +97,23 @@ Runs persist as `os_artifacts` kind `architecture-evaluation`, write a knowledge
 - The holdout is not adversarially generated.
 - The lab is not connected to the product’s general task execution; it is a controlled research instrument.
 - No safety claim is made beyond process isolation, bounded inputs and deterministic evaluation.
+
+## 9. Phase 1 open-ended representation result (2026-12-01)
+
+The fixed-primitive lab now has a successor research instrument: `open-ended-lab.ts`. It keeps a supplied base vocabulary but discovers:
+
+- a parameterized macro `drop(k) > sortAsc`, anti-unified from `drop(2) > sortAsc` and `drop(3) > sortAsc`; and
+- affine operations `3x+2` and `4x-1`, fitted exactly from demonstrations.
+
+Measured on 11 development tasks and 6 hidden holdout tasks:
+
+| Candidate | Development | Hidden holdout |
+|---|---|---|
+| Fixed primitives | 9/11 | 4/6 |
+| Discovered macro + learned affine | 11/11 | 6/6 |
+
+The candidate retained 11/11 after the holdout, abstained correctly on an unsupported task, and reproduced identical predictions on a second run. The deeper `macro-transfer` suite also passed 4/4 versus 2/4 for fixed primitives.
+
+Honest boundary: the affine hypothesis class and the base operations are supplied. The macro is genuinely discovered by anti-unification; the affine coefficients are genuinely learned. This is not a self-invented neural architecture and not AGI evidence. The next mission is `open-ended.macro-transfer`, scheduled with a one-hour cooldown and linked to the master mission.
+
+See `docs/WORA_OPEN_ENDED_ARCHITECTURE.md` and `docs/evidence/open-ended-architecture-proof-2026-12-01.json`.

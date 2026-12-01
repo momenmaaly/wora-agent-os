@@ -453,3 +453,58 @@ This is a narrow non-LLM capability result, not AGI evidence. See `docs/WORA_AGI
 - `docs/evidence/self-improvement-proof-2026-12-01.json` *(new)*
 - `docs/WORA_AUTONOMOUS_SELF_IMPROVEMENT.md` *(new)*
 - `docs/WORA_AGI_DISCOVERY_PROGRAM.md` *(new)*
+
+## 9. Open-ended architecture research (measured 2026-12-01)
+
+### 9.1 What changed
+
+- A native open-ended research lab now discovers a parameterized macro by anti-unifying solved programs and learns affine operations from demonstrations.
+- The lab is an evaluator in the existing self-improvement queue; the durable worker runs it, records failures and links a completed master-mission milestone.
+- A follow-up research objective is persisted with a one-hour cooldown instead of a tight loop.
+
+### 9.2 Measured result
+
+| Metric | Fixed primitives | Discovered macro + learned affine |
+| --- | --- | --- |
+| Development | 9/11 | 11/11 |
+| Hidden holdout | 4/6 | 6/6 |
+| Deeper transfer suite | 2/4 | 4/4 |
+| Retention | n/a | 11/11 |
+| False confident | 0 | 0 |
+| Candidate programs | 43,689 | 60,739 |
+| External model | none | none |
+
+The discovered macro is `drop(k) > sortAsc`, anti-unified from `drop(2) > sortAsc` and `drop(3) > sortAsc`. Learned affine operations are `3x+2` and `4x-1`. The affine hypothesis class is supplied; its coefficients are discovered. The base operations remain supplied.
+
+### 9.3 Proof
+
+```bash
+cd api-server
+npm run proof:open-ended
+```
+
+The proof starts the real worker over a file-backed database, waits for an accepted cycle, restarts the worker with a new PID, waits four seconds, and verifies the persisted cycle, master evidence, follow-up cooldown and database integrity. All 21 assertions passed. Evidence: `docs/evidence/open-ended-architecture-proof-2026-12-01.json`.
+
+### 9.4 Limitations
+
+- One cycle is a bounded proof, not sustained autonomy.
+- The task suites are small and hand-authored.
+- The affine schema and base operations are supplied.
+- The macro is a parameterized composition, not a new primitive semantics.
+- No neural, retrieval-based or meta-learning candidate is implemented yet.
+- The follow-up runs only after its cooldown; long-duration behavior is untested.
+
+### 9.5 Files added or changed in this phase
+
+- `api-server/src/os/open-ended-lab.ts` *(new)*
+- `api-server/src/os/open-ended-lab.test.ts` *(new)*
+- `api-server/src/os/open-ended-api.test.ts` *(new)*
+- `api-server/src/scripts/open-ended-proof.ts` *(new)*
+- `api-server/src/os/self-improvement.ts`
+- `api-server/src/os/router.ts`
+- `api-server/package.json`
+- `docs/WORA_OPEN_ENDED_ARCHITECTURE.md` *(new)*
+- `docs/WORA_AGI_DISCOVERY_PROGRAM.md`
+- `docs/WORA_AUTONOMOUS_SELF_IMPROVEMENT.md`
+- `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md`
+- `docs/evidence/open-ended-architecture-proof-2026-12-01.json` *(new)*

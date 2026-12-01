@@ -75,3 +75,18 @@ The script writes `docs/evidence/self-improvement-proof-2026-12-01.json` and exi
 - The claim-selection sample was two pages. It shows the metric separates first-sentence boilerplate from a claim-like sentence on that sample only.
 - Provider diversity may fall when keyphrase queries are more specific; the evaluator allows a one-provider variance and records the tradeoff.
 - The queue evaluates only changes with a defined evaluator. It does not invent arbitrary patches or install untrusted code.
+
+## 8. Open-ended architecture evaluator
+
+`open-ended-architecture` is now a self-improvement evaluator. It runs the native open-ended lab against development tasks only, scores hidden holdouts independently, records failed tasks and replays reported programs.
+
+Measured combined cycle:
+
+- fixed primitives: 9/11 development, 4/6 hidden holdout;
+- discovered macro + learned affine: 11/11 development, 6/6 hidden holdout;
+- retention 11/11, correct abstention 1/1, false confident 0;
+- 60,739 candidate programs, about 325 ms, no external model.
+
+The cycle is accepted only when every check and the independent verification pass. It links a completed master-mission milestone and records an `architecture.evaluated` event. A follow-up candidate is persisted with `availableAt` one hour in the future; the worker skips it until the cooldown expires, so the queue continues without a tight loop.
+
+See `docs/WORA_OPEN_ENDED_ARCHITECTURE.md`.
