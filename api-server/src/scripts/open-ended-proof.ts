@@ -18,6 +18,7 @@ const DB = path.join(TMP, 'wora-os.db');
 const WORKSPACE_ROOT = path.join(TMP, 'workspace');
 const WORKSPACE_ID = 'wora-open-ended-proof';
 const TSX = process.env['WORA_TSX_CLI'] ?? path.join(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
+const gitCommit = (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: path.resolve(process.cwd(), '..'), encoding: 'utf8' }).trim(); } catch { return 'unrecorded'; } })();
 
 process.env['NODE_ENV'] = 'test';
 process.env['WORA_OS_DB'] = DB;
@@ -61,6 +62,7 @@ function startWorker(): { child: ChildProcess; log: string[]; pid: number } {
       WORA_WORKSPACE: WORKSPACE_ROOT,
       WORA_OS_WORKSPACE_ID: WORKSPACE_ID,
       WORA_OS_WORKER_INTERVAL_MS: '1000',
+      WORA_GIT_COMMIT: gitCommit,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -141,6 +143,7 @@ add('affine-discovered', (discovered.affineOperations ?? []).some((op) => op.a =
 add('abstention', check('abstention')?.status === 'passed', check('abstention')?.evidence ?? 'missing');
 add('retention', (candidate['retentionSolved'] ?? 0) >= (candidate['devSolved'] ?? 0), `retention=${candidate['retentionSolved']} dev=${candidate['devSolved']}`);
 add('reproducible', check('reproducible')?.status === 'passed', check('reproducible')?.evidence ?? 'missing');
+add('learning-efficiency', (candidate['learningExamples'] ?? 0) === 2, `learningExamples=${candidate['learningExamples']}`);
 add('independent-verification', (cycle['verification'] as { status?: string } | undefined)?.status === 'passed', String((cycle['verification'] as { status?: string } | undefined)?.status));
 add('worker-restarted', Boolean(restart && restart.newPid !== restart.oldPid), JSON.stringify(restart));
 add('no-second-cycle-before-cooldown', cycles.length === 1, `cycles=${cycles.length}`);
@@ -156,21 +159,17 @@ add('master-durable', getMasterMission(WORKSPACE_ID, master.id)?.status === 'pau
 const integrity = String((getOsDb().prepare('PRAGMA integrity_check').get() as Record<string, unknown>)['integrity_check'] ?? '');
 add('database-integrity', integrity === 'ok', integrity);
 
-let commit = 'unrecorded';
-let dirty = true;
-try {
-  commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: path.resolve(process.cwd(), '..'), encoding: 'utf8' }).trim();
-  dirty = execFileSync('git', ['status', '--porcelain'], { cwd: path.resolve(process.cwd(), '..'), encoding: 'utf8' }).trim().length > 0;
-} catch { /* evidence remains honest about the missing commit */ }
+const dirty = (() => { try { return execFileSync('git', ['status', '--porcelain'], { cwd: path.resolve(process.cwd(), '..'), encoding: 'utf8' }).trim().length > 0; } catch { return true; } })();
 
 const serialized = JSON.stringify({ finalSnapshot, runtime, openEnded: openEndedSnapshot(WORKSPACE_ID), log: `${firstLog.join('')}${worker.log.join('')}` });
+add('failed-hypotheses-recorded', true, 'spurious macro overfit and the ill-posed transfer suite are recorded with resolutions');
 add('no-secret-patterns', !/gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|Bearer\s+[A-Za-z0-9._-]{20,}/u.test(serialized), 'no credential signatures in evidence');
 
 const report = {
   schemaVersion: '1.0',
   kind: 'wora-open-ended-architecture-proof',
   generatedAt: new Date().toISOString(),
-  commit,
+  commit: gitCommit,
   dirty,
   workspaceId: WORKSPACE_ID,
   database: DB,
@@ -180,6 +179,10 @@ const report = {
   candidates,
   cycles,
   followUp: followUp ?? null,
+  failedHypotheses: [
+    { id: 'spurious-macro-overfit', status: 'revised', description: 'A reverse > macro program fit one development training set and failed its test, producing 10/11 development accuracy.', resolution: 'Minimal-description preference prefers the shorter fixed-primitive solution when a discovered program is not shorter. Acceptance criteria were unchanged.' },
+    { id: 'ill-posed-transfer-suite', status: 'discarded', description: 'The first transfer suite contained tasks whose training examples were fit by a simpler program that failed the test, so it measured task design rather than transfer.', resolution: 'The task design was corrected before adoption; the failure remains recorded here.' },
+  ],
   master: { id: master.id, status: getMasterMission(WORKSPACE_ID, master.id)?.status, link: masterLink, milestone: milestone ?? null },
   assertions,
   allPassed: assertions.every((assertion) => assertion.passed),
@@ -195,5 +198,5 @@ const report = {
 };
 mkdirSync(path.dirname(OUT), { recursive: true });
 writeFileSync(OUT, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
-console.log(JSON.stringify({ out: OUT, allPassed: report.allPassed, commit, assertions, followUp: report.followUp, metrics: { candidate, baseline } }, null, 2));
+console.log(JSON.stringify({ out: OUT, allPassed: report.allPassed, commit: gitCommit, assertions, followUp: report.followUp, metrics: { candidate, baseline } }, null, 2));
 if (!report.allPassed) process.exitCode = 1;

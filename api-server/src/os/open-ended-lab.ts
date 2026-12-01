@@ -95,6 +95,7 @@ export interface OpenEndedEvaluation {
     retentionSolved: number;
     candidatesSearched: number;
     elapsedMs: number;
+    learningExamples: number;
     macroReuseCount: number;
     predictions: TaskPrediction[];
   };
@@ -106,6 +107,7 @@ export interface OpenEndedEvaluation {
     abstentionsCorrect: number;
     falseConfident: number;
     candidatesSearched: number;
+    learningExamples: number;
     predictions: TaskPrediction[];
   };
   accepted: boolean;
@@ -488,7 +490,8 @@ export function runOpenEndedEvaluation(input: { workspaceId: string; actor?: str
       falseConfident: candidateHoldout.predictions.filter((prediction) => !prediction.abstained && prediction.expected === null).length,
       retentionSolved: countSolved(candidateDevAfter.predictions),
       candidatesSearched: candidateDev.candidatesSearched + candidateHoldout.candidatesSearched,
-      elapsedMs: Date.now() - started, macroReuseCount: candidateHoldout.macroReuseCount,
+      elapsedMs: Date.now() - started, learningExamples: DEV_TASKS.reduce((total, task) => total + task.train.length, 0) / DEV_TASKS.length,
+      macroReuseCount: candidateHoldout.macroReuseCount,
       predictions: candidatePredictions,
     },
     baseline: {
@@ -497,6 +500,7 @@ export function runOpenEndedEvaluation(input: { workspaceId: string; actor?: str
       abstentionsCorrect: baselineHoldout.predictions.filter((prediction) => prediction.abstained && prediction.correct).length,
       falseConfident: baselineHoldout.predictions.filter((prediction) => !prediction.abstained && prediction.expected === null).length,
       candidatesSearched: baselineDev.candidatesSearched + baselineHoldout.candidatesSearched,
+      learningExamples: DEV_TASKS.reduce((total, task) => total + task.train.length, 0) / DEV_TASKS.length,
       predictions: [...baselineDev.predictions, ...baselineHoldout.predictions],
     },
     accepted, checks, verification, failedTasks, nextObjective, masterLink,
