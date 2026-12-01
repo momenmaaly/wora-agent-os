@@ -125,3 +125,11 @@ The program now includes a procedural generalization lab rather than only hand-a
 Honest boundary: the domains share a numeric feature interface, the operator vocabulary is supplied, and the tasks are synthetic. This is feature-schema transfer, not general natural-language or perceptual intelligence. One cross-domain reuse was wrong and is recorded.
 
 The autonomous continuation proof kept the master mission active, had the worker seed the first candidate from the master objective, respected the one-hour cooldown, and ran the follow-up automatically after an injected future clock and two worker restarts. See `docs/WORA_GENERALIZATION_AND_SELF_DISCOVERED_INTELLIGENCE.md`.
+
+## 11. Phase 3 continual adaptation result (2026-12-01)
+
+The program now tests knowledge revision and retention across sequential distribution shifts. Five procedural seeds include stable, sudden, gradual, reversal and unseen-family stages. The guarded hybrid context architecture solved 92/150 shifted hidden tasks versus 85/150 for the strongest global schema baseline and 63/150 for fixed search, with a retention drop of 2 and negative transfer of 2.
+
+The hybrid keeps context-specific knowledge, uses a validated global fallback, preserves prior solutions that still validate, and records append-only revisions: 345 revision records and 154 superseded versions. It produced zero false confident answers and 10/10 correct abstentions.
+
+Honest boundary: the hybrid's adaptation gain is near zero because validated prior knowledge already solves part of each shift. Two retained-task regressions remain. This is feature-schema transfer on synthetic tasks, not AGI evidence. See `docs/WORA_CONTINUAL_ADAPTATION_AND_KNOWLEDGE_REVISION.md`.

@@ -33,7 +33,7 @@ interface TaskPrediction {
   correct: boolean; abstained: boolean; ambiguous: boolean; template: string | null;
   templateDomains: GeneralizationDomain[]; crossDomain: boolean;
 }
-interface Fragment {
+export interface Fragment {
   id: string; kinds: OpKind[]; label: string; support: number;
   originDomain: GeneralizationDomain; domains: GeneralizationDomain[]; sourceTasks: string[];
 }
@@ -51,7 +51,7 @@ type Op =
   | { kind: 'take'; k: number } | { kind: 'drop'; k: number }
   | { kind: 'threshold'; t: number } | { kind: 'parity' } | { kind: 'square' } | { kind: 'abs' };
 type Reduction = 'sum' | 'first' | 'last' | 'min' | 'max' | 'mean' | 'countPositive';
-interface Program { ops: Op[]; reduction: Reduction }
+export interface Program { ops: Op[]; reduction: Reduction }
 type LatentSchema =
   | { kind: 'affine'; a: number; b: number }
   | { kind: 'sort-take'; k: number }
@@ -77,7 +77,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 function randInt(rng: () => number, min: number, max: number): number { return min + Math.floor(rng() * (max - min + 1)); }
-function eq(left: number, right: number): boolean { return Math.abs(left - right) < 1e-9; }
+export function eq(left: number, right: number): boolean { return Math.abs(left - right) < 1e-9; }
 function sum(values: number[]): number { return values.reduce((total, value) => total + value, 0); }
 function sorted(values: number[]): number[] { return [...values].sort((left, right) => left - right); }
 function mod2(value: number): number { return ((Math.round(value) % 2) + 2) % 2; }
@@ -110,7 +110,7 @@ function reduce(values: number[], reduction: Reduction): number {
     case 'countPositive': return values.filter((value) => value > 0).length;
   }
 }
-function programOutput(input: number[], program: Program): number { return reduce(applyOps(input, program.ops), program.reduction); }
+export function programOutput(input: number[], program: Program): number { return reduce(applyOps(input, program.ops), program.reduction); }
 function programKey(program: Program): string { return `${program.ops.map((op) => JSON.stringify(op)).join('|')}=>${program.reduction}`; }
 
 const OP_INSTANCES: Op[] = (() => {
@@ -329,7 +329,7 @@ export function generateSeed(seed: number): { dev: FeatureTask[]; holdout: Featu
   return { dev, holdout };
 }
 
-function learn(library: Fragment[], program: Program, task: FeatureTask): void {
+export function learn(library: Fragment[], program: Program, task: FeatureTask): void {
   for (let length = 1; length <= 2; length += 1) {
     const prefix = program.ops.slice(0, length);
     if (prefix.length !== length) continue;
@@ -345,7 +345,7 @@ function learn(library: Fragment[], program: Program, task: FeatureTask): void {
     if (!fragment.sourceTasks.includes(task.id)) fragment.sourceTasks.push(task.id);
   }
 }
-function activeLibrary(library: Fragment[]): Fragment[] {
+export function activeLibrary(library: Fragment[]): Fragment[] {
   return [...library].filter((fragment) => fragment.support >= 2).sort((left, right) => right.support - left.support).slice(0, 16);
 }
 

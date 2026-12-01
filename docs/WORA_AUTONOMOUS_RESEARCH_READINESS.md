@@ -516,3 +516,11 @@ The research queue now includes a `generalization-architecture` evaluator. It us
 The worker seeds the first candidate from the active master objective, so the proof does not register it by hand. A normal-clock restart did not run the one-hour follow-up early; a restart with `WORA_SELF_IMPROVEMENT_NOW_MS` set two hours ahead ran and accepted it automatically. The master mission stayed active and the milestone and event were persisted.
 
 Evidence: `docs/evidence/generalization-phase2-proof-2026-12-01.json`. Design and limitations: `docs/WORA_GENERALIZATION_AND_SELF_DISCOVERED_INTELLIGENCE.md`.
+
+### 9.7 Phase 3 continual adaptation and revision (2026-12-01)
+
+The research queue now includes a `continual-architecture` evaluator and a `generalization-architecture` route for focus `continual-adaptation`. It runs five sequential stages over five seeds: stable, sudden, gradual, reversal and unseen-family.
+
+The guarded hybrid scored 92/150 shifted hidden tasks versus 85/150 for the strongest global schema baseline and 63/150 for fixed search. Retention drop was 2, negative transfer 2, false confident 0, and correct abstention 10/10. It retained 345 revision records with 154 superseded versions.
+
+The worker seeded the persisted continual mission from the master objective without manual registration. A normal-clock restart did not run the one-hour follow-up early; a restart with an injected future clock ran the next mission automatically. The master objective stayed active and the milestone/event persisted. Evidence: `docs/evidence/continual-adaptation-proof-2026-12-01.json`.

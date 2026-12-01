@@ -61,6 +61,7 @@ export interface SchedulerTickWork {
   researchStatus?: string | null;
   researchResult?: string | null;
   generalizationSeeded?: string | null;
+  continualSeeded?: string | null;
   selfImprovementActed?: boolean;
   selfImprovementCandidate?: string | null;
   selfImprovementStatus?: string | null;

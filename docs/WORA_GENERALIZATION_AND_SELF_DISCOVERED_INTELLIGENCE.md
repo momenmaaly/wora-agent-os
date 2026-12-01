@@ -205,3 +205,11 @@ Next mission:
 - **Evidence on completion:** retention before/after, negative transfer, adaptation to the newest domain and independent replay.
 
 The loop persists the next objective automatically. It does not stop at a fixed number of cycles and does not claim success before the evaluator passes.
+
+## 14. Phase 3 continuation
+
+The persisted `generalization.continual-adaptation` mission is implemented in `continual-lab.ts`. It adds sequential stable, sudden, gradual, reversal and unseen-family stages, five independent seeds, hidden stage holdouts, context-specific libraries, guarded updates and append-only revision records.
+
+Across 150 shifted hidden tasks the guarded hybrid solved 92 versus 85 for the strongest global schema baseline and 63 for fixed search. Retention drop was 2, negative transfer 2, false confident 0, correct abstention 10/10. The hybrid produced 345 revision records and 154 superseded versions.
+
+Honest boundary: the hybrid's pre-to-post adaptation gain is -1 because guarded prior knowledge already solves part of each shift. This is transfer, not evidence of strong relearning. See `docs/WORA_CONTINUAL_ADAPTATION_AND_KNOWLEDGE_REVISION.md` and `docs/evidence/continual-adaptation-proof-2026-12-01.json`.

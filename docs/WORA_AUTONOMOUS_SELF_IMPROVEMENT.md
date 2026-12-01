@@ -105,3 +105,11 @@ Measured over 65 procedural holdouts:
 - one measured negative transfer, reported rather than hidden.
 
 The worker seeds the first candidate from the active master objective. `selfImprovementTick` accepts an injectable `now`, and the worker reads `WORA_SELF_IMPROVEMENT_NOW_MS`. The proof kept the master mission active, verified the cooldown with a normal-clock restart, then ran the follow-up automatically with a future clock. See `docs/WORA_GENERALIZATION_AND_SELF_DISCOVERED_INTELLIGENCE.md`.
+
+## 10. Continual adaptation evaluator
+
+`continual-architecture` is now a self-improvement evaluator. Existing `generalization-architecture` candidates with focus `continual-adaptation` also route to the continual lab.
+
+It evaluates five seeds across stable, sudden, gradual, reversal and unseen-family stages. The guarded hybrid solved 92/150 shifted holdouts versus 85/150 for the strongest global schema baseline and 63/150 for fixed search, with retention drop 2, negative transfer 2, false confident 0 and correct abstention 10/10. It produced 345 revision records and 154 superseded versions.
+
+The worker seeds `generalization.continual-adaptation` from the active master objective. The proof verifies cooldown isolation with a normal-clock restart and automatic continuation with `WORA_SELF_IMPROVEMENT_NOW_MS` two hours ahead. See `docs/WORA_CONTINUAL_ADAPTATION_AND_KNOWLEDGE_REVISION.md`.

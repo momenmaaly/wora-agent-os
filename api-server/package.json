@@ -26,7 +26,8 @@
     "proof:self-improvement": "tsx src/scripts/self-improvement-proof.ts",
     "proof:open-ended": "tsx src/scripts/open-ended-proof.ts",
     "soak:dist": "node dist/soak.mjs",
-    "proof:generalization": "tsx src/scripts/generalization-proof.ts"
+    "proof:generalization": "tsx src/scripts/generalization-proof.ts",
+    "proof:continual": "tsx src/scripts/continual-proof.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.9.0",

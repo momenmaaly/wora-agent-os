@@ -13,6 +13,7 @@ import { redactSecrets } from './secrets.js';
 import { clearFetchReadCache, fetchReadPage, runTool } from './tools.js';
 import { runOpenEndedEvaluation } from './open-ended-lab.js';
 import { runGeneralizationEvaluation, GENERALIZATION_OBJECTIVE_TITLE } from './generalization-lab.js';
+import { runContinualEvaluation, CONTINUAL_OBJECTIVE_TITLE } from './continual-lab.js';
 import { getActiveMasterMission, listMasterObjectives } from './mission-runtime.js';
 
 export const SELF_IMPROVEMENT_SCHEMA_VERSION = '1.0';
@@ -26,7 +27,7 @@ function clockNow(now?: number): number {
   return Number.isFinite(injected) && injected > 0 ? injected : Date.now();
 }
 
-export type SelfImprovementEvaluator = 'query-expansion' | 'claim-selection' | 'fetch-cache' | 'open-ended-architecture' | 'generalization-architecture';
+export type SelfImprovementEvaluator = 'query-expansion' | 'claim-selection' | 'fetch-cache' | 'open-ended-architecture' | 'generalization-architecture' | 'continual-architecture';
 export type SelfImprovementFocus = 'combined' | 'macro-transfer' | 'generalization' | 'continual-adaptation' | 'cross-domain';
 export type SelfImprovementStatus = 'pending' | 'running' | 'accepted' | 'rejected';
 
@@ -111,7 +112,7 @@ export function registerSelfImprovementCandidate(workspaceId: string, input: Sel
   if (!/^[a-z0-9][a-z0-9._-]{2,80}$/u.test(input.key)) throw new Error('candidate key must be lowercase alphanumeric with dots, dashes or underscores');
   if (input.question.trim().length < 10) throw new Error('candidate question is required');
   if (input.hypothesis.trim().length < 10) throw new Error('candidate hypothesis is required');
-  if (!['query-expansion', 'claim-selection', 'fetch-cache', 'open-ended-architecture', 'generalization-architecture'].includes(input.evaluator)) throw new Error('unsupported evaluator');
+  if (!['query-expansion', 'claim-selection', 'fetch-cache', 'open-ended-architecture', 'generalization-architecture', 'continual-architecture'].includes(input.evaluator)) throw new Error('unsupported evaluator');
   if (!input.sources.length) throw new Error('candidate requires at least one research source');
   for (const source of input.sources) {
     if (!/^https:\/\//u.test(source.url)) throw new Error('candidate sources must use HTTPS');
@@ -461,13 +462,45 @@ async function evaluateGeneralizationArchitecture(candidate: SelfImprovementCand
   };
 }
 
+async function evaluateContinualArchitecture(candidate: SelfImprovementCandidate, actor: string): Promise<SelfImprovementResult> {
+  const evaluation = runContinualEvaluation({ workspaceId: candidate.workspaceId, actor });
+  return {
+    status: evaluation.accepted ? 'accepted' : 'rejected',
+    metrics: {
+      baseline: {
+        postShiftSolved: evaluation.strongestBaseline.solved, postShiftTotal: evaluation.strongestBaseline.total,
+        retentionDrop: evaluation.baselines['schema-library'].retentionDrop, negativeTransfer: evaluation.baselines['schema-library'].negativeTransfer,
+      },
+      candidate: {
+        postShiftSolved: evaluation.candidate.postShiftSolved, postShiftTotal: evaluation.candidate.postShiftTotal,
+        adaptationGain: evaluation.candidate.adaptationGain, retentionDrop: evaluation.candidate.retentionDrop,
+        negativeTransfer: evaluation.candidate.negativeTransfer, falseConfident: evaluation.candidate.falseConfident,
+        abstentionsCorrect: evaluation.candidate.abstentionsCorrect, revisions: evaluation.candidate.revisions,
+        superseded: evaluation.candidate.superseded, seeds: evaluation.seeds.length,
+      },
+    },
+    checks: evaluation.checks,
+    evidence: {
+      evaluationId: evaluation.id, seeds: evaluation.seeds, stageKinds: evaluation.stageKinds,
+      strongestBaseline: evaluation.strongestBaseline, baselines: evaluation.baselines,
+      perSeed: evaluation.perSeed.hybrid.map((result) => ({ seed: result.seed, stages: result.stages, retainedFinal: result.retainedFinal, revisions: result.revisions.length, programs: result.programs })),
+      revisions: evaluation.revisions.slice(-120), nextObjective: evaluation.nextObjective,
+      masterLink: evaluation.masterLink, limitations: evaluation.limitations,
+    },
+    limitations: evaluation.limitations,
+    verification: { ...evaluation.verification, method: 'continual-lab/v1 independent stage holdouts and replay' },
+    verifiedAt: nowIso(),
+  };
+}
+
 async function evaluate(candidate: SelfImprovementCandidate, actor: string): Promise<SelfImprovementResult> {
   switch (candidate.evaluator) {
     case 'query-expansion': return evaluateQueryExpansion(candidate.workspaceId);
     case 'claim-selection': return evaluateClaimSelection(candidate.workspaceId, actor);
     case 'fetch-cache': return evaluateFetchCache(candidate.workspaceId);
     case 'open-ended-architecture': return evaluateOpenEndedArchitecture(candidate, actor);
-    case 'generalization-architecture': return evaluateGeneralizationArchitecture(candidate, actor);
+    case 'generalization-architecture': return candidate.focus === 'continual-adaptation' ? evaluateContinualArchitecture(candidate, actor) : evaluateGeneralizationArchitecture(candidate, actor);
+    case 'continual-architecture': return evaluateContinualArchitecture(candidate, actor);
     default: throw new Error(`Unsupported evaluator "${candidate.evaluator}"`);
   }
 }
@@ -478,7 +511,7 @@ function scheduleResearchFollowUp(workspaceId: string, actor: string, result: Se
     evaluator?: SelfImprovementEvaluator; sources?: SelfImprovementSource[]; availableAfterMs?: number;
   } | undefined;
   if (!next?.key || !next.question || !next.hypothesis || !next.sources?.length) return;
-  const evaluator = next.evaluator === 'generalization-architecture' ? 'generalization-architecture' : 'open-ended-architecture';
+  const evaluator = next.evaluator === 'generalization-architecture' || next.evaluator === 'continual-architecture' ? next.evaluator : 'open-ended-architecture';
   const candidates = listSelfImprovementCandidates(workspaceId);
   if (candidates.some((candidate) => candidate.status === 'pending' && candidate.evaluator === evaluator)) return;
   const key = `${next.key}.${now.toString(36)}`.slice(0, 80);
@@ -507,6 +540,26 @@ export function seedGeneralizationResearch(workspaceId: string, actor = 'owner')
     sources: [
       { title: 'Inductive logic programming (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Inductive_logic_programming', claim: 'Inductive logic programming induces general rules from examples and background knowledge.' },
       { title: 'Continual learning (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Continual_learning', claim: 'Continual learning studies retaining earlier knowledge while acquiring new skills.' },
+    ],
+  }, actor);
+}
+
+export function seedContinualResearch(workspaceId: string, actor = 'owner'): SelfImprovementCandidate | null {
+  const master = getActiveMasterMission(workspaceId);
+  if (!master) return null;
+  const objective = listMasterObjectives(workspaceId, master.id).find((item) => item.title === CONTINUAL_OBJECTIVE_TITLE && (item.status === 'active' || item.status === 'pending'));
+  if (!objective) return null;
+  getOsDb().prepare("UPDATE os_master_mission_objectives SET status = 'active', updated_at = ? WHERE id = ?").run(nowIso(), objective.id);
+  const key = 'generalization.continual-adaptation';
+  const existing = listSelfImprovementCandidates(workspaceId).find((candidate) => candidate.key === key || candidate.key.startsWith(`${key}.`));
+  if (existing) return existing;
+  return registerSelfImprovementCandidate(workspaceId, {
+    key, question: 'Can WORA revise and retain knowledge across changing distributions without catastrophic forgetting?',
+    hypothesis: 'Contextual selection, counterexample-guided revision and guarded updates beat a single global schema library on shifted holdouts while limiting negative transfer.',
+    evaluator: 'continual-architecture', focus: 'continual-adaptation', priority: 220,
+    sources: [
+      { title: 'Continual learning (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Continual_learning', claim: 'Continual learning studies retaining earlier knowledge while acquiring new skills.' },
+      { title: 'Concept drift (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Concept_drift', claim: 'Concept drift is a change over time in the statistical properties of a target variable.' },
     ],
   }, actor);
 }
@@ -554,7 +607,7 @@ export async function selfImprovementTick(input: { workspaceId: string; actor?: 
     evidence: { cycleId, checks: result.checks, verification: result.verification.status }, actor,
   });
   audit(db, { workspaceId: input.workspaceId, actor, action: 'self-improvement.cycle', subject: finished.key, detail: { status: result.status, cycleId, checks: result.checks.map((check) => `${check.id}:${check.status}`) } });
-  if (finished.evaluator === 'open-ended-architecture' || finished.evaluator === 'generalization-architecture') scheduleResearchFollowUp(input.workspaceId, actor, result, now);
+  if (finished.evaluator === 'open-ended-architecture' || finished.evaluator === 'generalization-architecture' || finished.evaluator === 'continual-architecture') scheduleResearchFollowUp(input.workspaceId, actor, result, now);
   const pending = listSelfImprovementCandidates(input.workspaceId)
     .filter((candidate) => candidate.status === 'pending' && Date.parse(candidate.availableAt) <= now)
     .sort((left, right) => (right.priority ?? 50) - (left.priority ?? 50) || left.createdAt.localeCompare(right.createdAt));
