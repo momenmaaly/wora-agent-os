@@ -130,3 +130,35 @@ test('self-improvement runs the open-ended evaluator and schedules a cooled-down
   assert.equal(secondBody.acted, false);
   assert.match(secondBody.reason, /no pending/iu);
 });
+
+test('generalization API is owner-only and evaluates procedural cross-domain holdouts', async () => {
+  const denied = await api('/generalization-lab/run', VIEWER, { method: 'POST', body: '{}' });
+  assert.equal(denied.status, 403);
+
+  const run = await api('/generalization-lab/run', OWNER, { method: 'POST', body: JSON.stringify({ focus: 'generalization' }) });
+  assert.equal(run.status, 201);
+  const evaluation = await run.json() as {
+    native: boolean; externalModelRequired: boolean; accepted: boolean; seeds: number[];
+    candidate: { hiddenSolved: number; hiddenTotal: number; deepSolved: number; crossDomainTransferSolved: number; retentionDrop: number; falseConfident: number };
+    baselines: { fixed: { hiddenSolved: number; hiddenTotal: number; deepSolved: number } };
+    discovered: { representations: Array<{ label: string; support: number }> };
+    verification: { status: string };
+  };
+  assert.equal(evaluation.native, true);
+  assert.equal(evaluation.externalModelRequired, false);
+  assert.equal(evaluation.accepted, true);
+  assert.equal(evaluation.seeds.length, 5);
+  assert.ok(evaluation.candidate.hiddenSolved > evaluation.baselines.fixed.hiddenSolved);
+  assert.ok(evaluation.candidate.deepSolved > evaluation.baselines.fixed.deepSolved);
+  assert.ok(evaluation.candidate.crossDomainTransferSolved > 0);
+  assert.equal(evaluation.candidate.retentionDrop, 0);
+  assert.equal(evaluation.candidate.falseConfident, 0);
+  assert.ok(evaluation.discovered.representations.length > 0);
+  assert.ok(evaluation.discovered.representations.every((fragment) => fragment.support >= 2));
+  assert.equal(evaluation.verification.status, 'passed');
+
+  const listed = await api('/generalization-lab');
+  const listedBody = await listed.json() as { latest: { id: string } | null; history: unknown[] };
+  assert.ok(listedBody.latest?.id);
+  assert.ok(listedBody.history.length >= 1);
+});

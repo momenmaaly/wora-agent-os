@@ -508,3 +508,11 @@ The proof starts the real worker over a file-backed database, waits for an accep
 - `docs/WORA_AUTONOMOUS_SELF_IMPROVEMENT.md`
 - `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md`
 - `docs/evidence/open-ended-architecture-proof-2026-12-01.json` *(new)*
+
+### 9.6 Phase 2 generalization and continuation (2026-12-01)
+
+The research queue now includes a `generalization-architecture` evaluator. It uses a procedural generator with five independent seeds and disjoint development/holdout sets. The schema-library candidate scored 40/65 hidden tasks versus 35/65 for fixed search, 11/30 deep compositions versus 8/30, and 16 correct cross-domain reuses from 17 uses. It abstained correctly on all 10 ambiguous or unsupported tasks and retained every previously solved task.
+
+The worker seeds the first candidate from the active master objective, so the proof does not register it by hand. A normal-clock restart did not run the one-hour follow-up early; a restart with `WORA_SELF_IMPROVEMENT_NOW_MS` set two hours ahead ran and accepted it automatically. The master mission stayed active and the milestone and event were persisted.
+
+Evidence: `docs/evidence/generalization-phase2-proof-2026-12-01.json`. Design and limitations: `docs/WORA_GENERALIZATION_AND_SELF_DISCOVERED_INTELLIGENCE.md`.

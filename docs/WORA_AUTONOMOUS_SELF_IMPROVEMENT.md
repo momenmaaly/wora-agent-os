@@ -90,3 +90,18 @@ Measured combined cycle:
 The cycle is accepted only when every check and the independent verification pass. It links a completed master-mission milestone and records an `architecture.evaluated` event. A follow-up candidate is persisted with `availableAt` one hour in the future; the worker skips it until the cooldown expires, so the queue continues without a tight loop. The restart proof also registers a second immediately available `macro-transfer` mission after the restart; the restarted worker runs and accepts it.
 
 See `docs/WORA_OPEN_ENDED_ARCHITECTURE.md`.
+
+## 9. Procedural generalization evaluator
+
+`generalization-architecture` is now a self-improvement evaluator. It generates development and holdout tasks from five independent seeds across list, math, logic, state and relational domains. Candidate construction sees development examples only. A schema-library learner discovers parameterized fragments, validates them on held-out development examples, and reuses them across domains.
+
+Measured over 65 procedural holdouts:
+
+- schema library 40/65 versus fixed search 35/65;
+- deep composition 11/30 versus 8/30;
+- 16 correct cross-domain reuses from 17 uses;
+- 10/10 correct abstentions, 0 false confident answers;
+- retention drop 0;
+- one measured negative transfer, reported rather than hidden.
+
+The worker seeds the first candidate from the active master objective. `selfImprovementTick` accepts an injectable `now`, and the worker reads `WORA_SELF_IMPROVEMENT_NOW_MS`. The proof kept the master mission active, verified the cooldown with a normal-clock restart, then ran the follow-up automatically with a future clock. See `docs/WORA_GENERALIZATION_AND_SELF_DISCOVERED_INTELLIGENCE.md`.

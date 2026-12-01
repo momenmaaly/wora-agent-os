@@ -149,3 +149,20 @@ The most important remaining limitation is that the discovered abstraction is a 
 - **Evidence on completion:** hidden 4/4 versus baseline 2/4, macro reuse, independent replay.
 
 After that, the loop generates a generalization-gap mission from its findings. Future work should add procedurally generated holdouts, counterexample-guided macro preference, and a non-list representation to test whether the lab can discover structure rather than parameterize a supplied family.
+
+## 12. Phase 2 continuation
+
+The next research mission moved beyond hand-authored list tasks. `generalization-lab.ts` generates development and holdout tasks from five independent seeds across list, math, logic, state and relational domains. It learns parameterized fragments from development programs, validates them on held-out development examples, and reuses them across domains.
+
+Measured over 65 procedural holdout tasks:
+
+- schema library 40/65 versus fixed search 35/65;
+- deep composition 11/30 versus 8/30;
+- 16 correct cross-domain reuses from 17 uses;
+- 10/10 correct abstentions, 0 false confident answers;
+- retention drop 0;
+- one measured negative transfer, reported rather than hidden.
+
+The worker now seeds the first candidate from the active master objective, runs it, persists a one-hour follow-up, and runs that follow-up automatically after a worker restart with an injected future clock. The proof did not register the follow-up by hand.
+
+See `docs/WORA_GENERALIZATION_AND_SELF_DISCOVERED_INTELLIGENCE.md` and `docs/evidence/generalization-phase2-proof-2026-12-01.json`.

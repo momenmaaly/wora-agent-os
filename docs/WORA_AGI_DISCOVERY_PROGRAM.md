@@ -117,3 +117,11 @@ The candidate retained 11/11 after the holdout, abstained correctly on an unsupp
 Honest boundary: the affine hypothesis class and the base operations are supplied. The macro is genuinely discovered by anti-unification; the affine coefficients are genuinely learned. This is not a self-invented neural architecture and not AGI evidence. The next mission is `open-ended.macro-transfer`, scheduled with a one-hour cooldown and linked to the master mission. The restart proof also registered an immediately available copy after restart; the restarted worker ran and accepted it (4/4 versus 2/4).
 
 See `docs/WORA_OPEN_ENDED_ARCHITECTURE.md` and `docs/evidence/open-ended-architecture-proof-2026-12-01.json`.
+
+## 10. Phase 2 generalization result (2026-12-01)
+
+The program now includes a procedural generalization lab rather than only hand-authored holdouts. Across five independent seeds and five domains it generated 65 hidden tasks. A schema-library learner that discovers and validates reusable fragments scored 40/65 versus 35/65 for fixed search, 11/30 versus 8/30 on deep compositions, and 16 correct cross-domain reuses from 17 uses. It abstained correctly on 10/10 ambiguous or unsupported tasks and had zero retention drop.
+
+Honest boundary: the domains share a numeric feature interface, the operator vocabulary is supplied, and the tasks are synthetic. This is feature-schema transfer, not general natural-language or perceptual intelligence. One cross-domain reuse was wrong and is recorded.
+
+The autonomous continuation proof kept the master mission active, had the worker seed the first candidate from the master objective, respected the one-hour cooldown, and ran the follow-up automatically after an injected future clock and two worker restarts. See `docs/WORA_GENERALIZATION_AND_SELF_DISCOVERED_INTELLIGENCE.md`.

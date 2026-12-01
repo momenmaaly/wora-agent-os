@@ -559,10 +559,11 @@ function reconcileMaster(workspaceId: string, master: MasterMission, actor: stri
   const activeObjective = objectives.find((objective) => objective.status === 'active') ?? objectives.find((objective) => objective.status === 'pending') ?? null;
   if (activeObjective) db.prepare('UPDATE os_master_missions SET phase = ?, updated_at = ? WHERE id = ?').run(activeObjective.title.slice(0, 240), nowIso(), master.id);
   const allObjectivesDone = objectives.length > 0 && objectives.every((objective) => objective.status === 'completed');
+  const hasLiveObjective = objectives.some((objective) => objective.status === 'active' || objective.status === 'pending');
   if (allObjectivesDone) {
     db.prepare("UPDATE os_master_missions SET status = 'completed', phase = 'completed', updated_at = ? WHERE id = ? AND status = 'active'").run(nowIso(), master.id);
     recordMasterEvent(master.id, workspaceId, 'master.completed', { objectives: objectives.length }, null);
-  } else if (!items.some((item) => ['pending', 'ready', 'running'].includes(item.status))) {
+  } else if (!items.some((item) => ['pending', 'ready', 'running'].includes(item.status)) && !hasLiveObjective) {
     db.prepare("UPDATE os_master_missions SET status = 'blocked', updated_at = ? WHERE id = ? AND status = 'active'").run(nowIso(), master.id);
   }
   return { completed, failed, retried, recovered };
@@ -685,6 +686,8 @@ export async function missionRuntimeTick(input: {
   if (!next) {
     const items = listBacklog(workspaceId, master.id);
     const blocked = items.filter((item) => item.status === 'blocked');
+    const liveObjective = listMasterObjectives(workspaceId, master.id).some((objective) => objective.status === 'active' || objective.status === 'pending');
+    if (!items.length && liveObjective) return { ...result, action: 'none', reason: 'active research objective; no executable backlog' };
     return { ...result, action: blocked.length ? 'blocked' : 'completed', reason: blocked.length ? `no unblocked backlog item; ${blocked.length} blocked` : 'no backlog item remains' };
   }
   const claimed = claimBacklogItem(workspaceId, next.id);

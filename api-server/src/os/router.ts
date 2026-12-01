@@ -37,6 +37,7 @@ import { buildResearchQualityReport } from './research-quality.js';
 import { registerSelfImprovementCandidate, selfImprovementSnapshot, selfImprovementTick } from './self-improvement.js';
 import { architectureLabSnapshot, runArchitectureEvaluation } from './architecture-lab.js';
 import { openEndedSnapshot, runOpenEndedEvaluation } from './open-ended-lab.js';
+import { generalizationSnapshot, runGeneralizationEvaluation } from './generalization-lab.js';
 import { getExperiment, listExperiments, runDossierExperiment } from './experiment.js';
 import { knowledgeSnapshot, listKnowledge, recordKnowledge } from './knowledge.js';
 import { listObjectiveDecisions } from './objective-selection.js';
@@ -2114,10 +2115,10 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
       key: z.string().trim().min(3).max(80),
       question: z.string().trim().min(10).max(1_000),
       hypothesis: z.string().trim().min(10).max(1_000),
-      evaluator: z.enum(['query-expansion', 'claim-selection', 'fetch-cache', 'open-ended-architecture']),
+      evaluator: z.enum(['query-expansion', 'claim-selection', 'fetch-cache', 'open-ended-architecture', 'generalization-architecture']),
       sources: z.array(z.object({ title: z.string().trim().min(1).max(300), url: z.string().url().startsWith('https://'), claim: z.string().trim().min(1).max(1_000) })).min(1).max(8),
       priority: z.number().int().min(0).max(200).optional(),
-      focus: z.enum(['combined', 'macro-transfer']).optional(),
+      focus: z.enum(['combined', 'macro-transfer', 'generalization', 'continual-adaptation', 'cross-domain']).optional(),
       availableAt: z.string().datetime().optional(),
     }).strict().parse(req.body ?? {});
     res.status(201).json(registerSelfImprovementCandidate(workspace(res), body, actor(res)));
@@ -2145,6 +2146,16 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
     const body = z.object({ focus: z.enum(['combined', 'macro-transfer']).optional() }).strict().parse(req.body ?? {});
     res.status(201).json(runOpenEndedEvaluation({ workspaceId: workspace(res), actor: actor(res), focus: body.focus }));
+  }));
+
+  router.get('/generalization-lab', asyncWrap((_req, res) => {
+    res.json(generalizationSnapshot(workspace(res)));
+  }));
+
+  router.post('/generalization-lab/run', asyncWrap((req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    const body = z.object({ focus: z.enum(['generalization', 'continual-adaptation', 'cross-domain']).optional() }).strict().parse(req.body ?? {});
+    res.status(201).json(runGeneralizationEvaluation({ workspaceId: workspace(res), actor: actor(res), focus: body.focus }));
   }));
 
   /* ─── WORA Personal: autonomous discovery and owner control ─── */

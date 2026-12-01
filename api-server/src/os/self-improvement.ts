@@ -12,14 +12,22 @@ import { recordKnowledge } from './knowledge.js';
 import { redactSecrets } from './secrets.js';
 import { clearFetchReadCache, fetchReadPage, runTool } from './tools.js';
 import { runOpenEndedEvaluation } from './open-ended-lab.js';
+import { runGeneralizationEvaluation, GENERALIZATION_OBJECTIVE_TITLE } from './generalization-lab.js';
+import { getActiveMasterMission, listMasterObjectives } from './mission-runtime.js';
 
 export const SELF_IMPROVEMENT_SCHEMA_VERSION = '1.0';
 const CANDIDATE_KIND = 'self-improvement-candidate';
 const CYCLE_KIND = 'self-improvement-cycle';
 const CLAIM_TTL_MS = 30 * 60_000;
 
-export type SelfImprovementEvaluator = 'query-expansion' | 'claim-selection' | 'fetch-cache' | 'open-ended-architecture';
-export type SelfImprovementFocus = 'combined' | 'macro-transfer';
+function clockNow(now?: number): number {
+  if (typeof now === 'number' && Number.isFinite(now)) return now;
+  const injected = Number(process.env['WORA_SELF_IMPROVEMENT_NOW_MS']);
+  return Number.isFinite(injected) && injected > 0 ? injected : Date.now();
+}
+
+export type SelfImprovementEvaluator = 'query-expansion' | 'claim-selection' | 'fetch-cache' | 'open-ended-architecture' | 'generalization-architecture';
+export type SelfImprovementFocus = 'combined' | 'macro-transfer' | 'generalization' | 'continual-adaptation' | 'cross-domain';
 export type SelfImprovementStatus = 'pending' | 'running' | 'accepted' | 'rejected';
 
 export interface SelfImprovementSource { title: string; url: string; claim: string }
@@ -83,7 +91,7 @@ function view(row: Record<string, unknown>): SelfImprovementCandidate {
     evaluator: String(content.evaluator ?? 'query-expansion') as SelfImprovementEvaluator,
     sources: Array.isArray(content.sources) ? content.sources : [],
     priority: Number(content.priority ?? 50),
-    focus: content.focus === 'macro-transfer' ? 'macro-transfer' : content.focus === 'combined' ? 'combined' : undefined,
+    focus: content.focus === 'macro-transfer' || content.focus === 'generalization' || content.focus === 'continual-adaptation' || content.focus === 'cross-domain' ? content.focus : content.focus === 'combined' ? 'combined' : undefined,
     availableAt: String(content.availableAt ?? content.createdAt ?? row['created_at']),
     status: String(content.status ?? 'pending') as SelfImprovementStatus,
     claimedAt: content.claimedAt ? String(content.claimedAt) : null,
@@ -103,7 +111,7 @@ export function registerSelfImprovementCandidate(workspaceId: string, input: Sel
   if (!/^[a-z0-9][a-z0-9._-]{2,80}$/u.test(input.key)) throw new Error('candidate key must be lowercase alphanumeric with dots, dashes or underscores');
   if (input.question.trim().length < 10) throw new Error('candidate question is required');
   if (input.hypothesis.trim().length < 10) throw new Error('candidate hypothesis is required');
-  if (!['query-expansion', 'claim-selection', 'fetch-cache', 'open-ended-architecture'].includes(input.evaluator)) throw new Error('unsupported evaluator');
+  if (!['query-expansion', 'claim-selection', 'fetch-cache', 'open-ended-architecture', 'generalization-architecture'].includes(input.evaluator)) throw new Error('unsupported evaluator');
   if (!input.sources.length) throw new Error('candidate requires at least one research source');
   for (const source of input.sources) {
     if (!/^https:\/\//u.test(source.url)) throw new Error('candidate sources must use HTTPS');
@@ -138,23 +146,24 @@ export function listSelfImprovementCandidates(workspaceId: string): SelfImprovem
   return rows.map(view);
 }
 
-function recoverStaleClaims(workspaceId: string): void {
+function recoverStaleClaims(workspaceId: string, now: number): void {
   for (const candidate of listSelfImprovementCandidates(workspaceId)) {
     if (candidate.status !== 'running' || !candidate.claimedAt) continue;
-    if (Date.now() - Date.parse(candidate.claimedAt) < CLAIM_TTL_MS) continue;
+    if (now - Date.parse(candidate.claimedAt) < CLAIM_TTL_MS) continue;
     save({ ...candidate, status: 'pending', claimedAt: null, claimedBy: null, updatedAt: nowIso() });
   }
 }
 
-function claimNext(workspaceId: string, actor: string): SelfImprovementCandidate | null {
+function claimNext(workspaceId: string, actor: string, now: number): SelfImprovementCandidate | null {
   const db = getOsDb();
   db.exec('BEGIN IMMEDIATE');
   try {
     const pending = listSelfImprovementCandidates(workspaceId)
-      .filter((candidate) => candidate.status === 'pending' && Date.parse(candidate.availableAt) <= Date.now())
+      .filter((candidate) => candidate.status === 'pending' && Date.parse(candidate.availableAt) <= now)
       .sort((left, right) => (right.priority ?? 50) - (left.priority ?? 50) || left.createdAt.localeCompare(right.createdAt))[0];
     if (!pending) { db.exec('COMMIT'); return null; }
-    const claimed: SelfImprovementCandidate = { ...pending, status: 'running', claimedAt: nowIso(), claimedBy: actor, updatedAt: nowIso() };
+    const claimedAt = new Date(now).toISOString();
+    const claimed: SelfImprovementCandidate = { ...pending, status: 'running', claimedAt, claimedBy: actor, updatedAt: claimedAt };
     save(claimed);
     db.exec('COMMIT');
     return claimed;
@@ -380,7 +389,8 @@ async function evaluateFetchCache(workspaceId: string): Promise<SelfImprovementR
 }
 
 async function evaluateOpenEndedArchitecture(candidate: SelfImprovementCandidate, actor: string): Promise<SelfImprovementResult> {
-  const evaluation = runOpenEndedEvaluation({ workspaceId: candidate.workspaceId, actor, focus: candidate.focus ?? 'combined' });
+  const focus = candidate.focus === 'macro-transfer' ? 'macro-transfer' : 'combined';
+  const evaluation = runOpenEndedEvaluation({ workspaceId: candidate.workspaceId, actor, focus });
   const checks = evaluation.checks;
   const verificationPassed = evaluation.verification.status === 'passed';
   const accepted = verificationPassed && checks.every((check) => check.status === 'passed');
@@ -416,38 +426,96 @@ async function evaluateOpenEndedArchitecture(candidate: SelfImprovementCandidate
   };
 }
 
+async function evaluateGeneralizationArchitecture(candidate: SelfImprovementCandidate, actor: string): Promise<SelfImprovementResult> {
+  const evaluation = runGeneralizationEvaluation({ workspaceId: candidate.workspaceId, actor, focus: candidate.focus === 'continual-adaptation' ? 'continual-adaptation' : candidate.focus === 'cross-domain' ? 'cross-domain' : 'generalization' });
+  const checks = evaluation.checks;
+  const accepted = evaluation.accepted && evaluation.verification.status === 'passed';
+  return {
+    status: accepted ? 'accepted' : 'rejected',
+    metrics: {
+      baseline: {
+        hiddenSolved: evaluation.baselines.fixed.hiddenSolved, hiddenTotal: evaluation.baselines.fixed.hiddenTotal,
+        deepSolved: evaluation.baselines.fixed.deepSolved, crossDomainTransferSolved: evaluation.baselines.fixed.crossDomainTransferSolved,
+        falseConfident: evaluation.baselines.fixed.falseConfident, candidatesSearched: evaluation.baselines.fixed.candidatesSearched,
+        learningExamples: evaluation.baselines.fixed.learningExamples,
+      },
+      candidate: {
+        hiddenSolved: evaluation.candidate.hiddenSolved, hiddenTotal: evaluation.candidate.hiddenTotal,
+        deepSolved: evaluation.candidate.deepSolved, crossDomainTransferSolved: evaluation.candidate.crossDomainTransferSolved,
+        crossDomainTransfers: evaluation.candidate.crossDomainTransfers, abstentionsCorrect: evaluation.candidate.abstentionsCorrect,
+        falseConfident: evaluation.candidate.falseConfident, retentionSolved: evaluation.candidate.retentionSolved,
+        retentionDrop: evaluation.candidate.retentionDrop, negativeTransfer: evaluation.candidate.negativeTransfer,
+        candidatesSearched: evaluation.candidate.candidatesSearched, elapsedMs: evaluation.candidate.elapsedMs,
+        learningExamples: evaluation.candidate.learningExamples, seeds: evaluation.candidate.seeds,
+      },
+    },
+    checks,
+    evidence: {
+      evaluationId: evaluation.id, focus: evaluation.focus, commit: evaluation.commit, seeds: evaluation.seeds,
+      discovered: evaluation.discovered, perSeed: evaluation.perSeed, failures: evaluation.failures,
+      masterLink: evaluation.masterLink, nextObjective: evaluation.nextObjective, limitations: evaluation.limitations,
+    },
+    limitations: evaluation.limitations,
+    verification: { ...evaluation.verification, method: 'generalization-lab/v1 independent procedural holdout and replay' },
+    verifiedAt: nowIso(),
+  };
+}
+
 async function evaluate(candidate: SelfImprovementCandidate, actor: string): Promise<SelfImprovementResult> {
   switch (candidate.evaluator) {
     case 'query-expansion': return evaluateQueryExpansion(candidate.workspaceId);
     case 'claim-selection': return evaluateClaimSelection(candidate.workspaceId, actor);
     case 'fetch-cache': return evaluateFetchCache(candidate.workspaceId);
     case 'open-ended-architecture': return evaluateOpenEndedArchitecture(candidate, actor);
+    case 'generalization-architecture': return evaluateGeneralizationArchitecture(candidate, actor);
     default: throw new Error(`Unsupported evaluator "${candidate.evaluator}"`);
   }
 }
 
-function scheduleOpenEndedFollowUp(workspaceId: string, actor: string, result: SelfImprovementResult): void {
+function scheduleResearchFollowUp(workspaceId: string, actor: string, result: SelfImprovementResult, now: number): void {
   const next = result.evidence['nextObjective'] as {
     key?: string; question?: string; hypothesis?: string; focus?: SelfImprovementFocus;
-    sources?: SelfImprovementSource[]; availableAfterMs?: number;
+    evaluator?: SelfImprovementEvaluator; sources?: SelfImprovementSource[]; availableAfterMs?: number;
   } | undefined;
   if (!next?.key || !next.question || !next.hypothesis || !next.sources?.length) return;
+  const evaluator = next.evaluator === 'generalization-architecture' ? 'generalization-architecture' : 'open-ended-architecture';
   const candidates = listSelfImprovementCandidates(workspaceId);
-  if (candidates.some((candidate) => candidate.status === 'pending' && candidate.evaluator === 'open-ended-architecture')) return;
-  const key = `${next.key}.${Date.now().toString(36)}`.slice(0, 80);
+  if (candidates.some((candidate) => candidate.status === 'pending' && candidate.evaluator === evaluator)) return;
+  const key = `${next.key}.${now.toString(36)}`.slice(0, 80);
   try {
     registerSelfImprovementCandidate(workspaceId, {
-      key, question: next.question, hypothesis: next.hypothesis, evaluator: 'open-ended-architecture',
-      sources: next.sources, priority: 90, focus: next.focus ?? 'macro-transfer',
-      availableAt: new Date(Date.now() + Math.max(60_000, next.availableAfterMs ?? 60 * 60_000)).toISOString(),
+      key, question: next.question, hypothesis: next.hypothesis, evaluator,
+      sources: next.sources, priority: 90, focus: next.focus ?? (evaluator === 'generalization-architecture' ? 'continual-adaptation' : 'macro-transfer'),
+      availableAt: new Date(now + Math.max(60_000, next.availableAfterMs ?? 60 * 60_000)).toISOString(),
     }, actor);
   } catch { /* a follow-up scheduling failure must not invalidate the completed cycle */ }
 }
 
-export async function selfImprovementTick(input: { workspaceId: string; actor?: string }): Promise<SelfImprovementTickResult> {
+export function seedGeneralizationResearch(workspaceId: string, actor = 'owner'): SelfImprovementCandidate | null {
+  const master = getActiveMasterMission(workspaceId);
+  if (!master) return null;
+  const objective = listMasterObjectives(workspaceId, master.id).find((item) => item.title === GENERALIZATION_OBJECTIVE_TITLE && (item.status === 'active' || item.status === 'pending'));
+  if (!objective) return null;
+  getOsDb().prepare("UPDATE os_master_mission_objectives SET status = 'active', updated_at = ? WHERE id = ?").run(nowIso(), objective.id);
+  const key = 'generalization.phase2.v1';
+  const existing = listSelfImprovementCandidates(workspaceId).find((candidate) => candidate.key === key);
+  if (existing) return existing;
+  return registerSelfImprovementCandidate(workspaceId, {
+    key, question: 'Can WORA discover reusable representations that transfer across procedurally generated domains?',
+    hypothesis: 'A schema library learned from development tasks beats fixed search and memory baselines on hidden procedural tasks and reuses abstractions across domains.',
+    evaluator: 'generalization-architecture', focus: 'generalization', priority: 210,
+    sources: [
+      { title: 'Inductive logic programming (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Inductive_logic_programming', claim: 'Inductive logic programming induces general rules from examples and background knowledge.' },
+      { title: 'Continual learning (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Continual_learning', claim: 'Continual learning studies retaining earlier knowledge while acquiring new skills.' },
+    ],
+  }, actor);
+}
+
+export async function selfImprovementTick(input: { workspaceId: string; actor?: string; now?: number }): Promise<SelfImprovementTickResult> {
   const actor = input.actor ?? 'os-worker';
-  recoverStaleClaims(input.workspaceId);
-  const claimed = claimNext(input.workspaceId, actor);
+  const now = clockNow(input.now);
+  recoverStaleClaims(input.workspaceId, now);
+  const claimed = claimNext(input.workspaceId, actor, now);
   if (!claimed) return { acted: false, reason: 'no pending self-improvement candidate', nextCandidateKey: null };
   let result: SelfImprovementResult;
   try {
@@ -486,14 +554,14 @@ export async function selfImprovementTick(input: { workspaceId: string; actor?: 
     evidence: { cycleId, checks: result.checks, verification: result.verification.status }, actor,
   });
   audit(db, { workspaceId: input.workspaceId, actor, action: 'self-improvement.cycle', subject: finished.key, detail: { status: result.status, cycleId, checks: result.checks.map((check) => `${check.id}:${check.status}`) } });
-  if (finished.evaluator === 'open-ended-architecture') scheduleOpenEndedFollowUp(input.workspaceId, actor, result);
+  if (finished.evaluator === 'open-ended-architecture' || finished.evaluator === 'generalization-architecture') scheduleResearchFollowUp(input.workspaceId, actor, result, now);
   const pending = listSelfImprovementCandidates(input.workspaceId)
-    .filter((candidate) => candidate.status === 'pending' && Date.parse(candidate.availableAt) <= Date.now())
+    .filter((candidate) => candidate.status === 'pending' && Date.parse(candidate.availableAt) <= now)
     .sort((left, right) => (right.priority ?? 50) - (left.priority ?? 50) || left.createdAt.localeCompare(right.createdAt));
   return { acted: true, reason: `evaluated ${finished.key}`, candidateKey: finished.key, status: result.status, nextCandidateKey: pending[0]?.key ?? null };
 }
 
-export function selfImprovementSnapshot(workspaceId: string): Record<string, unknown> {
+export function selfImprovementSnapshot(workspaceId: string, now = clockNow()): Record<string, unknown> {
   const candidates = listSelfImprovementCandidates(workspaceId);
   const rows = getOsDb().prepare('SELECT * FROM os_artifacts WHERE workspace_id = ? AND kind = ? ORDER BY created_at DESC LIMIT 50')
     .all(workspaceId, CYCLE_KIND) as Array<Record<string, unknown>>;
@@ -507,7 +575,7 @@ export function selfImprovementSnapshot(workspaceId: string): Record<string, unk
     })),
     cycles: rows.map((row) => parseJson<Record<string, unknown>>(String(row['content'] ?? '{}'), {})),
     pending: candidates.filter((candidate) => candidate.status === 'pending').length,
-    availablePending: candidates.filter((candidate) => candidate.status === 'pending' && Date.parse(candidate.availableAt) <= Date.now()).length,
+    availablePending: candidates.filter((candidate) => candidate.status === 'pending' && Date.parse(candidate.availableAt) <= now).length,
     accepted: candidates.filter((candidate) => candidate.status === 'accepted').length,
     rejected: candidates.filter((candidate) => candidate.status === 'rejected').length,
   };
