@@ -114,6 +114,6 @@ Measured on 11 development tasks and 6 hidden holdout tasks:
 
 The candidate retained 11/11 after the holdout, abstained correctly on an unsupported task, and reproduced identical predictions on a second run. The deeper `macro-transfer` suite also passed 4/4 versus 2/4 for fixed primitives.
 
-Honest boundary: the affine hypothesis class and the base operations are supplied. The macro is genuinely discovered by anti-unification; the affine coefficients are genuinely learned. This is not a self-invented neural architecture and not AGI evidence. The next mission is `open-ended.macro-transfer`, scheduled with a one-hour cooldown and linked to the master mission.
+Honest boundary: the affine hypothesis class and the base operations are supplied. The macro is genuinely discovered by anti-unification; the affine coefficients are genuinely learned. This is not a self-invented neural architecture and not AGI evidence. The next mission is `open-ended.macro-transfer`, scheduled with a one-hour cooldown and linked to the master mission. The restart proof also registered an immediately available copy after restart; the restarted worker ran and accepted it (4/4 versus 2/4).
 
 See `docs/WORA_OPEN_ENDED_ARCHITECTURE.md` and `docs/evidence/open-ended-architecture-proof-2026-12-01.json`.

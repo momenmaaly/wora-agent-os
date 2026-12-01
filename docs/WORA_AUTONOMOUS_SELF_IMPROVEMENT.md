@@ -87,6 +87,6 @@ Measured combined cycle:
 - retention 11/11, correct abstention 1/1, false confident 0;
 - 60,739 candidate programs, about 325 ms, no external model.
 
-The cycle is accepted only when every check and the independent verification pass. It links a completed master-mission milestone and records an `architecture.evaluated` event. A follow-up candidate is persisted with `availableAt` one hour in the future; the worker skips it until the cooldown expires, so the queue continues without a tight loop.
+The cycle is accepted only when every check and the independent verification pass. It links a completed master-mission milestone and records an `architecture.evaluated` event. A follow-up candidate is persisted with `availableAt` one hour in the future; the worker skips it until the cooldown expires, so the queue continues without a tight loop. The restart proof also registers a second immediately available `macro-transfer` mission after the restart; the restarted worker runs and accepts it.
 
 See `docs/WORA_OPEN_ENDED_ARCHITECTURE.md`.

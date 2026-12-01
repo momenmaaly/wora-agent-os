@@ -91,7 +91,7 @@ The open-ended lab is an evaluator in the existing self-improvement queue:
 6. The master mission receives an objective, a completed milestone with evidence and an `architecture.evaluated` event.
 7. A follow-up research candidate is persisted with a one-hour cooldown.
 
-The follow-up from this cycle is `open-ended.macro-transfer`: “Do learned macros and affine schemas transfer to deeper unseen compositions?” It is pending, not executed in this proof. The durable worker will run it after its cooldown. A second focus, `macro-transfer`, is implemented and tested: it solved 4/4 unseen deeper tasks versus 2/4 for fixed primitives.
+The generated follow-up from this cycle is `open-ended.macro-transfer`: “Do learned macros and affine schemas transfer to deeper unseen compositions?” It stays pending until its one-hour cooldown. The proof also registered a second, immediately available mission with the same focus after the restart; the restarted worker ran it and accepted it. The `macro-transfer` focus solved 4/4 unseen deeper tasks versus 2/4 for fixed primitives.
 
 ## 7. APIs
 
@@ -116,9 +116,11 @@ The follow-up from this cycle is `open-ended.macro-transfer`: “Do learned macr
 
 ## 9. Restart and durability
 
-The proof started the real durable worker over a file-backed SQLite database, waited for one accepted cycle, stopped the worker, started a new worker with a new PID, and waited four seconds. Results:
+The proof started the real durable worker over a file-backed SQLite database, waited for one accepted cycle, stopped the worker, started a new worker with a new PID, waited four seconds to prove the cooled-down follow-up did not run early, then registered a second immediately available mission and waited for the restarted worker to finish it. Results:
 
 - one accepted cycle survived the restart;
+- the cooled-down follow-up was not run early;
+- a second immediately available research mission was registered after the restart and the restarted worker ran and accepted it;
 - no duplicate cycle;
 - the follow-up stayed pending and unavailable before its cooldown;
 - the master milestone and evidence survived;
@@ -131,7 +133,7 @@ The proof started the real durable worker over a file-backed SQLite database, wa
 - Base operations remain supplied.
 - No neural/differentiable, retrieval-based or meta-learning candidate is implemented yet.
 - The macro is a parameterized composition of supplied operations, not a new primitive semantics.
-- One worker cycle is not sustained autonomy.
+- Two worker cycles are not sustained autonomy.
 - Holdout generation is independent in use but not yet procedurally generated.
 - The follow-up cooldown is one hour; long-duration behavior is untested.
 

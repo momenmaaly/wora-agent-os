@@ -460,7 +460,7 @@ This is a narrow non-LLM capability result, not AGI evidence. See `docs/WORA_AGI
 
 - A native open-ended research lab now discovers a parameterized macro by anti-unifying solved programs and learns affine operations from demonstrations.
 - The lab is an evaluator in the existing self-improvement queue; the durable worker runs it, records failures and links a completed master-mission milestone.
-- A follow-up research objective is persisted with a one-hour cooldown instead of a tight loop.
+- A follow-up research objective is persisted with a one-hour cooldown instead of a tight loop. The proof separately demonstrates continuation by registering a second immediately available mission after the restart; the restarted worker runs and accepts it.
 
 ### 9.2 Measured result
 
@@ -483,11 +483,11 @@ cd api-server
 npm run proof:open-ended
 ```
 
-The proof starts the real worker over a file-backed database, waits for an accepted cycle, restarts the worker with a new PID, waits four seconds, and verifies the persisted cycle, master evidence, follow-up cooldown and database integrity. All 21 assertions passed. Evidence: `docs/evidence/open-ended-architecture-proof-2026-12-01.json`.
+The proof starts the real worker over a file-backed database, waits for an accepted combined cycle, restarts the worker with a new PID, waits four seconds to verify the generated follow-up did not run early, then registers a second immediately available `macro-transfer` mission. The restarted worker runs and accepts it. All 26 assertions passed, including the persisted cycles, master evidence, follow-up cooldown and database integrity. Evidence: `docs/evidence/open-ended-architecture-proof-2026-12-01.json`.
 
 ### 9.4 Limitations
 
-- One cycle is a bounded proof, not sustained autonomy.
+- Two cycles are a bounded proof, not sustained autonomy.
 - The task suites are small and hand-authored.
 - The affine schema and base operations are supplied.
 - The macro is a parameterized composition, not a new primitive semantics.
