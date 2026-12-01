@@ -1,17 +1,17 @@
 {
   "schemaVersion": "1.0",
   "kind": "wora-open-ended-architecture-proof",
-  "generatedAt": "2026-12-01T19:06:32.533Z",
-  "commit": "bcd7678c48136a8e2cefd1ceeaadeba94d2cc4ac",
-  "dirty": true,
+  "generatedAt": "2026-12-01T19:10:16.183Z",
+  "commit": "f5c7e1fc513d9c0a2d602db58cba7c6cf786b46b",
+  "dirty": false,
   "workspaceId": "wora-open-ended-proof",
-  "database": "/tmp/wora-open-ended-proof-FaDTjc/wora-os.db",
+  "database": "/tmp/wora-open-ended-proof-R5WgpB/wora-os.db",
   "worker": {
-    "firstPid": 729,
+    "firstPid": 9313,
     "restart": {
-      "oldPid": 729,
-      "newPid": 752,
-      "at": "2026-12-01T19:06:28.466Z"
+      "oldPid": 9313,
+      "newPid": 9340,
+      "at": "2026-12-01T19:10:12.113Z"
     },
     "intervalMs": 1000
   },
@@ -23,7 +23,7 @@
     "status": "accepted",
     "priority": 200,
     "focus": "combined",
-    "availableAt": "2026-12-01T19:06:27.390Z",
+    "availableAt": "2026-12-01T19:10:11.034Z",
     "sources": 2,
     "result": {
       "status": "accepted",
@@ -46,7 +46,7 @@
           "falseConfident": 0,
           "retentionSolved": 11,
           "candidatesSearched": 60739,
-          "elapsedMs": 325,
+          "elapsedMs": 380,
           "macroReuseCount": 1,
           "macroCount": 1,
           "affineCount": 2
@@ -126,12 +126,12 @@
         "method": "open-ended-lab/v1 hidden holdout, independent replay and metric recomputation"
       }
     },
-    "createdAt": "2026-12-01T19:06:27.390Z",
-    "updatedAt": "2026-12-01T19:06:28.201Z"
+    "createdAt": "2026-12-01T19:10:11.034Z",
+    "updatedAt": "2026-12-01T19:10:11.933Z"
   },
   "cycle": {
     "schemaVersion": "1.0",
-    "id": "sic_0e7131a6c9bc4df7",
+    "id": "sic_eba7f780e7df43f8",
     "workspaceId": "wora-open-ended-proof",
     "candidateKey": "open-ended.combined.v1",
     "question": "Can WORA discover a reusable computational abstraction beyond its fixed primitive list?",
@@ -156,7 +156,7 @@
         "falseConfident": 0,
         "retentionSolved": 11,
         "candidatesSearched": 60739,
-        "elapsedMs": 325,
+        "elapsedMs": 380,
         "macroReuseCount": 1,
         "macroCount": 1,
         "affineCount": 2
@@ -236,7 +236,7 @@
       "method": "open-ended-lab/v1 hidden holdout, independent replay and metric recomputation"
     },
     "evidence": {
-      "evaluationId": "oel_04dc9da0bae64e73",
+      "evaluationId": "oel_85e4262c0a04420a",
       "focus": "combined",
       "commit": "unrecorded",
       "discovered": {
@@ -282,9 +282,9 @@
       "failedTasks": [],
       "masterLink": {
         "linked": true,
-        "masterId": "mmn_6fe6884bd3444ec2",
-        "objectiveId": "obj_b0c9dd3f2ced4002",
-        "milestoneId": "ms_8644cdfad8284270",
+        "masterId": "mmn_c882f45b39b249cc",
+        "objectiveId": "obj_de10d87dd5f24471",
+        "milestoneId": "ms_c1daea519c4d4b91",
         "reason": "linked to existing master mission"
       },
       "nextObjective": {
@@ -1004,7 +1004,7 @@
         "claim": "Inductive logic programming induces general rules from examples and background knowledge."
       }
     ],
-    "createdAt": "2026-12-01T19:06:28.203Z"
+    "createdAt": "2026-12-01T19:10:11.935Z"
   },
   "candidates": [
     {
@@ -1015,7 +1015,7 @@
       "status": "accepted",
       "priority": 200,
       "focus": "combined",
-      "availableAt": "2026-12-01T19:06:27.390Z",
+      "availableAt": "2026-12-01T19:10:11.034Z",
       "sources": 2,
       "result": {
         "status": "accepted",
@@ -1038,7 +1038,7 @@
             "falseConfident": 0,
             "retentionSolved": 11,
             "candidatesSearched": 60739,
-            "elapsedMs": 325,
+            "elapsedMs": 380,
             "macroReuseCount": 1,
             "macroCount": 1,
             "affineCount": 2
@@ -1118,28 +1118,28 @@
           "method": "open-ended-lab/v1 hidden holdout, independent replay and metric recomputation"
         }
       },
-      "createdAt": "2026-12-01T19:06:27.390Z",
-      "updatedAt": "2026-12-01T19:06:28.201Z"
+      "createdAt": "2026-12-01T19:10:11.034Z",
+      "updatedAt": "2026-12-01T19:10:11.933Z"
     },
     {
-      "key": "open-ended.macro-transfer.mx52inzl",
+      "key": "open-ended.macro-transfer.mx52ngme",
       "question": "Do learned macros and affine schemas transfer to deeper unseen compositions?",
       "hypothesis": "A discovered macro plus a fitted affine map solves structurally deeper holdout tasks better than fixed primitives.",
       "evaluator": "open-ended-architecture",
       "status": "pending",
       "priority": 90,
       "focus": "macro-transfer",
-      "availableAt": "2026-12-01T20:06:28.209Z",
+      "availableAt": "2026-12-01T20:10:11.942Z",
       "sources": 2,
       "result": null,
-      "createdAt": "2026-12-01T19:06:28.209Z",
-      "updatedAt": "2026-12-01T19:06:28.209Z"
+      "createdAt": "2026-12-01T19:10:11.942Z",
+      "updatedAt": "2026-12-01T19:10:11.942Z"
     }
   ],
   "cycles": [
     {
       "schemaVersion": "1.0",
-      "id": "sic_0e7131a6c9bc4df7",
+      "id": "sic_eba7f780e7df43f8",
       "workspaceId": "wora-open-ended-proof",
       "candidateKey": "open-ended.combined.v1",
       "question": "Can WORA discover a reusable computational abstraction beyond its fixed primitive list?",
@@ -1164,7 +1164,7 @@
           "falseConfident": 0,
           "retentionSolved": 11,
           "candidatesSearched": 60739,
-          "elapsedMs": 325,
+          "elapsedMs": 380,
           "macroReuseCount": 1,
           "macroCount": 1,
           "affineCount": 2
@@ -1244,7 +1244,7 @@
         "method": "open-ended-lab/v1 hidden holdout, independent replay and metric recomputation"
       },
       "evidence": {
-        "evaluationId": "oel_04dc9da0bae64e73",
+        "evaluationId": "oel_85e4262c0a04420a",
         "focus": "combined",
         "commit": "unrecorded",
         "discovered": {
@@ -1290,9 +1290,9 @@
         "failedTasks": [],
         "masterLink": {
           "linked": true,
-          "masterId": "mmn_6fe6884bd3444ec2",
-          "objectiveId": "obj_b0c9dd3f2ced4002",
-          "milestoneId": "ms_8644cdfad8284270",
+          "masterId": "mmn_c882f45b39b249cc",
+          "objectiveId": "obj_de10d87dd5f24471",
+          "milestoneId": "ms_c1daea519c4d4b91",
           "reason": "linked to existing master mission"
         },
         "nextObjective": {
@@ -2012,37 +2012,37 @@
           "claim": "Inductive logic programming induces general rules from examples and background knowledge."
         }
       ],
-      "createdAt": "2026-12-01T19:06:28.203Z"
+      "createdAt": "2026-12-01T19:10:11.935Z"
     }
   ],
   "followUp": {
-    "key": "open-ended.macro-transfer.mx52inzl",
+    "key": "open-ended.macro-transfer.mx52ngme",
     "question": "Do learned macros and affine schemas transfer to deeper unseen compositions?",
     "hypothesis": "A discovered macro plus a fitted affine map solves structurally deeper holdout tasks better than fixed primitives.",
     "evaluator": "open-ended-architecture",
     "status": "pending",
     "priority": 90,
     "focus": "macro-transfer",
-    "availableAt": "2026-12-01T20:06:28.209Z",
+    "availableAt": "2026-12-01T20:10:11.942Z",
     "sources": 2,
     "result": null,
-    "createdAt": "2026-12-01T19:06:28.209Z",
-    "updatedAt": "2026-12-01T19:06:28.209Z"
+    "createdAt": "2026-12-01T19:10:11.942Z",
+    "updatedAt": "2026-12-01T19:10:11.942Z"
   },
   "master": {
-    "id": "mmn_6fe6884bd3444ec2",
+    "id": "mmn_c882f45b39b249cc",
     "status": "paused",
     "link": {
       "linked": true,
-      "masterId": "mmn_6fe6884bd3444ec2",
-      "objectiveId": "obj_b0c9dd3f2ced4002",
-      "milestoneId": "ms_8644cdfad8284270",
+      "masterId": "mmn_c882f45b39b249cc",
+      "objectiveId": "obj_de10d87dd5f24471",
+      "milestoneId": "ms_c1daea519c4d4b91",
       "reason": "linked to existing master mission"
     },
     "milestone": {
-      "id": "ms_8644cdfad8284270",
-      "masterId": "mmn_6fe6884bd3444ec2",
-      "objectiveId": "obj_b0c9dd3f2ced4002",
+      "id": "ms_c1daea519c4d4b91",
+      "masterId": "mmn_c882f45b39b249cc",
+      "objectiveId": "obj_de10d87dd5f24471",
       "workspaceId": "wora-open-ended-proof",
       "title": "Learned abstraction evaluated on hidden holdout",
       "acceptance": [
@@ -2060,12 +2060,12 @@
           "drop(k) > sortAsc"
         ],
         "nextObjective": "open-ended.macro-transfer",
-        "linkedAt": "2026-12-01T19:06:28.188Z"
+        "linkedAt": "2026-12-01T19:10:11.918Z"
       },
       "orderIndex": 0,
-      "createdAt": "2026-12-01T19:06:28.188Z",
-      "updatedAt": "2026-12-01T19:06:28.188Z",
-      "completedAt": "2026-12-01T19:06:28.188Z"
+      "createdAt": "2026-12-01T19:10:11.918Z",
+      "updatedAt": "2026-12-01T19:10:11.918Z",
+      "completedAt": "2026-12-01T19:10:11.918Z"
     }
   },
   "assertions": [
@@ -2137,7 +2137,7 @@
     {
       "id": "worker-restarted",
       "passed": true,
-      "evidence": "{\"oldPid\":729,\"newPid\":752,\"at\":\"2026-12-01T19:06:28.466Z\"}"
+      "evidence": "{\"oldPid\":9313,\"newPid\":9340,\"at\":\"2026-12-01T19:10:12.113Z\"}"
     },
     {
       "id": "no-second-cycle-before-cooldown",
@@ -2147,17 +2147,17 @@
     {
       "id": "follow-up-scheduled",
       "passed": true,
-      "evidence": "open-ended.macro-transfer.mx52inzl at 2026-12-01T20:06:28.209Z"
+      "evidence": "open-ended.macro-transfer.mx52ngme at 2026-12-01T20:10:11.942Z"
     },
     {
       "id": "master-linked",
       "passed": true,
-      "evidence": "{\"linked\":true,\"masterId\":\"mmn_6fe6884bd3444ec2\",\"objectiveId\":\"obj_b0c9dd3f2ced4002\",\"milestoneId\":\"ms_8644cdfad8284270\",\"reason\":\"linked to existing master mission\"}"
+      "evidence": "{\"linked\":true,\"masterId\":\"mmn_c882f45b39b249cc\",\"objectiveId\":\"obj_de10d87dd5f24471\",\"milestoneId\":\"ms_c1daea519c4d4b91\",\"reason\":\"linked to existing master mission\"}"
     },
     {
       "id": "master-milestone-evidence",
       "passed": true,
-      "evidence": "{\"latestFocus\":\"combined\",\"candidateHoldout\":6,\"baselineHoldout\":4,\"holdoutTasks\":6,\"macros\":[\"drop(k) > sortAsc\"],\"nextObjective\":\"open-ended.macro-transfer\",\"linkedAt\":\"2026-12-01T19:06:28.188Z\"}"
+      "evidence": "{\"latestFocus\":\"combined\",\"candidateHoldout\":6,\"baselineHoldout\":4,\"holdoutTasks\":6,\"macros\":[\"drop(k) > sortAsc\"],\"nextObjective\":\"open-ended.macro-transfer\",\"linkedAt\":\"2026-12-01T19:10:11.918Z\"}"
     },
     {
       "id": "master-durable",
@@ -2184,5 +2184,5 @@
     "The master mission is paused to isolate unrelated model work; the same durable worker runs the research queue.",
     "No model, paid provider, deployment or production database was used."
   ],
-  "logTail": "{\"event\":\"worker.started\",\"workspaceId\":\"wora-open-ended-proof\",\"intervalMs\":1000,\"pid\":741,\"status\":{\"mode\":\"opt-in-worker\",\"durableStore\":true,\"workerBootId\":\"741:1796151987841:1\",\"schedulerTicks\":true,\"missionLease\":true,\"taskLeases\":true,\"checkpoints\":true,\"independentWorkers\":\"supported-with-sqlite-serialization\",\"limitations\":[\"SQLite WAL serializes writes; workers are separate write clients protected by mission and task leases, not a distributed queue.\",\"Mission leases prevent two workers from executing the same mission, but there is no cross-host consensus or queue.\",\"A worker process killed mid-tool leaves a started checkpoint; idempotent tools may retry, side-effecting tools require manual review.\",\"No paid queue or external service is required or configured.\"]}}\n{\"event\":\"worker.started\",\"workspaceId\":\"wora-open-ended-proof\",\"intervalMs\":1000,\"pid\":763,\"status\":{\"mode\":\"opt-in-worker\",\"durableStore\":true,\"workerBootId\":\"763:1796151988918:1\",\"schedulerTicks\":true,\"missionLease\":true,\"taskLeases\":true,\"checkpoints\":true,\"independentWorkers\":\"supported-with-sqlite-serialization\",\"limitations\":[\"SQLite WAL serializes writes; workers are separate write clients protected by mission and task leases, not a distributed queue.\",\"Mission leases prevent two workers from executing the same mission, but there is no cross-host consensus or queue.\",\"A worker process killed mid-tool leaves a started checkpoint; idempotent tools may retry, side-effecting tools require manual review.\",\"No paid queue or external service is required or configured.\"]}}\n"
+  "logTail": "{\"event\":\"worker.started\",\"workspaceId\":\"wora-open-ended-proof\",\"intervalMs\":1000,\"pid\":9324,\"status\":{\"mode\":\"opt-in-worker\",\"durableStore\":true,\"workerBootId\":\"9324:1796152211516:1\",\"schedulerTicks\":true,\"missionLease\":true,\"taskLeases\":true,\"checkpoints\":true,\"independentWorkers\":\"supported-with-sqlite-serialization\",\"limitations\":[\"SQLite WAL serializes writes; workers are separate write clients protected by mission and task leases, not a distributed queue.\",\"Mission leases prevent two workers from executing the same mission, but there is no cross-host consensus or queue.\",\"A worker process killed mid-tool leaves a started checkpoint; idempotent tools may retry, side-effecting tools require manual review.\",\"No paid queue or external service is required or configured.\"]}}\n{\"event\":\"worker.started\",\"workspaceId\":\"wora-open-ended-proof\",\"intervalMs\":1000,\"pid\":9351,\"status\":{\"mode\":\"opt-in-worker\",\"durableStore\":true,\"workerBootId\":\"9351:1796152212565:1\",\"schedulerTicks\":true,\"missionLease\":true,\"taskLeases\":true,\"checkpoints\":true,\"independentWorkers\":\"supported-with-sqlite-serialization\",\"limitations\":[\"SQLite WAL serializes writes; workers are separate write clients protected by mission and task leases, not a distributed queue.\",\"Mission leases prevent two workers from executing the same mission, but there is no cross-host consensus or queue.\",\"A worker process killed mid-tool leaves a started checkpoint; idempotent tools may retry, side-effecting tools require manual review.\",\"No paid queue or external service is required or configured.\"]}}\n"
 }
