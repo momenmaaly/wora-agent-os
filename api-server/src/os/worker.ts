@@ -19,6 +19,7 @@ import { asiExperimentTick } from './asi-experiments.js';
 import { getAsiProgram } from './asi-program.js';
 import { researchLoopTick } from './research-loop.js';
 import { missionRuntimeTick } from './mission-runtime.js';
+import { selfImprovementTick } from './self-improvement.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { normalizeWorkerIntervalMs } from './worker-health.js';
 import {
@@ -154,6 +155,13 @@ async function runWorkerCycle(options: { workspaceId?: string | null; actor?: st
       work.researchStatus = research.run?.status ?? research.cycle?.status ?? null;
       work.researchResult = research.run?.result ?? null;
     } catch { /* research-loop failure must not stop recovery work */ }
+    try {
+      const improvement = await withProgressHeartbeat(workspaceId, () => selfImprovementTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      work.selfImprovementActed = improvement.acted;
+      work.selfImprovementCandidate = improvement.candidateKey ?? null;
+      work.selfImprovementStatus = improvement.status ?? null;
+      work.selfImprovementNext = improvement.nextCandidateKey ?? null;
+    } catch { /* self-improvement failure must not stop recovery work */ }
   }
   const budget = workspaceId ? executionBudgetSnapshot(workspaceId) : null;
   for (const mission of candidates) {

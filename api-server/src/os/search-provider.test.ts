@@ -138,3 +138,14 @@ test('one failed provider does not hide successful providers', { timeout: 30_000
   assert.ok(result.selected.length > 0);
   assert.ok(result.limitations.some((line) => /crossref:/u.test(line)));
 });
+
+test('keyphrase refinement strips follow-up wrappers and uses present terms', async () => {
+  const { refineQueriesV2, refineQueriesBaseline } = await import('./search-provider.js');
+  const wrapped = 'Follow-up experiment: Which independent source set can increase coverage for the objective "query expansion keyphrase extraction scholarly retrieval recall" (evidence set abc12345)?';
+  const queries = refineQueriesV2(wrapped, 3);
+  assert.ok(queries.length >= 1);
+  assert.ok(queries.every((query) => !/Follow-up experiment|evidence set/iu.test(query)), JSON.stringify(queries));
+  assert.ok(queries.some((query) => /query expansion|keyphrase extraction|retrieval/iu.test(query)), JSON.stringify(queries));
+  const baseline = refineQueriesBaseline(wrapped, 3);
+  assert.ok(baseline.some((query) => /recent research survey/iu.test(query)));
+});

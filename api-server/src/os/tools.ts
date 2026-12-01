@@ -973,6 +973,35 @@ export function extractReadableText(html: string): string {
   return `${abstract} ${body}`.trim().slice(0, 4_000);
 }
 
+const FETCH_READ_CACHE = new Map<string, { expiresAt: number; value: { url: string; status: number; title: string | null; text: string; truncated: boolean } }>();
+const FETCH_READ_CACHE_TTL_MS = 5 * 60_000;
+const FETCH_READ_CACHE_MAX = 100;
+
+export function clearFetchReadCache(): void { FETCH_READ_CACHE.clear(); }
+
+export async function fetchReadPage(url: string, options: { useCache?: boolean; timeoutMs?: number } = {}): Promise<{ url: string; status: number; title: string | null; text: string; truncated: boolean }> {
+  const useCache = options.useCache !== false;
+  const cached = useCache ? FETCH_READ_CACHE.get(url) : undefined;
+  if (cached && cached.expiresAt > Date.now()) return { ...cached.value };
+  const response = await safeFetch(url, { timeoutMs: options.timeoutMs ?? 8_000, maxBytes: resolveWebFetchMaxBytes() });
+  const contentType = response.contentType.split(';')[0]?.trim().toLowerCase() ?? '';
+  const textual = !contentType || contentType.startsWith('text/')
+    || ['application/json', 'application/ld+json', 'application/xml', 'application/xhtml+xml', 'application/rss+xml', 'application/atom+xml'].includes(contentType);
+  if (!textual) throw new Error(`Unsupported content type "${contentType}" for readable web fetch`);
+  const text = response.body.toString('utf8');
+  const title = /<title[^>]*>([^<]*)<\/title>/i.exec(text)?.[1]?.trim() ?? null;
+  const stripped = extractReadableText(text);
+  const value = { url: response.url, status: response.status, title, text: stripped, truncated: stripped.length >= 4000 };
+  if (useCache) {
+    if (FETCH_READ_CACHE.size >= FETCH_READ_CACHE_MAX) {
+      const oldest = FETCH_READ_CACHE.keys().next().value;
+      if (oldest) FETCH_READ_CACHE.delete(oldest);
+    }
+    FETCH_READ_CACHE.set(url, { expiresAt: Date.now() + FETCH_READ_CACHE_TTL_MS, value });
+  }
+  return value;
+}
+
 const fetchReadTool: ToolDefinition = {
   id: 'web.fetch_read',
   name: 'Fetch & Read Web Page',
@@ -984,15 +1013,7 @@ const fetchReadTool: ToolDefinition = {
   environment: 'host',
   timeoutMs: 12_000,
   async execute(input: z.infer<typeof fetchReadSchema>) {
-    const response = await safeFetch(input.url, { timeoutMs: 8_000, maxBytes: resolveWebFetchMaxBytes() });
-    const contentType = response.contentType.split(';')[0]?.trim().toLowerCase() ?? '';
-    const textual = !contentType || contentType.startsWith('text/')
-      || ['application/json', 'application/ld+json', 'application/xml', 'application/xhtml+xml', 'application/rss+xml', 'application/atom+xml'].includes(contentType);
-    if (!textual) throw new Error(`Unsupported content type "${contentType}" for readable web fetch`);
-    const text = response.body.toString('utf8');
-    const title = /<title[^>]*>([^<]*)<\/title>/i.exec(text)?.[1]?.trim() ?? null;
-    const stripped = extractReadableText(text);
-    return { url: response.url, status: response.status, title, text: stripped, truncated: stripped.length >= 4000 };
+    return fetchReadPage(input.url);
   },
 };
 

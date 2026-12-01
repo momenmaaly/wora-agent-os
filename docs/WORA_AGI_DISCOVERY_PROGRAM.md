@@ -1,0 +1,99 @@
+# WORA Personal — Autonomous AGI Discovery & Architecture Program
+
+Status: first native architecture baseline implemented and measured (2026-12-01)
+Related: `docs/WORA_ASI_DISCOVERY_PROGRAM.md`, `docs/WORA_AUTONOMOUS_SELF_IMPROVEMENT.md`
+Code: `api-server/src/os/architecture-lab.ts`
+
+## 1. Objective and honesty boundary
+
+The objective is to discover, design, build and independently evaluate candidate general-intelligence architectures. WORA must not treat orchestration of external LLMs as evidence of a native architecture, and must not call a small benchmark “AGI”.
+
+The program therefore separates three claims:
+
+| Claim | Evidence required |
+|---|---|
+| Capability | A task family is solved above a declared baseline, with holdout tasks and replayable outputs. |
+| Architecture | The mechanism is implemented in WORA and the evaluator is independent of the learner. |
+| Generality | Transfers to families the designer did not tune on. This is not established by the current lab. |
+
+The current lab establishes only a narrow capability and an architecture baseline.
+
+## 2. Native architecture lab v1
+
+`architecture-lab.ts` implements a non-LLM learner:
+
+- a deterministic DSL of 20 list primitives;
+- bounded breadth-first program synthesis to depth 3;
+- three candidates: identity baseline, nearest-memory baseline, native program synthesis;
+- six development tasks and five hidden holdout tasks;
+- independent verification that replays every reported program.
+
+No model, embedding, paid provider or network call is used. The lab runs inside the API/worker process in milliseconds.
+
+## 3. Measured results (2026-12-01)
+
+| Candidate | Dev solved | Holdout solved |
+|---|---|---|
+| `identity-baseline` | 0/6 | 0/5 |
+| `nearest-memory-baseline` | 0/6 | 0/5 |
+| `native-program-synthesis-v1` | 6/6 | 4/5 |
+
+Verification passed: prediction shape, task identity, correctness recomputation and program replay.
+
+The one holdout failure is useful. The task requires “unique sorted, then reverse”. The learner found `dedupe`, which fits both training examples but fails the unseen test input. This is a real generalization failure, not a scoring bug, and it is why the holdout exists.
+
+## 4. What this does and does not show
+
+It shows:
+
+- WORA can learn a small program from examples without a model;
+- the evaluator is independent and can catch a plausible but wrong hypothesis;
+- a native candidate can beat trivial baselines on held-out tasks.
+
+It does not show:
+
+- general intelligence;
+- transfer outside list transformations;
+- language, perception, planning or open-world learning;
+- that external LLMs are unnecessary for WORA’s product work;
+- that three self-improvement cycles constitute sustained autonomy.
+
+## 5. Next experiments
+
+Each experiment must include a baseline, a holdout and a failure analysis before it is called an improvement.
+
+1. **Compositional generalization**: train on primitive pairs and test on unseen compositions. Measure exact-program recovery and output accuracy separately.
+2. **Hypothesis preference**: compare shortest-program, reusable-primitive and counterexample-guided preference. The `dedupe` failure is the first regression case.
+3. **Abstraction learning**: let the learner define a new primitive from solved sub-programs, then test whether it reduces search on unseen tasks without overfitting.
+4. **Memory and transfer**: persist learned programs and test reuse on related task families with a held-out family.
+5. **Native world model**: a deterministic transition model with planning, evaluated against a reactive baseline on held-out trajectories.
+6. **Calibration**: measure whether the learner knows when its program is likely wrong; prefer abstention over a confident wrong answer.
+7. **Hybrid boundary**: test whether external models help only as research instruments, with the native evaluator still deciding acceptance.
+
+## 6. Evaluation integrity rules
+
+- The learner never sees holdout expected outputs.
+- The evaluator recomputes correctness and replays programs.
+- Baselines run on the same tasks.
+- A failure is recorded, not hidden or relabeled.
+- A small sample is labeled small.
+- No claim of AGI, ASI, ACI or “general intelligence” is made from this lab.
+- External models are optional and must not be required to run the native evaluation.
+
+## 7. API and operations
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/api/os/architecture-lab` | Workspace read |
+| POST | `/api/os/architecture-lab/run` | Owner/admin |
+
+Runs persist as `os_artifacts` kind `architecture-evaluation`, write a knowledge record and an audit event. The self-improvement proof embeds one run in `docs/evidence/self-improvement-proof-2026-12-01.json`.
+
+## 8. Known limitations
+
+- The task suite is hand-authored and tiny.
+- The DSL is fixed; the learner cannot invent primitives yet.
+- Search is bounded and may miss deeper programs.
+- The holdout is not adversarially generated.
+- The lab is not connected to the product’s general task execution; it is a controlled research instrument.
+- No safety claim is made beyond process isolation, bounded inputs and deterministic evaluation.

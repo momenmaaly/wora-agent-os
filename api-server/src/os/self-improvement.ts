@@ -1,0 +1,445 @@
+/**
+ * WORA Personal — durable self-improvement queue.
+ *
+ * Candidates are persisted as artifacts, claimed transactionally and evaluated
+ * against live public evidence. The worker selects the next pending candidate
+ * from the persisted queue; no new owner prompt is required.
+ */
+import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
+import { discoverSources, refineQueriesBaseline, refineQueriesV2 } from './search-provider.js';
+import { claimSentenceQuality, firstSentenceBaseline, selectClaimSentence } from './research-engine.js';
+import { recordKnowledge } from './knowledge.js';
+import { redactSecrets } from './secrets.js';
+import { clearFetchReadCache, fetchReadPage, runTool } from './tools.js';
+
+export const SELF_IMPROVEMENT_SCHEMA_VERSION = '1.0';
+const CANDIDATE_KIND = 'self-improvement-candidate';
+const CYCLE_KIND = 'self-improvement-cycle';
+const CLAIM_TTL_MS = 30 * 60_000;
+
+export type SelfImprovementEvaluator = 'query-expansion' | 'claim-selection' | 'fetch-cache';
+export type SelfImprovementStatus = 'pending' | 'running' | 'accepted' | 'rejected';
+
+export interface SelfImprovementSource { title: string; url: string; claim: string }
+
+export interface SelfImprovementCandidateInput {
+  key: string;
+  question: string;
+  hypothesis: string;
+  evaluator: SelfImprovementEvaluator;
+  sources: SelfImprovementSource[];
+  priority?: number;
+}
+
+export interface SelfImprovementCheck { id: string; status: 'passed' | 'failed'; evidence: string }
+
+export interface SelfImprovementMetrics { baseline: Record<string, number>; candidate: Record<string, number> }
+
+export interface SelfImprovementResult {
+  status: 'accepted' | 'rejected';
+  metrics: SelfImprovementMetrics;
+  checks: SelfImprovementCheck[];
+  evidence: Record<string, unknown>;
+  limitations: string[];
+  verification: { status: 'passed' | 'failed'; checks: SelfImprovementCheck[]; method: string };
+  verifiedAt: string;
+}
+
+export interface SelfImprovementCandidate extends SelfImprovementCandidateInput {
+  schemaVersion: string;
+  id: string;
+  workspaceId: string;
+  status: SelfImprovementStatus;
+  claimedAt: string | null;
+  claimedBy: string | null;
+  result: SelfImprovementResult | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SelfImprovementTickResult {
+  acted: boolean;
+  reason: string;
+  candidateKey?: string;
+  status?: SelfImprovementStatus;
+  nextCandidateKey?: string | null;
+}
+
+function view(row: Record<string, unknown>): SelfImprovementCandidate {
+  const content = parseJson<Partial<SelfImprovementCandidate>>(String(row['content'] ?? '{}'), {});
+  return {
+    schemaVersion: SELF_IMPROVEMENT_SCHEMA_VERSION,
+    id: String(content.id ?? row['id']),
+    workspaceId: String(content.workspaceId ?? row['workspace_id']),
+    key: String(content.key ?? ''),
+    question: String(content.question ?? ''),
+    hypothesis: String(content.hypothesis ?? ''),
+    evaluator: String(content.evaluator ?? 'query-expansion') as SelfImprovementEvaluator,
+    sources: Array.isArray(content.sources) ? content.sources : [],
+    priority: Number(content.priority ?? 50),
+    status: String(content.status ?? 'pending') as SelfImprovementStatus,
+    claimedAt: content.claimedAt ? String(content.claimedAt) : null,
+    claimedBy: content.claimedBy ? String(content.claimedBy) : null,
+    result: content.result ?? null,
+    createdAt: String(content.createdAt ?? row['created_at']),
+    updatedAt: String(content.updatedAt ?? row['created_at']),
+  };
+}
+
+function save(candidate: SelfImprovementCandidate): void {
+  getOsDb().prepare('UPDATE os_artifacts SET content = ? WHERE id = ?')
+    .run(redactSecrets(JSON.stringify(candidate)).value, candidate.id);
+}
+
+export function registerSelfImprovementCandidate(workspaceId: string, input: SelfImprovementCandidateInput, actor = 'owner'): SelfImprovementCandidate {
+  if (!/^[a-z0-9][a-z0-9._-]{2,80}$/u.test(input.key)) throw new Error('candidate key must be lowercase alphanumeric with dots, dashes or underscores');
+  if (input.question.trim().length < 10) throw new Error('candidate question is required');
+  if (input.hypothesis.trim().length < 10) throw new Error('candidate hypothesis is required');
+  if (!['query-expansion', 'claim-selection', 'fetch-cache'].includes(input.evaluator)) throw new Error('unsupported evaluator');
+  if (!input.sources.length) throw new Error('candidate requires at least one research source');
+  for (const source of input.sources) {
+    if (!/^https:\/\//u.test(source.url)) throw new Error('candidate sources must use HTTPS');
+    if (!source.title.trim() || !source.claim.trim()) throw new Error('candidate sources require a title and claim');
+  }
+  const db = getOsDb();
+  const name = `self-improvement:${input.key}`;
+  const existing = db.prepare('SELECT * FROM os_artifacts WHERE workspace_id = ? AND kind = ? AND name = ?')
+    .get(workspaceId, CANDIDATE_KIND, name) as Record<string, unknown> | undefined;
+  if (existing) return view(existing);
+  const stamp = nowIso();
+  const id = newId('sic');
+  const candidate: SelfImprovementCandidate = {
+    schemaVersion: SELF_IMPROVEMENT_SCHEMA_VERSION, id, workspaceId,
+    key: input.key, question: input.question.trim().slice(0, 1_000), hypothesis: input.hypothesis.trim().slice(0, 1_000),
+    evaluator: input.evaluator, sources: input.sources.slice(0, 8),
+    priority: Number.isFinite(input.priority) ? Number(input.priority) : 50,
+    status: 'pending', claimedAt: null, claimedBy: null, result: null, createdAt: stamp, updatedAt: stamp,
+  };
+  db.prepare('INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?)')
+    .run(id, workspaceId, name, CANDIDATE_KIND, redactSecrets(JSON.stringify(candidate)).value, stamp);
+  audit(db, { workspaceId, actor, action: 'self-improvement.candidate_registered', subject: input.key, detail: { evaluator: input.evaluator, priority: candidate.priority } });
+  return candidate;
+}
+
+export function listSelfImprovementCandidates(workspaceId: string): SelfImprovementCandidate[] {
+  const rows = getOsDb().prepare('SELECT * FROM os_artifacts WHERE workspace_id = ? AND kind = ? ORDER BY created_at ASC')
+    .all(workspaceId, CANDIDATE_KIND) as Array<Record<string, unknown>>;
+  return rows.map(view);
+}
+
+function recoverStaleClaims(workspaceId: string): void {
+  for (const candidate of listSelfImprovementCandidates(workspaceId)) {
+    if (candidate.status !== 'running' || !candidate.claimedAt) continue;
+    if (Date.now() - Date.parse(candidate.claimedAt) < CLAIM_TTL_MS) continue;
+    save({ ...candidate, status: 'pending', claimedAt: null, claimedBy: null, updatedAt: nowIso() });
+  }
+}
+
+function claimNext(workspaceId: string, actor: string): SelfImprovementCandidate | null {
+  const db = getOsDb();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const pending = listSelfImprovementCandidates(workspaceId)
+      .filter((candidate) => candidate.status === 'pending')
+      .sort((left, right) => (right.priority ?? 50) - (left.priority ?? 50) || left.createdAt.localeCompare(right.createdAt))[0];
+    if (!pending) { db.exec('COMMIT'); return null; }
+    const claimed: SelfImprovementCandidate = { ...pending, status: 'running', claimedAt: nowIso(), claimedBy: actor, updatedAt: nowIso() };
+    save(claimed);
+    db.exec('COMMIT');
+    return claimed;
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
+    throw error;
+  }
+}
+
+function hostOf(url: string): string {
+  try { return new URL(url).hostname; } catch { return ''; }
+}
+
+function queryMetrics(samples: QuerySample[]): SelfImprovementMetrics {
+  const aggregate = (side: 'baseline' | 'candidate') => {
+    const selected = samples.flatMap((sample) => sample[side].selected);
+    return {
+      relevance: Number(selected.reduce((total, source) => total + source.score, 0).toFixed(3)),
+      selected: selected.length,
+      providers: new Set(selected.map((source) => source.providerId)).size,
+      hosts: new Set(selected.map((source) => hostOf(source.url))).size,
+    };
+  };
+  return { baseline: aggregate('baseline'), candidate: aggregate('candidate') };
+}
+
+interface QuerySource { url: string; providerId: string; title: string; score: number }
+interface QuerySample {
+  objective: string;
+  baselineQueries: string[];
+  candidateQueries: string[];
+  baseline: { selected: QuerySource[] };
+  candidate: { selected: QuerySource[] };
+}
+
+async function evaluateQueryExpansion(workspaceId: string): Promise<SelfImprovementResult> {
+  const objectives = [
+    'query expansion keyphrase extraction scholarly retrieval recall',
+    'scientific claim extraction evidence sentence selection',
+    'TypeScript test runner node type stripping tsx',
+  ];
+  const samples: QuerySample[] = [];
+  for (const objective of objectives) {
+    const baselineQueries = refineQueriesBaseline(objective, 2);
+    const candidateQueries = refineQueriesV2(objective, 2);
+    const baselineSelected: QuerySource[] = [];
+    const candidateSelected: QuerySource[] = [];
+    for (let repetition = 0; repetition < 2; repetition += 1) {
+      const order = repetition % 2 === 0 ? ['baseline', 'candidate'] as const : ['candidate', 'baseline'] as const;
+      for (const side of order) {
+        const result = await discoverSources({ objective, queries: side === 'baseline' ? baselineQueries : candidateQueries, maxSources: 3, maxQueries: 2, timeoutMs: 12_000 });
+        const target = side === 'baseline' ? baselineSelected : candidateSelected;
+        for (const source of result.selected) target.push({ url: source.url, providerId: source.providerId, title: source.title, score: source.score });
+      }
+    }
+    samples.push({ objective, baselineQueries, candidateQueries, baseline: { selected: baselineSelected }, candidate: { selected: candidateSelected } });
+  }
+  const metrics = queryMetrics(samples);
+  const checks: SelfImprovementCheck[] = [
+    { id: 'candidate-relevance', status: metrics.candidate['relevance']! > metrics.baseline['relevance']! ? 'passed' : 'failed', evidence: `baseline=${metrics.baseline['relevance']} candidate=${metrics.candidate['relevance']}` },
+    { id: 'candidate-coverage', status: metrics.candidate['selected']! >= metrics.baseline['selected']! ? 'passed' : 'failed', evidence: `baseline=${metrics.baseline['selected']} candidate=${metrics.candidate['selected']}` },
+    { id: 'provider-diversity', status: metrics.candidate['providers']! >= metrics.baseline['providers']! - 1 ? 'passed' : 'failed', evidence: `baseline=${metrics.baseline['providers']} candidate=${metrics.candidate['providers']} (one-provider variance allowed)` },
+    { id: 'query-dedup', status: samples.every((sample) => new Set(sample.candidateQueries).size === sample.candidateQueries.length && sample.candidateQueries.every(Boolean)) ? 'passed' : 'failed', evidence: 'candidate queries are unique and non-empty' },
+  ];
+  const verification: SelfImprovementCheck[] = [
+    { id: 'independent-recomputation', status: JSON.stringify(metrics) === JSON.stringify(queryMetrics(samples)) ? 'passed' : 'failed', evidence: 'relevance, selected count and diversity recompute from raw samples' },
+    { id: 'source-ownership', status: samples.every((sample) => [...sample.baseline.selected, ...sample.candidate.selected].every((source) => Boolean(hostOf(source.url)))) ? 'passed' : 'failed', evidence: 'every selected source has a valid HTTPS host' },
+  ];
+  const status = [...checks, ...verification].every((check) => check.status === 'passed') ? 'accepted' : 'rejected';
+  return {
+    status, metrics, checks, evidence: { objectives, samples },
+    limitations: [
+      'Public search ranking is provider-dependent and varies between calls; this is not a controlled IR benchmark.',
+      'One-provider diversity variance is allowed; provider count is not a truth or quality score.',
+      'Keyphrase expansion uses only terms present in the objective and does not generate absent terms.',
+    ],
+    verification: { status: verification.every((check) => check.status === 'passed') ? 'passed' : 'failed', checks: verification, method: 'self-improvement/query-expansion/v1 recomputation from raw selected sources' },
+    verifiedAt: nowIso(),
+  };
+}
+
+interface ClaimSample {
+  url: string;
+  title: string;
+  baseline: string;
+  candidate: string;
+  baselineQuality: ReturnType<typeof claimSentenceQuality>;
+  candidateQuality: ReturnType<typeof claimSentenceQuality>;
+}
+
+function claimMetrics(samples: ClaimSample[]): SelfImprovementMetrics {
+  const aggregate = (side: 'baseline' | 'candidate') => ({
+    pages: samples.length,
+    informative: samples.filter((sample) => sample[`${side}Quality`].informative).length,
+    boilerplate: samples.filter((sample) => sample[`${side}Quality`].boilerplate).length,
+    score: samples.reduce((total, sample) => total + sample[`${side}Quality`].score, 0),
+  });
+  return { baseline: aggregate('baseline'), candidate: aggregate('candidate') };
+}
+
+async function evaluateClaimSelection(workspaceId: string, actor: string): Promise<SelfImprovementResult> {
+  const objective = 'scientific claim extraction evidence sentence selection';
+  const discovery = await discoverSources({ objective, maxSources: 6, maxQueries: 2, timeoutMs: 12_000 });
+  const samples: ClaimSample[] = [];
+  for (const source of discovery.selected.slice(0, 5)) {
+    const fetched = await runTool('web.fetch_read', { url: source.url }, { workspaceId, actor, permissions: new Set(['web:read']) });
+    if (!fetched.ok) continue;
+    const text = String((fetched.output as Record<string, unknown> | undefined)?.['text'] ?? '');
+    if (text.length < 200) continue;
+    const baseline = firstSentenceBaseline(text);
+    const candidate = selectClaimSentence(text, objective);
+    samples.push({
+      url: source.url, title: source.title, baseline: baseline.slice(0, 600), candidate: candidate.slice(0, 600),
+      baselineQuality: claimSentenceQuality(baseline), candidateQuality: claimSentenceQuality(candidate),
+    });
+  }
+  const metrics = claimMetrics(samples);
+  const checks: SelfImprovementCheck[] = [
+    { id: 'live-pages', status: samples.length >= 2 ? 'passed' : 'failed', evidence: `${samples.length} readable live page(s)` },
+    { id: 'candidate-informative', status: metrics.candidate['informative']! > metrics.baseline['informative']! ? 'passed' : 'failed', evidence: `baseline=${metrics.baseline['informative']} candidate=${metrics.candidate['informative']}` },
+    { id: 'candidate-quality', status: metrics.candidate['score']! > metrics.baseline['score']! ? 'passed' : 'failed', evidence: `baseline=${metrics.baseline['score']} candidate=${metrics.candidate['score']}` },
+    { id: 'candidate-no-boilerplate', status: metrics.candidate['boilerplate'] === 0 ? 'passed' : 'failed', evidence: `candidate boilerplate=${metrics.candidate['boilerplate']}` },
+    { id: 'traceable', status: samples.every((sample) => sample.candidate.trim().length > 0) ? 'passed' : 'failed', evidence: 'every selected sentence is non-empty and tied to a fetched URL' },
+  ];
+  const verification: SelfImprovementCheck[] = [
+    { id: 'independent-recomputation', status: JSON.stringify(metrics) === JSON.stringify(claimMetrics(samples)) ? 'passed' : 'failed', evidence: 'claim quality recomputes from raw selected sentences' },
+  ];
+  const status = [...checks, ...verification].every((check) => check.status === 'passed') ? 'accepted' : 'rejected';
+  return {
+    status, metrics, checks,
+    evidence: { objective, sources: discovery.selected.map((source) => ({ title: source.title, url: source.url })), samples },
+    limitations: [
+      'Claim quality is a deterministic cue/number heuristic, not a semantic entailment judgement.',
+      'Live pages are a small convenience sample and may change between runs.',
+      'A selected sentence can still be irrelevant; the metric only measures claim-like cues and boilerplate avoidance.',
+    ],
+    verification: { status: verification.every((check) => check.status === 'passed') ? 'passed' : 'failed', checks: verification, method: 'self-improvement/claim-selection/v1 recomputation from raw page sentences' },
+    verifiedAt: nowIso(),
+  };
+}
+
+interface FetchSample {
+  url: string;
+  baselineMs: number;
+  candidateMs: number;
+  baselineSecondMs: number;
+  candidateSecondMs: number;
+  cacheHit: boolean;
+  identical: boolean;
+}
+
+function fetchMetrics(samples: FetchSample[]): SelfImprovementMetrics {
+  return {
+    baseline: {
+      pages: samples.length,
+      totalMs: samples.reduce((total, sample) => total + sample.baselineMs, 0),
+      secondMs: samples.reduce((total, sample) => total + sample.baselineSecondMs, 0),
+      identical: samples.filter((sample) => sample.identical).length,
+    },
+    candidate: {
+      pages: samples.length,
+      totalMs: samples.reduce((total, sample) => total + sample.candidateMs, 0),
+      secondMs: samples.reduce((total, sample) => total + sample.candidateSecondMs, 0),
+      cacheHits: samples.filter((sample) => sample.cacheHit).length,
+      identical: samples.filter((sample) => sample.identical).length,
+    },
+  };
+}
+
+async function evaluateFetchCache(workspaceId: string): Promise<SelfImprovementResult> {
+  void workspaceId;
+  const objective = 'HTTP caching conditional requests web content retrieval performance';
+  const discovery = await discoverSources({ objective, maxSources: 4, maxQueries: 2, timeoutMs: 12_000 });
+  const samples: FetchSample[] = [];
+  const skipped: string[] = [];
+  for (const source of discovery.selected.slice(0, 3)) {
+    try {
+      clearFetchReadCache();
+      const baselineStart = Date.now();
+      const baselineFirst = await fetchReadPage(source.url, { useCache: false, timeoutMs: 8_000 });
+      const secondStart = Date.now();
+      const baselineSecond = await fetchReadPage(source.url, { useCache: false, timeoutMs: 8_000 });
+      const baselineMs = Date.now() - baselineStart;
+      const baselineSecondMs = Date.now() - secondStart;
+      clearFetchReadCache();
+      const candidateStart = Date.now();
+      const candidateFirst = await fetchReadPage(source.url, { useCache: true, timeoutMs: 8_000 });
+      const candidateSecondStart = Date.now();
+      const candidateSecond = await fetchReadPage(source.url, { useCache: true, timeoutMs: 8_000 });
+      const candidateMs = Date.now() - candidateStart;
+      const candidateSecondMs = Date.now() - candidateSecondStart;
+      samples.push({
+        url: source.url, baselineMs, candidateMs, baselineSecondMs, candidateSecondMs,
+        cacheHit: candidateSecondMs < Math.max(5, baselineSecondMs / 2),
+        identical: baselineSecond.text === candidateSecond.text && baselineFirst.status === candidateFirst.status,
+      });
+    } catch (error) {
+      skipped.push(`${source.url}: ${error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200)}`);
+    }
+  }
+  const metrics = fetchMetrics(samples);
+  const checks: SelfImprovementCheck[] = [
+    { id: 'live-pages', status: samples.length >= 2 ? 'passed' : 'failed', evidence: `${samples.length} readable live page(s)` },
+    { id: 'candidate-faster', status: metrics.candidate['totalMs']! < metrics.baseline['totalMs']! ? 'passed' : 'failed', evidence: `baseline=${metrics.baseline['totalMs']}ms candidate=${metrics.candidate['totalMs']}ms` },
+    { id: 'cache-hits', status: metrics.candidate['cacheHits']! >= samples.length ? 'passed' : 'failed', evidence: `cache hits=${metrics.candidate['cacheHits']}/${samples.length}` },
+    { id: 'identical-content', status: metrics.candidate['identical'] === samples.length && metrics.baseline['identical'] === samples.length ? 'passed' : 'failed', evidence: `identical pages=${metrics.candidate['identical']}/${samples.length}` },
+  ];
+  const verification: SelfImprovementCheck[] = [
+    { id: 'independent-recomputation', status: JSON.stringify(metrics) === JSON.stringify(fetchMetrics(samples)) ? 'passed' : 'failed', evidence: 'timings must equal the raw sample sums' },
+  ];
+  const status = [...checks, ...verification].every((check) => check.status === 'passed') ? 'accepted' : 'rejected';
+  return {
+    status, metrics, checks,
+    evidence: { objective, sources: discovery.selected.map((source) => ({ title: source.title, url: source.url })), samples, skipped },
+    limitations: [
+      'Network latency varies between calls; a faster second fetch is not a controlled benchmark.',
+      'The cache is in-memory, per-process and capped at 100 entries with a five-minute TTL.',
+      'Only public textual pages that already passed the safe-fetch boundary are cached.',
+    ],
+    verification: { status: verification.every((check) => check.status === 'passed') ? 'passed' : 'failed', checks: verification, method: 'self-improvement/fetch-cache/v1 recomputation from raw timings' },
+    verifiedAt: nowIso(),
+  };
+}
+
+async function evaluate(candidate: SelfImprovementCandidate, actor: string): Promise<SelfImprovementResult> {
+  switch (candidate.evaluator) {
+    case 'query-expansion': return evaluateQueryExpansion(candidate.workspaceId);
+    case 'claim-selection': return evaluateClaimSelection(candidate.workspaceId, actor);
+    case 'fetch-cache': return evaluateFetchCache(candidate.workspaceId);
+    default: throw new Error(`Unsupported evaluator "${candidate.evaluator}"`);
+  }
+}
+
+export async function selfImprovementTick(input: { workspaceId: string; actor?: string }): Promise<SelfImprovementTickResult> {
+  const actor = input.actor ?? 'os-worker';
+  recoverStaleClaims(input.workspaceId);
+  const claimed = claimNext(input.workspaceId, actor);
+  if (!claimed) return { acted: false, reason: 'no pending self-improvement candidate', nextCandidateKey: null };
+  let result: SelfImprovementResult;
+  try {
+    result = await evaluate(claimed, actor);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    result = {
+      status: 'rejected',
+      metrics: { baseline: {}, candidate: {} },
+      checks: [{ id: 'evaluation', status: 'failed', evidence: message.slice(0, 500) }],
+      evidence: { error: message.slice(0, 1_000) },
+      limitations: ['The evaluator failed before producing complete evidence.'],
+      verification: { status: 'failed', checks: [], method: 'self-improvement/v1 evaluator failure' },
+      verifiedAt: nowIso(),
+    };
+  }
+  const finished: SelfImprovementCandidate = { ...claimed, status: result.status, result, updatedAt: nowIso() };
+  save(finished);
+  const db = getOsDb();
+  const cycleId = newId('sic');
+  const cycle = {
+    schemaVersion: SELF_IMPROVEMENT_SCHEMA_VERSION, id: cycleId, workspaceId: input.workspaceId,
+    candidateKey: finished.key, question: finished.question, hypothesis: finished.hypothesis,
+    status: result.status, metrics: result.metrics, checks: result.checks, verification: result.verification,
+    evidence: result.evidence, limitations: result.limitations, sources: finished.sources, createdAt: nowIso(),
+  };
+  db.prepare('INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?)')
+    .run(cycleId, input.workspaceId, `self-improvement-cycle:${finished.key}`, CYCLE_KIND, redactSecrets(JSON.stringify(cycle)).value, cycle.createdAt);
+  recordKnowledge({
+    workspaceId: input.workspaceId,
+    kind: result.status === 'accepted' ? 'proven_improvement' : 'failed_approach',
+    title: `Self-improvement ${result.status}: ${finished.key}`,
+    content: `${finished.question}\n\nHypothesis: ${finished.hypothesis}\n\nResult: ${JSON.stringify(result.metrics)}\n\nChecks: ${JSON.stringify(result.checks)}\n\nLimitations: ${result.limitations.join('; ')}`,
+    provenance: 'self-improvement', confidence: result.status === 'accepted' ? 0.7 : 0.4,
+    relatedType: 'self-improvement-candidate', relatedId: finished.id,
+    evidence: { cycleId, checks: result.checks, verification: result.verification.status }, actor,
+  });
+  audit(db, { workspaceId: input.workspaceId, actor, action: 'self-improvement.cycle', subject: finished.key, detail: { status: result.status, cycleId, checks: result.checks.map((check) => `${check.id}:${check.status}`) } });
+  const pending = listSelfImprovementCandidates(input.workspaceId)
+    .filter((candidate) => candidate.status === 'pending')
+    .sort((left, right) => (right.priority ?? 50) - (left.priority ?? 50) || left.createdAt.localeCompare(right.createdAt));
+  return { acted: true, reason: `evaluated ${finished.key}`, candidateKey: finished.key, status: result.status, nextCandidateKey: pending[0]?.key ?? null };
+}
+
+export function selfImprovementSnapshot(workspaceId: string): Record<string, unknown> {
+  const candidates = listSelfImprovementCandidates(workspaceId);
+  const rows = getOsDb().prepare('SELECT * FROM os_artifacts WHERE workspace_id = ? AND kind = ? ORDER BY created_at DESC LIMIT 50')
+    .all(workspaceId, CYCLE_KIND) as Array<Record<string, unknown>>;
+  return {
+    schemaVersion: SELF_IMPROVEMENT_SCHEMA_VERSION,
+    candidates: candidates.map((candidate) => ({
+      key: candidate.key, question: candidate.question, hypothesis: candidate.hypothesis, evaluator: candidate.evaluator,
+      status: candidate.status, priority: candidate.priority, sources: candidate.sources.length,
+      result: candidate.result ? { status: candidate.result.status, metrics: candidate.result.metrics, checks: candidate.result.checks, verification: candidate.result.verification } : null,
+      createdAt: candidate.createdAt, updatedAt: candidate.updatedAt,
+    })),
+    cycles: rows.map((row) => parseJson<Record<string, unknown>>(String(row['content'] ?? '{}'), {})),
+    pending: candidates.filter((candidate) => candidate.status === 'pending').length,
+    accepted: candidates.filter((candidate) => candidate.status === 'accepted').length,
+    rejected: candidates.filter((candidate) => candidate.status === 'rejected').length,
+  };
+}

@@ -23,6 +23,7 @@
     "soak:mission": "tsx src/scripts/mission-runtime-soak.ts",
     "proof:research": "tsx src/scripts/research-proof.ts",
     "proof:engineering": "tsx src/scripts/engineering-candidate-proof.ts",
+    "proof:self-improvement": "tsx src/scripts/self-improvement-proof.ts",
     "soak:dist": "node dist/soak.mjs"
   },
   "dependencies": {

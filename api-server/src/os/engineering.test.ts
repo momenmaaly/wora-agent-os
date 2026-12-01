@@ -106,3 +106,25 @@ test('engineering cycle rejects candidates containing symlinks before patching',
   assert.match(String(cycle.evidence['error']), /symlink/iu);
   assert.equal(readFileSync(path.join(symlinkRepo, 'app.mjs'), 'utf8'), 'export const greeting = "hello";\n');
 });
+
+const tsRepo = path.join(process.env['WORA_WORKSPACE']!, WS, 'ts-repo');
+mkdirSync(path.join(tsRepo, 'test'), { recursive: true });
+writeFileSync(path.join(tsRepo, 'package.json'), JSON.stringify({ name: 'ts-candidate', type: 'module' }));
+writeFileSync(path.join(tsRepo, 'app.ts'), 'export const value: number = 1;\n');
+writeFileSync(path.join(tsRepo, 'test/app.test.ts'), `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../app.ts';\ntest('typed value', () => assert.equal(value, 2));\n`);
+writeFileSync(path.join(tsRepo, 'bench.ts'), `import { value } from './app.ts';\nconsole.log(JSON.stringify({ typedPassing: value === 2 ? 1 : 0 }));\n`);
+
+test('engineering cycle runs real TypeScript tests and benchmarks with tsx', { timeout: 60_000 }, async () => {
+  const { runEngineeringCycle } = await import('./engineering.js');
+  const tsPatch = `--- a/app.ts\n+++ b/app.ts\n@@ -1 +1 @@\n-export const value: number = 1;\n+export const value: number = 2;\n`;
+  const cycle = await runEngineeringCycle({
+    workspaceId: WS, objective: 'Enable TypeScript candidates', hypothesis: 'The candidate can run a typed test and benchmark',
+    repoPath: 'ts-repo', patch: tsPatch, testPath: 'test/app.test.ts', testRuntime: 'tsx', actor: 'test',
+    benchmark: { script: 'bench.ts', metric: 'typedPassing', direction: 'increase', minDelta: 1, runtime: 'tsx' },
+  });
+  assert.equal(cycle.status, 'verified-candidate', JSON.stringify(cycle));
+  assert.ok(cycle.checks.some((check) => check.id === 'typescript-runtime' && check.status === 'passed'));
+  assert.ok(cycle.checks.some((check) => check.id === 'targeted-tests' && check.status === 'passed'));
+  assert.equal(cycle.benchmark?.comparison?.baseline, 0);
+  assert.equal(cycle.benchmark?.comparison?.candidate, 1);
+});

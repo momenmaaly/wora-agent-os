@@ -294,3 +294,11 @@ Changed:
 - `api-server/src/os/worker.ts` — ASI experiment tick.
 - `api-server/src/os/adaptive-intelligence.ts` — injectable history provider for controlled experiments.
 - `api-server/src/os/migrations.test.ts` — version 26 expectations and lease table checks.
+
+## 12. Native architecture lab baseline (2026-12-01)
+
+The program now includes a separate, non-LLM architecture lab (`api-server/src/os/architecture-lab.ts`). It is not a new ASI claim and does not replace the experiment kernel. It provides a smallest-honest native baseline: bounded program synthesis over 20 deterministic list primitives, evaluated on six development tasks and five hidden holdout tasks.
+
+Measured: `native-program-synthesis-v1` solved `6/6` development tasks and `4/5` holdout tasks; identity and nearest-memory baselines solved `0/6` and `0/5`. The one holdout failure is a genuine generalization error: `dedupe` fit both training examples, but the unseen input required `uniqueSorted` then `reverse`.
+
+See `docs/WORA_AGI_DISCOVERY_PROGRAM.md` for the evaluation rules and the next experiments. The lab uses no external model, paid provider or network call.

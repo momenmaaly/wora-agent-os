@@ -34,6 +34,8 @@ import { runAlphaSmoke } from '../scripts/alpha-smoke.js';
 import { runAlphaDemo } from '../scripts/alpha-demo.js';
 import { createResearchDossier, getResearchDossier, listResearchDossiers } from './research-engine.js';
 import { buildResearchQualityReport } from './research-quality.js';
+import { registerSelfImprovementCandidate, selfImprovementSnapshot, selfImprovementTick } from './self-improvement.js';
+import { architectureLabSnapshot, runArchitectureEvaluation } from './architecture-lab.js';
 import { getExperiment, listExperiments, runDossierExperiment } from './experiment.js';
 import { knowledgeSnapshot, listKnowledge, recordKnowledge } from './knowledge.js';
 import { listObjectiveDecisions } from './objective-selection.js';
@@ -2099,6 +2101,37 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
 
   router.get('/research/quality', asyncWrap((_req, res) => {
     res.json(buildResearchQualityReport(workspace(res)));
+  }));
+
+  router.get('/self-improvement', asyncWrap((_req, res) => {
+    res.json(selfImprovementSnapshot(workspace(res)));
+  }));
+
+  router.post('/self-improvement/candidates', asyncWrap((req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    const body = z.object({
+      key: z.string().trim().min(3).max(80),
+      question: z.string().trim().min(10).max(1_000),
+      hypothesis: z.string().trim().min(10).max(1_000),
+      evaluator: z.enum(['query-expansion', 'claim-selection', 'fetch-cache']),
+      sources: z.array(z.object({ title: z.string().trim().min(1).max(300), url: z.string().url().startsWith('https://'), claim: z.string().trim().min(1).max(1_000) })).min(1).max(8),
+      priority: z.number().int().min(0).max(200).optional(),
+    }).strict().parse(req.body ?? {});
+    res.status(201).json(registerSelfImprovementCandidate(workspace(res), body, actor(res)));
+  }));
+
+  router.post('/self-improvement/tick', asyncWrap(async (req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    res.json(await selfImprovementTick({ workspaceId: workspace(res), actor: actor(res) }));
+  }));
+
+  router.get('/architecture-lab', asyncWrap((_req, res) => {
+    res.json(architectureLabSnapshot(workspace(res)));
+  }));
+
+  router.post('/architecture-lab/run', asyncWrap((req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    res.status(201).json(runArchitectureEvaluation({ workspaceId: workspace(res), actor: actor(res) }));
   }));
 
   /* ─── WORA Personal: autonomous discovery and owner control ─── */

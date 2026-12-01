@@ -142,3 +142,13 @@ test('redirected sources keep valid citations and binary documents are rejected 
   assert.equal(binary.claims.length, 0);
   assert.match(binary.reportMarkdown, /Unsupported content type|application\/pdf/iu);
 });
+
+test('claim sentence selection skips page chrome and prefers result evidence', async () => {
+  const { firstSentenceBaseline, selectClaimSentence } = await import('./research-engine.js');
+  const page = 'Home. All rights reserved. This study reports that the method improves retrieval accuracy by 25% over the baseline. The remaining sections describe related work and limitations.';
+  const baseline = firstSentenceBaseline(page);
+  const candidate = selectClaimSentence(page, 'Does the method improve retrieval accuracy?');
+  assert.match(baseline, /Home|All rights reserved/iu);
+  assert.match(candidate, /improves retrieval accuracy by 25%/iu);
+  assert.ok(!/All rights reserved/iu.test(candidate));
+});

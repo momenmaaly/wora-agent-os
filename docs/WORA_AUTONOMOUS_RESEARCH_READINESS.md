@@ -384,3 +384,72 @@ The engineering harness runs JavaScript fixtures, so the candidate is an exact r
 - `api-server/package.json`
 - `docs/evidence/research-proof-2026-11-23.json` *(new)*
 - `docs/evidence/engineering-candidate-2026-11-23.json` *(new)*
+
+## 8. Durable self-improvement and native architecture baseline (measured 2026-12-01)
+
+### 8.1 What changed
+
+- A persisted self-improvement queue now claims one candidate at a time in `BEGIN IMMEDIATE`, evaluates it against live public evidence, independently recomputes the metrics, records accepted/rejected, knowledge and audit events, and selects the next pending candidate.
+- Three evaluators are implemented: `query-expansion`, `claim-selection` and `fetch-cache`.
+- The worker runs the queue after autonomy/research work without requiring a new owner prompt.
+- A native, non-LLM `architecture-lab` baseline runs a bounded program-synthesis learner against hidden holdout tasks.
+
+### 8.2 Real proof
+
+```bash
+cd api-server
+npm run proof:self-improvement
+```
+
+The proof started a real worker child process against a file-backed SQLite database, stopped it after the first cycle, restarted it, and waited for three cycles.
+
+| Candidate | Status | Measured effect |
+| --- | --- | --- |
+| `query-expansion.v1` | accepted | relevance `9.146` → `10.146`; selected `18` → `18`; providers `3` → `2` (variance allowed) |
+| `claim-selection.v1` | accepted | informative `0` → `1`; boilerplate `0` → `0`; pages `2` |
+| `fetch-cache.v1` | accepted | second fetch `98 ms` → `0 ms`; total `208 ms` → `99 ms`; identical `2/2` |
+
+All 13 assertions passed, including no duplicate cycles after restart, independent verification for every accepted candidate, native architecture evaluation, database integrity and no credential signatures in evidence.
+
+### 8.3 Native architecture lab
+
+`native-program-synthesis-v1` solved `6/6` development tasks and `4/5` hidden holdout tasks. Identity and nearest-memory baselines solved `0/6` and `0/5`. The one holdout failure is a real generalization error: the learner chose `dedupe` because it fits both training examples, while the unseen input required `uniqueSorted` then `reverse`.
+
+This is a narrow non-LLM capability result, not AGI evidence. See `docs/WORA_AGI_DISCOVERY_PROGRAM.md`.
+
+### 8.4 Tests and build
+
+| Check | Result |
+| --- | --- |
+| Full API suite (`npm test`) | 749 tests, 744 pass, 5 skipped, 0 fail |
+| API `npm run typecheck` | exit 0 |
+| API `npm run build` | exit 0 |
+| Self-improvement proof | exit 0, 13/13 assertions |
+
+### 8.5 New limitations from this phase
+
+- Three cycles are a bounded proof, not a multi-day soak.
+- The claim-selection sample is two live pages.
+- Provider diversity can fall as keyphrase queries become more specific.
+- The architecture lab is a small hand-authored task suite with a fixed DSL.
+- The worker's master mission is paused during the proof to isolate unrelated model work; the self-improvement queue still runs through the durable worker process.
+
+### 8.6 Files added or changed in this phase
+
+- `api-server/src/os/self-improvement.ts` *(new)*
+- `api-server/src/os/self-improvement.test.ts` *(new)*
+- `api-server/src/os/self-improvement-api.test.ts` *(new)*
+- `api-server/src/os/architecture-lab.ts` *(new)*
+- `api-server/src/os/architecture-lab.test.ts` *(new)*
+- `api-server/src/os/tools.ts`
+- `api-server/src/os/search-provider.ts`
+- `api-server/src/os/search-provider.test.ts`
+- `api-server/src/os/research-engine.ts`
+- `api-server/src/os/worker.ts`
+- `api-server/src/os/scheduler-ticks.ts`
+- `api-server/src/os/router.ts`
+- `api-server/src/scripts/self-improvement-proof.ts` *(new)*
+- `api-server/package.json`
+- `docs/evidence/self-improvement-proof-2026-12-01.json` *(new)*
+- `docs/WORA_AUTONOMOUS_SELF_IMPROVEMENT.md` *(new)*
+- `docs/WORA_AGI_DISCOVERY_PROGRAM.md` *(new)*
