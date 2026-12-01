@@ -1,0 +1,5220 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "wora-cross-domain-structural-transfer-proof",
+  "generatedAt": "2026-12-01T23:00:33.319Z",
+  "commit": "90c65b10d22a60dfa911828431ffc3b3fbea2b61",
+  "dirty": false,
+  "workspaceId": "wora-cross-domain-proof",
+  "database": "/tmp/wora-cross-domain-proof-MoBzjR/wora-os.db",
+  "worker": {
+    "firstPid": 12420,
+    "restarts": [
+      {
+        "pid": 12443,
+        "nowMs": null,
+        "at": "2026-12-01T23:00:26.686Z"
+      },
+      {
+        "pid": 12472,
+        "nowMs": 1796173226631,
+        "at": "2026-12-01T23:00:31.737Z"
+      }
+    ],
+    "intervalMs": 1000,
+    "injectedClock": 1796173226631
+  },
+  "master": {
+    "id": "mmn_9966817556df48a6",
+    "status": "active",
+    "objective": {
+      "id": "mob_6e26d9e43982478e",
+      "masterId": "mmn_9966817556df48a6",
+      "workspaceId": "wora-cross-domain-proof",
+      "title": "Cross-domain structural representations",
+      "description": "Graphs, sequences, grids, logic, planning and mathematics; hidden unseen domains, novel holdouts and predicate ablations.",
+      "priority": 240,
+      "status": "active",
+      "orderIndex": 0,
+      "createdAt": "2026-12-01T23:00:25.111Z",
+      "updatedAt": "2026-12-01T23:00:32.994Z",
+      "completedAt": null
+    },
+    "milestone": {
+      "id": "mml_6222b93442944e35",
+      "masterId": "mmn_9966817556df48a6",
+      "objectiveId": "mob_6e26d9e43982478e",
+      "workspaceId": "wora-cross-domain-proof",
+      "title": "Structural transfer and predicate ablations evaluated",
+      "acceptance": [
+        "Six structurally different domains",
+        "Hidden unseen domains and novel holdouts",
+        "Predicate ablations",
+        "Negative transfer and retention measured"
+      ],
+      "status": "completed",
+      "evidence": {
+        "candidate": 140,
+        "strongest": 128,
+        "retentionDrop": -1,
+        "negativeTransfer": 1,
+        "nextObjective": "generalization.zero-shot-structural-transfer",
+        "linkedAt": "2026-12-01T23:00:32.994Z",
+        "history": [
+          {
+            "candidate": 140,
+            "strongest": 128,
+            "retentionDrop": -1,
+            "negativeTransfer": 1,
+            "nextObjective": "generalization.zero-shot-structural-transfer",
+            "linkedAt": "2026-12-01T23:00:26.396Z"
+          },
+          {
+            "candidate": 140,
+            "strongest": 128,
+            "retentionDrop": -1,
+            "negativeTransfer": 1,
+            "nextObjective": "generalization.zero-shot-structural-transfer",
+            "linkedAt": "2026-12-01T23:00:32.994Z"
+          }
+        ]
+      },
+      "orderIndex": 0,
+      "createdAt": "2026-12-01T23:00:25.111Z",
+      "updatedAt": "2026-12-01T23:00:32.994Z",
+      "completedAt": "2026-12-01T23:00:32.994Z"
+    }
+  },
+  "firstCycle": {
+    "schemaVersion": "1.0",
+    "id": "sic_b847d2b33bd04c9b",
+    "workspaceId": "wora-cross-domain-proof",
+    "candidateKey": "generalization.cross-domain-representations",
+    "question": "Can WORA discover structural representations that transfer across genuinely different domains?",
+    "hypothesis": "A shared relational rule learned from graphs, sequences and grids transfers to logic, planning and mathematics, and predicate ablations identify which structure contributes.",
+    "status": "accepted",
+    "metrics": {
+      "baseline": {
+        "zeroUnseen": 123,
+        "adaptedUnseen": 128,
+        "retentionDrop": -1,
+        "negativeTransfer": 0
+      },
+      "candidate": {
+        "zeroUnseen": 124,
+        "adaptedUnseen": 140,
+        "adaptationGain": 16,
+        "retentionDrop": -1,
+        "negativeTransfer": 1,
+        "falseConfident": 60,
+        "nullOpportunities": 60,
+        "seeds": 5
+      }
+    },
+    "checks": [
+      {
+        "id": "multiple-seeds",
+        "status": "passed",
+        "evidence": "5 independent seeds"
+      },
+      {
+        "id": "domain-diversity",
+        "status": "passed",
+        "evidence": "seen=graph,sequence,grid unseen=logic,planning,math"
+      },
+      {
+        "id": "zero-shot-cross-domain",
+        "status": "passed",
+        "evidence": "candidate=124/150 per-domain=118 majority=118"
+      },
+      {
+        "id": "candidate-beats-strongest",
+        "status": "passed",
+        "evidence": "candidate=140/150 strongest=episodic 128/150"
+      },
+      {
+        "id": "candidate-beats-majority",
+        "status": "passed",
+        "evidence": "candidate=140 majority=118"
+      },
+      {
+        "id": "adaptation",
+        "status": "passed",
+        "evidence": "zero-shot=124 adapted=140 gain=16"
+      },
+      {
+        "id": "retention",
+        "status": "passed",
+        "evidence": "seen zero-shot=143 adapted=144 drop=-1"
+      },
+      {
+        "id": "negative-transfer",
+        "status": "passed",
+        "evidence": "negative transfer=1"
+      },
+      {
+        "id": "false-confidence-reported",
+        "status": "passed",
+        "evidence": "false confident=60/60 ambiguous opportunities; no calibrated abstention is claimed"
+      },
+      {
+        "id": "predicate-ablation",
+        "status": "passed",
+        "evidence": "bounded:12, ordered:8, reachable:7, invertible:6, stable:2"
+      },
+      {
+        "id": "strong-baselines-reported",
+        "status": "passed",
+        "evidence": "majority, numeric-flat, episodic, per-domain"
+      },
+      {
+        "id": "reproducible",
+        "status": "passed",
+        "evidence": "seed 11 replay matched zero-shot and adapted unseen predictions"
+      },
+      {
+        "id": "no-holdout-leakage",
+        "status": "passed",
+        "evidence": "development and holdout ids are disjoint"
+      },
+      {
+        "id": "native",
+        "status": "passed",
+        "evidence": "no external model, provider or network call"
+      }
+    ],
+    "verification": {
+      "status": "passed",
+      "checks": [
+        {
+          "id": "denominators",
+          "status": "passed",
+          "evidence": "seen=150 unseen=150 novel=150"
+        },
+        {
+          "id": "replay",
+          "status": "passed",
+          "evidence": "seed 11 replay matched"
+        }
+      ],
+      "method": "cross-domain-lab/v1 independent domain holdouts and replay"
+    },
+    "evidence": {
+      "evaluationId": "xde_7316c29a0d424abb",
+      "seeds": [
+        11,
+        29,
+        47,
+        71,
+        101
+      ],
+      "domains": {
+        "seen": [
+          "graph",
+          "sequence",
+          "grid"
+        ],
+        "unseen": [
+          "logic",
+          "planning",
+          "math"
+        ]
+      },
+      "denominators": {
+        "zeroSeen": 150,
+        "zeroUnseen": 150,
+        "adaptedSeen": 150,
+        "adaptedUnseen": 150,
+        "zeroNovel": 150,
+        "adaptedNovel": 150,
+        "novelScored": 120,
+        "nullOpportunities": 60
+      },
+      "strongestBaseline": {
+        "architecture": "episodic",
+        "adaptedUnseen": 128,
+        "zeroUnseen": 123
+      },
+      "baselines": {
+        "majority": {
+          "seeds": 5,
+          "zeroSeen": 128,
+          "zeroSeenTotal": 150,
+          "zeroUnseen": 118,
+          "zeroUnseenTotal": 150,
+          "adaptedSeen": 128,
+          "adaptedSeenTotal": 150,
+          "adaptedUnseen": 118,
+          "adaptedUnseenTotal": 150,
+          "zeroNovel": 90,
+          "zeroNovelTotal": 150,
+          "adaptedNovel": 90,
+          "adaptedNovelTotal": 150,
+          "zeroNovelScored": 120,
+          "adaptedNovelScored": 120,
+          "nullOpportunities": 60,
+          "retentionDrop": 0,
+          "negativeTransfer": 0,
+          "adaptationGain": 0,
+          "falseConfident": 60,
+          "abstentionsCorrect": 0,
+          "elapsedMs": 80
+        },
+        "numeric-flat": {
+          "seeds": 5,
+          "zeroSeen": 52,
+          "zeroSeenTotal": 150,
+          "zeroUnseen": 62,
+          "zeroUnseenTotal": 150,
+          "adaptedSeen": 100,
+          "adaptedSeenTotal": 150,
+          "adaptedUnseen": 90,
+          "adaptedUnseenTotal": 150,
+          "zeroNovel": 44,
+          "zeroNovelTotal": 150,
+          "adaptedNovel": 66,
+          "adaptedNovelTotal": 150,
+          "zeroNovelScored": 120,
+          "adaptedNovelScored": 120,
+          "nullOpportunities": 60,
+          "retentionDrop": -48,
+          "negativeTransfer": 6,
+          "adaptationGain": 28,
+          "falseConfident": 60,
+          "abstentionsCorrect": 0,
+          "elapsedMs": 43
+        },
+        "episodic": {
+          "seeds": 5,
+          "zeroSeen": 143,
+          "zeroSeenTotal": 150,
+          "zeroUnseen": 123,
+          "zeroUnseenTotal": 150,
+          "adaptedSeen": 144,
+          "adaptedSeenTotal": 150,
+          "adaptedUnseen": 128,
+          "adaptedUnseenTotal": 150,
+          "zeroNovel": 109,
+          "zeroNovelTotal": 150,
+          "adaptedNovel": 110,
+          "adaptedNovelTotal": 150,
+          "zeroNovelScored": 120,
+          "adaptedNovelScored": 120,
+          "nullOpportunities": 60,
+          "retentionDrop": -1,
+          "negativeTransfer": 0,
+          "adaptationGain": 5,
+          "falseConfident": 60,
+          "abstentionsCorrect": 0,
+          "elapsedMs": 83
+        },
+        "per-domain": {
+          "seeds": 5,
+          "zeroSeen": 140,
+          "zeroSeenTotal": 150,
+          "zeroUnseen": 118,
+          "zeroUnseenTotal": 150,
+          "adaptedSeen": 140,
+          "adaptedSeenTotal": 150,
+          "adaptedUnseen": 112,
+          "adaptedUnseenTotal": 150,
+          "zeroNovel": 95,
+          "zeroNovelTotal": 150,
+          "adaptedNovel": 101,
+          "adaptedNovelTotal": 150,
+          "zeroNovelScored": 120,
+          "adaptedNovelScored": 120,
+          "nullOpportunities": 60,
+          "retentionDrop": 0,
+          "negativeTransfer": 0,
+          "adaptationGain": -6,
+          "falseConfident": 60,
+          "abstentionsCorrect": 0,
+          "elapsedMs": 33
+        }
+      },
+      "ablations": {
+        "components": [
+          {
+            "architecture": "relational-context",
+            "adaptedUnseen": 140,
+            "zeroUnseen": 124
+          },
+          {
+            "architecture": "relational-hybrid",
+            "adaptedUnseen": 133,
+            "zeroUnseen": 124
+          }
+        ],
+        "predicates": [
+          {
+            "predicate": "bounded",
+            "adaptedUnseen": 128,
+            "drop": 12
+          },
+          {
+            "predicate": "ordered",
+            "adaptedUnseen": 132,
+            "drop": 8
+          },
+          {
+            "predicate": "reachable",
+            "adaptedUnseen": 133,
+            "drop": 7
+          },
+          {
+            "predicate": "invertible",
+            "adaptedUnseen": 134,
+            "drop": 6
+          },
+          {
+            "predicate": "stable",
+            "adaptedUnseen": 138,
+            "drop": 2
+          },
+          {
+            "predicate": "balanced",
+            "adaptedUnseen": 139,
+            "drop": 1
+          },
+          {
+            "predicate": "connected",
+            "adaptedUnseen": 140,
+            "drop": 0
+          },
+          {
+            "predicate": "symmetric",
+            "adaptedUnseen": 140,
+            "drop": 0
+          },
+          {
+            "predicate": "periodic",
+            "adaptedUnseen": 140,
+            "drop": 0
+          },
+          {
+            "predicate": "acyclic",
+            "adaptedUnseen": 140,
+            "drop": 0
+          },
+          {
+            "predicate": "unique",
+            "adaptedUnseen": 140,
+            "drop": 0
+          },
+          {
+            "predicate": "closed",
+            "adaptedUnseen": 140,
+            "drop": 0
+          }
+        ]
+      },
+      "perSeed": [
+        {
+          "seed": 11,
+          "formula": "reachable-or-stable",
+          "zeroUnseen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "11:logic:unseen-holdout:0",
+              "11:logic:unseen-holdout:1",
+              "11:logic:unseen-holdout:2",
+              "11:logic:unseen-holdout:3",
+              "11:logic:unseen-holdout:4",
+              "11:logic:unseen-holdout:5",
+              "11:logic:unseen-holdout:6",
+              "11:logic:unseen-holdout:7",
+              "11:logic:unseen-holdout:8",
+              "11:logic:unseen-holdout:9",
+              "11:planning:unseen-holdout:0",
+              "11:planning:unseen-holdout:1",
+              "11:planning:unseen-holdout:2",
+              "11:planning:unseen-holdout:3",
+              "11:planning:unseen-holdout:4",
+              "11:planning:unseen-holdout:5",
+              "11:planning:unseen-holdout:6",
+              "11:planning:unseen-holdout:7",
+              "11:planning:unseen-holdout:8",
+              "11:planning:unseen-holdout:9",
+              "11:math:unseen-holdout:0",
+              "11:math:unseen-holdout:1",
+              "11:math:unseen-holdout:2",
+              "11:math:unseen-holdout:3",
+              "11:math:unseen-holdout:4",
+              "11:math:unseen-holdout:5",
+              "11:math:unseen-holdout:6",
+              "11:math:unseen-holdout:7",
+              "11:math:unseen-holdout:8",
+              "11:math:unseen-holdout:9"
+            ]
+          },
+          "adaptedUnseen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "11:logic:unseen-holdout:0",
+              "11:logic:unseen-holdout:1",
+              "11:logic:unseen-holdout:2",
+              "11:logic:unseen-holdout:3",
+              "11:logic:unseen-holdout:4",
+              "11:logic:unseen-holdout:5",
+              "11:logic:unseen-holdout:6",
+              "11:logic:unseen-holdout:7",
+              "11:logic:unseen-holdout:8",
+              "11:logic:unseen-holdout:9",
+              "11:planning:unseen-holdout:0",
+              "11:planning:unseen-holdout:1",
+              "11:planning:unseen-holdout:2",
+              "11:planning:unseen-holdout:3",
+              "11:planning:unseen-holdout:4",
+              "11:planning:unseen-holdout:5",
+              "11:planning:unseen-holdout:6",
+              "11:planning:unseen-holdout:7",
+              "11:planning:unseen-holdout:8",
+              "11:planning:unseen-holdout:9",
+              "11:math:unseen-holdout:0",
+              "11:math:unseen-holdout:1",
+              "11:math:unseen-holdout:2",
+              "11:math:unseen-holdout:3",
+              "11:math:unseen-holdout:4",
+              "11:math:unseen-holdout:5",
+              "11:math:unseen-holdout:6",
+              "11:math:unseen-holdout:7",
+              "11:math:unseen-holdout:8",
+              "11:math:unseen-holdout:9"
+            ]
+          },
+          "zeroSeen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "11:graph:seen-holdout:0",
+              "11:graph:seen-holdout:1",
+              "11:graph:seen-holdout:2",
+              "11:graph:seen-holdout:3",
+              "11:graph:seen-holdout:4",
+              "11:graph:seen-holdout:5",
+              "11:graph:seen-holdout:6",
+              "11:graph:seen-holdout:7",
+              "11:graph:seen-holdout:8",
+              "11:graph:seen-holdout:9",
+              "11:sequence:seen-holdout:0",
+              "11:sequence:seen-holdout:1",
+              "11:sequence:seen-holdout:2",
+              "11:sequence:seen-holdout:3",
+              "11:sequence:seen-holdout:4",
+              "11:sequence:seen-holdout:5",
+              "11:sequence:seen-holdout:6",
+              "11:sequence:seen-holdout:7",
+              "11:sequence:seen-holdout:8",
+              "11:sequence:seen-holdout:9",
+              "11:grid:seen-holdout:0",
+              "11:grid:seen-holdout:1",
+              "11:grid:seen-holdout:2",
+              "11:grid:seen-holdout:3",
+              "11:grid:seen-holdout:4",
+              "11:grid:seen-holdout:5",
+              "11:grid:seen-holdout:6",
+              "11:grid:seen-holdout:7",
+              "11:grid:seen-holdout:8",
+              "11:grid:seen-holdout:9"
+            ]
+          },
+          "adaptedSeen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "11:graph:seen-holdout:0",
+              "11:graph:seen-holdout:1",
+              "11:graph:seen-holdout:2",
+              "11:graph:seen-holdout:3",
+              "11:graph:seen-holdout:4",
+              "11:graph:seen-holdout:5",
+              "11:graph:seen-holdout:6",
+              "11:graph:seen-holdout:7",
+              "11:graph:seen-holdout:8",
+              "11:graph:seen-holdout:9",
+              "11:sequence:seen-holdout:0",
+              "11:sequence:seen-holdout:1",
+              "11:sequence:seen-holdout:2",
+              "11:sequence:seen-holdout:3",
+              "11:sequence:seen-holdout:4",
+              "11:sequence:seen-holdout:5",
+              "11:sequence:seen-holdout:6",
+              "11:sequence:seen-holdout:7",
+              "11:sequence:seen-holdout:8",
+              "11:sequence:seen-holdout:9",
+              "11:grid:seen-holdout:0",
+              "11:grid:seen-holdout:1",
+              "11:grid:seen-holdout:2",
+              "11:grid:seen-holdout:3",
+              "11:grid:seen-holdout:4",
+              "11:grid:seen-holdout:5",
+              "11:grid:seen-holdout:6",
+              "11:grid:seen-holdout:7",
+              "11:grid:seen-holdout:8",
+              "11:grid:seen-holdout:9"
+            ]
+          },
+          "retentionDrop": 0,
+          "negativeTransfer": 0,
+          "falseConfident": 12
+        },
+        {
+          "seed": 29,
+          "formula": "symmetric-or-ordered",
+          "zeroUnseen": {
+            "solved": 22,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "29:logic:unseen-holdout:0",
+              "29:logic:unseen-holdout:4",
+              "29:logic:unseen-holdout:6",
+              "29:logic:unseen-holdout:7",
+              "29:logic:unseen-holdout:8",
+              "29:logic:unseen-holdout:9",
+              "29:planning:unseen-holdout:0",
+              "29:planning:unseen-holdout:1",
+              "29:planning:unseen-holdout:2",
+              "29:planning:unseen-holdout:3",
+              "29:planning:unseen-holdout:4",
+              "29:planning:unseen-holdout:5",
+              "29:planning:unseen-holdout:6",
+              "29:planning:unseen-holdout:7",
+              "29:planning:unseen-holdout:8",
+              "29:planning:unseen-holdout:9",
+              "29:math:unseen-holdout:0",
+              "29:math:unseen-holdout:3",
+              "29:math:unseen-holdout:5",
+              "29:math:unseen-holdout:6",
+              "29:math:unseen-holdout:8",
+              "29:math:unseen-holdout:9"
+            ]
+          },
+          "adaptedUnseen": {
+            "solved": 21,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "29:logic:unseen-holdout:0",
+              "29:logic:unseen-holdout:4",
+              "29:logic:unseen-holdout:6",
+              "29:logic:unseen-holdout:8",
+              "29:logic:unseen-holdout:9",
+              "29:planning:unseen-holdout:0",
+              "29:planning:unseen-holdout:1",
+              "29:planning:unseen-holdout:2",
+              "29:planning:unseen-holdout:3",
+              "29:planning:unseen-holdout:4",
+              "29:planning:unseen-holdout:5",
+              "29:planning:unseen-holdout:6",
+              "29:planning:unseen-holdout:7",
+              "29:planning:unseen-holdout:8",
+              "29:planning:unseen-holdout:9",
+              "29:math:unseen-holdout:0",
+              "29:math:unseen-holdout:2",
+              "29:math:unseen-holdout:3",
+              "29:math:unseen-holdout:5",
+              "29:math:unseen-holdout:6",
+              "29:math:unseen-holdout:8"
+            ]
+          },
+          "zeroSeen": {
+            "solved": 28,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "29:graph:seen-holdout:0",
+              "29:graph:seen-holdout:1",
+              "29:graph:seen-holdout:2",
+              "29:graph:seen-holdout:3",
+              "29:graph:seen-holdout:5",
+              "29:graph:seen-holdout:6",
+              "29:graph:seen-holdout:7",
+              "29:graph:seen-holdout:8",
+              "29:graph:seen-holdout:9",
+              "29:sequence:seen-holdout:0",
+              "29:sequence:seen-holdout:1",
+              "29:sequence:seen-holdout:2",
+              "29:sequence:seen-holdout:3",
+              "29:sequence:seen-holdout:4",
+              "29:sequence:seen-holdout:5",
+              "29:sequence:seen-holdout:6",
+              "29:sequence:seen-holdout:7",
+              "29:sequence:seen-holdout:8",
+              "29:grid:seen-holdout:0",
+              "29:grid:seen-holdout:1",
+              "29:grid:seen-holdout:2",
+              "29:grid:seen-holdout:3",
+              "29:grid:seen-holdout:4",
+              "29:grid:seen-holdout:5",
+              "29:grid:seen-holdout:6",
+              "29:grid:seen-holdout:7",
+              "29:grid:seen-holdout:8",
+              "29:grid:seen-holdout:9"
+            ]
+          },
+          "adaptedSeen": {
+            "solved": 27,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "29:graph:seen-holdout:0",
+              "29:graph:seen-holdout:1",
+              "29:graph:seen-holdout:2",
+              "29:graph:seen-holdout:3",
+              "29:graph:seen-holdout:5",
+              "29:graph:seen-holdout:6",
+              "29:graph:seen-holdout:7",
+              "29:graph:seen-holdout:8",
+              "29:graph:seen-holdout:9",
+              "29:sequence:seen-holdout:0",
+              "29:sequence:seen-holdout:1",
+              "29:sequence:seen-holdout:2",
+              "29:sequence:seen-holdout:3",
+              "29:sequence:seen-holdout:4",
+              "29:sequence:seen-holdout:5",
+              "29:sequence:seen-holdout:6",
+              "29:sequence:seen-holdout:7",
+              "29:sequence:seen-holdout:8",
+              "29:grid:seen-holdout:0",
+              "29:grid:seen-holdout:1",
+              "29:grid:seen-holdout:2",
+              "29:grid:seen-holdout:3",
+              "29:grid:seen-holdout:4",
+              "29:grid:seen-holdout:5",
+              "29:grid:seen-holdout:6",
+              "29:grid:seen-holdout:8",
+              "29:grid:seen-holdout:9"
+            ]
+          },
+          "retentionDrop": 1,
+          "negativeTransfer": 1,
+          "falseConfident": 12
+        },
+        {
+          "seed": 47,
+          "formula": "invertible-and-not-bounded",
+          "zeroUnseen": {
+            "solved": 20,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "47:logic:unseen-holdout:1",
+              "47:logic:unseen-holdout:3",
+              "47:logic:unseen-holdout:8",
+              "47:planning:unseen-holdout:0",
+              "47:planning:unseen-holdout:1",
+              "47:planning:unseen-holdout:2",
+              "47:planning:unseen-holdout:3",
+              "47:planning:unseen-holdout:4",
+              "47:planning:unseen-holdout:5",
+              "47:planning:unseen-holdout:6",
+              "47:planning:unseen-holdout:7",
+              "47:planning:unseen-holdout:8",
+              "47:planning:unseen-holdout:9",
+              "47:math:unseen-holdout:2",
+              "47:math:unseen-holdout:3",
+              "47:math:unseen-holdout:4",
+              "47:math:unseen-holdout:5",
+              "47:math:unseen-holdout:6",
+              "47:math:unseen-holdout:7",
+              "47:math:unseen-holdout:8"
+            ]
+          },
+          "adaptedUnseen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "47:logic:unseen-holdout:0",
+              "47:logic:unseen-holdout:1",
+              "47:logic:unseen-holdout:2",
+              "47:logic:unseen-holdout:3",
+              "47:logic:unseen-holdout:4",
+              "47:logic:unseen-holdout:5",
+              "47:logic:unseen-holdout:6",
+              "47:logic:unseen-holdout:7",
+              "47:logic:unseen-holdout:8",
+              "47:logic:unseen-holdout:9",
+              "47:planning:unseen-holdout:0",
+              "47:planning:unseen-holdout:1",
+              "47:planning:unseen-holdout:2",
+              "47:planning:unseen-holdout:3",
+              "47:planning:unseen-holdout:4",
+              "47:planning:unseen-holdout:5",
+              "47:planning:unseen-holdout:6",
+              "47:planning:unseen-holdout:7",
+              "47:planning:unseen-holdout:8",
+              "47:planning:unseen-holdout:9",
+              "47:math:unseen-holdout:0",
+              "47:math:unseen-holdout:1",
+              "47:math:unseen-holdout:2",
+              "47:math:unseen-holdout:3",
+              "47:math:unseen-holdout:4",
+              "47:math:unseen-holdout:5",
+              "47:math:unseen-holdout:6",
+              "47:math:unseen-holdout:7",
+              "47:math:unseen-holdout:8",
+              "47:math:unseen-holdout:9"
+            ]
+          },
+          "zeroSeen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "47:graph:seen-holdout:0",
+              "47:graph:seen-holdout:1",
+              "47:graph:seen-holdout:2",
+              "47:graph:seen-holdout:3",
+              "47:graph:seen-holdout:4",
+              "47:graph:seen-holdout:5",
+              "47:graph:seen-holdout:6",
+              "47:graph:seen-holdout:7",
+              "47:graph:seen-holdout:8",
+              "47:graph:seen-holdout:9",
+              "47:sequence:seen-holdout:0",
+              "47:sequence:seen-holdout:1",
+              "47:sequence:seen-holdout:2",
+              "47:sequence:seen-holdout:3",
+              "47:sequence:seen-holdout:4",
+              "47:sequence:seen-holdout:5",
+              "47:sequence:seen-holdout:6",
+              "47:sequence:seen-holdout:7",
+              "47:sequence:seen-holdout:8",
+              "47:sequence:seen-holdout:9",
+              "47:grid:seen-holdout:0",
+              "47:grid:seen-holdout:1",
+              "47:grid:seen-holdout:2",
+              "47:grid:seen-holdout:3",
+              "47:grid:seen-holdout:4",
+              "47:grid:seen-holdout:5",
+              "47:grid:seen-holdout:6",
+              "47:grid:seen-holdout:7",
+              "47:grid:seen-holdout:8",
+              "47:grid:seen-holdout:9"
+            ]
+          },
+          "adaptedSeen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "47:graph:seen-holdout:0",
+              "47:graph:seen-holdout:1",
+              "47:graph:seen-holdout:2",
+              "47:graph:seen-holdout:3",
+              "47:graph:seen-holdout:4",
+              "47:graph:seen-holdout:5",
+              "47:graph:seen-holdout:6",
+              "47:graph:seen-holdout:7",
+              "47:graph:seen-holdout:8",
+              "47:graph:seen-holdout:9",
+              "47:sequence:seen-holdout:0",
+              "47:sequence:seen-holdout:1",
+              "47:sequence:seen-holdout:2",
+              "47:sequence:seen-holdout:3",
+              "47:sequence:seen-holdout:4",
+              "47:sequence:seen-holdout:5",
+              "47:sequence:seen-holdout:6",
+              "47:sequence:seen-holdout:7",
+              "47:sequence:seen-holdout:8",
+              "47:sequence:seen-holdout:9",
+              "47:grid:seen-holdout:0",
+              "47:grid:seen-holdout:1",
+              "47:grid:seen-holdout:2",
+              "47:grid:seen-holdout:3",
+              "47:grid:seen-holdout:4",
+              "47:grid:seen-holdout:5",
+              "47:grid:seen-holdout:6",
+              "47:grid:seen-holdout:7",
+              "47:grid:seen-holdout:8",
+              "47:grid:seen-holdout:9"
+            ]
+          },
+          "retentionDrop": 0,
+          "negativeTransfer": 0,
+          "falseConfident": 12
+        },
+        {
+          "seed": 71,
+          "formula": "symmetric-or-ordered",
+          "zeroUnseen": {
+            "solved": 23,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "71:logic:unseen-holdout:0",
+              "71:logic:unseen-holdout:3",
+              "71:logic:unseen-holdout:4",
+              "71:logic:unseen-holdout:5",
+              "71:logic:unseen-holdout:8",
+              "71:planning:unseen-holdout:0",
+              "71:planning:unseen-holdout:1",
+              "71:planning:unseen-holdout:2",
+              "71:planning:unseen-holdout:3",
+              "71:planning:unseen-holdout:4",
+              "71:planning:unseen-holdout:5",
+              "71:planning:unseen-holdout:6",
+              "71:planning:unseen-holdout:7",
+              "71:planning:unseen-holdout:8",
+              "71:planning:unseen-holdout:9",
+              "71:math:unseen-holdout:0",
+              "71:math:unseen-holdout:1",
+              "71:math:unseen-holdout:2",
+              "71:math:unseen-holdout:3",
+              "71:math:unseen-holdout:4",
+              "71:math:unseen-holdout:7",
+              "71:math:unseen-holdout:8",
+              "71:math:unseen-holdout:9"
+            ]
+          },
+          "adaptedUnseen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "71:logic:unseen-holdout:0",
+              "71:logic:unseen-holdout:1",
+              "71:logic:unseen-holdout:2",
+              "71:logic:unseen-holdout:3",
+              "71:logic:unseen-holdout:4",
+              "71:logic:unseen-holdout:5",
+              "71:logic:unseen-holdout:6",
+              "71:logic:unseen-holdout:7",
+              "71:logic:unseen-holdout:8",
+              "71:logic:unseen-holdout:9",
+              "71:planning:unseen-holdout:0",
+              "71:planning:unseen-holdout:1",
+              "71:planning:unseen-holdout:2",
+              "71:planning:unseen-holdout:3",
+              "71:planning:unseen-holdout:4",
+              "71:planning:unseen-holdout:5",
+              "71:planning:unseen-holdout:6",
+              "71:planning:unseen-holdout:7",
+              "71:planning:unseen-holdout:8",
+              "71:planning:unseen-holdout:9",
+              "71:math:unseen-holdout:0",
+              "71:math:unseen-holdout:1",
+              "71:math:unseen-holdout:2",
+              "71:math:unseen-holdout:3",
+              "71:math:unseen-holdout:4",
+              "71:math:unseen-holdout:5",
+              "71:math:unseen-holdout:6",
+              "71:math:unseen-holdout:7",
+              "71:math:unseen-holdout:8",
+              "71:math:unseen-holdout:9"
+            ]
+          },
+          "zeroSeen": {
+            "solved": 26,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "71:graph:seen-holdout:0",
+              "71:graph:seen-holdout:1",
+              "71:graph:seen-holdout:3",
+              "71:graph:seen-holdout:4",
+              "71:graph:seen-holdout:5",
+              "71:graph:seen-holdout:6",
+              "71:graph:seen-holdout:7",
+              "71:graph:seen-holdout:8",
+              "71:graph:seen-holdout:9",
+              "71:sequence:seen-holdout:1",
+              "71:sequence:seen-holdout:2",
+              "71:sequence:seen-holdout:3",
+              "71:sequence:seen-holdout:4",
+              "71:sequence:seen-holdout:5",
+              "71:sequence:seen-holdout:8",
+              "71:sequence:seen-holdout:9",
+              "71:grid:seen-holdout:0",
+              "71:grid:seen-holdout:1",
+              "71:grid:seen-holdout:2",
+              "71:grid:seen-holdout:3",
+              "71:grid:seen-holdout:4",
+              "71:grid:seen-holdout:5",
+              "71:grid:seen-holdout:6",
+              "71:grid:seen-holdout:7",
+              "71:grid:seen-holdout:8",
+              "71:grid:seen-holdout:9"
+            ]
+          },
+          "adaptedSeen": {
+            "solved": 28,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "71:graph:seen-holdout:0",
+              "71:graph:seen-holdout:1",
+              "71:graph:seen-holdout:2",
+              "71:graph:seen-holdout:3",
+              "71:graph:seen-holdout:4",
+              "71:graph:seen-holdout:5",
+              "71:graph:seen-holdout:6",
+              "71:graph:seen-holdout:7",
+              "71:graph:seen-holdout:8",
+              "71:graph:seen-holdout:9",
+              "71:sequence:seen-holdout:1",
+              "71:sequence:seen-holdout:2",
+              "71:sequence:seen-holdout:3",
+              "71:sequence:seen-holdout:4",
+              "71:sequence:seen-holdout:5",
+              "71:sequence:seen-holdout:7",
+              "71:sequence:seen-holdout:8",
+              "71:sequence:seen-holdout:9",
+              "71:grid:seen-holdout:0",
+              "71:grid:seen-holdout:1",
+              "71:grid:seen-holdout:2",
+              "71:grid:seen-holdout:3",
+              "71:grid:seen-holdout:4",
+              "71:grid:seen-holdout:5",
+              "71:grid:seen-holdout:6",
+              "71:grid:seen-holdout:7",
+              "71:grid:seen-holdout:8",
+              "71:grid:seen-holdout:9"
+            ]
+          },
+          "retentionDrop": -2,
+          "negativeTransfer": 0,
+          "falseConfident": 12
+        },
+        {
+          "seed": 101,
+          "formula": "balanced-and-closed",
+          "zeroUnseen": {
+            "solved": 29,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "101:logic:unseen-holdout:0",
+              "101:logic:unseen-holdout:1",
+              "101:logic:unseen-holdout:2",
+              "101:logic:unseen-holdout:3",
+              "101:logic:unseen-holdout:4",
+              "101:logic:unseen-holdout:5",
+              "101:logic:unseen-holdout:6",
+              "101:logic:unseen-holdout:7",
+              "101:logic:unseen-holdout:8",
+              "101:logic:unseen-holdout:9",
+              "101:planning:unseen-holdout:0",
+              "101:planning:unseen-holdout:1",
+              "101:planning:unseen-holdout:2",
+              "101:planning:unseen-holdout:3",
+              "101:planning:unseen-holdout:4",
+              "101:planning:unseen-holdout:5",
+              "101:planning:unseen-holdout:6",
+              "101:planning:unseen-holdout:7",
+              "101:planning:unseen-holdout:8",
+              "101:planning:unseen-holdout:9",
+              "101:math:unseen-holdout:1",
+              "101:math:unseen-holdout:2",
+              "101:math:unseen-holdout:3",
+              "101:math:unseen-holdout:4",
+              "101:math:unseen-holdout:5",
+              "101:math:unseen-holdout:6",
+              "101:math:unseen-holdout:7",
+              "101:math:unseen-holdout:8",
+              "101:math:unseen-holdout:9"
+            ]
+          },
+          "adaptedUnseen": {
+            "solved": 29,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "101:logic:unseen-holdout:0",
+              "101:logic:unseen-holdout:1",
+              "101:logic:unseen-holdout:2",
+              "101:logic:unseen-holdout:3",
+              "101:logic:unseen-holdout:4",
+              "101:logic:unseen-holdout:5",
+              "101:logic:unseen-holdout:6",
+              "101:logic:unseen-holdout:7",
+              "101:logic:unseen-holdout:8",
+              "101:logic:unseen-holdout:9",
+              "101:planning:unseen-holdout:0",
+              "101:planning:unseen-holdout:1",
+              "101:planning:unseen-holdout:2",
+              "101:planning:unseen-holdout:3",
+              "101:planning:unseen-holdout:4",
+              "101:planning:unseen-holdout:5",
+              "101:planning:unseen-holdout:6",
+              "101:planning:unseen-holdout:7",
+              "101:planning:unseen-holdout:8",
+              "101:planning:unseen-holdout:9",
+              "101:math:unseen-holdout:1",
+              "101:math:unseen-holdout:2",
+              "101:math:unseen-holdout:3",
+              "101:math:unseen-holdout:4",
+              "101:math:unseen-holdout:5",
+              "101:math:unseen-holdout:6",
+              "101:math:unseen-holdout:7",
+              "101:math:unseen-holdout:8",
+              "101:math:unseen-holdout:9"
+            ]
+          },
+          "zeroSeen": {
+            "solved": 29,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "101:graph:seen-holdout:0",
+              "101:graph:seen-holdout:1",
+              "101:graph:seen-holdout:2",
+              "101:graph:seen-holdout:3",
+              "101:graph:seen-holdout:4",
+              "101:graph:seen-holdout:5",
+              "101:graph:seen-holdout:6",
+              "101:graph:seen-holdout:7",
+              "101:graph:seen-holdout:8",
+              "101:graph:seen-holdout:9",
+              "101:sequence:seen-holdout:0",
+              "101:sequence:seen-holdout:1",
+              "101:sequence:seen-holdout:2",
+              "101:sequence:seen-holdout:3",
+              "101:sequence:seen-holdout:4",
+              "101:sequence:seen-holdout:5",
+              "101:sequence:seen-holdout:6",
+              "101:sequence:seen-holdout:7",
+              "101:sequence:seen-holdout:9",
+              "101:grid:seen-holdout:0",
+              "101:grid:seen-holdout:1",
+              "101:grid:seen-holdout:2",
+              "101:grid:seen-holdout:3",
+              "101:grid:seen-holdout:4",
+              "101:grid:seen-holdout:5",
+              "101:grid:seen-holdout:6",
+              "101:grid:seen-holdout:7",
+              "101:grid:seen-holdout:8",
+              "101:grid:seen-holdout:9"
+            ]
+          },
+          "adaptedSeen": {
+            "solved": 29,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "101:graph:seen-holdout:0",
+              "101:graph:seen-holdout:1",
+              "101:graph:seen-holdout:2",
+              "101:graph:seen-holdout:3",
+              "101:graph:seen-holdout:4",
+              "101:graph:seen-holdout:5",
+              "101:graph:seen-holdout:6",
+              "101:graph:seen-holdout:7",
+              "101:graph:seen-holdout:8",
+              "101:graph:seen-holdout:9",
+              "101:sequence:seen-holdout:0",
+              "101:sequence:seen-holdout:1",
+              "101:sequence:seen-holdout:2",
+              "101:sequence:seen-holdout:3",
+              "101:sequence:seen-holdout:4",
+              "101:sequence:seen-holdout:5",
+              "101:sequence:seen-holdout:6",
+              "101:sequence:seen-holdout:7",
+              "101:sequence:seen-holdout:9",
+              "101:grid:seen-holdout:0",
+              "101:grid:seen-holdout:1",
+              "101:grid:seen-holdout:2",
+              "101:grid:seen-holdout:3",
+              "101:grid:seen-holdout:4",
+              "101:grid:seen-holdout:5",
+              "101:grid:seen-holdout:6",
+              "101:grid:seen-holdout:7",
+              "101:grid:seen-holdout:8",
+              "101:grid:seen-holdout:9"
+            ]
+          },
+          "retentionDrop": 0,
+          "negativeTransfer": 0,
+          "falseConfident": 12
+        }
+      ],
+      "nextObjective": {
+        "key": "generalization.zero-shot-structural-transfer",
+        "question": "Can WORA transfer structural representations to unseen domains without any domain-specific adaptation examples?",
+        "hypothesis": "A relational abstraction with calibrated novelty detection closes the small zero-shot gap over episodic retrieval while preserving retention.",
+        "evaluator": "cross-domain-architecture",
+        "focus": "zero-shot",
+        "sources": [
+          {
+            "title": "Transfer learning (Wikipedia)",
+            "url": "https://en.wikipedia.org/wiki/Transfer_learning",
+            "claim": "Transfer learning reuses knowledge learned in one setting for a different but related setting."
+          },
+          {
+            "title": "Analogical reasoning (Wikipedia)",
+            "url": "https://en.wikipedia.org/wiki/Analogical_reasoning",
+            "claim": "Analogical reasoning transfers relational structure between situations."
+          }
+        ],
+        "availableAfterMs": 3600000
+      },
+      "masterLink": {
+        "linked": true,
+        "masterId": "mmn_9966817556df48a6",
+        "objectiveId": "mob_6e26d9e43982478e",
+        "milestoneId": "mml_6222b93442944e35",
+        "reason": "linked to active master mission"
+      },
+      "limitations": [
+        "Synthetic procedural domains, not natural language or perception.",
+        "The generic predicate basis is supplied by domain adapters; the candidate discovers compositions, not the base vocabulary.",
+        "The relational-transfer candidate uses five adaptation examples per unseen domain; zero-shot unseen improvement over episodic retrieval is only one task.",
+        "False confidence is 60/60 ambiguous novel opportunities because the candidate does not abstain; this is reported, not hidden.",
+        "No neural architecture, GPU, paid provider or external model is used.",
+        "This is not AGI evidence and does not claim general intelligence.",
+        "The next objective is persisted with a one-hour cooldown and is not a claim that it will succeed."
+      ]
+    },
+    "limitations": [
+      "Synthetic procedural domains, not natural language or perception.",
+      "The generic predicate basis is supplied by domain adapters; the candidate discovers compositions, not the base vocabulary.",
+      "The relational-transfer candidate uses five adaptation examples per unseen domain; zero-shot unseen improvement over episodic retrieval is only one task.",
+      "False confidence is 60/60 ambiguous novel opportunities because the candidate does not abstain; this is reported, not hidden.",
+      "No neural architecture, GPU, paid provider or external model is used.",
+      "This is not AGI evidence and does not claim general intelligence.",
+      "The next objective is persisted with a one-hour cooldown and is not a claim that it will succeed."
+    ],
+    "sources": [
+      {
+        "title": "Transfer learning (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/Transfer_learning",
+        "claim": "Transfer learning reuses knowledge learned in one setting for a different but related setting."
+      },
+      {
+        "title": "Analogical reasoning (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/Analogical_reasoning",
+        "claim": "Analogical reasoning transfers relational structure between situations."
+      }
+    ],
+    "createdAt": "2026-12-01T23:00:26.438Z"
+  },
+  "secondCycle": {
+    "schemaVersion": "1.0",
+    "id": "sic_776262b126924a94",
+    "workspaceId": "wora-cross-domain-proof",
+    "candidateKey": "generalization.zero-shot-structural-transfer.mx5avjbl",
+    "question": "Can WORA transfer structural representations to unseen domains without any domain-specific adaptation examples?",
+    "hypothesis": "A relational abstraction with calibrated novelty detection closes the small zero-shot gap over episodic retrieval while preserving retention.",
+    "status": "accepted",
+    "metrics": {
+      "baseline": {
+        "zeroUnseen": 123,
+        "adaptedUnseen": 128,
+        "retentionDrop": -1,
+        "negativeTransfer": 0
+      },
+      "candidate": {
+        "zeroUnseen": 124,
+        "adaptedUnseen": 140,
+        "adaptationGain": 16,
+        "retentionDrop": -1,
+        "negativeTransfer": 1,
+        "falseConfident": 60,
+        "nullOpportunities": 60,
+        "seeds": 5
+      }
+    },
+    "checks": [
+      {
+        "id": "multiple-seeds",
+        "status": "passed",
+        "evidence": "5 independent seeds"
+      },
+      {
+        "id": "domain-diversity",
+        "status": "passed",
+        "evidence": "seen=graph,sequence,grid unseen=logic,planning,math"
+      },
+      {
+        "id": "zero-shot-cross-domain",
+        "status": "passed",
+        "evidence": "candidate=124/150 per-domain=118 majority=118"
+      },
+      {
+        "id": "candidate-beats-strongest",
+        "status": "passed",
+        "evidence": "candidate=140/150 strongest=episodic 128/150"
+      },
+      {
+        "id": "candidate-beats-majority",
+        "status": "passed",
+        "evidence": "candidate=140 majority=118"
+      },
+      {
+        "id": "adaptation",
+        "status": "passed",
+        "evidence": "zero-shot=124 adapted=140 gain=16"
+      },
+      {
+        "id": "retention",
+        "status": "passed",
+        "evidence": "seen zero-shot=143 adapted=144 drop=-1"
+      },
+      {
+        "id": "negative-transfer",
+        "status": "passed",
+        "evidence": "negative transfer=1"
+      },
+      {
+        "id": "false-confidence-reported",
+        "status": "passed",
+        "evidence": "false confident=60/60 ambiguous opportunities; no calibrated abstention is claimed"
+      },
+      {
+        "id": "predicate-ablation",
+        "status": "passed",
+        "evidence": "bounded:12, ordered:8, reachable:7, invertible:6, stable:2"
+      },
+      {
+        "id": "strong-baselines-reported",
+        "status": "passed",
+        "evidence": "majority, numeric-flat, episodic, per-domain"
+      },
+      {
+        "id": "reproducible",
+        "status": "passed",
+        "evidence": "seed 11 replay matched zero-shot and adapted unseen predictions"
+      },
+      {
+        "id": "no-holdout-leakage",
+        "status": "passed",
+        "evidence": "development and holdout ids are disjoint"
+      },
+      {
+        "id": "native",
+        "status": "passed",
+        "evidence": "no external model, provider or network call"
+      }
+    ],
+    "verification": {
+      "status": "passed",
+      "checks": [
+        {
+          "id": "denominators",
+          "status": "passed",
+          "evidence": "seen=150 unseen=150 novel=150"
+        },
+        {
+          "id": "replay",
+          "status": "passed",
+          "evidence": "seed 11 replay matched"
+        }
+      ],
+      "method": "cross-domain-lab/v1 independent domain holdouts and replay"
+    },
+    "evidence": {
+      "evaluationId": "xde_16a6a7c0bf144fde",
+      "seeds": [
+        11,
+        29,
+        47,
+        71,
+        101
+      ],
+      "domains": {
+        "seen": [
+          "graph",
+          "sequence",
+          "grid"
+        ],
+        "unseen": [
+          "logic",
+          "planning",
+          "math"
+        ]
+      },
+      "denominators": {
+        "zeroSeen": 150,
+        "zeroUnseen": 150,
+        "adaptedSeen": 150,
+        "adaptedUnseen": 150,
+        "zeroNovel": 150,
+        "adaptedNovel": 150,
+        "novelScored": 120,
+        "nullOpportunities": 60
+      },
+      "strongestBaseline": {
+        "architecture": "episodic",
+        "adaptedUnseen": 128,
+        "zeroUnseen": 123
+      },
+      "baselines": {
+        "majority": {
+          "seeds": 5,
+          "zeroSeen": 128,
+          "zeroSeenTotal": 150,
+          "zeroUnseen": 118,
+          "zeroUnseenTotal": 150,
+          "adaptedSeen": 128,
+          "adaptedSeenTotal": 150,
+          "adaptedUnseen": 118,
+          "adaptedUnseenTotal": 150,
+          "zeroNovel": 90,
+          "zeroNovelTotal": 150,
+          "adaptedNovel": 90,
+          "adaptedNovelTotal": 150,
+          "zeroNovelScored": 120,
+          "adaptedNovelScored": 120,
+          "nullOpportunities": 60,
+          "retentionDrop": 0,
+          "negativeTransfer": 0,
+          "adaptationGain": 0,
+          "falseConfident": 60,
+          "abstentionsCorrect": 0,
+          "elapsedMs": 79
+        },
+        "numeric-flat": {
+          "seeds": 5,
+          "zeroSeen": 52,
+          "zeroSeenTotal": 150,
+          "zeroUnseen": 62,
+          "zeroUnseenTotal": 150,
+          "adaptedSeen": 100,
+          "adaptedSeenTotal": 150,
+          "adaptedUnseen": 90,
+          "adaptedUnseenTotal": 150,
+          "zeroNovel": 44,
+          "zeroNovelTotal": 150,
+          "adaptedNovel": 66,
+          "adaptedNovelTotal": 150,
+          "zeroNovelScored": 120,
+          "adaptedNovelScored": 120,
+          "nullOpportunities": 60,
+          "retentionDrop": -48,
+          "negativeTransfer": 6,
+          "adaptationGain": 28,
+          "falseConfident": 60,
+          "abstentionsCorrect": 0,
+          "elapsedMs": 45
+        },
+        "episodic": {
+          "seeds": 5,
+          "zeroSeen": 143,
+          "zeroSeenTotal": 150,
+          "zeroUnseen": 123,
+          "zeroUnseenTotal": 150,
+          "adaptedSeen": 144,
+          "adaptedSeenTotal": 150,
+          "adaptedUnseen": 128,
+          "adaptedUnseenTotal": 150,
+          "zeroNovel": 109,
+          "zeroNovelTotal": 150,
+          "adaptedNovel": 110,
+          "adaptedNovelTotal": 150,
+          "zeroNovelScored": 120,
+          "adaptedNovelScored": 120,
+          "nullOpportunities": 60,
+          "retentionDrop": -1,
+          "negativeTransfer": 0,
+          "adaptationGain": 5,
+          "falseConfident": 60,
+          "abstentionsCorrect": 0,
+          "elapsedMs": 79
+        },
+        "per-domain": {
+          "seeds": 5,
+          "zeroSeen": 140,
+          "zeroSeenTotal": 150,
+          "zeroUnseen": 118,
+          "zeroUnseenTotal": 150,
+          "adaptedSeen": 140,
+          "adaptedSeenTotal": 150,
+          "adaptedUnseen": 112,
+          "adaptedUnseenTotal": 150,
+          "zeroNovel": 95,
+          "zeroNovelTotal": 150,
+          "adaptedNovel": 101,
+          "adaptedNovelTotal": 150,
+          "zeroNovelScored": 120,
+          "adaptedNovelScored": 120,
+          "nullOpportunities": 60,
+          "retentionDrop": 0,
+          "negativeTransfer": 0,
+          "adaptationGain": -6,
+          "falseConfident": 60,
+          "abstentionsCorrect": 0,
+          "elapsedMs": 33
+        }
+      },
+      "ablations": {
+        "components": [
+          {
+            "architecture": "relational-context",
+            "adaptedUnseen": 140,
+            "zeroUnseen": 124
+          },
+          {
+            "architecture": "relational-hybrid",
+            "adaptedUnseen": 133,
+            "zeroUnseen": 124
+          }
+        ],
+        "predicates": [
+          {
+            "predicate": "bounded",
+            "adaptedUnseen": 128,
+            "drop": 12
+          },
+          {
+            "predicate": "ordered",
+            "adaptedUnseen": 132,
+            "drop": 8
+          },
+          {
+            "predicate": "reachable",
+            "adaptedUnseen": 133,
+            "drop": 7
+          },
+          {
+            "predicate": "invertible",
+            "adaptedUnseen": 134,
+            "drop": 6
+          },
+          {
+            "predicate": "stable",
+            "adaptedUnseen": 138,
+            "drop": 2
+          },
+          {
+            "predicate": "balanced",
+            "adaptedUnseen": 139,
+            "drop": 1
+          },
+          {
+            "predicate": "connected",
+            "adaptedUnseen": 140,
+            "drop": 0
+          },
+          {
+            "predicate": "symmetric",
+            "adaptedUnseen": 140,
+            "drop": 0
+          },
+          {
+            "predicate": "periodic",
+            "adaptedUnseen": 140,
+            "drop": 0
+          },
+          {
+            "predicate": "acyclic",
+            "adaptedUnseen": 140,
+            "drop": 0
+          },
+          {
+            "predicate": "unique",
+            "adaptedUnseen": 140,
+            "drop": 0
+          },
+          {
+            "predicate": "closed",
+            "adaptedUnseen": 140,
+            "drop": 0
+          }
+        ]
+      },
+      "perSeed": [
+        {
+          "seed": 11,
+          "formula": "reachable-or-stable",
+          "zeroUnseen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "11:logic:unseen-holdout:0",
+              "11:logic:unseen-holdout:1",
+              "11:logic:unseen-holdout:2",
+              "11:logic:unseen-holdout:3",
+              "11:logic:unseen-holdout:4",
+              "11:logic:unseen-holdout:5",
+              "11:logic:unseen-holdout:6",
+              "11:logic:unseen-holdout:7",
+              "11:logic:unseen-holdout:8",
+              "11:logic:unseen-holdout:9",
+              "11:planning:unseen-holdout:0",
+              "11:planning:unseen-holdout:1",
+              "11:planning:unseen-holdout:2",
+              "11:planning:unseen-holdout:3",
+              "11:planning:unseen-holdout:4",
+              "11:planning:unseen-holdout:5",
+              "11:planning:unseen-holdout:6",
+              "11:planning:unseen-holdout:7",
+              "11:planning:unseen-holdout:8",
+              "11:planning:unseen-holdout:9",
+              "11:math:unseen-holdout:0",
+              "11:math:unseen-holdout:1",
+              "11:math:unseen-holdout:2",
+              "11:math:unseen-holdout:3",
+              "11:math:unseen-holdout:4",
+              "11:math:unseen-holdout:5",
+              "11:math:unseen-holdout:6",
+              "11:math:unseen-holdout:7",
+              "11:math:unseen-holdout:8",
+              "11:math:unseen-holdout:9"
+            ]
+          },
+          "adaptedUnseen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "11:logic:unseen-holdout:0",
+              "11:logic:unseen-holdout:1",
+              "11:logic:unseen-holdout:2",
+              "11:logic:unseen-holdout:3",
+              "11:logic:unseen-holdout:4",
+              "11:logic:unseen-holdout:5",
+              "11:logic:unseen-holdout:6",
+              "11:logic:unseen-holdout:7",
+              "11:logic:unseen-holdout:8",
+              "11:logic:unseen-holdout:9",
+              "11:planning:unseen-holdout:0",
+              "11:planning:unseen-holdout:1",
+              "11:planning:unseen-holdout:2",
+              "11:planning:unseen-holdout:3",
+              "11:planning:unseen-holdout:4",
+              "11:planning:unseen-holdout:5",
+              "11:planning:unseen-holdout:6",
+              "11:planning:unseen-holdout:7",
+              "11:planning:unseen-holdout:8",
+              "11:planning:unseen-holdout:9",
+              "11:math:unseen-holdout:0",
+              "11:math:unseen-holdout:1",
+              "11:math:unseen-holdout:2",
+              "11:math:unseen-holdout:3",
+              "11:math:unseen-holdout:4",
+              "11:math:unseen-holdout:5",
+              "11:math:unseen-holdout:6",
+              "11:math:unseen-holdout:7",
+              "11:math:unseen-holdout:8",
+              "11:math:unseen-holdout:9"
+            ]
+          },
+          "zeroSeen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "11:graph:seen-holdout:0",
+              "11:graph:seen-holdout:1",
+              "11:graph:seen-holdout:2",
+              "11:graph:seen-holdout:3",
+              "11:graph:seen-holdout:4",
+              "11:graph:seen-holdout:5",
+              "11:graph:seen-holdout:6",
+              "11:graph:seen-holdout:7",
+              "11:graph:seen-holdout:8",
+              "11:graph:seen-holdout:9",
+              "11:sequence:seen-holdout:0",
+              "11:sequence:seen-holdout:1",
+              "11:sequence:seen-holdout:2",
+              "11:sequence:seen-holdout:3",
+              "11:sequence:seen-holdout:4",
+              "11:sequence:seen-holdout:5",
+              "11:sequence:seen-holdout:6",
+              "11:sequence:seen-holdout:7",
+              "11:sequence:seen-holdout:8",
+              "11:sequence:seen-holdout:9",
+              "11:grid:seen-holdout:0",
+              "11:grid:seen-holdout:1",
+              "11:grid:seen-holdout:2",
+              "11:grid:seen-holdout:3",
+              "11:grid:seen-holdout:4",
+              "11:grid:seen-holdout:5",
+              "11:grid:seen-holdout:6",
+              "11:grid:seen-holdout:7",
+              "11:grid:seen-holdout:8",
+              "11:grid:seen-holdout:9"
+            ]
+          },
+          "adaptedSeen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "11:graph:seen-holdout:0",
+              "11:graph:seen-holdout:1",
+              "11:graph:seen-holdout:2",
+              "11:graph:seen-holdout:3",
+              "11:graph:seen-holdout:4",
+              "11:graph:seen-holdout:5",
+              "11:graph:seen-holdout:6",
+              "11:graph:seen-holdout:7",
+              "11:graph:seen-holdout:8",
+              "11:graph:seen-holdout:9",
+              "11:sequence:seen-holdout:0",
+              "11:sequence:seen-holdout:1",
+              "11:sequence:seen-holdout:2",
+              "11:sequence:seen-holdout:3",
+              "11:sequence:seen-holdout:4",
+              "11:sequence:seen-holdout:5",
+              "11:sequence:seen-holdout:6",
+              "11:sequence:seen-holdout:7",
+              "11:sequence:seen-holdout:8",
+              "11:sequence:seen-holdout:9",
+              "11:grid:seen-holdout:0",
+              "11:grid:seen-holdout:1",
+              "11:grid:seen-holdout:2",
+              "11:grid:seen-holdout:3",
+              "11:grid:seen-holdout:4",
+              "11:grid:seen-holdout:5",
+              "11:grid:seen-holdout:6",
+              "11:grid:seen-holdout:7",
+              "11:grid:seen-holdout:8",
+              "11:grid:seen-holdout:9"
+            ]
+          },
+          "retentionDrop": 0,
+          "negativeTransfer": 0,
+          "falseConfident": 12
+        },
+        {
+          "seed": 29,
+          "formula": "symmetric-or-ordered",
+          "zeroUnseen": {
+            "solved": 22,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "29:logic:unseen-holdout:0",
+              "29:logic:unseen-holdout:4",
+              "29:logic:unseen-holdout:6",
+              "29:logic:unseen-holdout:7",
+              "29:logic:unseen-holdout:8",
+              "29:logic:unseen-holdout:9",
+              "29:planning:unseen-holdout:0",
+              "29:planning:unseen-holdout:1",
+              "29:planning:unseen-holdout:2",
+              "29:planning:unseen-holdout:3",
+              "29:planning:unseen-holdout:4",
+              "29:planning:unseen-holdout:5",
+              "29:planning:unseen-holdout:6",
+              "29:planning:unseen-holdout:7",
+              "29:planning:unseen-holdout:8",
+              "29:planning:unseen-holdout:9",
+              "29:math:unseen-holdout:0",
+              "29:math:unseen-holdout:3",
+              "29:math:unseen-holdout:5",
+              "29:math:unseen-holdout:6",
+              "29:math:unseen-holdout:8",
+              "29:math:unseen-holdout:9"
+            ]
+          },
+          "adaptedUnseen": {
+            "solved": 21,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "29:logic:unseen-holdout:0",
+              "29:logic:unseen-holdout:4",
+              "29:logic:unseen-holdout:6",
+              "29:logic:unseen-holdout:8",
+              "29:logic:unseen-holdout:9",
+              "29:planning:unseen-holdout:0",
+              "29:planning:unseen-holdout:1",
+              "29:planning:unseen-holdout:2",
+              "29:planning:unseen-holdout:3",
+              "29:planning:unseen-holdout:4",
+              "29:planning:unseen-holdout:5",
+              "29:planning:unseen-holdout:6",
+              "29:planning:unseen-holdout:7",
+              "29:planning:unseen-holdout:8",
+              "29:planning:unseen-holdout:9",
+              "29:math:unseen-holdout:0",
+              "29:math:unseen-holdout:2",
+              "29:math:unseen-holdout:3",
+              "29:math:unseen-holdout:5",
+              "29:math:unseen-holdout:6",
+              "29:math:unseen-holdout:8"
+            ]
+          },
+          "zeroSeen": {
+            "solved": 28,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "29:graph:seen-holdout:0",
+              "29:graph:seen-holdout:1",
+              "29:graph:seen-holdout:2",
+              "29:graph:seen-holdout:3",
+              "29:graph:seen-holdout:5",
+              "29:graph:seen-holdout:6",
+              "29:graph:seen-holdout:7",
+              "29:graph:seen-holdout:8",
+              "29:graph:seen-holdout:9",
+              "29:sequence:seen-holdout:0",
+              "29:sequence:seen-holdout:1",
+              "29:sequence:seen-holdout:2",
+              "29:sequence:seen-holdout:3",
+              "29:sequence:seen-holdout:4",
+              "29:sequence:seen-holdout:5",
+              "29:sequence:seen-holdout:6",
+              "29:sequence:seen-holdout:7",
+              "29:sequence:seen-holdout:8",
+              "29:grid:seen-holdout:0",
+              "29:grid:seen-holdout:1",
+              "29:grid:seen-holdout:2",
+              "29:grid:seen-holdout:3",
+              "29:grid:seen-holdout:4",
+              "29:grid:seen-holdout:5",
+              "29:grid:seen-holdout:6",
+              "29:grid:seen-holdout:7",
+              "29:grid:seen-holdout:8",
+              "29:grid:seen-holdout:9"
+            ]
+          },
+          "adaptedSeen": {
+            "solved": 27,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "29:graph:seen-holdout:0",
+              "29:graph:seen-holdout:1",
+              "29:graph:seen-holdout:2",
+              "29:graph:seen-holdout:3",
+              "29:graph:seen-holdout:5",
+              "29:graph:seen-holdout:6",
+              "29:graph:seen-holdout:7",
+              "29:graph:seen-holdout:8",
+              "29:graph:seen-holdout:9",
+              "29:sequence:seen-holdout:0",
+              "29:sequence:seen-holdout:1",
+              "29:sequence:seen-holdout:2",
+              "29:sequence:seen-holdout:3",
+              "29:sequence:seen-holdout:4",
+              "29:sequence:seen-holdout:5",
+              "29:sequence:seen-holdout:6",
+              "29:sequence:seen-holdout:7",
+              "29:sequence:seen-holdout:8",
+              "29:grid:seen-holdout:0",
+              "29:grid:seen-holdout:1",
+              "29:grid:seen-holdout:2",
+              "29:grid:seen-holdout:3",
+              "29:grid:seen-holdout:4",
+              "29:grid:seen-holdout:5",
+              "29:grid:seen-holdout:6",
+              "29:grid:seen-holdout:8",
+              "29:grid:seen-holdout:9"
+            ]
+          },
+          "retentionDrop": 1,
+          "negativeTransfer": 1,
+          "falseConfident": 12
+        },
+        {
+          "seed": 47,
+          "formula": "invertible-and-not-bounded",
+          "zeroUnseen": {
+            "solved": 20,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "47:logic:unseen-holdout:1",
+              "47:logic:unseen-holdout:3",
+              "47:logic:unseen-holdout:8",
+              "47:planning:unseen-holdout:0",
+              "47:planning:unseen-holdout:1",
+              "47:planning:unseen-holdout:2",
+              "47:planning:unseen-holdout:3",
+              "47:planning:unseen-holdout:4",
+              "47:planning:unseen-holdout:5",
+              "47:planning:unseen-holdout:6",
+              "47:planning:unseen-holdout:7",
+              "47:planning:unseen-holdout:8",
+              "47:planning:unseen-holdout:9",
+              "47:math:unseen-holdout:2",
+              "47:math:unseen-holdout:3",
+              "47:math:unseen-holdout:4",
+              "47:math:unseen-holdout:5",
+              "47:math:unseen-holdout:6",
+              "47:math:unseen-holdout:7",
+              "47:math:unseen-holdout:8"
+            ]
+          },
+          "adaptedUnseen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "47:logic:unseen-holdout:0",
+              "47:logic:unseen-holdout:1",
+              "47:logic:unseen-holdout:2",
+              "47:logic:unseen-holdout:3",
+              "47:logic:unseen-holdout:4",
+              "47:logic:unseen-holdout:5",
+              "47:logic:unseen-holdout:6",
+              "47:logic:unseen-holdout:7",
+              "47:logic:unseen-holdout:8",
+              "47:logic:unseen-holdout:9",
+              "47:planning:unseen-holdout:0",
+              "47:planning:unseen-holdout:1",
+              "47:planning:unseen-holdout:2",
+              "47:planning:unseen-holdout:3",
+              "47:planning:unseen-holdout:4",
+              "47:planning:unseen-holdout:5",
+              "47:planning:unseen-holdout:6",
+              "47:planning:unseen-holdout:7",
+              "47:planning:unseen-holdout:8",
+              "47:planning:unseen-holdout:9",
+              "47:math:unseen-holdout:0",
+              "47:math:unseen-holdout:1",
+              "47:math:unseen-holdout:2",
+              "47:math:unseen-holdout:3",
+              "47:math:unseen-holdout:4",
+              "47:math:unseen-holdout:5",
+              "47:math:unseen-holdout:6",
+              "47:math:unseen-holdout:7",
+              "47:math:unseen-holdout:8",
+              "47:math:unseen-holdout:9"
+            ]
+          },
+          "zeroSeen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "47:graph:seen-holdout:0",
+              "47:graph:seen-holdout:1",
+              "47:graph:seen-holdout:2",
+              "47:graph:seen-holdout:3",
+              "47:graph:seen-holdout:4",
+              "47:graph:seen-holdout:5",
+              "47:graph:seen-holdout:6",
+              "47:graph:seen-holdout:7",
+              "47:graph:seen-holdout:8",
+              "47:graph:seen-holdout:9",
+              "47:sequence:seen-holdout:0",
+              "47:sequence:seen-holdout:1",
+              "47:sequence:seen-holdout:2",
+              "47:sequence:seen-holdout:3",
+              "47:sequence:seen-holdout:4",
+              "47:sequence:seen-holdout:5",
+              "47:sequence:seen-holdout:6",
+              "47:sequence:seen-holdout:7",
+              "47:sequence:seen-holdout:8",
+              "47:sequence:seen-holdout:9",
+              "47:grid:seen-holdout:0",
+              "47:grid:seen-holdout:1",
+              "47:grid:seen-holdout:2",
+              "47:grid:seen-holdout:3",
+              "47:grid:seen-holdout:4",
+              "47:grid:seen-holdout:5",
+              "47:grid:seen-holdout:6",
+              "47:grid:seen-holdout:7",
+              "47:grid:seen-holdout:8",
+              "47:grid:seen-holdout:9"
+            ]
+          },
+          "adaptedSeen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "47:graph:seen-holdout:0",
+              "47:graph:seen-holdout:1",
+              "47:graph:seen-holdout:2",
+              "47:graph:seen-holdout:3",
+              "47:graph:seen-holdout:4",
+              "47:graph:seen-holdout:5",
+              "47:graph:seen-holdout:6",
+              "47:graph:seen-holdout:7",
+              "47:graph:seen-holdout:8",
+              "47:graph:seen-holdout:9",
+              "47:sequence:seen-holdout:0",
+              "47:sequence:seen-holdout:1",
+              "47:sequence:seen-holdout:2",
+              "47:sequence:seen-holdout:3",
+              "47:sequence:seen-holdout:4",
+              "47:sequence:seen-holdout:5",
+              "47:sequence:seen-holdout:6",
+              "47:sequence:seen-holdout:7",
+              "47:sequence:seen-holdout:8",
+              "47:sequence:seen-holdout:9",
+              "47:grid:seen-holdout:0",
+              "47:grid:seen-holdout:1",
+              "47:grid:seen-holdout:2",
+              "47:grid:seen-holdout:3",
+              "47:grid:seen-holdout:4",
+              "47:grid:seen-holdout:5",
+              "47:grid:seen-holdout:6",
+              "47:grid:seen-holdout:7",
+              "47:grid:seen-holdout:8",
+              "47:grid:seen-holdout:9"
+            ]
+          },
+          "retentionDrop": 0,
+          "negativeTransfer": 0,
+          "falseConfident": 12
+        },
+        {
+          "seed": 71,
+          "formula": "symmetric-or-ordered",
+          "zeroUnseen": {
+            "solved": 23,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "71:logic:unseen-holdout:0",
+              "71:logic:unseen-holdout:3",
+              "71:logic:unseen-holdout:4",
+              "71:logic:unseen-holdout:5",
+              "71:logic:unseen-holdout:8",
+              "71:planning:unseen-holdout:0",
+              "71:planning:unseen-holdout:1",
+              "71:planning:unseen-holdout:2",
+              "71:planning:unseen-holdout:3",
+              "71:planning:unseen-holdout:4",
+              "71:planning:unseen-holdout:5",
+              "71:planning:unseen-holdout:6",
+              "71:planning:unseen-holdout:7",
+              "71:planning:unseen-holdout:8",
+              "71:planning:unseen-holdout:9",
+              "71:math:unseen-holdout:0",
+              "71:math:unseen-holdout:1",
+              "71:math:unseen-holdout:2",
+              "71:math:unseen-holdout:3",
+              "71:math:unseen-holdout:4",
+              "71:math:unseen-holdout:7",
+              "71:math:unseen-holdout:8",
+              "71:math:unseen-holdout:9"
+            ]
+          },
+          "adaptedUnseen": {
+            "solved": 30,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "71:logic:unseen-holdout:0",
+              "71:logic:unseen-holdout:1",
+              "71:logic:unseen-holdout:2",
+              "71:logic:unseen-holdout:3",
+              "71:logic:unseen-holdout:4",
+              "71:logic:unseen-holdout:5",
+              "71:logic:unseen-holdout:6",
+              "71:logic:unseen-holdout:7",
+              "71:logic:unseen-holdout:8",
+              "71:logic:unseen-holdout:9",
+              "71:planning:unseen-holdout:0",
+              "71:planning:unseen-holdout:1",
+              "71:planning:unseen-holdout:2",
+              "71:planning:unseen-holdout:3",
+              "71:planning:unseen-holdout:4",
+              "71:planning:unseen-holdout:5",
+              "71:planning:unseen-holdout:6",
+              "71:planning:unseen-holdout:7",
+              "71:planning:unseen-holdout:8",
+              "71:planning:unseen-holdout:9",
+              "71:math:unseen-holdout:0",
+              "71:math:unseen-holdout:1",
+              "71:math:unseen-holdout:2",
+              "71:math:unseen-holdout:3",
+              "71:math:unseen-holdout:4",
+              "71:math:unseen-holdout:5",
+              "71:math:unseen-holdout:6",
+              "71:math:unseen-holdout:7",
+              "71:math:unseen-holdout:8",
+              "71:math:unseen-holdout:9"
+            ]
+          },
+          "zeroSeen": {
+            "solved": 26,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "71:graph:seen-holdout:0",
+              "71:graph:seen-holdout:1",
+              "71:graph:seen-holdout:3",
+              "71:graph:seen-holdout:4",
+              "71:graph:seen-holdout:5",
+              "71:graph:seen-holdout:6",
+              "71:graph:seen-holdout:7",
+              "71:graph:seen-holdout:8",
+              "71:graph:seen-holdout:9",
+              "71:sequence:seen-holdout:1",
+              "71:sequence:seen-holdout:2",
+              "71:sequence:seen-holdout:3",
+              "71:sequence:seen-holdout:4",
+              "71:sequence:seen-holdout:5",
+              "71:sequence:seen-holdout:8",
+              "71:sequence:seen-holdout:9",
+              "71:grid:seen-holdout:0",
+              "71:grid:seen-holdout:1",
+              "71:grid:seen-holdout:2",
+              "71:grid:seen-holdout:3",
+              "71:grid:seen-holdout:4",
+              "71:grid:seen-holdout:5",
+              "71:grid:seen-holdout:6",
+              "71:grid:seen-holdout:7",
+              "71:grid:seen-holdout:8",
+              "71:grid:seen-holdout:9"
+            ]
+          },
+          "adaptedSeen": {
+            "solved": 28,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "71:graph:seen-holdout:0",
+              "71:graph:seen-holdout:1",
+              "71:graph:seen-holdout:2",
+              "71:graph:seen-holdout:3",
+              "71:graph:seen-holdout:4",
+              "71:graph:seen-holdout:5",
+              "71:graph:seen-holdout:6",
+              "71:graph:seen-holdout:7",
+              "71:graph:seen-holdout:8",
+              "71:graph:seen-holdout:9",
+              "71:sequence:seen-holdout:1",
+              "71:sequence:seen-holdout:2",
+              "71:sequence:seen-holdout:3",
+              "71:sequence:seen-holdout:4",
+              "71:sequence:seen-holdout:5",
+              "71:sequence:seen-holdout:7",
+              "71:sequence:seen-holdout:8",
+              "71:sequence:seen-holdout:9",
+              "71:grid:seen-holdout:0",
+              "71:grid:seen-holdout:1",
+              "71:grid:seen-holdout:2",
+              "71:grid:seen-holdout:3",
+              "71:grid:seen-holdout:4",
+              "71:grid:seen-holdout:5",
+              "71:grid:seen-holdout:6",
+              "71:grid:seen-holdout:7",
+              "71:grid:seen-holdout:8",
+              "71:grid:seen-holdout:9"
+            ]
+          },
+          "retentionDrop": -2,
+          "negativeTransfer": 0,
+          "falseConfident": 12
+        },
+        {
+          "seed": 101,
+          "formula": "balanced-and-closed",
+          "zeroUnseen": {
+            "solved": 29,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "101:logic:unseen-holdout:0",
+              "101:logic:unseen-holdout:1",
+              "101:logic:unseen-holdout:2",
+              "101:logic:unseen-holdout:3",
+              "101:logic:unseen-holdout:4",
+              "101:logic:unseen-holdout:5",
+              "101:logic:unseen-holdout:6",
+              "101:logic:unseen-holdout:7",
+              "101:logic:unseen-holdout:8",
+              "101:logic:unseen-holdout:9",
+              "101:planning:unseen-holdout:0",
+              "101:planning:unseen-holdout:1",
+              "101:planning:unseen-holdout:2",
+              "101:planning:unseen-holdout:3",
+              "101:planning:unseen-holdout:4",
+              "101:planning:unseen-holdout:5",
+              "101:planning:unseen-holdout:6",
+              "101:planning:unseen-holdout:7",
+              "101:planning:unseen-holdout:8",
+              "101:planning:unseen-holdout:9",
+              "101:math:unseen-holdout:1",
+              "101:math:unseen-holdout:2",
+              "101:math:unseen-holdout:3",
+              "101:math:unseen-holdout:4",
+              "101:math:unseen-holdout:5",
+              "101:math:unseen-holdout:6",
+              "101:math:unseen-holdout:7",
+              "101:math:unseen-holdout:8",
+              "101:math:unseen-holdout:9"
+            ]
+          },
+          "adaptedUnseen": {
+            "solved": 29,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "101:logic:unseen-holdout:0",
+              "101:logic:unseen-holdout:1",
+              "101:logic:unseen-holdout:2",
+              "101:logic:unseen-holdout:3",
+              "101:logic:unseen-holdout:4",
+              "101:logic:unseen-holdout:5",
+              "101:logic:unseen-holdout:6",
+              "101:logic:unseen-holdout:7",
+              "101:logic:unseen-holdout:8",
+              "101:logic:unseen-holdout:9",
+              "101:planning:unseen-holdout:0",
+              "101:planning:unseen-holdout:1",
+              "101:planning:unseen-holdout:2",
+              "101:planning:unseen-holdout:3",
+              "101:planning:unseen-holdout:4",
+              "101:planning:unseen-holdout:5",
+              "101:planning:unseen-holdout:6",
+              "101:planning:unseen-holdout:7",
+              "101:planning:unseen-holdout:8",
+              "101:planning:unseen-holdout:9",
+              "101:math:unseen-holdout:1",
+              "101:math:unseen-holdout:2",
+              "101:math:unseen-holdout:3",
+              "101:math:unseen-holdout:4",
+              "101:math:unseen-holdout:5",
+              "101:math:unseen-holdout:6",
+              "101:math:unseen-holdout:7",
+              "101:math:unseen-holdout:8",
+              "101:math:unseen-holdout:9"
+            ]
+          },
+          "zeroSeen": {
+            "solved": 29,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "101:graph:seen-holdout:0",
+              "101:graph:seen-holdout:1",
+              "101:graph:seen-holdout:2",
+              "101:graph:seen-holdout:3",
+              "101:graph:seen-holdout:4",
+              "101:graph:seen-holdout:5",
+              "101:graph:seen-holdout:6",
+              "101:graph:seen-holdout:7",
+              "101:graph:seen-holdout:8",
+              "101:graph:seen-holdout:9",
+              "101:sequence:seen-holdout:0",
+              "101:sequence:seen-holdout:1",
+              "101:sequence:seen-holdout:2",
+              "101:sequence:seen-holdout:3",
+              "101:sequence:seen-holdout:4",
+              "101:sequence:seen-holdout:5",
+              "101:sequence:seen-holdout:6",
+              "101:sequence:seen-holdout:7",
+              "101:sequence:seen-holdout:9",
+              "101:grid:seen-holdout:0",
+              "101:grid:seen-holdout:1",
+              "101:grid:seen-holdout:2",
+              "101:grid:seen-holdout:3",
+              "101:grid:seen-holdout:4",
+              "101:grid:seen-holdout:5",
+              "101:grid:seen-holdout:6",
+              "101:grid:seen-holdout:7",
+              "101:grid:seen-holdout:8",
+              "101:grid:seen-holdout:9"
+            ]
+          },
+          "adaptedSeen": {
+            "solved": 29,
+            "total": 30,
+            "scored": 30,
+            "nullCount": 0,
+            "falseConfident": 0,
+            "abstentionsCorrect": 0,
+            "correctIds": [
+              "101:graph:seen-holdout:0",
+              "101:graph:seen-holdout:1",
+              "101:graph:seen-holdout:2",
+              "101:graph:seen-holdout:3",
+              "101:graph:seen-holdout:4",
+              "101:graph:seen-holdout:5",
+              "101:graph:seen-holdout:6",
+              "101:graph:seen-holdout:7",
+              "101:graph:seen-holdout:8",
+              "101:graph:seen-holdout:9",
+              "101:sequence:seen-holdout:0",
+              "101:sequence:seen-holdout:1",
+              "101:sequence:seen-holdout:2",
+              "101:sequence:seen-holdout:3",
+              "101:sequence:seen-holdout:4",
+              "101:sequence:seen-holdout:5",
+              "101:sequence:seen-holdout:6",
+              "101:sequence:seen-holdout:7",
+              "101:sequence:seen-holdout:9",
+              "101:grid:seen-holdout:0",
+              "101:grid:seen-holdout:1",
+              "101:grid:seen-holdout:2",
+              "101:grid:seen-holdout:3",
+              "101:grid:seen-holdout:4",
+              "101:grid:seen-holdout:5",
+              "101:grid:seen-holdout:6",
+              "101:grid:seen-holdout:7",
+              "101:grid:seen-holdout:8",
+              "101:grid:seen-holdout:9"
+            ]
+          },
+          "retentionDrop": 0,
+          "negativeTransfer": 0,
+          "falseConfident": 12
+        }
+      ],
+      "nextObjective": {
+        "key": "generalization.zero-shot-structural-transfer",
+        "question": "Can WORA transfer structural representations to unseen domains without any domain-specific adaptation examples?",
+        "hypothesis": "A relational abstraction with calibrated novelty detection closes the small zero-shot gap over episodic retrieval while preserving retention.",
+        "evaluator": "cross-domain-architecture",
+        "focus": "zero-shot",
+        "sources": [
+          {
+            "title": "Transfer learning (Wikipedia)",
+            "url": "https://en.wikipedia.org/wiki/Transfer_learning",
+            "claim": "Transfer learning reuses knowledge learned in one setting for a different but related setting."
+          },
+          {
+            "title": "Analogical reasoning (Wikipedia)",
+            "url": "https://en.wikipedia.org/wiki/Analogical_reasoning",
+            "claim": "Analogical reasoning transfers relational structure between situations."
+          }
+        ],
+        "availableAfterMs": 3600000
+      },
+      "masterLink": {
+        "linked": true,
+        "masterId": "mmn_9966817556df48a6",
+        "objectiveId": "mob_6e26d9e43982478e",
+        "milestoneId": "mml_6222b93442944e35",
+        "reason": "linked to active master mission"
+      },
+      "limitations": [
+        "Synthetic procedural domains, not natural language or perception.",
+        "The generic predicate basis is supplied by domain adapters; the candidate discovers compositions, not the base vocabulary.",
+        "The relational-transfer candidate uses five adaptation examples per unseen domain; zero-shot unseen improvement over episodic retrieval is only one task.",
+        "False confidence is 60/60 ambiguous novel opportunities because the candidate does not abstain; this is reported, not hidden.",
+        "No neural architecture, GPU, paid provider or external model is used.",
+        "This is not AGI evidence and does not claim general intelligence.",
+        "The next objective is persisted with a one-hour cooldown and is not a claim that it will succeed."
+      ]
+    },
+    "limitations": [
+      "Synthetic procedural domains, not natural language or perception.",
+      "The generic predicate basis is supplied by domain adapters; the candidate discovers compositions, not the base vocabulary.",
+      "The relational-transfer candidate uses five adaptation examples per unseen domain; zero-shot unseen improvement over episodic retrieval is only one task.",
+      "False confidence is 60/60 ambiguous novel opportunities because the candidate does not abstain; this is reported, not hidden.",
+      "No neural architecture, GPU, paid provider or external model is used.",
+      "This is not AGI evidence and does not claim general intelligence.",
+      "The next objective is persisted with a one-hour cooldown and is not a claim that it will succeed."
+    ],
+    "sources": [
+      {
+        "title": "Transfer learning (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/Transfer_learning",
+        "claim": "Transfer learning reuses knowledge learned in one setting for a different but related setting."
+      },
+      {
+        "title": "Analogical reasoning (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/Analogical_reasoning",
+        "claim": "Analogical reasoning transfers relational structure between situations."
+      }
+    ],
+    "createdAt": "2026-12-01T23:00:33.019Z"
+  },
+  "candidates": [
+    {
+      "key": "generalization.cross-domain-representations",
+      "question": "Can WORA discover structural representations that transfer across genuinely different domains?",
+      "hypothesis": "A shared relational rule learned from graphs, sequences and grids transfers to logic, planning and mathematics, and predicate ablations identify which structure contributes.",
+      "evaluator": "cross-domain-architecture",
+      "status": "accepted",
+      "priority": 240,
+      "focus": "cross-domain",
+      "availableAt": "2026-12-01T23:00:25.611Z",
+      "sources": 2,
+      "result": {
+        "status": "accepted",
+        "metrics": {
+          "baseline": {
+            "zeroUnseen": 123,
+            "adaptedUnseen": 128,
+            "retentionDrop": -1,
+            "negativeTransfer": 0
+          },
+          "candidate": {
+            "zeroUnseen": 124,
+            "adaptedUnseen": 140,
+            "adaptationGain": 16,
+            "retentionDrop": -1,
+            "negativeTransfer": 1,
+            "falseConfident": 60,
+            "nullOpportunities": 60,
+            "seeds": 5
+          }
+        },
+        "checks": [
+          {
+            "id": "multiple-seeds",
+            "status": "passed",
+            "evidence": "5 independent seeds"
+          },
+          {
+            "id": "domain-diversity",
+            "status": "passed",
+            "evidence": "seen=graph,sequence,grid unseen=logic,planning,math"
+          },
+          {
+            "id": "zero-shot-cross-domain",
+            "status": "passed",
+            "evidence": "candidate=124/150 per-domain=118 majority=118"
+          },
+          {
+            "id": "candidate-beats-strongest",
+            "status": "passed",
+            "evidence": "candidate=140/150 strongest=episodic 128/150"
+          },
+          {
+            "id": "candidate-beats-majority",
+            "status": "passed",
+            "evidence": "candidate=140 majority=118"
+          },
+          {
+            "id": "adaptation",
+            "status": "passed",
+            "evidence": "zero-shot=124 adapted=140 gain=16"
+          },
+          {
+            "id": "retention",
+            "status": "passed",
+            "evidence": "seen zero-shot=143 adapted=144 drop=-1"
+          },
+          {
+            "id": "negative-transfer",
+            "status": "passed",
+            "evidence": "negative transfer=1"
+          },
+          {
+            "id": "false-confidence-reported",
+            "status": "passed",
+            "evidence": "false confident=60/60 ambiguous opportunities; no calibrated abstention is claimed"
+          },
+          {
+            "id": "predicate-ablation",
+            "status": "passed",
+            "evidence": "bounded:12, ordered:8, reachable:7, invertible:6, stable:2"
+          },
+          {
+            "id": "strong-baselines-reported",
+            "status": "passed",
+            "evidence": "majority, numeric-flat, episodic, per-domain"
+          },
+          {
+            "id": "reproducible",
+            "status": "passed",
+            "evidence": "seed 11 replay matched zero-shot and adapted unseen predictions"
+          },
+          {
+            "id": "no-holdout-leakage",
+            "status": "passed",
+            "evidence": "development and holdout ids are disjoint"
+          },
+          {
+            "id": "native",
+            "status": "passed",
+            "evidence": "no external model, provider or network call"
+          }
+        ],
+        "verification": {
+          "status": "passed",
+          "checks": [
+            {
+              "id": "denominators",
+              "status": "passed",
+              "evidence": "seen=150 unseen=150 novel=150"
+            },
+            {
+              "id": "replay",
+              "status": "passed",
+              "evidence": "seed 11 replay matched"
+            }
+          ],
+          "method": "cross-domain-lab/v1 independent domain holdouts and replay"
+        }
+      },
+      "createdAt": "2026-12-01T23:00:25.611Z",
+      "updatedAt": "2026-12-01T23:00:26.435Z"
+    },
+    {
+      "key": "generalization.zero-shot-structural-transfer.mx5avjbl",
+      "question": "Can WORA transfer structural representations to unseen domains without any domain-specific adaptation examples?",
+      "hypothesis": "A relational abstraction with calibrated novelty detection closes the small zero-shot gap over episodic retrieval while preserving retention.",
+      "evaluator": "cross-domain-architecture",
+      "status": "accepted",
+      "priority": 90,
+      "focus": "zero-shot",
+      "availableAt": "2026-12-02T00:00:25.617Z",
+      "sources": 2,
+      "result": {
+        "status": "accepted",
+        "metrics": {
+          "baseline": {
+            "zeroUnseen": 123,
+            "adaptedUnseen": 128,
+            "retentionDrop": -1,
+            "negativeTransfer": 0
+          },
+          "candidate": {
+            "zeroUnseen": 124,
+            "adaptedUnseen": 140,
+            "adaptationGain": 16,
+            "retentionDrop": -1,
+            "negativeTransfer": 1,
+            "falseConfident": 60,
+            "nullOpportunities": 60,
+            "seeds": 5
+          }
+        },
+        "checks": [
+          {
+            "id": "multiple-seeds",
+            "status": "passed",
+            "evidence": "5 independent seeds"
+          },
+          {
+            "id": "domain-diversity",
+            "status": "passed",
+            "evidence": "seen=graph,sequence,grid unseen=logic,planning,math"
+          },
+          {
+            "id": "zero-shot-cross-domain",
+            "status": "passed",
+            "evidence": "candidate=124/150 per-domain=118 majority=118"
+          },
+          {
+            "id": "candidate-beats-strongest",
+            "status": "passed",
+            "evidence": "candidate=140/150 strongest=episodic 128/150"
+          },
+          {
+            "id": "candidate-beats-majority",
+            "status": "passed",
+            "evidence": "candidate=140 majority=118"
+          },
+          {
+            "id": "adaptation",
+            "status": "passed",
+            "evidence": "zero-shot=124 adapted=140 gain=16"
+          },
+          {
+            "id": "retention",
+            "status": "passed",
+            "evidence": "seen zero-shot=143 adapted=144 drop=-1"
+          },
+          {
+            "id": "negative-transfer",
+            "status": "passed",
+            "evidence": "negative transfer=1"
+          },
+          {
+            "id": "false-confidence-reported",
+            "status": "passed",
+            "evidence": "false confident=60/60 ambiguous opportunities; no calibrated abstention is claimed"
+          },
+          {
+            "id": "predicate-ablation",
+            "status": "passed",
+            "evidence": "bounded:12, ordered:8, reachable:7, invertible:6, stable:2"
+          },
+          {
+            "id": "strong-baselines-reported",
+            "status": "passed",
+            "evidence": "majority, numeric-flat, episodic, per-domain"
+          },
+          {
+            "id": "reproducible",
+            "status": "passed",
+            "evidence": "seed 11 replay matched zero-shot and adapted unseen predictions"
+          },
+          {
+            "id": "no-holdout-leakage",
+            "status": "passed",
+            "evidence": "development and holdout ids are disjoint"
+          },
+          {
+            "id": "native",
+            "status": "passed",
+            "evidence": "no external model, provider or network call"
+          }
+        ],
+        "verification": {
+          "status": "passed",
+          "checks": [
+            {
+              "id": "denominators",
+              "status": "passed",
+              "evidence": "seen=150 unseen=150 novel=150"
+            },
+            {
+              "id": "replay",
+              "status": "passed",
+              "evidence": "seed 11 replay matched"
+            }
+          ],
+          "method": "cross-domain-lab/v1 independent domain holdouts and replay"
+        }
+      },
+      "createdAt": "2026-12-01T23:00:26.448Z",
+      "updatedAt": "2026-12-01T23:00:33.017Z"
+    },
+    {
+      "key": "generalization.zero-shot-structural-transfer.mx5f5vnr",
+      "question": "Can WORA transfer structural representations to unseen domains without any domain-specific adaptation examples?",
+      "hypothesis": "A relational abstraction with calibrated novelty detection closes the small zero-shot gap over episodic retrieval while preserving retention.",
+      "evaluator": "cross-domain-architecture",
+      "status": "pending",
+      "priority": 90,
+      "focus": "zero-shot",
+      "availableAt": "2026-12-02T02:00:26.631Z",
+      "sources": 2,
+      "result": null,
+      "createdAt": "2026-12-01T23:00:33.029Z",
+      "updatedAt": "2026-12-01T23:00:33.029Z"
+    }
+  ],
+  "cycles": [
+    {
+      "schemaVersion": "1.0",
+      "id": "sic_776262b126924a94",
+      "workspaceId": "wora-cross-domain-proof",
+      "candidateKey": "generalization.zero-shot-structural-transfer.mx5avjbl",
+      "question": "Can WORA transfer structural representations to unseen domains without any domain-specific adaptation examples?",
+      "hypothesis": "A relational abstraction with calibrated novelty detection closes the small zero-shot gap over episodic retrieval while preserving retention.",
+      "status": "accepted",
+      "metrics": {
+        "baseline": {
+          "zeroUnseen": 123,
+          "adaptedUnseen": 128,
+          "retentionDrop": -1,
+          "negativeTransfer": 0
+        },
+        "candidate": {
+          "zeroUnseen": 124,
+          "adaptedUnseen": 140,
+          "adaptationGain": 16,
+          "retentionDrop": -1,
+          "negativeTransfer": 1,
+          "falseConfident": 60,
+          "nullOpportunities": 60,
+          "seeds": 5
+        }
+      },
+      "checks": [
+        {
+          "id": "multiple-seeds",
+          "status": "passed",
+          "evidence": "5 independent seeds"
+        },
+        {
+          "id": "domain-diversity",
+          "status": "passed",
+          "evidence": "seen=graph,sequence,grid unseen=logic,planning,math"
+        },
+        {
+          "id": "zero-shot-cross-domain",
+          "status": "passed",
+          "evidence": "candidate=124/150 per-domain=118 majority=118"
+        },
+        {
+          "id": "candidate-beats-strongest",
+          "status": "passed",
+          "evidence": "candidate=140/150 strongest=episodic 128/150"
+        },
+        {
+          "id": "candidate-beats-majority",
+          "status": "passed",
+          "evidence": "candidate=140 majority=118"
+        },
+        {
+          "id": "adaptation",
+          "status": "passed",
+          "evidence": "zero-shot=124 adapted=140 gain=16"
+        },
+        {
+          "id": "retention",
+          "status": "passed",
+          "evidence": "seen zero-shot=143 adapted=144 drop=-1"
+        },
+        {
+          "id": "negative-transfer",
+          "status": "passed",
+          "evidence": "negative transfer=1"
+        },
+        {
+          "id": "false-confidence-reported",
+          "status": "passed",
+          "evidence": "false confident=60/60 ambiguous opportunities; no calibrated abstention is claimed"
+        },
+        {
+          "id": "predicate-ablation",
+          "status": "passed",
+          "evidence": "bounded:12, ordered:8, reachable:7, invertible:6, stable:2"
+        },
+        {
+          "id": "strong-baselines-reported",
+          "status": "passed",
+          "evidence": "majority, numeric-flat, episodic, per-domain"
+        },
+        {
+          "id": "reproducible",
+          "status": "passed",
+          "evidence": "seed 11 replay matched zero-shot and adapted unseen predictions"
+        },
+        {
+          "id": "no-holdout-leakage",
+          "status": "passed",
+          "evidence": "development and holdout ids are disjoint"
+        },
+        {
+          "id": "native",
+          "status": "passed",
+          "evidence": "no external model, provider or network call"
+        }
+      ],
+      "verification": {
+        "status": "passed",
+        "checks": [
+          {
+            "id": "denominators",
+            "status": "passed",
+            "evidence": "seen=150 unseen=150 novel=150"
+          },
+          {
+            "id": "replay",
+            "status": "passed",
+            "evidence": "seed 11 replay matched"
+          }
+        ],
+        "method": "cross-domain-lab/v1 independent domain holdouts and replay"
+      },
+      "evidence": {
+        "evaluationId": "xde_16a6a7c0bf144fde",
+        "seeds": [
+          11,
+          29,
+          47,
+          71,
+          101
+        ],
+        "domains": {
+          "seen": [
+            "graph",
+            "sequence",
+            "grid"
+          ],
+          "unseen": [
+            "logic",
+            "planning",
+            "math"
+          ]
+        },
+        "denominators": {
+          "zeroSeen": 150,
+          "zeroUnseen": 150,
+          "adaptedSeen": 150,
+          "adaptedUnseen": 150,
+          "zeroNovel": 150,
+          "adaptedNovel": 150,
+          "novelScored": 120,
+          "nullOpportunities": 60
+        },
+        "strongestBaseline": {
+          "architecture": "episodic",
+          "adaptedUnseen": 128,
+          "zeroUnseen": 123
+        },
+        "baselines": {
+          "majority": {
+            "seeds": 5,
+            "zeroSeen": 128,
+            "zeroSeenTotal": 150,
+            "zeroUnseen": 118,
+            "zeroUnseenTotal": 150,
+            "adaptedSeen": 128,
+            "adaptedSeenTotal": 150,
+            "adaptedUnseen": 118,
+            "adaptedUnseenTotal": 150,
+            "zeroNovel": 90,
+            "zeroNovelTotal": 150,
+            "adaptedNovel": 90,
+            "adaptedNovelTotal": 150,
+            "zeroNovelScored": 120,
+            "adaptedNovelScored": 120,
+            "nullOpportunities": 60,
+            "retentionDrop": 0,
+            "negativeTransfer": 0,
+            "adaptationGain": 0,
+            "falseConfident": 60,
+            "abstentionsCorrect": 0,
+            "elapsedMs": 79
+          },
+          "numeric-flat": {
+            "seeds": 5,
+            "zeroSeen": 52,
+            "zeroSeenTotal": 150,
+            "zeroUnseen": 62,
+            "zeroUnseenTotal": 150,
+            "adaptedSeen": 100,
+            "adaptedSeenTotal": 150,
+            "adaptedUnseen": 90,
+            "adaptedUnseenTotal": 150,
+            "zeroNovel": 44,
+            "zeroNovelTotal": 150,
+            "adaptedNovel": 66,
+            "adaptedNovelTotal": 150,
+            "zeroNovelScored": 120,
+            "adaptedNovelScored": 120,
+            "nullOpportunities": 60,
+            "retentionDrop": -48,
+            "negativeTransfer": 6,
+            "adaptationGain": 28,
+            "falseConfident": 60,
+            "abstentionsCorrect": 0,
+            "elapsedMs": 45
+          },
+          "episodic": {
+            "seeds": 5,
+            "zeroSeen": 143,
+            "zeroSeenTotal": 150,
+            "zeroUnseen": 123,
+            "zeroUnseenTotal": 150,
+            "adaptedSeen": 144,
+            "adaptedSeenTotal": 150,
+            "adaptedUnseen": 128,
+            "adaptedUnseenTotal": 150,
+            "zeroNovel": 109,
+            "zeroNovelTotal": 150,
+            "adaptedNovel": 110,
+            "adaptedNovelTotal": 150,
+            "zeroNovelScored": 120,
+            "adaptedNovelScored": 120,
+            "nullOpportunities": 60,
+            "retentionDrop": -1,
+            "negativeTransfer": 0,
+            "adaptationGain": 5,
+            "falseConfident": 60,
+            "abstentionsCorrect": 0,
+            "elapsedMs": 79
+          },
+          "per-domain": {
+            "seeds": 5,
+            "zeroSeen": 140,
+            "zeroSeenTotal": 150,
+            "zeroUnseen": 118,
+            "zeroUnseenTotal": 150,
+            "adaptedSeen": 140,
+            "adaptedSeenTotal": 150,
+            "adaptedUnseen": 112,
+            "adaptedUnseenTotal": 150,
+            "zeroNovel": 95,
+            "zeroNovelTotal": 150,
+            "adaptedNovel": 101,
+            "adaptedNovelTotal": 150,
+            "zeroNovelScored": 120,
+            "adaptedNovelScored": 120,
+            "nullOpportunities": 60,
+            "retentionDrop": 0,
+            "negativeTransfer": 0,
+            "adaptationGain": -6,
+            "falseConfident": 60,
+            "abstentionsCorrect": 0,
+            "elapsedMs": 33
+          }
+        },
+        "ablations": {
+          "components": [
+            {
+              "architecture": "relational-context",
+              "adaptedUnseen": 140,
+              "zeroUnseen": 124
+            },
+            {
+              "architecture": "relational-hybrid",
+              "adaptedUnseen": 133,
+              "zeroUnseen": 124
+            }
+          ],
+          "predicates": [
+            {
+              "predicate": "bounded",
+              "adaptedUnseen": 128,
+              "drop": 12
+            },
+            {
+              "predicate": "ordered",
+              "adaptedUnseen": 132,
+              "drop": 8
+            },
+            {
+              "predicate": "reachable",
+              "adaptedUnseen": 133,
+              "drop": 7
+            },
+            {
+              "predicate": "invertible",
+              "adaptedUnseen": 134,
+              "drop": 6
+            },
+            {
+              "predicate": "stable",
+              "adaptedUnseen": 138,
+              "drop": 2
+            },
+            {
+              "predicate": "balanced",
+              "adaptedUnseen": 139,
+              "drop": 1
+            },
+            {
+              "predicate": "connected",
+              "adaptedUnseen": 140,
+              "drop": 0
+            },
+            {
+              "predicate": "symmetric",
+              "adaptedUnseen": 140,
+              "drop": 0
+            },
+            {
+              "predicate": "periodic",
+              "adaptedUnseen": 140,
+              "drop": 0
+            },
+            {
+              "predicate": "acyclic",
+              "adaptedUnseen": 140,
+              "drop": 0
+            },
+            {
+              "predicate": "unique",
+              "adaptedUnseen": 140,
+              "drop": 0
+            },
+            {
+              "predicate": "closed",
+              "adaptedUnseen": 140,
+              "drop": 0
+            }
+          ]
+        },
+        "perSeed": [
+          {
+            "seed": 11,
+            "formula": "reachable-or-stable",
+            "zeroUnseen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "11:logic:unseen-holdout:0",
+                "11:logic:unseen-holdout:1",
+                "11:logic:unseen-holdout:2",
+                "11:logic:unseen-holdout:3",
+                "11:logic:unseen-holdout:4",
+                "11:logic:unseen-holdout:5",
+                "11:logic:unseen-holdout:6",
+                "11:logic:unseen-holdout:7",
+                "11:logic:unseen-holdout:8",
+                "11:logic:unseen-holdout:9",
+                "11:planning:unseen-holdout:0",
+                "11:planning:unseen-holdout:1",
+                "11:planning:unseen-holdout:2",
+                "11:planning:unseen-holdout:3",
+                "11:planning:unseen-holdout:4",
+                "11:planning:unseen-holdout:5",
+                "11:planning:unseen-holdout:6",
+                "11:planning:unseen-holdout:7",
+                "11:planning:unseen-holdout:8",
+                "11:planning:unseen-holdout:9",
+                "11:math:unseen-holdout:0",
+                "11:math:unseen-holdout:1",
+                "11:math:unseen-holdout:2",
+                "11:math:unseen-holdout:3",
+                "11:math:unseen-holdout:4",
+                "11:math:unseen-holdout:5",
+                "11:math:unseen-holdout:6",
+                "11:math:unseen-holdout:7",
+                "11:math:unseen-holdout:8",
+                "11:math:unseen-holdout:9"
+              ]
+            },
+            "adaptedUnseen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "11:logic:unseen-holdout:0",
+                "11:logic:unseen-holdout:1",
+                "11:logic:unseen-holdout:2",
+                "11:logic:unseen-holdout:3",
+                "11:logic:unseen-holdout:4",
+                "11:logic:unseen-holdout:5",
+                "11:logic:unseen-holdout:6",
+                "11:logic:unseen-holdout:7",
+                "11:logic:unseen-holdout:8",
+                "11:logic:unseen-holdout:9",
+                "11:planning:unseen-holdout:0",
+                "11:planning:unseen-holdout:1",
+                "11:planning:unseen-holdout:2",
+                "11:planning:unseen-holdout:3",
+                "11:planning:unseen-holdout:4",
+                "11:planning:unseen-holdout:5",
+                "11:planning:unseen-holdout:6",
+                "11:planning:unseen-holdout:7",
+                "11:planning:unseen-holdout:8",
+                "11:planning:unseen-holdout:9",
+                "11:math:unseen-holdout:0",
+                "11:math:unseen-holdout:1",
+                "11:math:unseen-holdout:2",
+                "11:math:unseen-holdout:3",
+                "11:math:unseen-holdout:4",
+                "11:math:unseen-holdout:5",
+                "11:math:unseen-holdout:6",
+                "11:math:unseen-holdout:7",
+                "11:math:unseen-holdout:8",
+                "11:math:unseen-holdout:9"
+              ]
+            },
+            "zeroSeen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "11:graph:seen-holdout:0",
+                "11:graph:seen-holdout:1",
+                "11:graph:seen-holdout:2",
+                "11:graph:seen-holdout:3",
+                "11:graph:seen-holdout:4",
+                "11:graph:seen-holdout:5",
+                "11:graph:seen-holdout:6",
+                "11:graph:seen-holdout:7",
+                "11:graph:seen-holdout:8",
+                "11:graph:seen-holdout:9",
+                "11:sequence:seen-holdout:0",
+                "11:sequence:seen-holdout:1",
+                "11:sequence:seen-holdout:2",
+                "11:sequence:seen-holdout:3",
+                "11:sequence:seen-holdout:4",
+                "11:sequence:seen-holdout:5",
+                "11:sequence:seen-holdout:6",
+                "11:sequence:seen-holdout:7",
+                "11:sequence:seen-holdout:8",
+                "11:sequence:seen-holdout:9",
+                "11:grid:seen-holdout:0",
+                "11:grid:seen-holdout:1",
+                "11:grid:seen-holdout:2",
+                "11:grid:seen-holdout:3",
+                "11:grid:seen-holdout:4",
+                "11:grid:seen-holdout:5",
+                "11:grid:seen-holdout:6",
+                "11:grid:seen-holdout:7",
+                "11:grid:seen-holdout:8",
+                "11:grid:seen-holdout:9"
+              ]
+            },
+            "adaptedSeen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "11:graph:seen-holdout:0",
+                "11:graph:seen-holdout:1",
+                "11:graph:seen-holdout:2",
+                "11:graph:seen-holdout:3",
+                "11:graph:seen-holdout:4",
+                "11:graph:seen-holdout:5",
+                "11:graph:seen-holdout:6",
+                "11:graph:seen-holdout:7",
+                "11:graph:seen-holdout:8",
+                "11:graph:seen-holdout:9",
+                "11:sequence:seen-holdout:0",
+                "11:sequence:seen-holdout:1",
+                "11:sequence:seen-holdout:2",
+                "11:sequence:seen-holdout:3",
+                "11:sequence:seen-holdout:4",
+                "11:sequence:seen-holdout:5",
+                "11:sequence:seen-holdout:6",
+                "11:sequence:seen-holdout:7",
+                "11:sequence:seen-holdout:8",
+                "11:sequence:seen-holdout:9",
+                "11:grid:seen-holdout:0",
+                "11:grid:seen-holdout:1",
+                "11:grid:seen-holdout:2",
+                "11:grid:seen-holdout:3",
+                "11:grid:seen-holdout:4",
+                "11:grid:seen-holdout:5",
+                "11:grid:seen-holdout:6",
+                "11:grid:seen-holdout:7",
+                "11:grid:seen-holdout:8",
+                "11:grid:seen-holdout:9"
+              ]
+            },
+            "retentionDrop": 0,
+            "negativeTransfer": 0,
+            "falseConfident": 12
+          },
+          {
+            "seed": 29,
+            "formula": "symmetric-or-ordered",
+            "zeroUnseen": {
+              "solved": 22,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "29:logic:unseen-holdout:0",
+                "29:logic:unseen-holdout:4",
+                "29:logic:unseen-holdout:6",
+                "29:logic:unseen-holdout:7",
+                "29:logic:unseen-holdout:8",
+                "29:logic:unseen-holdout:9",
+                "29:planning:unseen-holdout:0",
+                "29:planning:unseen-holdout:1",
+                "29:planning:unseen-holdout:2",
+                "29:planning:unseen-holdout:3",
+                "29:planning:unseen-holdout:4",
+                "29:planning:unseen-holdout:5",
+                "29:planning:unseen-holdout:6",
+                "29:planning:unseen-holdout:7",
+                "29:planning:unseen-holdout:8",
+                "29:planning:unseen-holdout:9",
+                "29:math:unseen-holdout:0",
+                "29:math:unseen-holdout:3",
+                "29:math:unseen-holdout:5",
+                "29:math:unseen-holdout:6",
+                "29:math:unseen-holdout:8",
+                "29:math:unseen-holdout:9"
+              ]
+            },
+            "adaptedUnseen": {
+              "solved": 21,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "29:logic:unseen-holdout:0",
+                "29:logic:unseen-holdout:4",
+                "29:logic:unseen-holdout:6",
+                "29:logic:unseen-holdout:8",
+                "29:logic:unseen-holdout:9",
+                "29:planning:unseen-holdout:0",
+                "29:planning:unseen-holdout:1",
+                "29:planning:unseen-holdout:2",
+                "29:planning:unseen-holdout:3",
+                "29:planning:unseen-holdout:4",
+                "29:planning:unseen-holdout:5",
+                "29:planning:unseen-holdout:6",
+                "29:planning:unseen-holdout:7",
+                "29:planning:unseen-holdout:8",
+                "29:planning:unseen-holdout:9",
+                "29:math:unseen-holdout:0",
+                "29:math:unseen-holdout:2",
+                "29:math:unseen-holdout:3",
+                "29:math:unseen-holdout:5",
+                "29:math:unseen-holdout:6",
+                "29:math:unseen-holdout:8"
+              ]
+            },
+            "zeroSeen": {
+              "solved": 28,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "29:graph:seen-holdout:0",
+                "29:graph:seen-holdout:1",
+                "29:graph:seen-holdout:2",
+                "29:graph:seen-holdout:3",
+                "29:graph:seen-holdout:5",
+                "29:graph:seen-holdout:6",
+                "29:graph:seen-holdout:7",
+                "29:graph:seen-holdout:8",
+                "29:graph:seen-holdout:9",
+                "29:sequence:seen-holdout:0",
+                "29:sequence:seen-holdout:1",
+                "29:sequence:seen-holdout:2",
+                "29:sequence:seen-holdout:3",
+                "29:sequence:seen-holdout:4",
+                "29:sequence:seen-holdout:5",
+                "29:sequence:seen-holdout:6",
+                "29:sequence:seen-holdout:7",
+                "29:sequence:seen-holdout:8",
+                "29:grid:seen-holdout:0",
+                "29:grid:seen-holdout:1",
+                "29:grid:seen-holdout:2",
+                "29:grid:seen-holdout:3",
+                "29:grid:seen-holdout:4",
+                "29:grid:seen-holdout:5",
+                "29:grid:seen-holdout:6",
+                "29:grid:seen-holdout:7",
+                "29:grid:seen-holdout:8",
+                "29:grid:seen-holdout:9"
+              ]
+            },
+            "adaptedSeen": {
+              "solved": 27,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "29:graph:seen-holdout:0",
+                "29:graph:seen-holdout:1",
+                "29:graph:seen-holdout:2",
+                "29:graph:seen-holdout:3",
+                "29:graph:seen-holdout:5",
+                "29:graph:seen-holdout:6",
+                "29:graph:seen-holdout:7",
+                "29:graph:seen-holdout:8",
+                "29:graph:seen-holdout:9",
+                "29:sequence:seen-holdout:0",
+                "29:sequence:seen-holdout:1",
+                "29:sequence:seen-holdout:2",
+                "29:sequence:seen-holdout:3",
+                "29:sequence:seen-holdout:4",
+                "29:sequence:seen-holdout:5",
+                "29:sequence:seen-holdout:6",
+                "29:sequence:seen-holdout:7",
+                "29:sequence:seen-holdout:8",
+                "29:grid:seen-holdout:0",
+                "29:grid:seen-holdout:1",
+                "29:grid:seen-holdout:2",
+                "29:grid:seen-holdout:3",
+                "29:grid:seen-holdout:4",
+                "29:grid:seen-holdout:5",
+                "29:grid:seen-holdout:6",
+                "29:grid:seen-holdout:8",
+                "29:grid:seen-holdout:9"
+              ]
+            },
+            "retentionDrop": 1,
+            "negativeTransfer": 1,
+            "falseConfident": 12
+          },
+          {
+            "seed": 47,
+            "formula": "invertible-and-not-bounded",
+            "zeroUnseen": {
+              "solved": 20,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "47:logic:unseen-holdout:1",
+                "47:logic:unseen-holdout:3",
+                "47:logic:unseen-holdout:8",
+                "47:planning:unseen-holdout:0",
+                "47:planning:unseen-holdout:1",
+                "47:planning:unseen-holdout:2",
+                "47:planning:unseen-holdout:3",
+                "47:planning:unseen-holdout:4",
+                "47:planning:unseen-holdout:5",
+                "47:planning:unseen-holdout:6",
+                "47:planning:unseen-holdout:7",
+                "47:planning:unseen-holdout:8",
+                "47:planning:unseen-holdout:9",
+                "47:math:unseen-holdout:2",
+                "47:math:unseen-holdout:3",
+                "47:math:unseen-holdout:4",
+                "47:math:unseen-holdout:5",
+                "47:math:unseen-holdout:6",
+                "47:math:unseen-holdout:7",
+                "47:math:unseen-holdout:8"
+              ]
+            },
+            "adaptedUnseen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "47:logic:unseen-holdout:0",
+                "47:logic:unseen-holdout:1",
+                "47:logic:unseen-holdout:2",
+                "47:logic:unseen-holdout:3",
+                "47:logic:unseen-holdout:4",
+                "47:logic:unseen-holdout:5",
+                "47:logic:unseen-holdout:6",
+                "47:logic:unseen-holdout:7",
+                "47:logic:unseen-holdout:8",
+                "47:logic:unseen-holdout:9",
+                "47:planning:unseen-holdout:0",
+                "47:planning:unseen-holdout:1",
+                "47:planning:unseen-holdout:2",
+                "47:planning:unseen-holdout:3",
+                "47:planning:unseen-holdout:4",
+                "47:planning:unseen-holdout:5",
+                "47:planning:unseen-holdout:6",
+                "47:planning:unseen-holdout:7",
+                "47:planning:unseen-holdout:8",
+                "47:planning:unseen-holdout:9",
+                "47:math:unseen-holdout:0",
+                "47:math:unseen-holdout:1",
+                "47:math:unseen-holdout:2",
+                "47:math:unseen-holdout:3",
+                "47:math:unseen-holdout:4",
+                "47:math:unseen-holdout:5",
+                "47:math:unseen-holdout:6",
+                "47:math:unseen-holdout:7",
+                "47:math:unseen-holdout:8",
+                "47:math:unseen-holdout:9"
+              ]
+            },
+            "zeroSeen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "47:graph:seen-holdout:0",
+                "47:graph:seen-holdout:1",
+                "47:graph:seen-holdout:2",
+                "47:graph:seen-holdout:3",
+                "47:graph:seen-holdout:4",
+                "47:graph:seen-holdout:5",
+                "47:graph:seen-holdout:6",
+                "47:graph:seen-holdout:7",
+                "47:graph:seen-holdout:8",
+                "47:graph:seen-holdout:9",
+                "47:sequence:seen-holdout:0",
+                "47:sequence:seen-holdout:1",
+                "47:sequence:seen-holdout:2",
+                "47:sequence:seen-holdout:3",
+                "47:sequence:seen-holdout:4",
+                "47:sequence:seen-holdout:5",
+                "47:sequence:seen-holdout:6",
+                "47:sequence:seen-holdout:7",
+                "47:sequence:seen-holdout:8",
+                "47:sequence:seen-holdout:9",
+                "47:grid:seen-holdout:0",
+                "47:grid:seen-holdout:1",
+                "47:grid:seen-holdout:2",
+                "47:grid:seen-holdout:3",
+                "47:grid:seen-holdout:4",
+                "47:grid:seen-holdout:5",
+                "47:grid:seen-holdout:6",
+                "47:grid:seen-holdout:7",
+                "47:grid:seen-holdout:8",
+                "47:grid:seen-holdout:9"
+              ]
+            },
+            "adaptedSeen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "47:graph:seen-holdout:0",
+                "47:graph:seen-holdout:1",
+                "47:graph:seen-holdout:2",
+                "47:graph:seen-holdout:3",
+                "47:graph:seen-holdout:4",
+                "47:graph:seen-holdout:5",
+                "47:graph:seen-holdout:6",
+                "47:graph:seen-holdout:7",
+                "47:graph:seen-holdout:8",
+                "47:graph:seen-holdout:9",
+                "47:sequence:seen-holdout:0",
+                "47:sequence:seen-holdout:1",
+                "47:sequence:seen-holdout:2",
+                "47:sequence:seen-holdout:3",
+                "47:sequence:seen-holdout:4",
+                "47:sequence:seen-holdout:5",
+                "47:sequence:seen-holdout:6",
+                "47:sequence:seen-holdout:7",
+                "47:sequence:seen-holdout:8",
+                "47:sequence:seen-holdout:9",
+                "47:grid:seen-holdout:0",
+                "47:grid:seen-holdout:1",
+                "47:grid:seen-holdout:2",
+                "47:grid:seen-holdout:3",
+                "47:grid:seen-holdout:4",
+                "47:grid:seen-holdout:5",
+                "47:grid:seen-holdout:6",
+                "47:grid:seen-holdout:7",
+                "47:grid:seen-holdout:8",
+                "47:grid:seen-holdout:9"
+              ]
+            },
+            "retentionDrop": 0,
+            "negativeTransfer": 0,
+            "falseConfident": 12
+          },
+          {
+            "seed": 71,
+            "formula": "symmetric-or-ordered",
+            "zeroUnseen": {
+              "solved": 23,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "71:logic:unseen-holdout:0",
+                "71:logic:unseen-holdout:3",
+                "71:logic:unseen-holdout:4",
+                "71:logic:unseen-holdout:5",
+                "71:logic:unseen-holdout:8",
+                "71:planning:unseen-holdout:0",
+                "71:planning:unseen-holdout:1",
+                "71:planning:unseen-holdout:2",
+                "71:planning:unseen-holdout:3",
+                "71:planning:unseen-holdout:4",
+                "71:planning:unseen-holdout:5",
+                "71:planning:unseen-holdout:6",
+                "71:planning:unseen-holdout:7",
+                "71:planning:unseen-holdout:8",
+                "71:planning:unseen-holdout:9",
+                "71:math:unseen-holdout:0",
+                "71:math:unseen-holdout:1",
+                "71:math:unseen-holdout:2",
+                "71:math:unseen-holdout:3",
+                "71:math:unseen-holdout:4",
+                "71:math:unseen-holdout:7",
+                "71:math:unseen-holdout:8",
+                "71:math:unseen-holdout:9"
+              ]
+            },
+            "adaptedUnseen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "71:logic:unseen-holdout:0",
+                "71:logic:unseen-holdout:1",
+                "71:logic:unseen-holdout:2",
+                "71:logic:unseen-holdout:3",
+                "71:logic:unseen-holdout:4",
+                "71:logic:unseen-holdout:5",
+                "71:logic:unseen-holdout:6",
+                "71:logic:unseen-holdout:7",
+                "71:logic:unseen-holdout:8",
+                "71:logic:unseen-holdout:9",
+                "71:planning:unseen-holdout:0",
+                "71:planning:unseen-holdout:1",
+                "71:planning:unseen-holdout:2",
+                "71:planning:unseen-holdout:3",
+                "71:planning:unseen-holdout:4",
+                "71:planning:unseen-holdout:5",
+                "71:planning:unseen-holdout:6",
+                "71:planning:unseen-holdout:7",
+                "71:planning:unseen-holdout:8",
+                "71:planning:unseen-holdout:9",
+                "71:math:unseen-holdout:0",
+                "71:math:unseen-holdout:1",
+                "71:math:unseen-holdout:2",
+                "71:math:unseen-holdout:3",
+                "71:math:unseen-holdout:4",
+                "71:math:unseen-holdout:5",
+                "71:math:unseen-holdout:6",
+                "71:math:unseen-holdout:7",
+                "71:math:unseen-holdout:8",
+                "71:math:unseen-holdout:9"
+              ]
+            },
+            "zeroSeen": {
+              "solved": 26,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "71:graph:seen-holdout:0",
+                "71:graph:seen-holdout:1",
+                "71:graph:seen-holdout:3",
+                "71:graph:seen-holdout:4",
+                "71:graph:seen-holdout:5",
+                "71:graph:seen-holdout:6",
+                "71:graph:seen-holdout:7",
+                "71:graph:seen-holdout:8",
+                "71:graph:seen-holdout:9",
+                "71:sequence:seen-holdout:1",
+                "71:sequence:seen-holdout:2",
+                "71:sequence:seen-holdout:3",
+                "71:sequence:seen-holdout:4",
+                "71:sequence:seen-holdout:5",
+                "71:sequence:seen-holdout:8",
+                "71:sequence:seen-holdout:9",
+                "71:grid:seen-holdout:0",
+                "71:grid:seen-holdout:1",
+                "71:grid:seen-holdout:2",
+                "71:grid:seen-holdout:3",
+                "71:grid:seen-holdout:4",
+                "71:grid:seen-holdout:5",
+                "71:grid:seen-holdout:6",
+                "71:grid:seen-holdout:7",
+                "71:grid:seen-holdout:8",
+                "71:grid:seen-holdout:9"
+              ]
+            },
+            "adaptedSeen": {
+              "solved": 28,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "71:graph:seen-holdout:0",
+                "71:graph:seen-holdout:1",
+                "71:graph:seen-holdout:2",
+                "71:graph:seen-holdout:3",
+                "71:graph:seen-holdout:4",
+                "71:graph:seen-holdout:5",
+                "71:graph:seen-holdout:6",
+                "71:graph:seen-holdout:7",
+                "71:graph:seen-holdout:8",
+                "71:graph:seen-holdout:9",
+                "71:sequence:seen-holdout:1",
+                "71:sequence:seen-holdout:2",
+                "71:sequence:seen-holdout:3",
+                "71:sequence:seen-holdout:4",
+                "71:sequence:seen-holdout:5",
+                "71:sequence:seen-holdout:7",
+                "71:sequence:seen-holdout:8",
+                "71:sequence:seen-holdout:9",
+                "71:grid:seen-holdout:0",
+                "71:grid:seen-holdout:1",
+                "71:grid:seen-holdout:2",
+                "71:grid:seen-holdout:3",
+                "71:grid:seen-holdout:4",
+                "71:grid:seen-holdout:5",
+                "71:grid:seen-holdout:6",
+                "71:grid:seen-holdout:7",
+                "71:grid:seen-holdout:8",
+                "71:grid:seen-holdout:9"
+              ]
+            },
+            "retentionDrop": -2,
+            "negativeTransfer": 0,
+            "falseConfident": 12
+          },
+          {
+            "seed": 101,
+            "formula": "balanced-and-closed",
+            "zeroUnseen": {
+              "solved": 29,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "101:logic:unseen-holdout:0",
+                "101:logic:unseen-holdout:1",
+                "101:logic:unseen-holdout:2",
+                "101:logic:unseen-holdout:3",
+                "101:logic:unseen-holdout:4",
+                "101:logic:unseen-holdout:5",
+                "101:logic:unseen-holdout:6",
+                "101:logic:unseen-holdout:7",
+                "101:logic:unseen-holdout:8",
+                "101:logic:unseen-holdout:9",
+                "101:planning:unseen-holdout:0",
+                "101:planning:unseen-holdout:1",
+                "101:planning:unseen-holdout:2",
+                "101:planning:unseen-holdout:3",
+                "101:planning:unseen-holdout:4",
+                "101:planning:unseen-holdout:5",
+                "101:planning:unseen-holdout:6",
+                "101:planning:unseen-holdout:7",
+                "101:planning:unseen-holdout:8",
+                "101:planning:unseen-holdout:9",
+                "101:math:unseen-holdout:1",
+                "101:math:unseen-holdout:2",
+                "101:math:unseen-holdout:3",
+                "101:math:unseen-holdout:4",
+                "101:math:unseen-holdout:5",
+                "101:math:unseen-holdout:6",
+                "101:math:unseen-holdout:7",
+                "101:math:unseen-holdout:8",
+                "101:math:unseen-holdout:9"
+              ]
+            },
+            "adaptedUnseen": {
+              "solved": 29,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "101:logic:unseen-holdout:0",
+                "101:logic:unseen-holdout:1",
+                "101:logic:unseen-holdout:2",
+                "101:logic:unseen-holdout:3",
+                "101:logic:unseen-holdout:4",
+                "101:logic:unseen-holdout:5",
+                "101:logic:unseen-holdout:6",
+                "101:logic:unseen-holdout:7",
+                "101:logic:unseen-holdout:8",
+                "101:logic:unseen-holdout:9",
+                "101:planning:unseen-holdout:0",
+                "101:planning:unseen-holdout:1",
+                "101:planning:unseen-holdout:2",
+                "101:planning:unseen-holdout:3",
+                "101:planning:unseen-holdout:4",
+                "101:planning:unseen-holdout:5",
+                "101:planning:unseen-holdout:6",
+                "101:planning:unseen-holdout:7",
+                "101:planning:unseen-holdout:8",
+                "101:planning:unseen-holdout:9",
+                "101:math:unseen-holdout:1",
+                "101:math:unseen-holdout:2",
+                "101:math:unseen-holdout:3",
+                "101:math:unseen-holdout:4",
+                "101:math:unseen-holdout:5",
+                "101:math:unseen-holdout:6",
+                "101:math:unseen-holdout:7",
+                "101:math:unseen-holdout:8",
+                "101:math:unseen-holdout:9"
+              ]
+            },
+            "zeroSeen": {
+              "solved": 29,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "101:graph:seen-holdout:0",
+                "101:graph:seen-holdout:1",
+                "101:graph:seen-holdout:2",
+                "101:graph:seen-holdout:3",
+                "101:graph:seen-holdout:4",
+                "101:graph:seen-holdout:5",
+                "101:graph:seen-holdout:6",
+                "101:graph:seen-holdout:7",
+                "101:graph:seen-holdout:8",
+                "101:graph:seen-holdout:9",
+                "101:sequence:seen-holdout:0",
+                "101:sequence:seen-holdout:1",
+                "101:sequence:seen-holdout:2",
+                "101:sequence:seen-holdout:3",
+                "101:sequence:seen-holdout:4",
+                "101:sequence:seen-holdout:5",
+                "101:sequence:seen-holdout:6",
+                "101:sequence:seen-holdout:7",
+                "101:sequence:seen-holdout:9",
+                "101:grid:seen-holdout:0",
+                "101:grid:seen-holdout:1",
+                "101:grid:seen-holdout:2",
+                "101:grid:seen-holdout:3",
+                "101:grid:seen-holdout:4",
+                "101:grid:seen-holdout:5",
+                "101:grid:seen-holdout:6",
+                "101:grid:seen-holdout:7",
+                "101:grid:seen-holdout:8",
+                "101:grid:seen-holdout:9"
+              ]
+            },
+            "adaptedSeen": {
+              "solved": 29,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "101:graph:seen-holdout:0",
+                "101:graph:seen-holdout:1",
+                "101:graph:seen-holdout:2",
+                "101:graph:seen-holdout:3",
+                "101:graph:seen-holdout:4",
+                "101:graph:seen-holdout:5",
+                "101:graph:seen-holdout:6",
+                "101:graph:seen-holdout:7",
+                "101:graph:seen-holdout:8",
+                "101:graph:seen-holdout:9",
+                "101:sequence:seen-holdout:0",
+                "101:sequence:seen-holdout:1",
+                "101:sequence:seen-holdout:2",
+                "101:sequence:seen-holdout:3",
+                "101:sequence:seen-holdout:4",
+                "101:sequence:seen-holdout:5",
+                "101:sequence:seen-holdout:6",
+                "101:sequence:seen-holdout:7",
+                "101:sequence:seen-holdout:9",
+                "101:grid:seen-holdout:0",
+                "101:grid:seen-holdout:1",
+                "101:grid:seen-holdout:2",
+                "101:grid:seen-holdout:3",
+                "101:grid:seen-holdout:4",
+                "101:grid:seen-holdout:5",
+                "101:grid:seen-holdout:6",
+                "101:grid:seen-holdout:7",
+                "101:grid:seen-holdout:8",
+                "101:grid:seen-holdout:9"
+              ]
+            },
+            "retentionDrop": 0,
+            "negativeTransfer": 0,
+            "falseConfident": 12
+          }
+        ],
+        "nextObjective": {
+          "key": "generalization.zero-shot-structural-transfer",
+          "question": "Can WORA transfer structural representations to unseen domains without any domain-specific adaptation examples?",
+          "hypothesis": "A relational abstraction with calibrated novelty detection closes the small zero-shot gap over episodic retrieval while preserving retention.",
+          "evaluator": "cross-domain-architecture",
+          "focus": "zero-shot",
+          "sources": [
+            {
+              "title": "Transfer learning (Wikipedia)",
+              "url": "https://en.wikipedia.org/wiki/Transfer_learning",
+              "claim": "Transfer learning reuses knowledge learned in one setting for a different but related setting."
+            },
+            {
+              "title": "Analogical reasoning (Wikipedia)",
+              "url": "https://en.wikipedia.org/wiki/Analogical_reasoning",
+              "claim": "Analogical reasoning transfers relational structure between situations."
+            }
+          ],
+          "availableAfterMs": 3600000
+        },
+        "masterLink": {
+          "linked": true,
+          "masterId": "mmn_9966817556df48a6",
+          "objectiveId": "mob_6e26d9e43982478e",
+          "milestoneId": "mml_6222b93442944e35",
+          "reason": "linked to active master mission"
+        },
+        "limitations": [
+          "Synthetic procedural domains, not natural language or perception.",
+          "The generic predicate basis is supplied by domain adapters; the candidate discovers compositions, not the base vocabulary.",
+          "The relational-transfer candidate uses five adaptation examples per unseen domain; zero-shot unseen improvement over episodic retrieval is only one task.",
+          "False confidence is 60/60 ambiguous novel opportunities because the candidate does not abstain; this is reported, not hidden.",
+          "No neural architecture, GPU, paid provider or external model is used.",
+          "This is not AGI evidence and does not claim general intelligence.",
+          "The next objective is persisted with a one-hour cooldown and is not a claim that it will succeed."
+        ]
+      },
+      "limitations": [
+        "Synthetic procedural domains, not natural language or perception.",
+        "The generic predicate basis is supplied by domain adapters; the candidate discovers compositions, not the base vocabulary.",
+        "The relational-transfer candidate uses five adaptation examples per unseen domain; zero-shot unseen improvement over episodic retrieval is only one task.",
+        "False confidence is 60/60 ambiguous novel opportunities because the candidate does not abstain; this is reported, not hidden.",
+        "No neural architecture, GPU, paid provider or external model is used.",
+        "This is not AGI evidence and does not claim general intelligence.",
+        "The next objective is persisted with a one-hour cooldown and is not a claim that it will succeed."
+      ],
+      "sources": [
+        {
+          "title": "Transfer learning (Wikipedia)",
+          "url": "https://en.wikipedia.org/wiki/Transfer_learning",
+          "claim": "Transfer learning reuses knowledge learned in one setting for a different but related setting."
+        },
+        {
+          "title": "Analogical reasoning (Wikipedia)",
+          "url": "https://en.wikipedia.org/wiki/Analogical_reasoning",
+          "claim": "Analogical reasoning transfers relational structure between situations."
+        }
+      ],
+      "createdAt": "2026-12-01T23:00:33.019Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "id": "sic_b847d2b33bd04c9b",
+      "workspaceId": "wora-cross-domain-proof",
+      "candidateKey": "generalization.cross-domain-representations",
+      "question": "Can WORA discover structural representations that transfer across genuinely different domains?",
+      "hypothesis": "A shared relational rule learned from graphs, sequences and grids transfers to logic, planning and mathematics, and predicate ablations identify which structure contributes.",
+      "status": "accepted",
+      "metrics": {
+        "baseline": {
+          "zeroUnseen": 123,
+          "adaptedUnseen": 128,
+          "retentionDrop": -1,
+          "negativeTransfer": 0
+        },
+        "candidate": {
+          "zeroUnseen": 124,
+          "adaptedUnseen": 140,
+          "adaptationGain": 16,
+          "retentionDrop": -1,
+          "negativeTransfer": 1,
+          "falseConfident": 60,
+          "nullOpportunities": 60,
+          "seeds": 5
+        }
+      },
+      "checks": [
+        {
+          "id": "multiple-seeds",
+          "status": "passed",
+          "evidence": "5 independent seeds"
+        },
+        {
+          "id": "domain-diversity",
+          "status": "passed",
+          "evidence": "seen=graph,sequence,grid unseen=logic,planning,math"
+        },
+        {
+          "id": "zero-shot-cross-domain",
+          "status": "passed",
+          "evidence": "candidate=124/150 per-domain=118 majority=118"
+        },
+        {
+          "id": "candidate-beats-strongest",
+          "status": "passed",
+          "evidence": "candidate=140/150 strongest=episodic 128/150"
+        },
+        {
+          "id": "candidate-beats-majority",
+          "status": "passed",
+          "evidence": "candidate=140 majority=118"
+        },
+        {
+          "id": "adaptation",
+          "status": "passed",
+          "evidence": "zero-shot=124 adapted=140 gain=16"
+        },
+        {
+          "id": "retention",
+          "status": "passed",
+          "evidence": "seen zero-shot=143 adapted=144 drop=-1"
+        },
+        {
+          "id": "negative-transfer",
+          "status": "passed",
+          "evidence": "negative transfer=1"
+        },
+        {
+          "id": "false-confidence-reported",
+          "status": "passed",
+          "evidence": "false confident=60/60 ambiguous opportunities; no calibrated abstention is claimed"
+        },
+        {
+          "id": "predicate-ablation",
+          "status": "passed",
+          "evidence": "bounded:12, ordered:8, reachable:7, invertible:6, stable:2"
+        },
+        {
+          "id": "strong-baselines-reported",
+          "status": "passed",
+          "evidence": "majority, numeric-flat, episodic, per-domain"
+        },
+        {
+          "id": "reproducible",
+          "status": "passed",
+          "evidence": "seed 11 replay matched zero-shot and adapted unseen predictions"
+        },
+        {
+          "id": "no-holdout-leakage",
+          "status": "passed",
+          "evidence": "development and holdout ids are disjoint"
+        },
+        {
+          "id": "native",
+          "status": "passed",
+          "evidence": "no external model, provider or network call"
+        }
+      ],
+      "verification": {
+        "status": "passed",
+        "checks": [
+          {
+            "id": "denominators",
+            "status": "passed",
+            "evidence": "seen=150 unseen=150 novel=150"
+          },
+          {
+            "id": "replay",
+            "status": "passed",
+            "evidence": "seed 11 replay matched"
+          }
+        ],
+        "method": "cross-domain-lab/v1 independent domain holdouts and replay"
+      },
+      "evidence": {
+        "evaluationId": "xde_7316c29a0d424abb",
+        "seeds": [
+          11,
+          29,
+          47,
+          71,
+          101
+        ],
+        "domains": {
+          "seen": [
+            "graph",
+            "sequence",
+            "grid"
+          ],
+          "unseen": [
+            "logic",
+            "planning",
+            "math"
+          ]
+        },
+        "denominators": {
+          "zeroSeen": 150,
+          "zeroUnseen": 150,
+          "adaptedSeen": 150,
+          "adaptedUnseen": 150,
+          "zeroNovel": 150,
+          "adaptedNovel": 150,
+          "novelScored": 120,
+          "nullOpportunities": 60
+        },
+        "strongestBaseline": {
+          "architecture": "episodic",
+          "adaptedUnseen": 128,
+          "zeroUnseen": 123
+        },
+        "baselines": {
+          "majority": {
+            "seeds": 5,
+            "zeroSeen": 128,
+            "zeroSeenTotal": 150,
+            "zeroUnseen": 118,
+            "zeroUnseenTotal": 150,
+            "adaptedSeen": 128,
+            "adaptedSeenTotal": 150,
+            "adaptedUnseen": 118,
+            "adaptedUnseenTotal": 150,
+            "zeroNovel": 90,
+            "zeroNovelTotal": 150,
+            "adaptedNovel": 90,
+            "adaptedNovelTotal": 150,
+            "zeroNovelScored": 120,
+            "adaptedNovelScored": 120,
+            "nullOpportunities": 60,
+            "retentionDrop": 0,
+            "negativeTransfer": 0,
+            "adaptationGain": 0,
+            "falseConfident": 60,
+            "abstentionsCorrect": 0,
+            "elapsedMs": 80
+          },
+          "numeric-flat": {
+            "seeds": 5,
+            "zeroSeen": 52,
+            "zeroSeenTotal": 150,
+            "zeroUnseen": 62,
+            "zeroUnseenTotal": 150,
+            "adaptedSeen": 100,
+            "adaptedSeenTotal": 150,
+            "adaptedUnseen": 90,
+            "adaptedUnseenTotal": 150,
+            "zeroNovel": 44,
+            "zeroNovelTotal": 150,
+            "adaptedNovel": 66,
+            "adaptedNovelTotal": 150,
+            "zeroNovelScored": 120,
+            "adaptedNovelScored": 120,
+            "nullOpportunities": 60,
+            "retentionDrop": -48,
+            "negativeTransfer": 6,
+            "adaptationGain": 28,
+            "falseConfident": 60,
+            "abstentionsCorrect": 0,
+            "elapsedMs": 43
+          },
+          "episodic": {
+            "seeds": 5,
+            "zeroSeen": 143,
+            "zeroSeenTotal": 150,
+            "zeroUnseen": 123,
+            "zeroUnseenTotal": 150,
+            "adaptedSeen": 144,
+            "adaptedSeenTotal": 150,
+            "adaptedUnseen": 128,
+            "adaptedUnseenTotal": 150,
+            "zeroNovel": 109,
+            "zeroNovelTotal": 150,
+            "adaptedNovel": 110,
+            "adaptedNovelTotal": 150,
+            "zeroNovelScored": 120,
+            "adaptedNovelScored": 120,
+            "nullOpportunities": 60,
+            "retentionDrop": -1,
+            "negativeTransfer": 0,
+            "adaptationGain": 5,
+            "falseConfident": 60,
+            "abstentionsCorrect": 0,
+            "elapsedMs": 83
+          },
+          "per-domain": {
+            "seeds": 5,
+            "zeroSeen": 140,
+            "zeroSeenTotal": 150,
+            "zeroUnseen": 118,
+            "zeroUnseenTotal": 150,
+            "adaptedSeen": 140,
+            "adaptedSeenTotal": 150,
+            "adaptedUnseen": 112,
+            "adaptedUnseenTotal": 150,
+            "zeroNovel": 95,
+            "zeroNovelTotal": 150,
+            "adaptedNovel": 101,
+            "adaptedNovelTotal": 150,
+            "zeroNovelScored": 120,
+            "adaptedNovelScored": 120,
+            "nullOpportunities": 60,
+            "retentionDrop": 0,
+            "negativeTransfer": 0,
+            "adaptationGain": -6,
+            "falseConfident": 60,
+            "abstentionsCorrect": 0,
+            "elapsedMs": 33
+          }
+        },
+        "ablations": {
+          "components": [
+            {
+              "architecture": "relational-context",
+              "adaptedUnseen": 140,
+              "zeroUnseen": 124
+            },
+            {
+              "architecture": "relational-hybrid",
+              "adaptedUnseen": 133,
+              "zeroUnseen": 124
+            }
+          ],
+          "predicates": [
+            {
+              "predicate": "bounded",
+              "adaptedUnseen": 128,
+              "drop": 12
+            },
+            {
+              "predicate": "ordered",
+              "adaptedUnseen": 132,
+              "drop": 8
+            },
+            {
+              "predicate": "reachable",
+              "adaptedUnseen": 133,
+              "drop": 7
+            },
+            {
+              "predicate": "invertible",
+              "adaptedUnseen": 134,
+              "drop": 6
+            },
+            {
+              "predicate": "stable",
+              "adaptedUnseen": 138,
+              "drop": 2
+            },
+            {
+              "predicate": "balanced",
+              "adaptedUnseen": 139,
+              "drop": 1
+            },
+            {
+              "predicate": "connected",
+              "adaptedUnseen": 140,
+              "drop": 0
+            },
+            {
+              "predicate": "symmetric",
+              "adaptedUnseen": 140,
+              "drop": 0
+            },
+            {
+              "predicate": "periodic",
+              "adaptedUnseen": 140,
+              "drop": 0
+            },
+            {
+              "predicate": "acyclic",
+              "adaptedUnseen": 140,
+              "drop": 0
+            },
+            {
+              "predicate": "unique",
+              "adaptedUnseen": 140,
+              "drop": 0
+            },
+            {
+              "predicate": "closed",
+              "adaptedUnseen": 140,
+              "drop": 0
+            }
+          ]
+        },
+        "perSeed": [
+          {
+            "seed": 11,
+            "formula": "reachable-or-stable",
+            "zeroUnseen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "11:logic:unseen-holdout:0",
+                "11:logic:unseen-holdout:1",
+                "11:logic:unseen-holdout:2",
+                "11:logic:unseen-holdout:3",
+                "11:logic:unseen-holdout:4",
+                "11:logic:unseen-holdout:5",
+                "11:logic:unseen-holdout:6",
+                "11:logic:unseen-holdout:7",
+                "11:logic:unseen-holdout:8",
+                "11:logic:unseen-holdout:9",
+                "11:planning:unseen-holdout:0",
+                "11:planning:unseen-holdout:1",
+                "11:planning:unseen-holdout:2",
+                "11:planning:unseen-holdout:3",
+                "11:planning:unseen-holdout:4",
+                "11:planning:unseen-holdout:5",
+                "11:planning:unseen-holdout:6",
+                "11:planning:unseen-holdout:7",
+                "11:planning:unseen-holdout:8",
+                "11:planning:unseen-holdout:9",
+                "11:math:unseen-holdout:0",
+                "11:math:unseen-holdout:1",
+                "11:math:unseen-holdout:2",
+                "11:math:unseen-holdout:3",
+                "11:math:unseen-holdout:4",
+                "11:math:unseen-holdout:5",
+                "11:math:unseen-holdout:6",
+                "11:math:unseen-holdout:7",
+                "11:math:unseen-holdout:8",
+                "11:math:unseen-holdout:9"
+              ]
+            },
+            "adaptedUnseen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "11:logic:unseen-holdout:0",
+                "11:logic:unseen-holdout:1",
+                "11:logic:unseen-holdout:2",
+                "11:logic:unseen-holdout:3",
+                "11:logic:unseen-holdout:4",
+                "11:logic:unseen-holdout:5",
+                "11:logic:unseen-holdout:6",
+                "11:logic:unseen-holdout:7",
+                "11:logic:unseen-holdout:8",
+                "11:logic:unseen-holdout:9",
+                "11:planning:unseen-holdout:0",
+                "11:planning:unseen-holdout:1",
+                "11:planning:unseen-holdout:2",
+                "11:planning:unseen-holdout:3",
+                "11:planning:unseen-holdout:4",
+                "11:planning:unseen-holdout:5",
+                "11:planning:unseen-holdout:6",
+                "11:planning:unseen-holdout:7",
+                "11:planning:unseen-holdout:8",
+                "11:planning:unseen-holdout:9",
+                "11:math:unseen-holdout:0",
+                "11:math:unseen-holdout:1",
+                "11:math:unseen-holdout:2",
+                "11:math:unseen-holdout:3",
+                "11:math:unseen-holdout:4",
+                "11:math:unseen-holdout:5",
+                "11:math:unseen-holdout:6",
+                "11:math:unseen-holdout:7",
+                "11:math:unseen-holdout:8",
+                "11:math:unseen-holdout:9"
+              ]
+            },
+            "zeroSeen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "11:graph:seen-holdout:0",
+                "11:graph:seen-holdout:1",
+                "11:graph:seen-holdout:2",
+                "11:graph:seen-holdout:3",
+                "11:graph:seen-holdout:4",
+                "11:graph:seen-holdout:5",
+                "11:graph:seen-holdout:6",
+                "11:graph:seen-holdout:7",
+                "11:graph:seen-holdout:8",
+                "11:graph:seen-holdout:9",
+                "11:sequence:seen-holdout:0",
+                "11:sequence:seen-holdout:1",
+                "11:sequence:seen-holdout:2",
+                "11:sequence:seen-holdout:3",
+                "11:sequence:seen-holdout:4",
+                "11:sequence:seen-holdout:5",
+                "11:sequence:seen-holdout:6",
+                "11:sequence:seen-holdout:7",
+                "11:sequence:seen-holdout:8",
+                "11:sequence:seen-holdout:9",
+                "11:grid:seen-holdout:0",
+                "11:grid:seen-holdout:1",
+                "11:grid:seen-holdout:2",
+                "11:grid:seen-holdout:3",
+                "11:grid:seen-holdout:4",
+                "11:grid:seen-holdout:5",
+                "11:grid:seen-holdout:6",
+                "11:grid:seen-holdout:7",
+                "11:grid:seen-holdout:8",
+                "11:grid:seen-holdout:9"
+              ]
+            },
+            "adaptedSeen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "11:graph:seen-holdout:0",
+                "11:graph:seen-holdout:1",
+                "11:graph:seen-holdout:2",
+                "11:graph:seen-holdout:3",
+                "11:graph:seen-holdout:4",
+                "11:graph:seen-holdout:5",
+                "11:graph:seen-holdout:6",
+                "11:graph:seen-holdout:7",
+                "11:graph:seen-holdout:8",
+                "11:graph:seen-holdout:9",
+                "11:sequence:seen-holdout:0",
+                "11:sequence:seen-holdout:1",
+                "11:sequence:seen-holdout:2",
+                "11:sequence:seen-holdout:3",
+                "11:sequence:seen-holdout:4",
+                "11:sequence:seen-holdout:5",
+                "11:sequence:seen-holdout:6",
+                "11:sequence:seen-holdout:7",
+                "11:sequence:seen-holdout:8",
+                "11:sequence:seen-holdout:9",
+                "11:grid:seen-holdout:0",
+                "11:grid:seen-holdout:1",
+                "11:grid:seen-holdout:2",
+                "11:grid:seen-holdout:3",
+                "11:grid:seen-holdout:4",
+                "11:grid:seen-holdout:5",
+                "11:grid:seen-holdout:6",
+                "11:grid:seen-holdout:7",
+                "11:grid:seen-holdout:8",
+                "11:grid:seen-holdout:9"
+              ]
+            },
+            "retentionDrop": 0,
+            "negativeTransfer": 0,
+            "falseConfident": 12
+          },
+          {
+            "seed": 29,
+            "formula": "symmetric-or-ordered",
+            "zeroUnseen": {
+              "solved": 22,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "29:logic:unseen-holdout:0",
+                "29:logic:unseen-holdout:4",
+                "29:logic:unseen-holdout:6",
+                "29:logic:unseen-holdout:7",
+                "29:logic:unseen-holdout:8",
+                "29:logic:unseen-holdout:9",
+                "29:planning:unseen-holdout:0",
+                "29:planning:unseen-holdout:1",
+                "29:planning:unseen-holdout:2",
+                "29:planning:unseen-holdout:3",
+                "29:planning:unseen-holdout:4",
+                "29:planning:unseen-holdout:5",
+                "29:planning:unseen-holdout:6",
+                "29:planning:unseen-holdout:7",
+                "29:planning:unseen-holdout:8",
+                "29:planning:unseen-holdout:9",
+                "29:math:unseen-holdout:0",
+                "29:math:unseen-holdout:3",
+                "29:math:unseen-holdout:5",
+                "29:math:unseen-holdout:6",
+                "29:math:unseen-holdout:8",
+                "29:math:unseen-holdout:9"
+              ]
+            },
+            "adaptedUnseen": {
+              "solved": 21,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "29:logic:unseen-holdout:0",
+                "29:logic:unseen-holdout:4",
+                "29:logic:unseen-holdout:6",
+                "29:logic:unseen-holdout:8",
+                "29:logic:unseen-holdout:9",
+                "29:planning:unseen-holdout:0",
+                "29:planning:unseen-holdout:1",
+                "29:planning:unseen-holdout:2",
+                "29:planning:unseen-holdout:3",
+                "29:planning:unseen-holdout:4",
+                "29:planning:unseen-holdout:5",
+                "29:planning:unseen-holdout:6",
+                "29:planning:unseen-holdout:7",
+                "29:planning:unseen-holdout:8",
+                "29:planning:unseen-holdout:9",
+                "29:math:unseen-holdout:0",
+                "29:math:unseen-holdout:2",
+                "29:math:unseen-holdout:3",
+                "29:math:unseen-holdout:5",
+                "29:math:unseen-holdout:6",
+                "29:math:unseen-holdout:8"
+              ]
+            },
+            "zeroSeen": {
+              "solved": 28,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "29:graph:seen-holdout:0",
+                "29:graph:seen-holdout:1",
+                "29:graph:seen-holdout:2",
+                "29:graph:seen-holdout:3",
+                "29:graph:seen-holdout:5",
+                "29:graph:seen-holdout:6",
+                "29:graph:seen-holdout:7",
+                "29:graph:seen-holdout:8",
+                "29:graph:seen-holdout:9",
+                "29:sequence:seen-holdout:0",
+                "29:sequence:seen-holdout:1",
+                "29:sequence:seen-holdout:2",
+                "29:sequence:seen-holdout:3",
+                "29:sequence:seen-holdout:4",
+                "29:sequence:seen-holdout:5",
+                "29:sequence:seen-holdout:6",
+                "29:sequence:seen-holdout:7",
+                "29:sequence:seen-holdout:8",
+                "29:grid:seen-holdout:0",
+                "29:grid:seen-holdout:1",
+                "29:grid:seen-holdout:2",
+                "29:grid:seen-holdout:3",
+                "29:grid:seen-holdout:4",
+                "29:grid:seen-holdout:5",
+                "29:grid:seen-holdout:6",
+                "29:grid:seen-holdout:7",
+                "29:grid:seen-holdout:8",
+                "29:grid:seen-holdout:9"
+              ]
+            },
+            "adaptedSeen": {
+              "solved": 27,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "29:graph:seen-holdout:0",
+                "29:graph:seen-holdout:1",
+                "29:graph:seen-holdout:2",
+                "29:graph:seen-holdout:3",
+                "29:graph:seen-holdout:5",
+                "29:graph:seen-holdout:6",
+                "29:graph:seen-holdout:7",
+                "29:graph:seen-holdout:8",
+                "29:graph:seen-holdout:9",
+                "29:sequence:seen-holdout:0",
+                "29:sequence:seen-holdout:1",
+                "29:sequence:seen-holdout:2",
+                "29:sequence:seen-holdout:3",
+                "29:sequence:seen-holdout:4",
+                "29:sequence:seen-holdout:5",
+                "29:sequence:seen-holdout:6",
+                "29:sequence:seen-holdout:7",
+                "29:sequence:seen-holdout:8",
+                "29:grid:seen-holdout:0",
+                "29:grid:seen-holdout:1",
+                "29:grid:seen-holdout:2",
+                "29:grid:seen-holdout:3",
+                "29:grid:seen-holdout:4",
+                "29:grid:seen-holdout:5",
+                "29:grid:seen-holdout:6",
+                "29:grid:seen-holdout:8",
+                "29:grid:seen-holdout:9"
+              ]
+            },
+            "retentionDrop": 1,
+            "negativeTransfer": 1,
+            "falseConfident": 12
+          },
+          {
+            "seed": 47,
+            "formula": "invertible-and-not-bounded",
+            "zeroUnseen": {
+              "solved": 20,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "47:logic:unseen-holdout:1",
+                "47:logic:unseen-holdout:3",
+                "47:logic:unseen-holdout:8",
+                "47:planning:unseen-holdout:0",
+                "47:planning:unseen-holdout:1",
+                "47:planning:unseen-holdout:2",
+                "47:planning:unseen-holdout:3",
+                "47:planning:unseen-holdout:4",
+                "47:planning:unseen-holdout:5",
+                "47:planning:unseen-holdout:6",
+                "47:planning:unseen-holdout:7",
+                "47:planning:unseen-holdout:8",
+                "47:planning:unseen-holdout:9",
+                "47:math:unseen-holdout:2",
+                "47:math:unseen-holdout:3",
+                "47:math:unseen-holdout:4",
+                "47:math:unseen-holdout:5",
+                "47:math:unseen-holdout:6",
+                "47:math:unseen-holdout:7",
+                "47:math:unseen-holdout:8"
+              ]
+            },
+            "adaptedUnseen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "47:logic:unseen-holdout:0",
+                "47:logic:unseen-holdout:1",
+                "47:logic:unseen-holdout:2",
+                "47:logic:unseen-holdout:3",
+                "47:logic:unseen-holdout:4",
+                "47:logic:unseen-holdout:5",
+                "47:logic:unseen-holdout:6",
+                "47:logic:unseen-holdout:7",
+                "47:logic:unseen-holdout:8",
+                "47:logic:unseen-holdout:9",
+                "47:planning:unseen-holdout:0",
+                "47:planning:unseen-holdout:1",
+                "47:planning:unseen-holdout:2",
+                "47:planning:unseen-holdout:3",
+                "47:planning:unseen-holdout:4",
+                "47:planning:unseen-holdout:5",
+                "47:planning:unseen-holdout:6",
+                "47:planning:unseen-holdout:7",
+                "47:planning:unseen-holdout:8",
+                "47:planning:unseen-holdout:9",
+                "47:math:unseen-holdout:0",
+                "47:math:unseen-holdout:1",
+                "47:math:unseen-holdout:2",
+                "47:math:unseen-holdout:3",
+                "47:math:unseen-holdout:4",
+                "47:math:unseen-holdout:5",
+                "47:math:unseen-holdout:6",
+                "47:math:unseen-holdout:7",
+                "47:math:unseen-holdout:8",
+                "47:math:unseen-holdout:9"
+              ]
+            },
+            "zeroSeen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "47:graph:seen-holdout:0",
+                "47:graph:seen-holdout:1",
+                "47:graph:seen-holdout:2",
+                "47:graph:seen-holdout:3",
+                "47:graph:seen-holdout:4",
+                "47:graph:seen-holdout:5",
+                "47:graph:seen-holdout:6",
+                "47:graph:seen-holdout:7",
+                "47:graph:seen-holdout:8",
+                "47:graph:seen-holdout:9",
+                "47:sequence:seen-holdout:0",
+                "47:sequence:seen-holdout:1",
+                "47:sequence:seen-holdout:2",
+                "47:sequence:seen-holdout:3",
+                "47:sequence:seen-holdout:4",
+                "47:sequence:seen-holdout:5",
+                "47:sequence:seen-holdout:6",
+                "47:sequence:seen-holdout:7",
+                "47:sequence:seen-holdout:8",
+                "47:sequence:seen-holdout:9",
+                "47:grid:seen-holdout:0",
+                "47:grid:seen-holdout:1",
+                "47:grid:seen-holdout:2",
+                "47:grid:seen-holdout:3",
+                "47:grid:seen-holdout:4",
+                "47:grid:seen-holdout:5",
+                "47:grid:seen-holdout:6",
+                "47:grid:seen-holdout:7",
+                "47:grid:seen-holdout:8",
+                "47:grid:seen-holdout:9"
+              ]
+            },
+            "adaptedSeen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "47:graph:seen-holdout:0",
+                "47:graph:seen-holdout:1",
+                "47:graph:seen-holdout:2",
+                "47:graph:seen-holdout:3",
+                "47:graph:seen-holdout:4",
+                "47:graph:seen-holdout:5",
+                "47:graph:seen-holdout:6",
+                "47:graph:seen-holdout:7",
+                "47:graph:seen-holdout:8",
+                "47:graph:seen-holdout:9",
+                "47:sequence:seen-holdout:0",
+                "47:sequence:seen-holdout:1",
+                "47:sequence:seen-holdout:2",
+                "47:sequence:seen-holdout:3",
+                "47:sequence:seen-holdout:4",
+                "47:sequence:seen-holdout:5",
+                "47:sequence:seen-holdout:6",
+                "47:sequence:seen-holdout:7",
+                "47:sequence:seen-holdout:8",
+                "47:sequence:seen-holdout:9",
+                "47:grid:seen-holdout:0",
+                "47:grid:seen-holdout:1",
+                "47:grid:seen-holdout:2",
+                "47:grid:seen-holdout:3",
+                "47:grid:seen-holdout:4",
+                "47:grid:seen-holdout:5",
+                "47:grid:seen-holdout:6",
+                "47:grid:seen-holdout:7",
+                "47:grid:seen-holdout:8",
+                "47:grid:seen-holdout:9"
+              ]
+            },
+            "retentionDrop": 0,
+            "negativeTransfer": 0,
+            "falseConfident": 12
+          },
+          {
+            "seed": 71,
+            "formula": "symmetric-or-ordered",
+            "zeroUnseen": {
+              "solved": 23,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "71:logic:unseen-holdout:0",
+                "71:logic:unseen-holdout:3",
+                "71:logic:unseen-holdout:4",
+                "71:logic:unseen-holdout:5",
+                "71:logic:unseen-holdout:8",
+                "71:planning:unseen-holdout:0",
+                "71:planning:unseen-holdout:1",
+                "71:planning:unseen-holdout:2",
+                "71:planning:unseen-holdout:3",
+                "71:planning:unseen-holdout:4",
+                "71:planning:unseen-holdout:5",
+                "71:planning:unseen-holdout:6",
+                "71:planning:unseen-holdout:7",
+                "71:planning:unseen-holdout:8",
+                "71:planning:unseen-holdout:9",
+                "71:math:unseen-holdout:0",
+                "71:math:unseen-holdout:1",
+                "71:math:unseen-holdout:2",
+                "71:math:unseen-holdout:3",
+                "71:math:unseen-holdout:4",
+                "71:math:unseen-holdout:7",
+                "71:math:unseen-holdout:8",
+                "71:math:unseen-holdout:9"
+              ]
+            },
+            "adaptedUnseen": {
+              "solved": 30,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "71:logic:unseen-holdout:0",
+                "71:logic:unseen-holdout:1",
+                "71:logic:unseen-holdout:2",
+                "71:logic:unseen-holdout:3",
+                "71:logic:unseen-holdout:4",
+                "71:logic:unseen-holdout:5",
+                "71:logic:unseen-holdout:6",
+                "71:logic:unseen-holdout:7",
+                "71:logic:unseen-holdout:8",
+                "71:logic:unseen-holdout:9",
+                "71:planning:unseen-holdout:0",
+                "71:planning:unseen-holdout:1",
+                "71:planning:unseen-holdout:2",
+                "71:planning:unseen-holdout:3",
+                "71:planning:unseen-holdout:4",
+                "71:planning:unseen-holdout:5",
+                "71:planning:unseen-holdout:6",
+                "71:planning:unseen-holdout:7",
+                "71:planning:unseen-holdout:8",
+                "71:planning:unseen-holdout:9",
+                "71:math:unseen-holdout:0",
+                "71:math:unseen-holdout:1",
+                "71:math:unseen-holdout:2",
+                "71:math:unseen-holdout:3",
+                "71:math:unseen-holdout:4",
+                "71:math:unseen-holdout:5",
+                "71:math:unseen-holdout:6",
+                "71:math:unseen-holdout:7",
+                "71:math:unseen-holdout:8",
+                "71:math:unseen-holdout:9"
+              ]
+            },
+            "zeroSeen": {
+              "solved": 26,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "71:graph:seen-holdout:0",
+                "71:graph:seen-holdout:1",
+                "71:graph:seen-holdout:3",
+                "71:graph:seen-holdout:4",
+                "71:graph:seen-holdout:5",
+                "71:graph:seen-holdout:6",
+                "71:graph:seen-holdout:7",
+                "71:graph:seen-holdout:8",
+                "71:graph:seen-holdout:9",
+                "71:sequence:seen-holdout:1",
+                "71:sequence:seen-holdout:2",
+                "71:sequence:seen-holdout:3",
+                "71:sequence:seen-holdout:4",
+                "71:sequence:seen-holdout:5",
+                "71:sequence:seen-holdout:8",
+                "71:sequence:seen-holdout:9",
+                "71:grid:seen-holdout:0",
+                "71:grid:seen-holdout:1",
+                "71:grid:seen-holdout:2",
+                "71:grid:seen-holdout:3",
+                "71:grid:seen-holdout:4",
+                "71:grid:seen-holdout:5",
+                "71:grid:seen-holdout:6",
+                "71:grid:seen-holdout:7",
+                "71:grid:seen-holdout:8",
+                "71:grid:seen-holdout:9"
+              ]
+            },
+            "adaptedSeen": {
+              "solved": 28,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "71:graph:seen-holdout:0",
+                "71:graph:seen-holdout:1",
+                "71:graph:seen-holdout:2",
+                "71:graph:seen-holdout:3",
+                "71:graph:seen-holdout:4",
+                "71:graph:seen-holdout:5",
+                "71:graph:seen-holdout:6",
+                "71:graph:seen-holdout:7",
+                "71:graph:seen-holdout:8",
+                "71:graph:seen-holdout:9",
+                "71:sequence:seen-holdout:1",
+                "71:sequence:seen-holdout:2",
+                "71:sequence:seen-holdout:3",
+                "71:sequence:seen-holdout:4",
+                "71:sequence:seen-holdout:5",
+                "71:sequence:seen-holdout:7",
+                "71:sequence:seen-holdout:8",
+                "71:sequence:seen-holdout:9",
+                "71:grid:seen-holdout:0",
+                "71:grid:seen-holdout:1",
+                "71:grid:seen-holdout:2",
+                "71:grid:seen-holdout:3",
+                "71:grid:seen-holdout:4",
+                "71:grid:seen-holdout:5",
+                "71:grid:seen-holdout:6",
+                "71:grid:seen-holdout:7",
+                "71:grid:seen-holdout:8",
+                "71:grid:seen-holdout:9"
+              ]
+            },
+            "retentionDrop": -2,
+            "negativeTransfer": 0,
+            "falseConfident": 12
+          },
+          {
+            "seed": 101,
+            "formula": "balanced-and-closed",
+            "zeroUnseen": {
+              "solved": 29,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "101:logic:unseen-holdout:0",
+                "101:logic:unseen-holdout:1",
+                "101:logic:unseen-holdout:2",
+                "101:logic:unseen-holdout:3",
+                "101:logic:unseen-holdout:4",
+                "101:logic:unseen-holdout:5",
+                "101:logic:unseen-holdout:6",
+                "101:logic:unseen-holdout:7",
+                "101:logic:unseen-holdout:8",
+                "101:logic:unseen-holdout:9",
+                "101:planning:unseen-holdout:0",
+                "101:planning:unseen-holdout:1",
+                "101:planning:unseen-holdout:2",
+                "101:planning:unseen-holdout:3",
+                "101:planning:unseen-holdout:4",
+                "101:planning:unseen-holdout:5",
+                "101:planning:unseen-holdout:6",
+                "101:planning:unseen-holdout:7",
+                "101:planning:unseen-holdout:8",
+                "101:planning:unseen-holdout:9",
+                "101:math:unseen-holdout:1",
+                "101:math:unseen-holdout:2",
+                "101:math:unseen-holdout:3",
+                "101:math:unseen-holdout:4",
+                "101:math:unseen-holdout:5",
+                "101:math:unseen-holdout:6",
+                "101:math:unseen-holdout:7",
+                "101:math:unseen-holdout:8",
+                "101:math:unseen-holdout:9"
+              ]
+            },
+            "adaptedUnseen": {
+              "solved": 29,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "101:logic:unseen-holdout:0",
+                "101:logic:unseen-holdout:1",
+                "101:logic:unseen-holdout:2",
+                "101:logic:unseen-holdout:3",
+                "101:logic:unseen-holdout:4",
+                "101:logic:unseen-holdout:5",
+                "101:logic:unseen-holdout:6",
+                "101:logic:unseen-holdout:7",
+                "101:logic:unseen-holdout:8",
+                "101:logic:unseen-holdout:9",
+                "101:planning:unseen-holdout:0",
+                "101:planning:unseen-holdout:1",
+                "101:planning:unseen-holdout:2",
+                "101:planning:unseen-holdout:3",
+                "101:planning:unseen-holdout:4",
+                "101:planning:unseen-holdout:5",
+                "101:planning:unseen-holdout:6",
+                "101:planning:unseen-holdout:7",
+                "101:planning:unseen-holdout:8",
+                "101:planning:unseen-holdout:9",
+                "101:math:unseen-holdout:1",
+                "101:math:unseen-holdout:2",
+                "101:math:unseen-holdout:3",
+                "101:math:unseen-holdout:4",
+                "101:math:unseen-holdout:5",
+                "101:math:unseen-holdout:6",
+                "101:math:unseen-holdout:7",
+                "101:math:unseen-holdout:8",
+                "101:math:unseen-holdout:9"
+              ]
+            },
+            "zeroSeen": {
+              "solved": 29,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "101:graph:seen-holdout:0",
+                "101:graph:seen-holdout:1",
+                "101:graph:seen-holdout:2",
+                "101:graph:seen-holdout:3",
+                "101:graph:seen-holdout:4",
+                "101:graph:seen-holdout:5",
+                "101:graph:seen-holdout:6",
+                "101:graph:seen-holdout:7",
+                "101:graph:seen-holdout:8",
+                "101:graph:seen-holdout:9",
+                "101:sequence:seen-holdout:0",
+                "101:sequence:seen-holdout:1",
+                "101:sequence:seen-holdout:2",
+                "101:sequence:seen-holdout:3",
+                "101:sequence:seen-holdout:4",
+                "101:sequence:seen-holdout:5",
+                "101:sequence:seen-holdout:6",
+                "101:sequence:seen-holdout:7",
+                "101:sequence:seen-holdout:9",
+                "101:grid:seen-holdout:0",
+                "101:grid:seen-holdout:1",
+                "101:grid:seen-holdout:2",
+                "101:grid:seen-holdout:3",
+                "101:grid:seen-holdout:4",
+                "101:grid:seen-holdout:5",
+                "101:grid:seen-holdout:6",
+                "101:grid:seen-holdout:7",
+                "101:grid:seen-holdout:8",
+                "101:grid:seen-holdout:9"
+              ]
+            },
+            "adaptedSeen": {
+              "solved": 29,
+              "total": 30,
+              "scored": 30,
+              "nullCount": 0,
+              "falseConfident": 0,
+              "abstentionsCorrect": 0,
+              "correctIds": [
+                "101:graph:seen-holdout:0",
+                "101:graph:seen-holdout:1",
+                "101:graph:seen-holdout:2",
+                "101:graph:seen-holdout:3",
+                "101:graph:seen-holdout:4",
+                "101:graph:seen-holdout:5",
+                "101:graph:seen-holdout:6",
+                "101:graph:seen-holdout:7",
+                "101:graph:seen-holdout:8",
+                "101:graph:seen-holdout:9",
+                "101:sequence:seen-holdout:0",
+                "101:sequence:seen-holdout:1",
+                "101:sequence:seen-holdout:2",
+                "101:sequence:seen-holdout:3",
+                "101:sequence:seen-holdout:4",
+                "101:sequence:seen-holdout:5",
+                "101:sequence:seen-holdout:6",
+                "101:sequence:seen-holdout:7",
+                "101:sequence:seen-holdout:9",
+                "101:grid:seen-holdout:0",
+                "101:grid:seen-holdout:1",
+                "101:grid:seen-holdout:2",
+                "101:grid:seen-holdout:3",
+                "101:grid:seen-holdout:4",
+                "101:grid:seen-holdout:5",
+                "101:grid:seen-holdout:6",
+                "101:grid:seen-holdout:7",
+                "101:grid:seen-holdout:8",
+                "101:grid:seen-holdout:9"
+              ]
+            },
+            "retentionDrop": 0,
+            "negativeTransfer": 0,
+            "falseConfident": 12
+          }
+        ],
+        "nextObjective": {
+          "key": "generalization.zero-shot-structural-transfer",
+          "question": "Can WORA transfer structural representations to unseen domains without any domain-specific adaptation examples?",
+          "hypothesis": "A relational abstraction with calibrated novelty detection closes the small zero-shot gap over episodic retrieval while preserving retention.",
+          "evaluator": "cross-domain-architecture",
+          "focus": "zero-shot",
+          "sources": [
+            {
+              "title": "Transfer learning (Wikipedia)",
+              "url": "https://en.wikipedia.org/wiki/Transfer_learning",
+              "claim": "Transfer learning reuses knowledge learned in one setting for a different but related setting."
+            },
+            {
+              "title": "Analogical reasoning (Wikipedia)",
+              "url": "https://en.wikipedia.org/wiki/Analogical_reasoning",
+              "claim": "Analogical reasoning transfers relational structure between situations."
+            }
+          ],
+          "availableAfterMs": 3600000
+        },
+        "masterLink": {
+          "linked": true,
+          "masterId": "mmn_9966817556df48a6",
+          "objectiveId": "mob_6e26d9e43982478e",
+          "milestoneId": "mml_6222b93442944e35",
+          "reason": "linked to active master mission"
+        },
+        "limitations": [
+          "Synthetic procedural domains, not natural language or perception.",
+          "The generic predicate basis is supplied by domain adapters; the candidate discovers compositions, not the base vocabulary.",
+          "The relational-transfer candidate uses five adaptation examples per unseen domain; zero-shot unseen improvement over episodic retrieval is only one task.",
+          "False confidence is 60/60 ambiguous novel opportunities because the candidate does not abstain; this is reported, not hidden.",
+          "No neural architecture, GPU, paid provider or external model is used.",
+          "This is not AGI evidence and does not claim general intelligence.",
+          "The next objective is persisted with a one-hour cooldown and is not a claim that it will succeed."
+        ]
+      },
+      "limitations": [
+        "Synthetic procedural domains, not natural language or perception.",
+        "The generic predicate basis is supplied by domain adapters; the candidate discovers compositions, not the base vocabulary.",
+        "The relational-transfer candidate uses five adaptation examples per unseen domain; zero-shot unseen improvement over episodic retrieval is only one task.",
+        "False confidence is 60/60 ambiguous novel opportunities because the candidate does not abstain; this is reported, not hidden.",
+        "No neural architecture, GPU, paid provider or external model is used.",
+        "This is not AGI evidence and does not claim general intelligence.",
+        "The next objective is persisted with a one-hour cooldown and is not a claim that it will succeed."
+      ],
+      "sources": [
+        {
+          "title": "Transfer learning (Wikipedia)",
+          "url": "https://en.wikipedia.org/wiki/Transfer_learning",
+          "claim": "Transfer learning reuses knowledge learned in one setting for a different but related setting."
+        },
+        {
+          "title": "Analogical reasoning (Wikipedia)",
+          "url": "https://en.wikipedia.org/wiki/Analogical_reasoning",
+          "claim": "Analogical reasoning transfers relational structure between situations."
+        }
+      ],
+      "createdAt": "2026-12-01T23:00:26.438Z"
+    }
+  ],
+  "followUp": {
+    "key": "generalization.zero-shot-structural-transfer.mx5f5vnr",
+    "question": "Can WORA transfer structural representations to unseen domains without any domain-specific adaptation examples?",
+    "hypothesis": "A relational abstraction with calibrated novelty detection closes the small zero-shot gap over episodic retrieval while preserving retention.",
+    "evaluator": "cross-domain-architecture",
+    "status": "pending",
+    "priority": 90,
+    "focus": "zero-shot",
+    "availableAt": "2026-12-02T02:00:26.631Z",
+    "sources": 2,
+    "result": null,
+    "createdAt": "2026-12-01T23:00:33.029Z",
+    "updatedAt": "2026-12-01T23:00:33.029Z"
+  },
+  "failedHypotheses": [
+    {
+      "id": "numeric-flat-transfer",
+      "status": "rejected",
+      "description": "A fixed numeric vector learned from seen domains adapted to 90/150 unseen tasks and regressed seen domains by 48 tasks.",
+      "resolution": "Retained as a baseline; structural predicates replace flattened features."
+    },
+    {
+      "id": "per-domain-rules",
+      "status": "rejected",
+      "description": "Domain-specific rules solved 118/150 zero-shot unseen tasks and fell to 112 after adaptation because no rule existed for unseen domains.",
+      "resolution": "Retained as a baseline; the shared relational rule is the candidate."
+    },
+    {
+      "id": "context-and-hybrid-additions",
+      "status": "revised",
+      "description": "Context and hybrid additions tied 140/150 adapted unseen; the legacy shared vote reduced the hybrid to 133/150.",
+      "resolution": "The candidate is the simpler relational-transfer architecture; context and hybrid are reported as ablations."
+    }
+  ],
+  "assertions": [
+    {
+      "id": "worker-seeded-from-master",
+      "passed": true,
+      "evidence": "the worker created the persisted cross-domain candidate from the active master objective"
+    },
+    {
+      "id": "first-cycle-ran",
+      "passed": true,
+      "evidence": "cycles=1"
+    },
+    {
+      "id": "no-second-cycle-before-cooldown",
+      "passed": true,
+      "evidence": "cycles=1"
+    },
+    {
+      "id": "continued-automatically-after-cooldown",
+      "passed": true,
+      "evidence": "cycles=2"
+    },
+    {
+      "id": "first-cycle-accepted",
+      "passed": true,
+      "evidence": "accepted"
+    },
+    {
+      "id": "candidate-beats-episodic",
+      "passed": true,
+      "evidence": "candidate=140 baseline=128"
+    },
+    {
+      "id": "zero-shot-cross-domain",
+      "passed": true,
+      "evidence": "candidate=124/150 per-domain=118 majority=118"
+    },
+    {
+      "id": "candidate-beats-strongest",
+      "passed": true,
+      "evidence": "candidate=140/150 strongest=episodic 128/150"
+    },
+    {
+      "id": "adaptation",
+      "passed": true,
+      "evidence": "zero-shot=124 adapted=140 gain=16"
+    },
+    {
+      "id": "retention",
+      "passed": true,
+      "evidence": "seen zero-shot=143 adapted=144 drop=-1"
+    },
+    {
+      "id": "negative-transfer",
+      "passed": true,
+      "evidence": "negative transfer=1"
+    },
+    {
+      "id": "false-confidence-reported",
+      "passed": true,
+      "evidence": "false confident=60/60 ambiguous opportunities; no calibrated abstention is claimed"
+    },
+    {
+      "id": "predicate-ablation",
+      "passed": true,
+      "evidence": "bounded:12, ordered:8, reachable:7, invertible:6, stable:2"
+    },
+    {
+      "id": "reproducible",
+      "passed": true,
+      "evidence": "seed 11 replay matched zero-shot and adapted unseen predictions"
+    },
+    {
+      "id": "no-holdout-leakage",
+      "passed": true,
+      "evidence": "development and holdout ids are disjoint"
+    },
+    {
+      "id": "independent-verification",
+      "passed": true,
+      "evidence": "passed"
+    },
+    {
+      "id": "second-cycle-accepted",
+      "passed": true,
+      "evidence": "accepted"
+    },
+    {
+      "id": "two-cycles",
+      "passed": true,
+      "evidence": "cycles=2"
+    },
+    {
+      "id": "follow-up-scheduled",
+      "passed": true,
+      "evidence": "generalization.zero-shot-structural-transfer.mx5f5vnr at 2026-12-02T02:00:26.631Z"
+    },
+    {
+      "id": "worker-restarted-twice",
+      "passed": true,
+      "evidence": "[{\"pid\":12443,\"nowMs\":null,\"at\":\"2026-12-01T23:00:26.686Z\"},{\"pid\":12472,\"nowMs\":1796173226631,\"at\":\"2026-12-01T23:00:31.737Z\"}]"
+    },
+    {
+      "id": "master-active",
+      "passed": true,
+      "evidence": "status=active"
+    },
+    {
+      "id": "master-objective-active",
+      "passed": true,
+      "evidence": "status=active"
+    },
+    {
+      "id": "master-milestone-completed",
+      "passed": true,
+      "evidence": "status=completed"
+    },
+    {
+      "id": "master-event-recorded",
+      "passed": true,
+      "evidence": "cross-domain.evaluated event"
+    },
+    {
+      "id": "six-domains",
+      "passed": true,
+      "evidence": "{\"seen\":[\"graph\",\"sequence\",\"grid\"],\"unseen\":[\"logic\",\"planning\",\"math\"]}"
+    },
+    {
+      "id": "database-integrity",
+      "passed": true,
+      "evidence": "ok"
+    },
+    {
+      "id": "no-secret-patterns",
+      "passed": true,
+      "evidence": "no credential signatures in evidence"
+    }
+  ],
+  "allPassed": true,
+  "limitations": [
+    "Synthetic procedural domains, not natural language or perception.",
+    "The generic predicate basis is supplied by domain adapters; the candidate discovers compositions, not the base vocabulary.",
+    "Zero-shot unseen improvement over episodic retrieval is only one task; the larger gain needs five adaptation examples per unseen domain.",
+    "False confidence is 60/60 ambiguous novel opportunities; no calibrated abstention is claimed.",
+    "Two worker cycles are a bounded proof, not sustained autonomy.",
+    "The cooldown proof uses an injected future clock, not real elapsed time.",
+    "No neural architecture, GPU, paid provider or external model was used.",
+    "Not AGI evidence and not a claim of general intelligence."
+  ],
+  "logTail": "{\"event\":\"worker.started\",\"workspaceId\":\"wora-cross-domain-proof\",\"intervalMs\":1000,\"pid\":12431,\"status\":{\"mode\":\"opt-in-worker\",\"durableStore\":true,\"workerBootId\":\"12431:1796166025580:1\",\"schedulerTicks\":true,\"missionLease\":true,\"taskLeases\":true,\"checkpoints\":true,\"independentWorkers\":\"supported-with-sqlite-serialization\",\"limitations\":[\"SQLite WAL serializes writes; workers are separate write clients protected by mission and task leases, not a distributed queue.\",\"Mission leases prevent two workers from executing the same mission, but there is no cross-host consensus or queue.\",\"A worker process killed mid-tool leaves a started checkpoint; idempotent tools may retry, side-effecting tools require manual review.\",\"No paid queue or external service is required or configured.\"]}}\n{\"event\":\"worker.started\",\"workspaceId\":\"wora-cross-domain-proof\",\"intervalMs\":1000,\"pid\":12483,\"status\":{\"mode\":\"opt-in-worker\",\"durableStore\":true,\"workerBootId\":\"12483:1796166032195:1\",\"schedulerTicks\":true,\"missionLease\":true,\"taskLeases\":true,\"checkpoints\":true,\"independentWorkers\":\"supported-with-sqlite-serialization\",\"limitations\":[\"SQLite WAL serializes writes; workers are separate write clients protected by mission and task leases, not a distributed queue.\",\"Mission leases prevent two workers from executing the same mission, but there is no cross-host consensus or queue.\",\"A worker process killed mid-tool leaves a started checkpoint; idempotent tools may retry, side-effecting tools require manual review.\",\"No paid queue or external service is required or configured.\"]}}\n"
+}
