@@ -524,3 +524,13 @@ The research queue now includes a `continual-architecture` evaluator and a `gene
 The guarded hybrid scored 92/150 shifted hidden tasks versus 85/150 for the strongest global schema baseline and 63/150 for fixed search. Retention drop was 2, negative transfer 2, false confident 0, and correct abstention 10/10. It retained 345 revision records with 154 superseded versions.
 
 The worker seeded the persisted continual mission from the master objective without manual registration. A normal-clock restart did not run the one-hour follow-up early; a restart with an injected future clock ran the next mission automatically. The master objective stayed active and the milestone/event persisted. Evidence: `docs/evidence/continual-adaptation-proof-2026-12-01.json`.
+
+### 9.8 Phase 4 cross-domain structural representations (2026-12-01)
+
+The research queue now includes a `cross-domain-architecture` evaluator. Six domains have different payloads: graph, sequence, grid, logic, planning and mathematics. The candidate trains on three and is evaluated zero-shot and with five adaptation examples on the other three.
+
+The shared relational-transfer candidate solved 124/150 unseen tasks zero-shot and 140/150 adapted, versus episodic retrieval at 123/150 and 128/150. Retention drop was -1, negative transfer 1, adaptation gain +16. Predicate ablations identified `bounded` (drop 12), `ordered` (8), `reachable` (7) and `invertible` (6) as the main contributors.
+
+The worker seeded the persisted cross-domain mission from the master objective without manual registration. A normal-clock restart did not run the one-hour follow-up early; a future-clock restart ran the next mission automatically. The master objective stayed active and the milestone/event persisted.
+
+Known gaps: zero-shot gain over episodic is only one task; false confidence is 60/60 ambiguous novel opportunities; the predicate basis is supplied. Evidence: `docs/evidence/cross-domain-structural-transfer-proof-2026-12-01.json`.

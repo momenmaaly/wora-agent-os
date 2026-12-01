@@ -113,3 +113,11 @@ The worker seeds the first candidate from the active master objective. `selfImpr
 It evaluates five seeds across stable, sudden, gradual, reversal and unseen-family stages. The guarded hybrid solved 92/150 shifted holdouts versus 85/150 for the strongest global schema baseline and 63/150 for fixed search, with retention drop 2, negative transfer 2, false confident 0 and correct abstention 10/10. It produced 345 revision records and 154 superseded versions.
 
 The worker seeds `generalization.continual-adaptation` from the active master objective. The proof verifies cooldown isolation with a normal-clock restart and automatic continuation with `WORA_SELF_IMPROVEMENT_NOW_MS` two hours ahead. See `docs/WORA_CONTINUAL_ADAPTATION_AND_KNOWLEDGE_REVISION.md`.
+
+## 11. Cross-domain structural evaluator
+
+`cross-domain-architecture` is now a self-improvement evaluator. It uses graph, sequence, grid, logic, planning and mathematics domains with genuinely different payloads.
+
+The candidate shared relational-transfer architecture solved 124/150 unseen tasks zero-shot and 140/150 adapted. Episodic retrieval solved 123/150 and 128/150. Retention drop was -1, negative transfer 1, adaptation gain +16. Predicate ablations show `bounded`, `ordered`, `reachable` and `invertible` contribute most.
+
+Context and hybrid additions did not improve the candidate, so they are reported as ablations. False confidence remains 60/60 on ambiguous novel tasks. The next objective is `generalization.zero-shot-structural-transfer` with a one-hour cooldown. See `docs/WORA_CROSS_DOMAIN_STRUCTURAL_REPRESENTATIONS.md`.

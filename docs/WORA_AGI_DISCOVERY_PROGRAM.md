@@ -133,3 +133,24 @@ The program now tests knowledge revision and retention across sequential distrib
 The hybrid keeps context-specific knowledge, uses a validated global fallback, preserves prior solutions that still validate, and records append-only revisions: 345 revision records and 154 superseded versions. It produced zero false confident answers and 10/10 correct abstentions.
 
 Honest boundary: the hybrid's adaptation gain is near zero because validated prior knowledge already solves part of each shift. Two retained-task regressions remain. This is feature-schema transfer on synthetic tasks, not AGI evidence. See `docs/WORA_CONTINUAL_ADAPTATION_AND_KNOWLEDGE_REVISION.md`.
+
+## 12. Phase 4 cross-domain structural transfer (2026-12-01)
+
+The program now tests six structurally different domains: graph, sequence, grid, logic, planning and mathematics. The candidate trains on graph, sequence and grid only. Logic, planning and mathematics are hidden unseen domains.
+
+The shared relational-transfer architecture solved 124/150 unseen hidden tasks zero-shot and 140/150 after five adaptation examples per unseen domain. The strongest baseline, episodic retrieval, solved 123 and 128. Retention drop was -1, negative transfer 1, adaptation gain +16. Predicate ablations show `bounded`, `ordered`, `reachable` and `invertible` contribute most.
+
+Honest boundaries: zero-shot improvement over episodic retrieval is only one task; false confidence is 60/60 ambiguous novel opportunities; the generic predicate basis is supplied. Context and hybrid additions tied or reduced the score, so the simpler shared architecture is the candidate.
+
+### Unresolved intelligence gaps
+
+1. Zero-shot structural transfer over episodic retrieval is only +1.
+2. Calibrated abstention is missing.
+3. The base relational predicates are supplied rather than invented.
+4. Natural-language and perceptual representations are untested.
+5. Causal and interventional transfer are untested.
+6. Compositional unseen combinations are not isolated.
+7. Neural-relational hybrids are untested.
+8. The autonomous proof is two bounded cycles.
+
+The next persisted objective is `generalization.zero-shot-structural-transfer`. See `docs/WORA_CROSS_DOMAIN_STRUCTURAL_REPRESENTATIONS.md`.

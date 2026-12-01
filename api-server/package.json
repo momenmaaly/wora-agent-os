@@ -27,7 +27,9 @@
     "proof:open-ended": "tsx src/scripts/open-ended-proof.ts",
     "soak:dist": "node dist/soak.mjs",
     "proof:generalization": "tsx src/scripts/generalization-proof.ts",
-    "proof:continual": "tsx src/scripts/continual-proof.ts"
+    "proof:continual": "tsx src/scripts/continual-proof.ts",
+    "proof:cross-domain": "tsx src/scripts/cross-domain-proof.ts",
+    "evidence:reconcile-phase3": "tsx src/scripts/reconcile-phase3-evidence.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.9.0",

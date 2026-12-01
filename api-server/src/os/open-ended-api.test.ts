@@ -175,3 +175,16 @@ test('the continual lab is readable and its mutating endpoint is owner-only', as
   assert.equal(body.seeds.length, 5);
   assert.equal(body.latest, null);
 });
+
+test('the cross-domain lab is readable and its mutating endpoint is owner-only', async () => {
+  const denied = await api('/cross-domain-lab/run', VIEWER, { method: 'POST', body: '{}' });
+  assert.equal(denied.status, 403);
+  const listed = await api('/cross-domain-lab');
+  assert.equal(listed.status, 200);
+  const body = await listed.json() as { native: boolean; externalModelRequired: boolean; domains: string[]; architectures: string[]; latest: unknown };
+  assert.equal(body.native, true);
+  assert.equal(body.externalModelRequired, false);
+  assert.equal(body.domains.length, 6);
+  assert.ok(body.architectures.includes('relational-transfer'));
+  assert.equal(body.latest, null);
+});

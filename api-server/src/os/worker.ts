@@ -19,7 +19,7 @@ import { asiExperimentTick } from './asi-experiments.js';
 import { getAsiProgram } from './asi-program.js';
 import { researchLoopTick } from './research-loop.js';
 import { missionRuntimeTick } from './mission-runtime.js';
-import { selfImprovementTick, seedGeneralizationResearch, seedContinualResearch } from './self-improvement.js';
+import { selfImprovementTick, seedGeneralizationResearch, seedContinualResearch, seedCrossDomainResearch } from './self-improvement.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { normalizeWorkerIntervalMs } from './worker-health.js';
 import {
@@ -160,6 +160,8 @@ async function runWorkerCycle(options: { workspaceId?: string | null; actor?: st
       work.generalizationSeeded = seeded?.key ?? null;
       const continualSeeded = seedContinualResearch(workspaceId, options.actor ?? 'os-worker');
       work.continualSeeded = continualSeeded?.key ?? null;
+      const crossDomainSeeded = seedCrossDomainResearch(workspaceId, options.actor ?? 'os-worker');
+      work.crossDomainSeeded = crossDomainSeeded?.key ?? null;
     } catch { /* research seeding must not stop recovery work */ }
     try {
       const improvement = await withProgressHeartbeat(workspaceId, () => selfImprovementTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
