@@ -19,8 +19,10 @@ a **NOT ACCEPTED** verdict because one of fourteen pre-registered checks did not
 | 6 | Integration proposal (OpenHands / Arena coexistence) | [`06-integration-proposal.md`](06-integration-proposal.md) |
 | 7 | Recommendation for the next autonomous research mission | [`07-next-mission.md`](07-next-mission.md) |
 | 8 | Second mission — fresh-seed confirmation | [`08-confirmation.md`](08-confirmation.md) |
+| 9 | Third mission — causal discovery under latent confounding | [`09-latent-confounders.md`](09-latent-confounders.md) |
 | — | Raw benchmark artefact | [`causal-proof.json`](causal-proof.json) |
 | — | Raw confirmation artefact | [`causal-confirmation.json`](causal-confirmation.json) |
+| — | Raw latent-confounder artefact | [`causal-latent.json`](causal-latent.json) |
 
 ## The three numbers to remember
 
@@ -38,7 +40,8 @@ while the budget is tight.
 
 ```bash
 cd api-server
-npm ci && npm run proof:causal && npx tsx --test src/os/causal-lab.test.ts
+npm ci && npm run proof:causal && npm run proof:causal:confirm && npm run proof:causal:latent
+npx tsx --test src/os/causal-lab.test.ts src/os/causal-latent-lab.test.ts src/os/causal-integration.test.ts
 ```
 
 ## Honest status
@@ -52,4 +55,9 @@ npm ci && npm run proof:causal && npx tsx --test src/os/causal-lab.test.ts
 - **Integrated**: reachable from the capability registry (conditional on intervention data),
   reported as `partial` in the scientific catalog, seeded into the self-improvement loop,
   and linked to a durable mission objective and milestone.
+- Mission 3 (latent confounding, seeds 1009–1069): **ACCEPTED**, 13/13. Over 60 graphs the
+  sufficient-variable learner's directional claims are 43.1 % correct and 1.22 per graph are
+  simply reversed; the latent-aware learner makes none of those errors and, with one
+  intervention, reaches 0.883 correct directions per graph at 100 % precision. Observation
+  alone yields no directions — that limitation is stated, not averaged away.
 - Not merged to `main`, not deployed. Draft PR open on this branch.

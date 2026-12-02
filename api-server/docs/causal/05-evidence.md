@@ -158,3 +158,12 @@ in prose.
 - **No comparison against a different implementation** of interventional discovery (GIES,
   or the `pcalg`/`causallearn` references). The baselines are re-implementations inside this
   module, which is a weaker test than an external oracle would be.
+
+---
+
+*Added later, without editing the sections above.* Mission 3 tested the assumption those
+sections rely on and never enforced: causal sufficiency. Over 60 graphs the learner described
+here asserts a direction on every confounded edge it meets and is reversed on 1.22 edges per
+graph, with 43.1 % of its directional claims correct. See
+[`09-latent-confounders.md`](09-latent-confounders.md). The numbers above are unchanged; they
+are conditional on a latent-free world that this mission shows it cannot detect.
