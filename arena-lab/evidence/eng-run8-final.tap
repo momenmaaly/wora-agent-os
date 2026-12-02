@@ -1,0 +1,122 @@
+TAP version 13
+# Subtest: randomized queues keep every invariant
+not ok 1 - randomized queues keep every invariant
+  ---
+  duration_ms: 17.676887
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/property.test.js:18:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    trial 0: accounting mismatch {"failed":2,"done":3,"blocked":2}
+    
+    NaN !== 7
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 7
+  actual: NaN
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/wora-agent-os/arena-lab/eng/missionqueue/test/property.test.js:86:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: respects the concurrency ceiling under normal load
+ok 2 - respects the concurrency ceiling under normal load
+  ---
+  duration_ms: 34.337224
+  type: 'test'
+  ...
+# Subtest: respects the concurrency ceiling when tasks time out
+ok 3 - respects the concurrency ceiling when tasks time out
+  ---
+  duration_ms: 86.477445
+  type: 'test'
+  ...
+# Subtest: dependency order is respected
+ok 4 - dependency order is respected
+  ---
+  duration_ms: 5.504477
+  type: 'test'
+  ...
+# Subtest: priority wins, then FIFO for equal priority
+ok 5 - priority wins, then FIFO for equal priority
+  ---
+  duration_ms: 6.695159
+  type: 'test'
+  ...
+# Subtest: failed dependency blocks descendants instead of running them
+ok 6 - failed dependency blocks descendants instead of running them
+  ---
+  duration_ms: 1.154175
+  type: 'test'
+  ...
+# Subtest: retries with deterministic exponential backoff, then succeeds
+ok 7 - retries with deterministic exponential backoff, then succeeds
+  ---
+  duration_ms: 14.08318
+  type: 'test'
+  ...
+# Subtest: exhausted retries produce a dead letter
+ok 8 - exhausted retries produce a dead letter
+  ---
+  duration_ms: 4.247139
+  type: 'test'
+  ...
+# Subtest: timeouts abort the handler and are reported as ETIMEDOUT
+ok 9 - timeouts abort the handler and are reported as ETIMEDOUT
+  ---
+  duration_ms: 200.910466
+  type: 'test'
+  ...
+# Subtest: rejects dependency cycles
+ok 10 - rejects dependency cycles
+  ---
+  duration_ms: 0.99198
+  type: 'test'
+  ...
+# Subtest: rejects unknown dependencies, duplicates, self-deps and bad values
+ok 11 - rejects unknown dependencies, duplicates, self-deps and bad values
+  ---
+  duration_ms: 0.558211
+  type: 'test'
+  ...
+# Subtest: rejects hostile ids and cannot poison prototypes
+ok 12 - rejects hostile ids and cannot poison prototypes
+  ---
+  duration_ms: 0.46774
+  type: 'test'
+  ...
+# Subtest: id validation is linear-time (no catastrophic backtracking)
+ok 13 - id validation is linear-time (no catastrophic backtracking)
+  ---
+  duration_ms: 2.627013
+  type: 'test'
+  ...
+# Subtest: cancellation: pending tasks never run, running tasks observe abort
+ok 14 - cancellation: pending tasks never run, running tasks observe abort
+  ---
+  duration_ms: 30.353186
+  type: 'test'
+  ...
+# Subtest: capacity is enforced
+ok 15 - capacity is enforced
+  ---
+  duration_ms: 0.288538
+  type: 'test'
+  ...
+# Subtest: audit log is monotonic and accounts for every task
+ok 16 - audit log is monotonic and accounts for every task
+  ---
+  duration_ms: 7.405502
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 15
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 510.78835

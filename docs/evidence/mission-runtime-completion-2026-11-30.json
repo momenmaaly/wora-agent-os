@@ -1,0 +1,791 @@
+{
+  "schemaVersion": "1.0",
+  "startedAt": "2026-11-30T21:28:29.550Z",
+  "endedAt": "2026-11-30T21:30:14.217Z",
+  "durationMs": 104667,
+  "requestedMinutes": 2,
+  "intervalMs": 2000,
+  "itemsRequested": 45,
+  "masterId": "mmn_f89c0243a38340ec",
+  "masterStatus": "completed",
+  "backlogCounts": {
+    "completed": 45
+  },
+  "missions": 45,
+  "duplicateMissionGroups": 0,
+  "automaticMissionCreations": 45,
+  "completionEvents": 45,
+  "schedulerTicks": 47,
+  "lastSchedulerTickAt": "2026-11-30T21:30:13.632Z",
+  "workerStarts": 2,
+  "workerPids": [
+    "10547",
+    "10589"
+  ],
+  "crash": {
+    "at": "2026-11-30T21:28:34.840Z",
+    "pid": 10536,
+    "recoveryStartedAt": "2026-11-30T21:28:36.658Z",
+    "completedAt": "2026-11-30T21:28:43.700Z",
+    "recoveryMs": 7042
+  },
+  "recoveryMs": 7042,
+  "budget": {
+    "allowed": true,
+    "stopReason": null,
+    "usage": {
+      "missionsToday": 45,
+      "taskRunsToday": 46,
+      "aiTokensToday": 0,
+      "researchRuntimeMinutesToday": 0,
+      "researchRuntimeActiveMinutesToday": 0,
+      "researchRuntimeCompletedMinutesToday": 0,
+      "costUsdToday": 0,
+      "costUsdThisMonth": 0,
+      "consecutiveFailures": 0
+    },
+    "limits": {
+      "enabled": true,
+      "maxMissionsPerDay": 65,
+      "maxTaskRunsPerMission": 40,
+      "maxAiTokensPerDay": 2000000,
+      "maxResearchRuntimeMinutesPerDay": 180,
+      "maxCostUsdPerDay": 5,
+      "maxCostUsdPerMonth": 30,
+      "maxConsecutiveFailures": 5
+    }
+  },
+  "worker": {
+    "mode": "opt-in-worker",
+    "durableStore": true,
+    "workerBootId": "10516:1796074109550:1",
+    "schedulerTicks": true,
+    "missionLease": true,
+    "taskLeases": true,
+    "checkpoints": true,
+    "independentWorkers": "supported-with-sqlite-serialization",
+    "limitations": [
+      "SQLite WAL serializes writes; workers are separate write clients protected by mission and task leases, not a distributed queue.",
+      "Mission leases prevent two workers from executing the same mission, but there is no cross-host consensus or queue.",
+      "A worker process killed mid-tool leaves a started checkpoint; idempotent tools may retry, side-effecting tools require manual review.",
+      "No paid queue or external service is required or configured."
+    ],
+    "limits": {
+      "maxConcurrentTasks": 1,
+      "leaseTtlMs": 1200,
+      "maxAttempts": 2
+    },
+    "recovery": {
+      "workspaceId": "mission-soak-1796074109225",
+      "interruptedMissions": 0,
+      "blockedTasks": 0,
+      "activeLeases": 0,
+      "expiredLeases": 0,
+      "startedCheckpoints": 1,
+      "pendingApprovals": 0,
+      "resumable": false
+    },
+    "continuous": {
+      "id": "run7_a82aeae4dd0b4ed6",
+      "startedAt": "2026-11-30T21:28:30.261Z",
+      "lastHeartbeatAt": "2026-11-30T21:30:13.635Z",
+      "longestGapMs": 2388,
+      "durationMs": 103374,
+      "cycles": 47,
+      "status": "running",
+      "health": "healthy",
+      "healthy": true,
+      "heartbeatAgeMs": 582,
+      "expectedIntervalMs": 15000,
+      "staleAfterMs": 45000,
+      "notes": "Worker heartbeat is within one expected interval."
+    },
+    "scheduler": {
+      "schemaVersion": "1.0",
+      "generatedAt": "2026-11-30T21:30:14.218Z",
+      "workspaceId": "mission-soak-1796074109225",
+      "configured": true,
+      "liveness": "alive",
+      "intervalMs": 15000,
+      "staleAfterMs": 45000,
+      "latest": {
+        "id": "stk_c2567b4f10ca42e8",
+        "workspaceId": "mission-soak-1796074109225",
+        "schedulerId": "os-worker",
+        "workerBootId": "10589:1796074117083:1",
+        "pid": 10589,
+        "startedAt": "2026-11-30T21:30:13.632Z",
+        "completedAt": "2026-11-30T21:30:13.675Z",
+        "status": "completed",
+        "outcome": "status=completed attempted=0 completed=0 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=master mission is completed",
+        "attempted": 0,
+        "completed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "budgetStopped": 0,
+        "resourceStopped": 0,
+        "researchActed": false,
+        "autonomyActed": false,
+        "briefingActed": false,
+        "experimentActed": false,
+        "asiExperimentActed": false,
+        "error": "",
+        "durationMs": 43,
+        "resource": {
+          "capturedAt": "2026-11-30T21:30:13.632Z",
+          "cpuUserMs": 4280,
+          "cpuSystemMs": 372,
+          "uptimeMs": 96971,
+          "rssBytes": 199561216,
+          "heapUsedBytes": 38723784,
+          "heapTotalBytes": 106323968,
+          "externalBytes": 6782697,
+          "constrainedMemoryBytes": 18446744073709552000,
+          "diskTotalBytes": 76887154688,
+          "diskFreeBytes": 59957727232,
+          "diskUsedBytes": 16912650240,
+          "dbBytes": 11764440,
+          "researchActiveCycles": 0,
+          "researchActiveRuns": 0,
+          "researchRuntimeMinutesToday": 0,
+          "aiRequestsToday": 0,
+          "aiTokensToday": 0,
+          "aiCostUsdToday": 0,
+          "unavailable": []
+        }
+      },
+      "latestStartedAt": "2026-11-30T21:30:13.632Z",
+      "latestCompletedAt": "2026-11-30T21:30:13.675Z",
+      "latestAgeMs": 543,
+      "currentGapMs": 586,
+      "longestGapMs": 6213,
+      "restartCount": 2,
+      "completedTicks": 46,
+      "failedTicks": 0,
+      "runningTicks": 1,
+      "recentTicks": [
+        {
+          "id": "stk_c2567b4f10ca42e8",
+          "startedAt": "2026-11-30T21:30:13.632Z",
+          "completedAt": "2026-11-30T21:30:13.675Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=0 completed=0 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=master mission is completed",
+          "attempted": 0,
+          "completed": 0,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_72b75b45603247cd",
+          "startedAt": "2026-11-30T21:30:11.486Z",
+          "completedAt": "2026-11-30T21:30:11.624Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 44\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_449866a9c5894abc",
+          "startedAt": "2026-11-30T21:30:09.348Z",
+          "completedAt": "2026-11-30T21:30:09.478Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 43\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_b0035defa823437a",
+          "startedAt": "2026-11-30T21:30:07.189Z",
+          "completedAt": "2026-11-30T21:30:07.341Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 42\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_b0a576573d194978",
+          "startedAt": "2026-11-30T21:30:05.045Z",
+          "completedAt": "2026-11-30T21:30:05.187Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 41\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_e8f20ccb710348ed",
+          "startedAt": "2026-11-30T21:30:02.868Z",
+          "completedAt": "2026-11-30T21:30:03.037Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 40\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_68ce7c675ebe4051",
+          "startedAt": "2026-11-30T21:30:00.709Z",
+          "completedAt": "2026-11-30T21:30:00.864Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 39\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_5d41d0d5edb74074",
+          "startedAt": "2026-11-30T21:29:58.553Z",
+          "completedAt": "2026-11-30T21:29:58.700Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 38\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_aba753b1a3394680",
+          "startedAt": "2026-11-30T21:29:56.419Z",
+          "completedAt": "2026-11-30T21:29:56.551Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 37\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_325edc0eb0c34d62",
+          "startedAt": "2026-11-30T21:29:54.290Z",
+          "completedAt": "2026-11-30T21:29:54.416Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 36\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_a10acf919b964b15",
+          "startedAt": "2026-11-30T21:29:52.138Z",
+          "completedAt": "2026-11-30T21:29:52.283Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 35\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_098735a8690a468c",
+          "startedAt": "2026-11-30T21:29:49.986Z",
+          "completedAt": "2026-11-30T21:29:50.135Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 34\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_aaf65c2024b84d00",
+          "startedAt": "2026-11-30T21:29:47.847Z",
+          "completedAt": "2026-11-30T21:29:47.983Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 33\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_78cba28cb7ac427b",
+          "startedAt": "2026-11-30T21:29:45.702Z",
+          "completedAt": "2026-11-30T21:29:45.839Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 32\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_d9b416c0be104144",
+          "startedAt": "2026-11-30T21:29:43.562Z",
+          "completedAt": "2026-11-30T21:29:43.694Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 31\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_766506b817a346b0",
+          "startedAt": "2026-11-30T21:29:41.409Z",
+          "completedAt": "2026-11-30T21:29:41.554Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 30\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_eafff7428fe14a22",
+          "startedAt": "2026-11-30T21:29:39.246Z",
+          "completedAt": "2026-11-30T21:29:39.403Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 29\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_0e97222defb5442d",
+          "startedAt": "2026-11-30T21:29:37.105Z",
+          "completedAt": "2026-11-30T21:29:37.241Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 28\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_caca1c5b290e498d",
+          "startedAt": "2026-11-30T21:29:34.960Z",
+          "completedAt": "2026-11-30T21:29:35.098Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 27\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        },
+        {
+          "id": "stk_5eb04fe274674f0e",
+          "startedAt": "2026-11-30T21:29:32.807Z",
+          "completedAt": "2026-11-30T21:29:32.953Z",
+          "status": "completed",
+          "outcome": "status=completed attempted=1 completed=1 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=created mission for \"Soak CPU item 26\"",
+          "attempted": 1,
+          "completed": 1,
+          "failed": 0,
+          "researchActed": false,
+          "resourceStopped": 0
+        }
+      ],
+      "notes": [
+        "The scheduler is alive but the latest tick has not completed identifiable work."
+      ]
+    },
+    "resources": {
+      "schemaVersion": "1.0",
+      "generatedAt": "2026-11-30T21:30:14.219Z",
+      "workspaceId": "mission-soak-1796074109225",
+      "source": "latest-scheduler-tick",
+      "liveness": "alive",
+      "worker": {
+        "capturedAt": "2026-11-30T21:30:13.632Z",
+        "cpuUserMs": 4280,
+        "cpuSystemMs": 372,
+        "uptimeMs": 96971,
+        "rssBytes": 199561216,
+        "heapUsedBytes": 38723784,
+        "heapTotalBytes": 106323968,
+        "externalBytes": 6782697,
+        "constrainedMemoryBytes": 18446744073709552000,
+        "diskTotalBytes": 76887154688,
+        "diskFreeBytes": 59957727232,
+        "diskUsedBytes": 16912650240,
+        "dbBytes": 11764440,
+        "researchActiveCycles": 0,
+        "researchActiveRuns": 0,
+        "researchRuntimeMinutesToday": 0,
+        "aiRequestsToday": 0,
+        "aiTokensToday": 0,
+        "aiCostUsdToday": 0,
+        "unavailable": []
+      },
+      "apiProcess": {
+        "capturedAt": "2026-11-30T21:30:14.219Z",
+        "cpuUserMs": 1047,
+        "cpuSystemMs": 168,
+        "uptimeMs": 105151,
+        "rssBytes": 167202816,
+        "heapUsedBytes": 43392880,
+        "heapTotalBytes": 105287680,
+        "externalBytes": 7032841,
+        "constrainedMemoryBytes": 18446744073709552000,
+        "diskTotalBytes": 76887154688,
+        "diskFreeBytes": 59957727232,
+        "diskUsedBytes": 16912650240,
+        "dbBytes": 11764440,
+        "researchActiveCycles": 0,
+        "researchActiveRuns": 0,
+        "researchRuntimeMinutesToday": 0,
+        "aiRequestsToday": 0,
+        "aiTokensToday": 0,
+        "aiCostUsdToday": 0,
+        "unavailable": []
+      },
+      "latestTick": {
+        "id": "stk_c2567b4f10ca42e8",
+        "workspaceId": "mission-soak-1796074109225",
+        "schedulerId": "os-worker",
+        "workerBootId": "10589:1796074117083:1",
+        "pid": 10589,
+        "startedAt": "2026-11-30T21:30:13.632Z",
+        "completedAt": "2026-11-30T21:30:13.675Z",
+        "status": "completed",
+        "outcome": "status=completed attempted=0 completed=0 failed=0 budgetStopped=0 resourceStopped=0 research=idle autonomy=idle briefing=idle experiment=idle asiExperiment=idle runtime=master mission is completed",
+        "attempted": 0,
+        "completed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "budgetStopped": 0,
+        "resourceStopped": 0,
+        "researchActed": false,
+        "autonomyActed": false,
+        "briefingActed": false,
+        "experimentActed": false,
+        "asiExperimentActed": false,
+        "error": "",
+        "durationMs": 43,
+        "resource": {
+          "capturedAt": "2026-11-30T21:30:13.632Z",
+          "cpuUserMs": 4280,
+          "cpuSystemMs": 372,
+          "uptimeMs": 96971,
+          "rssBytes": 199561216,
+          "heapUsedBytes": 38723784,
+          "heapTotalBytes": 106323968,
+          "externalBytes": 6782697,
+          "constrainedMemoryBytes": 18446744073709552000,
+          "diskTotalBytes": 76887154688,
+          "diskFreeBytes": 59957727232,
+          "diskUsedBytes": 16912650240,
+          "dbBytes": 11764440,
+          "researchActiveCycles": 0,
+          "researchActiveRuns": 0,
+          "researchRuntimeMinutesToday": 0,
+          "aiRequestsToday": 0,
+          "aiTokensToday": 0,
+          "aiCostUsdToday": 0,
+          "unavailable": []
+        }
+      },
+      "trend": {
+        "windowStart": "2026-11-30T21:28:30.254Z",
+        "windowEnd": "2026-11-30T21:30:13.632Z",
+        "sampleCount": 47,
+        "elapsedMs": 103378,
+        "cpuMsDelta": 3852,
+        "cpuPercent": 3.73,
+        "rssBytesStart": 156897280,
+        "rssBytesEnd": 199561216,
+        "rssGrowthBytes": 42663936,
+        "diskUsedBytesStart": 16771796992,
+        "diskUsedBytesEnd": 16912650240,
+        "diskGrowthBytes": 140853248,
+        "dbBytesStart": 5619192,
+        "dbBytesEnd": 11764440,
+        "dbGrowthBytes": 6145248
+      },
+      "pressure": {
+        "blocked": false,
+        "reasons": [],
+        "thresholds": {
+          "minFreeDiskMb": 0,
+          "maxRssMb": 15832967439974
+        }
+      },
+      "restartCount": 2,
+      "unavailable": []
+    },
+    "activeLeases": 0,
+    "activeMissionLeases": 0,
+    "runnableMissions": []
+  },
+  "samples": [
+    {
+      "at": "2026-11-30T21:28:40.686Z",
+      "pid": 10578,
+      "cpuTicksDelta": 4,
+      "cpuPercentApprox": 0.37,
+      "rssBytes": 57208832,
+      "freeDiskBytes": 60098568192,
+      "parentHeapUsedBytes": 41394296,
+      "completed": 2,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 2
+        },
+        {
+          "status": "ready",
+          "n": 42
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:28:50.743Z",
+      "pid": 10578,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57208832,
+      "freeDiskBytes": 60097925120,
+      "parentHeapUsedBytes": 41492400,
+      "completed": 6,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 6
+        },
+        {
+          "status": "ready",
+          "n": 38
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:29:00.798Z",
+      "pid": 10578,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57208832,
+      "freeDiskBytes": 60097277952,
+      "parentHeapUsedBytes": 41597456,
+      "completed": 11,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 11
+        },
+        {
+          "status": "ready",
+          "n": 33
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:29:10.853Z",
+      "pid": 10578,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57208832,
+      "freeDiskBytes": 60096393216,
+      "parentHeapUsedBytes": 41661520,
+      "completed": 15,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 15
+        },
+        {
+          "status": "ready",
+          "n": 29
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:29:20.911Z",
+      "pid": 10578,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57208832,
+      "freeDiskBytes": 60095766528,
+      "parentHeapUsedBytes": 41731840,
+      "completed": 20,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 20
+        },
+        {
+          "status": "ready",
+          "n": 24
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:29:30.955Z",
+      "pid": 10578,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57208832,
+      "freeDiskBytes": 60094595072,
+      "parentHeapUsedBytes": 41800544,
+      "completed": 25,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 25
+        },
+        {
+          "status": "ready",
+          "n": 19
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:29:41.018Z",
+      "pid": 10578,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57208832,
+      "freeDiskBytes": 60094570496,
+      "parentHeapUsedBytes": 41865408,
+      "completed": 29,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 29
+        },
+        {
+          "status": "ready",
+          "n": 15
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:29:51.072Z",
+      "pid": 10578,
+      "cpuTicksDelta": 1,
+      "cpuPercentApprox": 0.1,
+      "rssBytes": 57208832,
+      "freeDiskBytes": 60093333504,
+      "parentHeapUsedBytes": 41934216,
+      "completed": 34,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 34
+        },
+        {
+          "status": "ready",
+          "n": 10
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:30:01.133Z",
+      "pid": 10578,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57208832,
+      "freeDiskBytes": 60092514304,
+      "parentHeapUsedBytes": 42003472,
+      "completed": 39,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 39
+        },
+        {
+          "status": "ready",
+          "n": 5
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T21:30:11.187Z",
+      "pid": 10578,
+      "cpuTicksDelta": 0,
+      "cpuPercentApprox": 0,
+      "rssBytes": 57208832,
+      "freeDiskBytes": 59957751808,
+      "parentHeapUsedBytes": 42068928,
+      "completed": 43,
+      "backlogStatuses": [
+        {
+          "status": "completed",
+          "n": 43
+        },
+        {
+          "status": "ready",
+          "n": 1
+        },
+        {
+          "status": "running",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "SIGKILL worker 10536 during Soak slow research 2",
+    "slow item completed after 7042 ms"
+  ],
+  "limitations": [
+    "Bounded soak, not a 24-hour run.",
+    "SQLite serializes writers; this is not a distributed queue.",
+    "Estimated cost is zero only for the deterministic local tools used here."
+  ]
+}

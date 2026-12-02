@@ -1,0 +1,38 @@
+{
+  "probed_utc": "2026-12-02T01:16:42Z",
+  "host": {
+    "kernel": "Linux 6.1.158+",
+    "arch": "x86_64",
+    "cpus": 2,
+    "memory_kb": 4034452,
+    "disk_free_kb": 19976196,
+    "user": "user"
+  },
+  "toolchain": {
+    "node": "v22.22.3",
+    "npm": "10.9.8",
+    "python3": "3.11.2",
+    "pip": "23.0.1",
+    "git": "2.39.5",
+    "gh": "2.23.0",
+    "numpy_in_venv": "2.4.6"
+  },
+  "binaries": {
+    "curl": true, "jq": true, "rg": true, "make": true,
+    "gcc": true, "docker": false, "sqlite3": false,
+    "git": true, "gh": true, "ssh": true
+  },
+  "network": {
+    "github_api": "http_200",
+    "npm_registry": "http_200",
+    "pypi": "http_200",
+    "arxiv": "unreachable",
+    "example_com": "unreachable"
+  },
+  "git_context": {
+    "branch": "arena/35aeeda5-wora-agent-os",
+    "head": "a1ca08c",
+    "remote": "https://github.com/momenmaaly/wora-agent-os.git",
+    "worktree_clean": "false"
+  }
+}

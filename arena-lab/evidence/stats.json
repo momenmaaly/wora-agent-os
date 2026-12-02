@@ -1,0 +1,63 @@
+{
+  "e4_scaling_margins": {
+    "cells_tied": 1,
+    "cells_where_enumeration_wins": 3,
+    "cells_where_random_wins": 2,
+    "per_cell_enum_minus_random": [
+      2,
+      -1,
+      2,
+      0,
+      -3,
+      2
+    ]
+  },
+  "generated_utc": "2026-12-02T01:17:38Z",
+  "method": "exact sign-flip permutation, two-sided",
+  "tests": [
+    {
+      "comparison": "bilinear vs mlp256",
+      "exact_two_sided_p": 0.25,
+      "id": "E1_multiplicative_bilinear_vs_mlp256",
+      "mean_a": 1.8463194627959745,
+      "mean_b": 1.3451431483252998,
+      "mean_paired_difference_a_minus_b": 0.5011763144706747,
+      "n_seeds": 5,
+      "seeds_agreeing_with_mean": 3,
+      "significant_at_0.05": false
+    },
+    {
+      "comparison": "bilinear vs mlp256",
+      "exact_two_sided_p": 0.0625,
+      "id": "E1_additive_bilinear_vs_mlp256",
+      "mean_a": 6.827212299446627,
+      "mean_b": 0.16521375570665323,
+      "mean_paired_difference_a_minus_b": 6.661998543739974,
+      "n_seeds": 5,
+      "seeds_agreeing_with_mean": 5,
+      "significant_at_0.05": false
+    },
+    {
+      "comparison": "interventional vs observational",
+      "exact_two_sided_p": 1.9073486328125e-06,
+      "id": "E2_interventional_vs_observational_SHD",
+      "mean_a": 2.05,
+      "mean_b": 3.025,
+      "mean_paired_difference_a_minus_b": -0.975,
+      "n_seeds": 20,
+      "seeds_agreeing_with_mean": 20,
+      "significant_at_0.05": true
+    },
+    {
+      "comparison": "ewc vs naive",
+      "exact_two_sided_p": 0.0625,
+      "id": "E3_ewc_vs_naive_forgetting",
+      "mean_a": 14.28387162581038,
+      "mean_b": 15.367351341829785,
+      "mean_paired_difference_a_minus_b": -1.0834797160194014,
+      "n_seeds": 5,
+      "seeds_agreeing_with_mean": 5,
+      "significant_at_0.05": false
+    }
+  ]
+}

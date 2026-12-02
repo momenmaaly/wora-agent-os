@@ -1,0 +1,2301 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "wora-self-improvement-proof",
+  "generatedAt": "2026-12-01T15:11:43.075Z",
+  "workspaceId": "wora-self-improvement-proof",
+  "database": "/tmp/wora-self-improvement-proof-Gp5gKW/wora-os.db",
+  "worker": {
+    "firstPid": 4270,
+    "restart": {
+      "oldPid": 4270,
+      "newPid": 4338,
+      "at": "2026-12-01T15:11:40.004Z"
+    },
+    "intervalMs": 1000
+  },
+  "candidates": [
+    {
+      "key": "query-expansion.v1",
+      "question": "Does present-term keyphrase query expansion improve public source selection over the baseline query form?",
+      "hypothesis": "Keyphrase queries improve selected relevance and preserve source coverage on live public search.",
+      "evaluator": "query-expansion",
+      "status": "accepted",
+      "priority": 120,
+      "sources": 2,
+      "result": {
+        "status": "accepted",
+        "metrics": {
+          "baseline": {
+            "relevance": 9.146,
+            "selected": 18,
+            "providers": 3,
+            "hosts": 3
+          },
+          "candidate": {
+            "relevance": 10.146,
+            "selected": 18,
+            "providers": 2,
+            "hosts": 2
+          }
+        },
+        "checks": [
+          {
+            "id": "candidate-relevance",
+            "status": "passed",
+            "evidence": "baseline=9.146 candidate=10.146"
+          },
+          {
+            "id": "candidate-coverage",
+            "status": "passed",
+            "evidence": "baseline=18 candidate=18"
+          },
+          {
+            "id": "provider-diversity",
+            "status": "passed",
+            "evidence": "baseline=3 candidate=2 (one-provider variance allowed)"
+          },
+          {
+            "id": "query-dedup",
+            "status": "passed",
+            "evidence": "candidate queries are unique and non-empty"
+          }
+        ],
+        "verification": {
+          "status": "passed",
+          "checks": [
+            {
+              "id": "independent-recomputation",
+              "status": "passed",
+              "evidence": "relevance, selected count and diversity recompute from raw samples"
+            },
+            {
+              "id": "source-ownership",
+              "status": "passed",
+              "evidence": "every selected source has a valid HTTPS host"
+            }
+          ],
+          "method": "self-improvement/query-expansion/v1 recomputation from raw selected sources"
+        }
+      },
+      "createdAt": "2026-12-01T15:11:17.568Z",
+      "updatedAt": "2026-12-01T15:11:35.804Z"
+    },
+    {
+      "key": "claim-selection.v1",
+      "question": "Does result-sentence selection produce more informative claims than taking the first sentence of a live page?",
+      "hypothesis": "Claim cue and numeric scoring selects more informative sentences and avoids page boilerplate.",
+      "evaluator": "claim-selection",
+      "status": "accepted",
+      "priority": 110,
+      "sources": 2,
+      "result": {
+        "status": "accepted",
+        "metrics": {
+          "baseline": {
+            "pages": 2,
+            "informative": 0,
+            "boilerplate": 0,
+            "score": 0
+          },
+          "candidate": {
+            "pages": 2,
+            "informative": 1,
+            "boilerplate": 0,
+            "score": 2
+          }
+        },
+        "checks": [
+          {
+            "id": "live-pages",
+            "status": "passed",
+            "evidence": "2 readable live page(s)"
+          },
+          {
+            "id": "candidate-informative",
+            "status": "passed",
+            "evidence": "baseline=0 candidate=1"
+          },
+          {
+            "id": "candidate-quality",
+            "status": "passed",
+            "evidence": "baseline=0 candidate=2"
+          },
+          {
+            "id": "candidate-no-boilerplate",
+            "status": "passed",
+            "evidence": "candidate boilerplate=0"
+          },
+          {
+            "id": "traceable",
+            "status": "passed",
+            "evidence": "every selected sentence is non-empty and tied to a fetched URL"
+          }
+        ],
+        "verification": {
+          "status": "passed",
+          "checks": [
+            {
+              "id": "independent-recomputation",
+              "status": "passed",
+              "evidence": "claim quality recomputes from raw selected sentences"
+            }
+          ],
+          "method": "self-improvement/claim-selection/v1 recomputation from raw page sentences"
+        }
+      },
+      "createdAt": "2026-12-01T15:11:17.573Z",
+      "updatedAt": "2026-12-01T15:11:39.974Z"
+    },
+    {
+      "key": "fetch-cache.v1",
+      "question": "Does a bounded in-process TTL cache reduce repeated public page fetch latency without changing content?",
+      "hypothesis": "A second fetch is faster and returns identical text after a cache hit.",
+      "evaluator": "fetch-cache",
+      "status": "accepted",
+      "priority": 100,
+      "sources": 1,
+      "result": {
+        "status": "accepted",
+        "metrics": {
+          "baseline": {
+            "pages": 2,
+            "totalMs": 208,
+            "secondMs": 98,
+            "identical": 2
+          },
+          "candidate": {
+            "pages": 2,
+            "totalMs": 99,
+            "secondMs": 0,
+            "cacheHits": 2,
+            "identical": 2
+          }
+        },
+        "checks": [
+          {
+            "id": "live-pages",
+            "status": "passed",
+            "evidence": "2 readable live page(s)"
+          },
+          {
+            "id": "candidate-faster",
+            "status": "passed",
+            "evidence": "baseline=208ms candidate=99ms"
+          },
+          {
+            "id": "cache-hits",
+            "status": "passed",
+            "evidence": "cache hits=2/2"
+          },
+          {
+            "id": "identical-content",
+            "status": "passed",
+            "evidence": "identical pages=2/2"
+          }
+        ],
+        "verification": {
+          "status": "passed",
+          "checks": [
+            {
+              "id": "independent-recomputation",
+              "status": "passed",
+              "evidence": "timings must equal the raw sample sums"
+            }
+          ],
+          "method": "self-improvement/fetch-cache/v1 recomputation from raw timings"
+        }
+      },
+      "createdAt": "2026-12-01T15:11:17.576Z",
+      "updatedAt": "2026-12-01T15:11:42.134Z"
+    }
+  ],
+  "cycles": [
+    {
+      "schemaVersion": "1.0",
+      "id": "sic_9c89b04dfce6413e",
+      "workspaceId": "wora-self-improvement-proof",
+      "candidateKey": "fetch-cache.v1",
+      "question": "Does a bounded in-process TTL cache reduce repeated public page fetch latency without changing content?",
+      "hypothesis": "A second fetch is faster and returns identical text after a cache hit.",
+      "status": "accepted",
+      "metrics": {
+        "baseline": {
+          "pages": 2,
+          "totalMs": 208,
+          "secondMs": 98,
+          "identical": 2
+        },
+        "candidate": {
+          "pages": 2,
+          "totalMs": 99,
+          "secondMs": 0,
+          "cacheHits": 2,
+          "identical": 2
+        }
+      },
+      "checks": [
+        {
+          "id": "live-pages",
+          "status": "passed",
+          "evidence": "2 readable live page(s)"
+        },
+        {
+          "id": "candidate-faster",
+          "status": "passed",
+          "evidence": "baseline=208ms candidate=99ms"
+        },
+        {
+          "id": "cache-hits",
+          "status": "passed",
+          "evidence": "cache hits=2/2"
+        },
+        {
+          "id": "identical-content",
+          "status": "passed",
+          "evidence": "identical pages=2/2"
+        }
+      ],
+      "verification": {
+        "status": "passed",
+        "checks": [
+          {
+            "id": "independent-recomputation",
+            "status": "passed",
+            "evidence": "timings must equal the raw sample sums"
+          }
+        ],
+        "method": "self-improvement/fetch-cache/v1 recomputation from raw timings"
+      },
+      "evidence": {
+        "objective": "HTTP caching conditional requests web content retrieval performance",
+        "sources": [
+          {
+            "title": "Experimental Analysis of Server-Side Caching for Web Performance",
+            "url": "https://arxiv.org/abs/2602.06074"
+          },
+          {
+            "title": "10th International Workshop on Web Content Caching and Distribution",
+            "url": "https://doi.org/10.1109/wcw.2005.4"
+          },
+          {
+            "title": "Domain-specific information retrieval",
+            "url": "https://arxiv.org/abs/2611.08228"
+          },
+          {
+            "title": "10th International Workshop on Web Content Caching and Distribution - Copyright",
+            "url": "https://doi.org/10.1109/wcw.2005.1"
+          }
+        ],
+        "samples": [
+          {
+            "url": "https://arxiv.org/abs/2602.06074",
+            "baselineMs": 106,
+            "candidateMs": 47,
+            "baselineSecondMs": 50,
+            "candidateSecondMs": 0,
+            "cacheHit": true,
+            "identical": true
+          },
+          {
+            "url": "https://arxiv.org/abs/2611.08228",
+            "baselineMs": 102,
+            "candidateMs": 52,
+            "baselineSecondMs": 48,
+            "candidateSecondMs": 0,
+            "cacheHit": true,
+            "identical": true
+          }
+        ],
+        "skipped": [
+          "https://doi.org/10.1109/wcw.2005.4: REDIRECT_DOWNGRADE: HTTPS to HTTP redirects are not allowed"
+        ]
+      },
+      "limitations": [
+        "Network latency varies between calls; a faster second fetch is not a controlled benchmark.",
+        "The cache is in-memory, per-process and capped at 100 entries with a five-minute TTL.",
+        "Only public textual pages that already passed the safe-fetch boundary are cached."
+      ],
+      "sources": [
+        {
+          "title": "RFC 9111 — HTTP Caching",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching",
+          "claim": "A cache may reuse a stored response while it is fresh, avoiding a repeated origin request."
+        }
+      ],
+      "createdAt": "2026-12-01T15:11:42.137Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "id": "sic_7ff7f5352f77486d",
+      "workspaceId": "wora-self-improvement-proof",
+      "candidateKey": "claim-selection.v1",
+      "question": "Does result-sentence selection produce more informative claims than taking the first sentence of a live page?",
+      "hypothesis": "Claim cue and numeric scoring selects more informative sentences and avoids page boilerplate.",
+      "status": "accepted",
+      "metrics": {
+        "baseline": {
+          "pages": 2,
+          "informative": 0,
+          "boilerplate": 0,
+          "score": 0
+        },
+        "candidate": {
+          "pages": 2,
+          "informative": 1,
+          "boilerplate": 0,
+          "score": 2
+        }
+      },
+      "checks": [
+        {
+          "id": "live-pages",
+          "status": "passed",
+          "evidence": "2 readable live page(s)"
+        },
+        {
+          "id": "candidate-informative",
+          "status": "passed",
+          "evidence": "baseline=0 candidate=1"
+        },
+        {
+          "id": "candidate-quality",
+          "status": "passed",
+          "evidence": "baseline=0 candidate=2"
+        },
+        {
+          "id": "candidate-no-boilerplate",
+          "status": "passed",
+          "evidence": "candidate boilerplate=0"
+        },
+        {
+          "id": "traceable",
+          "status": "passed",
+          "evidence": "every selected sentence is non-empty and tied to a fetched URL"
+        }
+      ],
+      "verification": {
+        "status": "passed",
+        "checks": [
+          {
+            "id": "independent-recomputation",
+            "status": "passed",
+            "evidence": "claim quality recomputes from raw selected sentences"
+          }
+        ],
+        "method": "self-improvement/claim-selection/v1 recomputation from raw page sentences"
+      },
+      "evidence": {
+        "objective": "scientific claim extraction evidence sentence selection",
+        "sources": [
+          {
+            "title": "Sentence-Aligned Evidence Selection and Compact Verdict Modeling for Scientific Verification",
+            "url": "https://doi.org/10.2139/ssrn.7532509"
+          },
+          {
+            "title": "RerrFact: Reduced Evidence Retrieval Representations for Scientific Claim Verification",
+            "url": "https://arxiv.org/abs/2202.02646"
+          },
+          {
+            "title": "EviSift: Reliable Model Selection for Scientific Evidence Extraction",
+            "url": "https://doi.org/10.20944/preprints202611.3190.v1"
+          },
+          {
+            "title": "BioSimplify: an open source sentence simplification engine to improve recall in automatic biomedical information extraction",
+            "url": "https://arxiv.org/abs/1107.5744"
+          }
+        ],
+        "samples": [
+          {
+            "url": "https://arxiv.org/abs/2202.02646",
+            "title": "RerrFact: Reduced Evidence Retrieval Representations for Scientific Claim Verification",
+            "baseline": "Exponential growth in digital information outlets and the race to publish has made scientific misinformation more prevalent than ever.",
+            "candidate": "Scientific claim verification requires in-depth knowledge and great labor from domain experts to substantiate supporting and refuting evidence from credible scientific sources.",
+            "baselineQuality": {
+              "informative": false,
+              "boilerplate": false,
+              "score": 0
+            },
+            "candidateQuality": {
+              "informative": true,
+              "boilerplate": false,
+              "score": 2
+            }
+          },
+          {
+            "url": "https://arxiv.org/abs/1107.5744",
+            "title": "BioSimplify: an open source sentence simplification engine to improve recall in automatic biomedical information extraction",
+            "baseline": "BioSimplify is an open source tool written in Java that introduces and facilitates the use of a novel model for sentence simplification tuned for automatic discourse analysis and information extraction (as opposed to sentence simplification for improving human readability).",
+            "candidate": "BioSimplify is an open source tool written in Java that introduces and facilitates the use of a novel model for sentence simplification tuned for automatic discourse analysis and information extraction (as opposed to sentence simplification for improving human readability).",
+            "baselineQuality": {
+              "informative": false,
+              "boilerplate": false,
+              "score": 0
+            },
+            "candidateQuality": {
+              "informative": false,
+              "boilerplate": false,
+              "score": 0
+            }
+          }
+        ]
+      },
+      "limitations": [
+        "Claim quality is a deterministic cue/number heuristic, not a semantic entailment judgement.",
+        "Live pages are a small convenience sample and may change between runs.",
+        "A selected sentence can still be irrelevant; the metric only measures claim-like cues and boilerplate avoidance."
+      ],
+      "sources": [
+        {
+          "title": "Context Selection for Hypothesis and Statistical Evidence Extraction (arXiv 2603.21193)",
+          "url": "https://arxiv.org/abs/2603.21193",
+          "claim": "Scientific claim extraction is framed as sentence/span detection and rhetorical-zone classification."
+        },
+        {
+          "title": "Using Large Language Models for Hypotheses and Claims Extraction from Scientific Literature (ACM 2025)",
+          "url": "https://dl.acm.org/doi/pdf/10.1145/3701716.3717752",
+          "claim": "Core-sentence scoring uses cue patterns, core words, term frequency and sentence-length penalties."
+        }
+      ],
+      "createdAt": "2026-12-01T15:11:39.975Z"
+    },
+    {
+      "schemaVersion": "1.0",
+      "id": "sic_e010dc97542b4b89",
+      "workspaceId": "wora-self-improvement-proof",
+      "candidateKey": "query-expansion.v1",
+      "question": "Does present-term keyphrase query expansion improve public source selection over the baseline query form?",
+      "hypothesis": "Keyphrase queries improve selected relevance and preserve source coverage on live public search.",
+      "status": "accepted",
+      "metrics": {
+        "baseline": {
+          "relevance": 9.146,
+          "selected": 18,
+          "providers": 3,
+          "hosts": 3
+        },
+        "candidate": {
+          "relevance": 10.146,
+          "selected": 18,
+          "providers": 2,
+          "hosts": 2
+        }
+      },
+      "checks": [
+        {
+          "id": "candidate-relevance",
+          "status": "passed",
+          "evidence": "baseline=9.146 candidate=10.146"
+        },
+        {
+          "id": "candidate-coverage",
+          "status": "passed",
+          "evidence": "baseline=18 candidate=18"
+        },
+        {
+          "id": "provider-diversity",
+          "status": "passed",
+          "evidence": "baseline=3 candidate=2 (one-provider variance allowed)"
+        },
+        {
+          "id": "query-dedup",
+          "status": "passed",
+          "evidence": "candidate queries are unique and non-empty"
+        }
+      ],
+      "verification": {
+        "status": "passed",
+        "checks": [
+          {
+            "id": "independent-recomputation",
+            "status": "passed",
+            "evidence": "relevance, selected count and diversity recompute from raw samples"
+          },
+          {
+            "id": "source-ownership",
+            "status": "passed",
+            "evidence": "every selected source has a valid HTTPS host"
+          }
+        ],
+        "method": "self-improvement/query-expansion/v1 recomputation from raw selected sources"
+      },
+      "evidence": {
+        "objectives": [
+          "query expansion keyphrase extraction scholarly retrieval recall",
+          "scientific claim extraction evidence sentence selection",
+          "TypeScript test runner node type stripping tsx"
+        ],
+        "samples": [
+          {
+            "objective": "query expansion keyphrase extraction scholarly retrieval recall",
+            "baselineQueries": [
+              "query expansion keyphrase extraction scholarly retrieval recall",
+              "query expansion keyphrase extraction scholarly retrieval recall recent research survey"
+            ],
+            "candidateQueries": [
+              "keyphrase extraction scholarly retrieval query expansion recall",
+              "keyphrase extraction query expansion scholarly retrieval"
+            ],
+            "baseline": {
+              "selected": [
+                {
+                  "url": "https://arxiv.org/abs/2512.20854",
+                  "providerId": "arxiv",
+                  "title": "How important is Recall for Measuring Retrieval Quality?",
+                  "score": 0.5455
+                },
+                {
+                  "url": "https://doi.org/10.1145/1141753.1141800",
+                  "providerId": "crossref",
+                  "title": "Keyphrase extraction-based query expansion in digital libraries",
+                  "score": 0.5071
+                },
+                {
+                  "url": "https://arxiv.org/abs/2203.14713",
+                  "providerId": "arxiv",
+                  "title": "Image-text Retrieval: A Survey on Recent Research and Development",
+                  "score": 0.5364
+                },
+                {
+                  "url": "https://arxiv.org/abs/2512.20854",
+                  "providerId": "arxiv",
+                  "title": "How important is Recall for Measuring Retrieval Quality?",
+                  "score": 0.5455
+                },
+                {
+                  "url": "https://doi.org/10.1145/1141753.1141800",
+                  "providerId": "crossref",
+                  "title": "Keyphrase extraction-based query expansion in digital libraries",
+                  "score": 0.43
+                },
+                {
+                  "url": "https://arxiv.org/abs/2203.14713",
+                  "providerId": "arxiv",
+                  "title": "Image-text Retrieval: A Survey on Recent Research and Development",
+                  "score": 0.5364
+                }
+              ]
+            },
+            "candidate": {
+              "selected": [
+                {
+                  "url": "https://arxiv.org/abs/1701.05311",
+                  "providerId": "arxiv",
+                  "title": "Semantic Evolutionary Concept Distances for Effective Information Retrieval in Query Expansion",
+                  "score": 0.575
+                },
+                {
+                  "url": "https://doi.org/10.1145/1141753.1141800",
+                  "providerId": "crossref",
+                  "title": "Keyphrase extraction-based query expansion in digital libraries",
+                  "score": 0.5071
+                },
+                {
+                  "url": "https://arxiv.org/abs/2512.20854",
+                  "providerId": "arxiv",
+                  "title": "How important is Recall for Measuring Retrieval Quality?",
+                  "score": 0.5455
+                },
+                {
+                  "url": "https://arxiv.org/abs/1701.05311",
+                  "providerId": "arxiv",
+                  "title": "Semantic Evolutionary Concept Distances for Effective Information Retrieval in Query Expansion",
+                  "score": 0.575
+                },
+                {
+                  "url": "https://doi.org/10.1145/1141753.1141800",
+                  "providerId": "crossref",
+                  "title": "Keyphrase extraction-based query expansion in digital libraries",
+                  "score": 0.55
+                },
+                {
+                  "url": "https://arxiv.org/abs/2512.20854",
+                  "providerId": "arxiv",
+                  "title": "How important is Recall for Measuring Retrieval Quality?",
+                  "score": 0.5455
+                }
+              ]
+            }
+          },
+          {
+            "objective": "scientific claim extraction evidence sentence selection",
+            "baselineQueries": [
+              "scientific claim extraction evidence sentence selection",
+              "scientific claim extraction evidence sentence selection recent research survey"
+            ],
+            "candidateQueries": [
+              "extraction evidence sentence selection scientific claim"
+            ],
+            "baseline": {
+              "selected": [
+                {
+                  "url": "https://arxiv.org/abs/2202.02646",
+                  "providerId": "arxiv",
+                  "title": "RerrFact: Reduced Evidence Retrieval Representations for Scientific Claim Verification",
+                  "score": 0.5786
+                },
+                {
+                  "url": "https://en.wikipedia.org/wiki/Thorburn_Brailsford_Robertson",
+                  "providerId": "wikipedia",
+                  "title": "Thorburn Brailsford Robertson",
+                  "score": 0.3167
+                },
+                {
+                  "url": "https://arxiv.org/abs/1107.5744",
+                  "providerId": "arxiv",
+                  "title": "BioSimplify: an open source sentence simplification engine to improve recall in automatic biomedical information extraction",
+                  "score": 0.5
+                },
+                {
+                  "url": "https://doi.org/10.2139/ssrn.7532509",
+                  "providerId": "crossref",
+                  "title": "Sentence-Aligned Evidence Selection and Compact Verdict Modeling for Scientific Verification",
+                  "score": 0.765
+                },
+                {
+                  "url": "https://arxiv.org/abs/2202.02646",
+                  "providerId": "arxiv",
+                  "title": "RerrFact: Reduced Evidence Retrieval Representations for Scientific Claim Verification",
+                  "score": 0.5786
+                },
+                {
+                  "url": "https://doi.org/10.20944/preprints202611.3190.v1",
+                  "providerId": "crossref",
+                  "title": "EviSift: Reliable Model Selection for Scientific Evidence Extraction",
+                  "score": 0.7499
+                }
+              ]
+            },
+            "candidate": {
+              "selected": [
+                {
+                  "url": "https://doi.org/10.2139/ssrn.7532509",
+                  "providerId": "crossref",
+                  "title": "Sentence-Aligned Evidence Selection and Compact Verdict Modeling for Scientific Verification",
+                  "score": 0.765
+                },
+                {
+                  "url": "https://arxiv.org/abs/2202.02646",
+                  "providerId": "arxiv",
+                  "title": "RerrFact: Reduced Evidence Retrieval Representations for Scientific Claim Verification",
+                  "score": 0.5786
+                },
+                {
+                  "url": "https://doi.org/10.20944/preprints202611.3190.v1",
+                  "providerId": "crossref",
+                  "title": "EviSift: Reliable Model Selection for Scientific Evidence Extraction",
+                  "score": 0.7499
+                },
+                {
+                  "url": "https://doi.org/10.2139/ssrn.7532509",
+                  "providerId": "crossref",
+                  "title": "Sentence-Aligned Evidence Selection and Compact Verdict Modeling for Scientific Verification",
+                  "score": 0.765
+                },
+                {
+                  "url": "https://arxiv.org/abs/2202.02646",
+                  "providerId": "arxiv",
+                  "title": "RerrFact: Reduced Evidence Retrieval Representations for Scientific Claim Verification",
+                  "score": 0.5786
+                },
+                {
+                  "url": "https://doi.org/10.20944/preprints202611.3190.v1",
+                  "providerId": "crossref",
+                  "title": "EviSift: Reliable Model Selection for Scientific Evidence Extraction",
+                  "score": 0.7499
+                }
+              ]
+            }
+          },
+          {
+            "objective": "TypeScript test runner node type stripping tsx",
+            "baselineQueries": [
+              "TypeScript test runner node type stripping tsx",
+              "typescript test runner node type stripping tsx"
+            ],
+            "candidateQueries": [
+              "typescript test type stripping runner node tsx",
+              "typescript test type stripping runner node"
+            ],
+            "baseline": {
+              "selected": [
+                {
+                  "url": "https://arxiv.org/abs/2302.12163",
+                  "providerId": "arxiv",
+                  "title": "Do Machine Learning Models Produce TypeScript Types That Type Check?",
+                  "score": 0.4603
+                },
+                {
+                  "url": "https://doi.org/10.24425/gsm.2026.6009",
+                  "providerId": "crossref",
+                  "title": "Market valuation of junior exploration companies: evidence from the TSX and TSX Venture Exchange",
+                  "score": 0.4394
+                },
+                {
+                  "url": "https://doi.org/10.31979/etd.5rr8-hs29",
+                  "providerId": "crossref",
+                  "title": "Static Taint Analysis via Type-checking in TypeScript",
+                  "score": 0.3786
+                },
+                {
+                  "url": "https://arxiv.org/abs/2302.12163",
+                  "providerId": "arxiv",
+                  "title": "Do Machine Learning Models Produce TypeScript Types That Type Check?",
+                  "score": 0.4603
+                },
+                {
+                  "url": "https://doi.org/10.24425/gsm.2026.6009",
+                  "providerId": "crossref",
+                  "title": "Market valuation of junior exploration companies: evidence from the TSX and TSX Venture Exchange",
+                  "score": 0.4394
+                },
+                {
+                  "url": "https://doi.org/10.31979/etd.5rr8-hs29",
+                  "providerId": "crossref",
+                  "title": "Static Taint Analysis via Type-checking in TypeScript",
+                  "score": 0.3786
+                }
+              ]
+            },
+            "candidate": {
+              "selected": [
+                {
+                  "url": "https://arxiv.org/abs/2302.12163",
+                  "providerId": "arxiv",
+                  "title": "Do Machine Learning Models Produce TypeScript Types That Type Check?",
+                  "score": 0.4912
+                },
+                {
+                  "url": "https://doi.org/10.24425/gsm.2026.6009",
+                  "providerId": "crossref",
+                  "title": "Market valuation of junior exploration companies: evidence from the TSX and TSX Venture Exchange",
+                  "score": 0.4394
+                },
+                {
+                  "url": "https://doi.org/10.31979/etd.5rr8-hs29",
+                  "providerId": "crossref",
+                  "title": "Static Taint Analysis via Type-checking in TypeScript",
+                  "score": 0.4
+                },
+                {
+                  "url": "https://arxiv.org/abs/2302.12163",
+                  "providerId": "arxiv",
+                  "title": "Do Machine Learning Models Produce TypeScript Types That Type Check?",
+                  "score": 0.4912
+                },
+                {
+                  "url": "https://doi.org/10.24425/gsm.2026.6009",
+                  "providerId": "crossref",
+                  "title": "Market valuation of junior exploration companies: evidence from the TSX and TSX Venture Exchange",
+                  "score": 0.4394
+                },
+                {
+                  "url": "https://doi.org/10.31979/etd.5rr8-hs29",
+                  "providerId": "crossref",
+                  "title": "Static Taint Analysis via Type-checking in TypeScript",
+                  "score": 0.4
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "limitations": [
+        "Public search ranking is provider-dependent and varies between calls; this is not a controlled IR benchmark.",
+        "One-provider diversity variance is allowed; provider count is not a truth or quality score.",
+        "Keyphrase expansion uses only terms present in the objective and does not generate absent terms."
+      ],
+      "sources": [
+        {
+          "title": "Keyphrase Generation for Scientific Document Retrieval (ACL 2020)",
+          "url": "https://aclanthology.org/2020.acl-main.105.pdf",
+          "claim": "Present keyphrases improve retrieval; absent keyphrases add vocabulary mismatch and can be harmful."
+        },
+        {
+          "title": "Redefining Absent Keyphrases and their Effect on Retrieval Effectiveness (arXiv 2103.12440)",
+          "url": "https://arxiv.org/abs/2103.12440",
+          "claim": "Keyphrases present in the document make term weighting easier; absent keyphrases may introduce semantic drift."
+        }
+      ],
+      "createdAt": "2026-12-01T15:11:35.807Z"
+    }
+  ],
+  "architecture": {
+    "id": "arc_557d1646e42740d7",
+    "workspaceId": "wora-self-improvement-proof",
+    "schemaVersion": "1.0",
+    "native": true,
+    "externalModelRequired": false,
+    "candidates": [
+      {
+        "architecture": "identity-baseline",
+        "devSolved": 0,
+        "holdoutSolved": 0,
+        "predictions": [
+          {
+            "taskId": "dev-reverse",
+            "prediction": [
+              7,
+              8,
+              9,
+              10
+            ],
+            "expected": [
+              10,
+              9,
+              8,
+              7
+            ],
+            "correct": false,
+            "program": [
+              "identity"
+            ],
+            "candidates": 1,
+            "verified": true
+          },
+          {
+            "taskId": "dev-sort",
+            "prediction": [
+              9,
+              2,
+              6
+            ],
+            "expected": [
+              2,
+              6,
+              9
+            ],
+            "correct": false,
+            "program": [
+              "identity"
+            ],
+            "candidates": 1,
+            "verified": true
+          },
+          {
+            "taskId": "dev-dedupe",
+            "prediction": [
+              4,
+              4,
+              1,
+              4
+            ],
+            "expected": [
+              4,
+              1
+            ],
+            "correct": false,
+            "program": [
+              "identity"
+            ],
+            "candidates": 1,
+            "verified": true
+          },
+          {
+            "taskId": "dev-evens-square",
+            "prediction": [
+              1,
+              2,
+              5,
+              6
+            ],
+            "expected": [
+              4,
+              36
+            ],
+            "correct": false,
+            "program": [
+              "identity"
+            ],
+            "candidates": 1,
+            "verified": true
+          },
+          {
+            "taskId": "dev-cumsum",
+            "prediction": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "expected": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "correct": false,
+            "program": [
+              "identity"
+            ],
+            "candidates": 1,
+            "verified": true
+          },
+          {
+            "taskId": "dev-tail-reverse",
+            "prediction": [
+              10,
+              20,
+              30
+            ],
+            "expected": [
+              30,
+              20
+            ],
+            "correct": false,
+            "program": [
+              "identity"
+            ],
+            "candidates": 1,
+            "verified": true
+          },
+          {
+            "taskId": "hold-sortdesc-take2",
+            "prediction": [
+              7,
+              2,
+              8,
+              1
+            ],
+            "expected": [
+              8,
+              7
+            ],
+            "correct": false,
+            "program": [
+              "identity"
+            ],
+            "candidates": 1,
+            "verified": true
+          },
+          {
+            "taskId": "hold-uniquesorted-reverse",
+            "prediction": [
+              3,
+              1,
+              3,
+              2
+            ],
+            "expected": [
+              3,
+              2,
+              1
+            ],
+            "correct": false,
+            "program": [
+              "identity"
+            ],
+            "candidates": 1,
+            "verified": true
+          },
+          {
+            "taskId": "hold-square-cumsum",
+            "prediction": [
+              1,
+              3
+            ],
+            "expected": [
+              1,
+              10
+            ],
+            "correct": false,
+            "program": [
+              "identity"
+            ],
+            "candidates": 1,
+            "verified": true
+          },
+          {
+            "taskId": "hold-odds-negate",
+            "prediction": [
+              2,
+              3,
+              4,
+              5
+            ],
+            "expected": [
+              -3,
+              -5
+            ],
+            "correct": false,
+            "program": [
+              "identity"
+            ],
+            "candidates": 1,
+            "verified": true
+          },
+          {
+            "taskId": "hold-drop2-sort",
+            "prediction": [
+              7,
+              6,
+              5,
+              4
+            ],
+            "expected": [
+              4,
+              5
+            ],
+            "correct": false,
+            "program": [
+              "identity"
+            ],
+            "candidates": 1,
+            "verified": true
+          }
+        ],
+        "limitations": [
+          "Copies the input; no learning."
+        ]
+      },
+      {
+        "architecture": "nearest-memory-baseline",
+        "devSolved": 0,
+        "holdoutSolved": 0,
+        "predictions": [
+          {
+            "taskId": "dev-reverse",
+            "prediction": [
+              5,
+              4
+            ],
+            "expected": [
+              10,
+              9,
+              8,
+              7
+            ],
+            "correct": false,
+            "program": [
+              "nearest-memory"
+            ],
+            "candidates": 2,
+            "verified": true
+          },
+          {
+            "taskId": "dev-sort",
+            "prediction": [
+              4,
+              5
+            ],
+            "expected": [
+              2,
+              6,
+              9
+            ],
+            "correct": false,
+            "program": [
+              "nearest-memory"
+            ],
+            "candidates": 2,
+            "verified": true
+          },
+          {
+            "taskId": "dev-dedupe",
+            "prediction": [
+              3,
+              2
+            ],
+            "expected": [
+              4,
+              1
+            ],
+            "correct": false,
+            "program": [
+              "nearest-memory"
+            ],
+            "candidates": 2,
+            "verified": true
+          },
+          {
+            "taskId": "dev-evens-square",
+            "prediction": [
+              4,
+              16
+            ],
+            "expected": [
+              4,
+              36
+            ],
+            "correct": false,
+            "program": [
+              "nearest-memory"
+            ],
+            "candidates": 2,
+            "verified": true
+          },
+          {
+            "taskId": "dev-cumsum",
+            "prediction": [
+              1,
+              3,
+              6
+            ],
+            "expected": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "correct": false,
+            "program": [
+              "nearest-memory"
+            ],
+            "candidates": 2,
+            "verified": true
+          },
+          {
+            "taskId": "dev-tail-reverse",
+            "prediction": [
+              7,
+              6,
+              5
+            ],
+            "expected": [
+              30,
+              20
+            ],
+            "correct": false,
+            "program": [
+              "nearest-memory"
+            ],
+            "candidates": 2,
+            "verified": true
+          },
+          {
+            "taskId": "hold-sortdesc-take2",
+            "prediction": [
+              3,
+              2
+            ],
+            "expected": [
+              8,
+              7
+            ],
+            "correct": false,
+            "program": [
+              "nearest-memory"
+            ],
+            "candidates": 2,
+            "verified": true
+          },
+          {
+            "taskId": "hold-uniquesorted-reverse",
+            "prediction": [
+              2,
+              1
+            ],
+            "expected": [
+              3,
+              2,
+              1
+            ],
+            "correct": false,
+            "program": [
+              "nearest-memory"
+            ],
+            "candidates": 2,
+            "verified": true
+          },
+          {
+            "taskId": "hold-square-cumsum",
+            "prediction": [
+              1,
+              5
+            ],
+            "expected": [
+              1,
+              10
+            ],
+            "correct": false,
+            "program": [
+              "nearest-memory"
+            ],
+            "candidates": 2,
+            "verified": true
+          },
+          {
+            "taskId": "hold-odds-negate",
+            "prediction": [
+              -1,
+              -3
+            ],
+            "expected": [
+              -3,
+              -5
+            ],
+            "correct": false,
+            "program": [
+              "nearest-memory"
+            ],
+            "candidates": 2,
+            "verified": true
+          },
+          {
+            "taskId": "hold-drop2-sort",
+            "prediction": [
+              1,
+              3
+            ],
+            "expected": [
+              4,
+              5
+            ],
+            "correct": false,
+            "program": [
+              "nearest-memory"
+            ],
+            "candidates": 2,
+            "verified": true
+          }
+        ],
+        "limitations": [
+          "Returns a training output; does not compose operations."
+        ]
+      },
+      {
+        "architecture": "native-program-synthesis-v1",
+        "devSolved": 6,
+        "holdoutSolved": 4,
+        "predictions": [
+          {
+            "taskId": "dev-reverse",
+            "prediction": [
+              10,
+              9,
+              8,
+              7
+            ],
+            "expected": [
+              10,
+              9,
+              8,
+              7
+            ],
+            "correct": true,
+            "program": [
+              "reverse"
+            ],
+            "candidates": 4,
+            "verified": true
+          },
+          {
+            "taskId": "dev-sort",
+            "prediction": [
+              2,
+              6,
+              9
+            ],
+            "expected": [
+              2,
+              6,
+              9
+            ],
+            "correct": true,
+            "program": [
+              "sortAsc"
+            ],
+            "candidates": 5,
+            "verified": true
+          },
+          {
+            "taskId": "dev-dedupe",
+            "prediction": [
+              4,
+              1
+            ],
+            "expected": [
+              4,
+              1
+            ],
+            "correct": true,
+            "program": [
+              "dedupe"
+            ],
+            "candidates": 7,
+            "verified": true
+          },
+          {
+            "taskId": "dev-evens-square",
+            "prediction": [
+              4,
+              36
+            ],
+            "expected": [
+              4,
+              36
+            ],
+            "correct": true,
+            "program": [
+              "evens",
+              "square"
+            ],
+            "candidates": 175,
+            "verified": true
+          },
+          {
+            "taskId": "dev-cumsum",
+            "prediction": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "expected": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "correct": true,
+            "program": [
+              "cumsum"
+            ],
+            "candidates": 17,
+            "verified": true
+          },
+          {
+            "taskId": "dev-tail-reverse",
+            "prediction": [
+              30,
+              20
+            ],
+            "expected": [
+              30,
+              20
+            ],
+            "correct": true,
+            "program": [
+              "reverse",
+              "init"
+            ],
+            "candidates": 80,
+            "verified": true
+          },
+          {
+            "taskId": "hold-sortdesc-take2",
+            "prediction": [
+              8,
+              7
+            ],
+            "expected": [
+              8,
+              7
+            ],
+            "correct": true,
+            "program": [
+              "sortDesc",
+              "take2"
+            ],
+            "candidates": 121,
+            "verified": true
+          },
+          {
+            "taskId": "hold-uniquesorted-reverse",
+            "prediction": [
+              3,
+              1,
+              2
+            ],
+            "expected": [
+              3,
+              2,
+              1
+            ],
+            "correct": false,
+            "program": [
+              "dedupe"
+            ],
+            "candidates": 7,
+            "verified": true
+          },
+          {
+            "taskId": "hold-square-cumsum",
+            "prediction": [
+              1,
+              10
+            ],
+            "expected": [
+              1,
+              10
+            ],
+            "correct": true,
+            "program": [
+              "square",
+              "cumsum"
+            ],
+            "candidates": 278,
+            "verified": true
+          },
+          {
+            "taskId": "hold-odds-negate",
+            "prediction": [
+              -3,
+              -5
+            ],
+            "expected": [
+              -3,
+              -5
+            ],
+            "correct": true,
+            "program": [
+              "odds",
+              "negate"
+            ],
+            "candidates": 194,
+            "verified": true
+          },
+          {
+            "taskId": "hold-drop2-sort",
+            "prediction": [
+              4,
+              5
+            ],
+            "expected": [
+              4,
+              5
+            ],
+            "correct": true,
+            "program": [
+              "drop2",
+              "sortAsc"
+            ],
+            "candidates": 406,
+            "verified": true
+          }
+        ],
+        "limitations": [
+          "Bounded depth-3 DSL; tasks are list transformations, not general intelligence.",
+          "The hidden holdout is small and hand-authored.",
+          "No neural learning, pretraining or external model is used."
+        ]
+      }
+    ],
+    "summary": {
+      "devTasks": 6,
+      "holdoutTasks": 5,
+      "bestArchitecture": "native-program-synthesis-v1",
+      "bestHoldoutSolved": 4
+    },
+    "verification": {
+      "status": "passed",
+      "checks": [
+        {
+          "id": "prediction-shape",
+          "status": "passed",
+          "evidence": "every prediction is a finite numeric list"
+        },
+        {
+          "id": "task-identity",
+          "status": "passed",
+          "evidence": "every prediction belongs to a known task"
+        },
+        {
+          "id": "result-consistency",
+          "status": "passed",
+          "evidence": "correctness flags recompute from predictions and expected outputs"
+        },
+        {
+          "id": "program-replay",
+          "status": "passed",
+          "evidence": "reported programs replay to the reported predictions"
+        }
+      ]
+    },
+    "limitations": [
+      "This is a toy non-LLM architecture lab, not AGI, ACI or ASI evidence.",
+      "The holdout is small, hand-authored and task-family-specific.",
+      "Success demonstrates bounded program synthesis on list transformations only.",
+      "External models are optional research instruments and are not used by this evaluator."
+    ],
+    "createdAt": "2026-12-01T15:11:43.063Z"
+  },
+  "architectureSnapshot": {
+    "schemaVersion": "1.0",
+    "native": true,
+    "externalModelRequired": false,
+    "devTasks": 6,
+    "holdoutTasks": 5,
+    "latest": {
+      "id": "arc_557d1646e42740d7",
+      "workspaceId": "wora-self-improvement-proof",
+      "schemaVersion": "1.0",
+      "native": true,
+      "externalModelRequired": false,
+      "candidates": [
+        {
+          "architecture": "identity-baseline",
+          "devSolved": 0,
+          "holdoutSolved": 0,
+          "predictions": [
+            {
+              "taskId": "dev-reverse",
+              "prediction": [
+                7,
+                8,
+                9,
+                10
+              ],
+              "expected": [
+                10,
+                9,
+                8,
+                7
+              ],
+              "correct": false,
+              "program": [
+                "identity"
+              ],
+              "candidates": 1,
+              "verified": true
+            },
+            {
+              "taskId": "dev-sort",
+              "prediction": [
+                9,
+                2,
+                6
+              ],
+              "expected": [
+                2,
+                6,
+                9
+              ],
+              "correct": false,
+              "program": [
+                "identity"
+              ],
+              "candidates": 1,
+              "verified": true
+            },
+            {
+              "taskId": "dev-dedupe",
+              "prediction": [
+                4,
+                4,
+                1,
+                4
+              ],
+              "expected": [
+                4,
+                1
+              ],
+              "correct": false,
+              "program": [
+                "identity"
+              ],
+              "candidates": 1,
+              "verified": true
+            },
+            {
+              "taskId": "dev-evens-square",
+              "prediction": [
+                1,
+                2,
+                5,
+                6
+              ],
+              "expected": [
+                4,
+                36
+              ],
+              "correct": false,
+              "program": [
+                "identity"
+              ],
+              "candidates": 1,
+              "verified": true
+            },
+            {
+              "taskId": "dev-cumsum",
+              "prediction": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "expected": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "correct": false,
+              "program": [
+                "identity"
+              ],
+              "candidates": 1,
+              "verified": true
+            },
+            {
+              "taskId": "dev-tail-reverse",
+              "prediction": [
+                10,
+                20,
+                30
+              ],
+              "expected": [
+                30,
+                20
+              ],
+              "correct": false,
+              "program": [
+                "identity"
+              ],
+              "candidates": 1,
+              "verified": true
+            },
+            {
+              "taskId": "hold-sortdesc-take2",
+              "prediction": [
+                7,
+                2,
+                8,
+                1
+              ],
+              "expected": [
+                8,
+                7
+              ],
+              "correct": false,
+              "program": [
+                "identity"
+              ],
+              "candidates": 1,
+              "verified": true
+            },
+            {
+              "taskId": "hold-uniquesorted-reverse",
+              "prediction": [
+                3,
+                1,
+                3,
+                2
+              ],
+              "expected": [
+                3,
+                2,
+                1
+              ],
+              "correct": false,
+              "program": [
+                "identity"
+              ],
+              "candidates": 1,
+              "verified": true
+            },
+            {
+              "taskId": "hold-square-cumsum",
+              "prediction": [
+                1,
+                3
+              ],
+              "expected": [
+                1,
+                10
+              ],
+              "correct": false,
+              "program": [
+                "identity"
+              ],
+              "candidates": 1,
+              "verified": true
+            },
+            {
+              "taskId": "hold-odds-negate",
+              "prediction": [
+                2,
+                3,
+                4,
+                5
+              ],
+              "expected": [
+                -3,
+                -5
+              ],
+              "correct": false,
+              "program": [
+                "identity"
+              ],
+              "candidates": 1,
+              "verified": true
+            },
+            {
+              "taskId": "hold-drop2-sort",
+              "prediction": [
+                7,
+                6,
+                5,
+                4
+              ],
+              "expected": [
+                4,
+                5
+              ],
+              "correct": false,
+              "program": [
+                "identity"
+              ],
+              "candidates": 1,
+              "verified": true
+            }
+          ],
+          "limitations": [
+            "Copies the input; no learning."
+          ]
+        },
+        {
+          "architecture": "nearest-memory-baseline",
+          "devSolved": 0,
+          "holdoutSolved": 0,
+          "predictions": [
+            {
+              "taskId": "dev-reverse",
+              "prediction": [
+                5,
+                4
+              ],
+              "expected": [
+                10,
+                9,
+                8,
+                7
+              ],
+              "correct": false,
+              "program": [
+                "nearest-memory"
+              ],
+              "candidates": 2,
+              "verified": true
+            },
+            {
+              "taskId": "dev-sort",
+              "prediction": [
+                4,
+                5
+              ],
+              "expected": [
+                2,
+                6,
+                9
+              ],
+              "correct": false,
+              "program": [
+                "nearest-memory"
+              ],
+              "candidates": 2,
+              "verified": true
+            },
+            {
+              "taskId": "dev-dedupe",
+              "prediction": [
+                3,
+                2
+              ],
+              "expected": [
+                4,
+                1
+              ],
+              "correct": false,
+              "program": [
+                "nearest-memory"
+              ],
+              "candidates": 2,
+              "verified": true
+            },
+            {
+              "taskId": "dev-evens-square",
+              "prediction": [
+                4,
+                16
+              ],
+              "expected": [
+                4,
+                36
+              ],
+              "correct": false,
+              "program": [
+                "nearest-memory"
+              ],
+              "candidates": 2,
+              "verified": true
+            },
+            {
+              "taskId": "dev-cumsum",
+              "prediction": [
+                1,
+                3,
+                6
+              ],
+              "expected": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "correct": false,
+              "program": [
+                "nearest-memory"
+              ],
+              "candidates": 2,
+              "verified": true
+            },
+            {
+              "taskId": "dev-tail-reverse",
+              "prediction": [
+                7,
+                6,
+                5
+              ],
+              "expected": [
+                30,
+                20
+              ],
+              "correct": false,
+              "program": [
+                "nearest-memory"
+              ],
+              "candidates": 2,
+              "verified": true
+            },
+            {
+              "taskId": "hold-sortdesc-take2",
+              "prediction": [
+                3,
+                2
+              ],
+              "expected": [
+                8,
+                7
+              ],
+              "correct": false,
+              "program": [
+                "nearest-memory"
+              ],
+              "candidates": 2,
+              "verified": true
+            },
+            {
+              "taskId": "hold-uniquesorted-reverse",
+              "prediction": [
+                2,
+                1
+              ],
+              "expected": [
+                3,
+                2,
+                1
+              ],
+              "correct": false,
+              "program": [
+                "nearest-memory"
+              ],
+              "candidates": 2,
+              "verified": true
+            },
+            {
+              "taskId": "hold-square-cumsum",
+              "prediction": [
+                1,
+                5
+              ],
+              "expected": [
+                1,
+                10
+              ],
+              "correct": false,
+              "program": [
+                "nearest-memory"
+              ],
+              "candidates": 2,
+              "verified": true
+            },
+            {
+              "taskId": "hold-odds-negate",
+              "prediction": [
+                -1,
+                -3
+              ],
+              "expected": [
+                -3,
+                -5
+              ],
+              "correct": false,
+              "program": [
+                "nearest-memory"
+              ],
+              "candidates": 2,
+              "verified": true
+            },
+            {
+              "taskId": "hold-drop2-sort",
+              "prediction": [
+                1,
+                3
+              ],
+              "expected": [
+                4,
+                5
+              ],
+              "correct": false,
+              "program": [
+                "nearest-memory"
+              ],
+              "candidates": 2,
+              "verified": true
+            }
+          ],
+          "limitations": [
+            "Returns a training output; does not compose operations."
+          ]
+        },
+        {
+          "architecture": "native-program-synthesis-v1",
+          "devSolved": 6,
+          "holdoutSolved": 4,
+          "predictions": [
+            {
+              "taskId": "dev-reverse",
+              "prediction": [
+                10,
+                9,
+                8,
+                7
+              ],
+              "expected": [
+                10,
+                9,
+                8,
+                7
+              ],
+              "correct": true,
+              "program": [
+                "reverse"
+              ],
+              "candidates": 4,
+              "verified": true
+            },
+            {
+              "taskId": "dev-sort",
+              "prediction": [
+                2,
+                6,
+                9
+              ],
+              "expected": [
+                2,
+                6,
+                9
+              ],
+              "correct": true,
+              "program": [
+                "sortAsc"
+              ],
+              "candidates": 5,
+              "verified": true
+            },
+            {
+              "taskId": "dev-dedupe",
+              "prediction": [
+                4,
+                1
+              ],
+              "expected": [
+                4,
+                1
+              ],
+              "correct": true,
+              "program": [
+                "dedupe"
+              ],
+              "candidates": 7,
+              "verified": true
+            },
+            {
+              "taskId": "dev-evens-square",
+              "prediction": [
+                4,
+                36
+              ],
+              "expected": [
+                4,
+                36
+              ],
+              "correct": true,
+              "program": [
+                "evens",
+                "square"
+              ],
+              "candidates": 175,
+              "verified": true
+            },
+            {
+              "taskId": "dev-cumsum",
+              "prediction": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "expected": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "correct": true,
+              "program": [
+                "cumsum"
+              ],
+              "candidates": 17,
+              "verified": true
+            },
+            {
+              "taskId": "dev-tail-reverse",
+              "prediction": [
+                30,
+                20
+              ],
+              "expected": [
+                30,
+                20
+              ],
+              "correct": true,
+              "program": [
+                "reverse",
+                "init"
+              ],
+              "candidates": 80,
+              "verified": true
+            },
+            {
+              "taskId": "hold-sortdesc-take2",
+              "prediction": [
+                8,
+                7
+              ],
+              "expected": [
+                8,
+                7
+              ],
+              "correct": true,
+              "program": [
+                "sortDesc",
+                "take2"
+              ],
+              "candidates": 121,
+              "verified": true
+            },
+            {
+              "taskId": "hold-uniquesorted-reverse",
+              "prediction": [
+                3,
+                1,
+                2
+              ],
+              "expected": [
+                3,
+                2,
+                1
+              ],
+              "correct": false,
+              "program": [
+                "dedupe"
+              ],
+              "candidates": 7,
+              "verified": true
+            },
+            {
+              "taskId": "hold-square-cumsum",
+              "prediction": [
+                1,
+                10
+              ],
+              "expected": [
+                1,
+                10
+              ],
+              "correct": true,
+              "program": [
+                "square",
+                "cumsum"
+              ],
+              "candidates": 278,
+              "verified": true
+            },
+            {
+              "taskId": "hold-odds-negate",
+              "prediction": [
+                -3,
+                -5
+              ],
+              "expected": [
+                -3,
+                -5
+              ],
+              "correct": true,
+              "program": [
+                "odds",
+                "negate"
+              ],
+              "candidates": 194,
+              "verified": true
+            },
+            {
+              "taskId": "hold-drop2-sort",
+              "prediction": [
+                4,
+                5
+              ],
+              "expected": [
+                4,
+                5
+              ],
+              "correct": true,
+              "program": [
+                "drop2",
+                "sortAsc"
+              ],
+              "candidates": 406,
+              "verified": true
+            }
+          ],
+          "limitations": [
+            "Bounded depth-3 DSL; tasks are list transformations, not general intelligence.",
+            "The hidden holdout is small and hand-authored.",
+            "No neural learning, pretraining or external model is used."
+          ]
+        }
+      ],
+      "summary": {
+        "devTasks": 6,
+        "holdoutTasks": 5,
+        "bestArchitecture": "native-program-synthesis-v1",
+        "bestHoldoutSolved": 4
+      },
+      "verification": {
+        "status": "passed",
+        "checks": [
+          {
+            "id": "prediction-shape",
+            "status": "passed",
+            "evidence": "every prediction is a finite numeric list"
+          },
+          {
+            "id": "task-identity",
+            "status": "passed",
+            "evidence": "every prediction belongs to a known task"
+          },
+          {
+            "id": "result-consistency",
+            "status": "passed",
+            "evidence": "correctness flags recompute from predictions and expected outputs"
+          },
+          {
+            "id": "program-replay",
+            "status": "passed",
+            "evidence": "reported programs replay to the reported predictions"
+          }
+        ]
+      },
+      "limitations": [
+        "This is a toy non-LLM architecture lab, not AGI, ACI or ASI evidence.",
+        "The holdout is small, hand-authored and task-family-specific.",
+        "Success demonstrates bounded program synthesis on list transformations only.",
+        "External models are optional research instruments and are not used by this evaluator."
+      ],
+      "createdAt": "2026-12-01T15:11:43.063Z"
+    },
+    "history": [
+      {
+        "id": "arc_557d1646e42740d7",
+        "summary": {
+          "devTasks": 6,
+          "holdoutTasks": 5,
+          "bestArchitecture": "native-program-synthesis-v1",
+          "bestHoldoutSolved": 4
+        },
+        "verification": "passed",
+        "createdAt": "2026-12-01T15:11:43.063Z"
+      }
+    ],
+    "limitations": [
+      "Toy non-LLM program synthesis; not AGI evidence."
+    ]
+  },
+  "assertions": [
+    {
+      "id": "first-cycle-ran",
+      "passed": true,
+      "evidence": "{\"key\":\"query-expansion.v1\",\"question\":\"Does present-term keyphrase query expansion improve public source selection over the baseline query form?\",\"hypothesis\":\"Keyphrase queries improve selected relevance and preserve source coverage on live public search.\",\"evaluator\":\"query-expansion\",\"status\":\"accepted\",\"priority\":120,\"sources\":2,\"result\":{\"status\":\"accepted\",\"metrics\":{\"baseline\":{\"relevance\":9.146,\"selected\":18,\"providers\":3,\"hosts\":3},\"candidate\":{\"relevance\":10.146,\"selected\":18,\"providers\":2,\"hosts\":2}},\"checks\":[{\"id\":\"candidate-relevance\",\"status\":\"passed\",\"evidence\":\"baseline=9.146 candidate=10.146\"},{\"id\":\"candidate-coverage\",\"status\":\"passed\",\"evidence\":\"baseline=18 candidate=18\"},{\"id\":\"provider-diversity\",\"status\":\"passed\",\"evidence\":\"baseline=3 candidate=2 (one-provider variance allowed)\"},{\"id\":\"query-dedup\",\"status\":\"passed\",\"evidence\":\"candidate queries are unique and non-empty\"}],\"verification\":{\"status\":\"passed\",\"checks\":[{\"id\":\"independent-recomputation\",\"status\""
+    },
+    {
+      "id": "three-cycles",
+      "passed": true,
+      "evidence": "cycles=3"
+    },
+    {
+      "id": "all-candidates-terminal",
+      "passed": true,
+      "evidence": "query-expansion.v1:accepted,claim-selection.v1:accepted,fetch-cache.v1:accepted"
+    },
+    {
+      "id": "at-least-one-accepted",
+      "passed": true,
+      "evidence": "query-expansion.v1,claim-selection.v1,fetch-cache.v1"
+    },
+    {
+      "id": "independent-verification",
+      "passed": true,
+      "evidence": "query-expansion.v1:passed,claim-selection.v1:passed,fetch-cache.v1:passed"
+    },
+    {
+      "id": "no-duplicate-cycles",
+      "passed": true,
+      "evidence": "fetch-cache.v1,claim-selection.v1,query-expansion.v1"
+    },
+    {
+      "id": "worker-restarted",
+      "passed": true,
+      "evidence": "{\"oldPid\":4270,\"newPid\":4338,\"at\":\"2026-12-01T15:11:40.004Z\"}"
+    },
+    {
+      "id": "native-architecture-evaluated",
+      "passed": true,
+      "evidence": "native-program-synthesis-v1 holdout=4/5"
+    },
+    {
+      "id": "native-holdout-beats-baseline",
+      "passed": true,
+      "evidence": "{\"devTasks\":6,\"holdoutTasks\":5,\"bestArchitecture\":\"native-program-synthesis-v1\",\"bestHoldoutSolved\":4}"
+    },
+    {
+      "id": "architecture-verification",
+      "passed": true,
+      "evidence": "[{\"id\":\"prediction-shape\",\"status\":\"passed\",\"evidence\":\"every prediction is a finite numeric list\"},{\"id\":\"task-identity\",\"status\":\"passed\",\"evidence\":\"every prediction belongs to a known task\"},{\"id\":\"result-consistency\",\"status\":\"passed\",\"evidence\":\"correctness flags recompute from predictions and expected outputs\"},{\"id\":\"program-replay\",\"status\":\"passed\",\"evidence\":\"reported programs replay to the reported predictions\"}]"
+    },
+    {
+      "id": "master-mission-durable",
+      "passed": true,
+      "evidence": "master=mmn_1e9f97993c974c11 status=paused"
+    },
+    {
+      "id": "database-integrity",
+      "passed": true,
+      "evidence": "ok"
+    },
+    {
+      "id": "no-secret-patterns",
+      "passed": true,
+      "evidence": "no credential signatures in evidence"
+    }
+  ],
+  "allPassed": true,
+  "limitations": [
+    "Three cycles prove the durable queue and live-evaluation chain, not long-duration autonomy.",
+    "Public search and web pages vary between runs; metrics are not a controlled benchmark.",
+    "The native architecture lab is a small program-synthesis baseline, not AGI evidence.",
+    "The master mission is paused during this proof to isolate unrelated model work; self-improvement runs through the same durable worker process.",
+    "No paid provider, deployment or production database was used."
+  ],
+  "logTail": "{\"event\":\"worker.started\",\"workspaceId\":\"wora-self-improvement-proof\",\"intervalMs\":1000,\"pid\":4281,\"status\":{\"mode\":\"opt-in-worker\",\"durableStore\":true,\"workerBootId\":\"4281:1796137878025:1\",\"schedulerTicks\":true,\"missionLease\":true,\"taskLeases\":true,\"checkpoints\":true,\"independentWorkers\":\"supported-with-sqlite-serialization\",\"limitations\":[\"SQLite WAL serializes writes; workers are separate write clients protected by mission and task leases, not a distributed queue.\",\"Mission leases prevent two workers from executing the same mission, but there is no cross-host consensus or queue.\",\"A worker process killed mid-tool leaves a started checkpoint; idempotent tools may retry, side-effecting tools require manual review.\",\"No paid queue or external service is required or configured.\"]}}\n{\"event\":\"worker.started\",\"workspaceId\":\"wora-self-improvement-proof\",\"intervalMs\":1000,\"pid\":4349,\"status\":{\"mode\":\"opt-in-worker\",\"durableStore\":true,\"workerBootId\":\"4349:1796137900452:1\",\"schedulerTicks\":true,\"missionLease\":true,\"taskLeases\":true,\"checkpoints\":true,\"independentWorkers\":\"supported-with-sqlite-serialization\",\"limitations\":[\"SQLite WAL serializes writes; workers are separate write clients protected by mission and task leases, not a distributed queue.\",\"Mission leases prevent two workers from executing the same mission, but there is no cross-host consensus or queue.\",\"A worker process killed mid-tool leaves a started checkpoint; idempotent tools may retry, side-effecting tools require manual review.\",\"No paid queue or external service is required or configured.\"]}}\n"
+}

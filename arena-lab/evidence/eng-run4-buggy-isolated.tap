@@ -1,0 +1,185 @@
+=== RUN 4 (per-test timeouts added: hang now confined to one test) ===
+2026-12-02T01:13:05Z
+TAP version 13
+# Subtest: respects the concurrency ceiling under normal load
+ok 1 - respects the concurrency ceiling under normal load
+  ---
+  duration_ms: 33.471127
+  type: 'test'
+  ...
+# Subtest: respects the concurrency ceiling when tasks time out
+not ok 2 - respects the concurrency ceiling when tasks time out
+  ---
+  duration_ms: 16.228182
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:41:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    concurrency ceiling broken: 2 handlers ran at once
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:52:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: dependency order is respected
+ok 3 - dependency order is respected
+  ---
+  duration_ms: 4.776851
+  type: 'test'
+  ...
+# Subtest: priority wins, then FIFO for equal priority
+ok 4 - priority wins, then FIFO for equal priority
+  ---
+  duration_ms: 6.099249
+  type: 'test'
+  ...
+# Subtest: failed dependency blocks descendants instead of running them
+not ok 5 - failed dependency blocks descendants instead of running them
+  ---
+  duration_ms: 53.543336
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:75:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: retries with deterministic exponential backoff, then succeeds
+not ok 6 - retries with deterministic exponential backoff, then succeeds
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:92:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: exhausted retries produce a dead letter
+not ok 7 - exhausted retries produce a dead letter
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:112:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: timeouts abort the handler and are reported as ETIMEDOUT
+not ok 8 - timeouts abort the handler and are reported as ETIMEDOUT
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:124:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: rejects dependency cycles
+not ok 9 - rejects dependency cycles
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:144:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: rejects unknown dependencies, duplicates, self-deps and bad values
+not ok 10 - rejects unknown dependencies, duplicates, self-deps and bad values
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:151:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: rejects hostile ids and cannot poison prototypes
+not ok 11 - rejects hostile ids and cannot poison prototypes
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:167:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: id validation is linear-time (no catastrophic backtracking)
+not ok 12 - id validation is linear-time (no catastrophic backtracking)
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:181:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: cancellation: pending tasks never run, running tasks observe abort
+not ok 13 - cancellation: pending tasks never run, running tasks observe abort
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:192:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: capacity is enforced
+not ok 14 - capacity is enforced
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:220:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: audit log is monotonic and accounts for every task
+not ok 15 - audit log is monotonic and accounts for every task
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:227:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 3
+# fail 1
+# cancelled 11
+# skipped 0
+# todo 0
+# duration_ms 172.069887
+EXIT=1

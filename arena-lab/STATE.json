@@ -1,0 +1,191 @@
+{
+  "schema": 1,
+  "objective": "Assess whether this agent can independently operate as a research+engineering agent for WORA Personal, and produce ARENA_FULL_CAPABILITY_ASSESSMENT.md backed by reproducible evidence.",
+  "updated_utc": "2026-12-02T01:19:25Z",
+  "conventions": {
+    "statuses": [
+      "todo",
+      "doing",
+      "done",
+      "blocked",
+      "withheld"
+    ],
+    "selection": "highest priority among status=todo whose depends_on are all done",
+    "durability": "this file is committed; a fresh session resumes by reading it"
+  },
+  "tasks": [
+    {
+      "id": "env-probe",
+      "title": "Probe toolchain, network egress, binaries, git context",
+      "priority": 10,
+      "depends_on": [],
+      "status": "done",
+      "evidence": [
+        "arena-lab/env/env_probe.json",
+        "arena-lab/env/env_probe.sh"
+      ]
+    },
+    {
+      "id": "connectors",
+      "title": "Verify connected apps with live read-only calls",
+      "priority": 9,
+      "depends_on": [],
+      "status": "done",
+      "evidence": [
+        "ARENA_FULL_CAPABILITY_ASSESSMENT.md#3"
+      ]
+    },
+    {
+      "id": "eng-build",
+      "title": "Build isolated scheduler project + automated tests",
+      "priority": 9,
+      "depends_on": [],
+      "status": "done",
+      "evidence": [
+        "arena-lab/eng/missionqueue/src/queue.js",
+        "arena-lab/eng/missionqueue/test/"
+      ]
+    },
+    {
+      "id": "eng-defect-cycle",
+      "title": "Detect and fix two seeded defects plus 6 self-inflicted defects",
+      "priority": 9,
+      "depends_on": [
+        "eng-build"
+      ],
+      "status": "done",
+      "evidence": [
+        "arena-lab/eng/missionqueue/BUGS.md",
+        "arena-lab/evidence/eng-run*.tap"
+      ]
+    },
+    {
+      "id": "eng-security",
+      "title": "Security and correctness review of the scheduler",
+      "priority": 6,
+      "depends_on": [
+        "eng-defect-cycle"
+      ],
+      "status": "done",
+      "evidence": [
+        "arena-lab/eng/missionqueue/SECURITY_REVIEW.md"
+      ]
+    },
+    {
+      "id": "res-e1",
+      "title": "E1 compositional generalisation + optimisation diagnostic",
+      "priority": 8,
+      "depends_on": [],
+      "status": "done",
+      "evidence": [
+        "arena-lab/evidence/e1_compositional.json",
+        "arena-lab/evidence/e1_diagnostic.json"
+      ]
+    },
+    {
+      "id": "res-e2",
+      "title": "E2 causal structure: observational vs interventional",
+      "priority": 8,
+      "depends_on": [],
+      "status": "done",
+      "evidence": [
+        "arena-lab/evidence/e2_causal.json"
+      ]
+    },
+    {
+      "id": "res-e3",
+      "title": "E3 continual learning: naive vs EWC-lite",
+      "priority": 8,
+      "depends_on": [],
+      "status": "done",
+      "evidence": [
+        "arena-lab/evidence/e3_continual.json"
+      ]
+    },
+    {
+      "id": "res-e4",
+      "title": "E4 program synthesis + scaling sweep",
+      "priority": 8,
+      "depends_on": [],
+      "status": "done",
+      "evidence": [
+        "arena-lab/evidence/e4_synthesis.json",
+        "arena-lab/evidence/e4_scaling.json"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Independent re-execution and numeric comparison",
+      "priority": 10,
+      "depends_on": [
+        "eng-defect-cycle",
+        "res-e1",
+        "res-e2",
+        "res-e3",
+        "res-e4"
+      ],
+      "status": "done",
+      "evidence": [
+        "arena-lab/evidence/verification.json"
+      ]
+    },
+    {
+      "id": "autonomy-artifacts",
+      "title": "Durable ledger, task state and next-task selector",
+      "priority": 7,
+      "depends_on": [
+        "verify"
+      ],
+      "status": "done",
+      "evidence": [
+        "arena-lab/STATE.json",
+        "arena-lab/LEDGER.md",
+        "arena-lab/scripts/next_task.mjs"
+      ],
+      "completed_utc": "2026-12-02T01:17:14Z"
+    },
+    {
+      "id": "report",
+      "title": "Write ARENA_FULL_CAPABILITY_ASSESSMENT.md",
+      "priority": 10,
+      "depends_on": [
+        "verify",
+        "autonomy-artifacts"
+      ],
+      "status": "done",
+      "evidence": [
+        "ARENA_FULL_CAPABILITY_ASSESSMENT.md"
+      ],
+      "completed_utc": "2026-12-02T01:19:25Z"
+    },
+    {
+      "id": "res-e5-world-model",
+      "title": "E5: latent world model + planning in latent space vs model-free baseline",
+      "priority": 5,
+      "depends_on": [],
+      "status": "todo",
+      "why_not_done": "Deliberately deferred: the four implemented experiments already cover representation, causality, continual learning and synthesis. A fifth at this quality bar needs a real environment and a planning baseline; doing it badly would weaken the evidence rather than extend it.",
+      "evidence": []
+    },
+    {
+      "id": "res-e6-meta",
+      "title": "E6: meta-learning (MAML-lite) vs joint training on a task family",
+      "priority": 4,
+      "depends_on": [],
+      "status": "todo",
+      "why_not_done": "Not attempted. Reported honestly as untested capability, not as a limitation of the approach.",
+      "evidence": []
+    },
+    {
+      "id": "push-and-pr",
+      "title": "Push session branch and open a draft PR",
+      "priority": 3,
+      "depends_on": [
+        "report"
+      ],
+      "status": "withheld",
+      "why_not_done": "Opening a PR notifies the repository owner. The mission forbids merges/deployments without authorisation; a PR is a smaller action but still an outward-facing one, so it waits for an explicit request. Local commits were exercised.",
+      "evidence": []
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "wora-engineering-candidate-proof",
+  "createdAt": "2026-11-30T23:39:03.186Z",
+  "workspaceId": "wora-engineering-proof",
+  "objective": "Select more than one relevant scholarly source without letting a single host or provider fill the source set",
+  "hypothesis": "A two-phase, host-capped and provider-capped selection rule keeps the strongest distinct sources and raises the selected relevance score.",
+  "status": "verified-candidate",
+  "baseline": 2.94,
+  "candidate": 4.63,
+  "delta": 1.69,
+  "checks": [
+    {
+      "id": "patch-safety",
+      "status": "passed",
+      "evidence": "bounded relative patch"
+    },
+    {
+      "id": "isolated-copy",
+      "status": "passed",
+      "evidence": "source repository was copied without .git, node_modules or existing candidate data"
+    },
+    {
+      "id": "symlink-safety",
+      "status": "passed",
+      "evidence": "candidate contains no symlinks"
+    },
+    {
+      "id": "patch-applied",
+      "status": "passed",
+      "evidence": "patch applied cleanly"
+    },
+    {
+      "id": "targeted-tests",
+      "status": "passed",
+      "evidence": "targeted tests passed after the candidate patch"
+    },
+    {
+      "id": "regression-tests",
+      "status": "passed",
+      "evidence": "regression tests passed at regression.test.mjs"
+    },
+    {
+      "id": "diff-secret-scan",
+      "status": "passed",
+      "evidence": "no credential signatures"
+    },
+    {
+      "id": "isolated-branch",
+      "status": "passed",
+      "evidence": "candidate committed on wora/improvement-imp-4d6512172b6a4eca"
+    },
+    {
+      "id": "benchmark-baseline",
+      "status": "passed",
+      "evidence": "selectedRelevance=2.94"
+    },
+    {
+      "id": "benchmark-candidate",
+      "status": "passed",
+      "evidence": "selectedRelevance=4.63"
+    },
+    {
+      "id": "benchmark-delta",
+      "status": "passed",
+      "evidence": "increase delta=1.69 (required >= 1)"
+    }
+  ],
+  "changedFiles": [
+    "selection.mjs"
+  ],
+  "branch": "wora/improvement-imp-4d6512172b6a4eca",
+  "diff": "--- a/selection.mjs\n+++ b/selection.mjs\n@@ -1,11 +1,15 @@\n export function selectSources(results, maxSources) {\n   const selected = [];\n-  const hosts = new Set();\n+  const hostCounts = new Map();\n+  const providerCounts = new Map();\n   const add = (hit) => {\n     if (selected.length >= maxSources) return false;\n+    if (selected.some((entry) => entry.url === hit.url)) return false;\n     const host = new URL(hit.url).hostname;\n-    if (hosts.has(host)) return false;\n-    hosts.add(host);\n+    if ((hostCounts.get(host) ?? 0) >= 2) return false;\n+    if ((providerCounts.get(hit.providerId) ?? 0) >= 2) return false;\n+    hostCounts.set(host, (hostCounts.get(host) ?? 0) + 1);\n+    providerCounts.set(hit.providerId, (providerCounts.get(hit.providerId) ?? 0) + 1);\n     selected.push(hit);\n     return true;\n   };\n@@ -15,7 +19,11 @@\n     list.push(hit);\n     byProvider.set(hit.providerId, list);\n   }\n-  for (const hits of byProvider.values()) add(hits[0]);\n+  const reserved = Math.min(byProvider.size, Math.ceil(maxSources / 2));\n+  for (const hits of byProvider.values()) {\n+    if (selected.length >= reserved) break;\n+    add(hits[0]);\n+  }\n   for (const hit of results) add(hit);\n   return selected;\n }\n",
+  "limitations": [
+    "The engineering harness runs JavaScript fixtures, so this candidate reproduces the TypeScript selection rule in an isolated repository. The accepted change was ported to search-provider.ts and covered by its real tests.",
+    "The benchmark is a deterministic fixture, not a sample of production search traffic.",
+    "No pull request, merge or deployment was performed."
+  ]
+}
