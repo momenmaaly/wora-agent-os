@@ -15,6 +15,10 @@ import { runOpenEndedEvaluation } from './open-ended-lab.js';
 import { runGeneralizationEvaluation, GENERALIZATION_OBJECTIVE_TITLE } from './generalization-lab.js';
 import { runContinualEvaluation, CONTINUAL_OBJECTIVE_TITLE } from './continual-lab.js';
 import { runCrossDomainEvaluation, CROSS_DOMAIN_OBJECTIVE_TITLE } from './cross-domain-lab.js';
+import { runCausalEvaluation, CAUSAL_SEEDS, CAUSAL_OBJECTIVE_TITLE } from './causal-lab.js';
+import { LATENT_SEEDS, LATENT_OBJECTIVE_TITLE, runLatentEvaluation } from './causal-latent-lab.js';
+import { NS_OBJECTIVE_TITLE, NS_SEEDS, runNonStationaryEvaluation } from './causal-nonstationary-lab.js';
+import { FB_OBJECTIVE_TITLE, FB_SEEDS, runFeedbackEvaluation } from './causal-feedback-lab.js';
 import { getActiveMasterMission, listMasterObjectives } from './mission-runtime.js';
 
 export const SELF_IMPROVEMENT_SCHEMA_VERSION = '1.0';
@@ -28,7 +32,7 @@ function clockNow(now?: number): number {
   return Number.isFinite(injected) && injected > 0 ? injected : Date.now();
 }
 
-export type SelfImprovementEvaluator = 'query-expansion' | 'claim-selection' | 'fetch-cache' | 'open-ended-architecture' | 'generalization-architecture' | 'continual-architecture' | 'cross-domain-architecture';
+export type SelfImprovementEvaluator = 'query-expansion' | 'claim-selection' | 'fetch-cache' | 'open-ended-architecture' | 'generalization-architecture' | 'continual-architecture' | 'cross-domain-architecture' | 'causal-architecture' | 'causal-latent-architecture' | 'causal-nonstationary-architecture' | 'causal-feedback-architecture';
 export type SelfImprovementFocus = 'combined' | 'macro-transfer' | 'generalization' | 'continual-adaptation' | 'cross-domain' | 'zero-shot' | 'compositional';
 export type SelfImprovementStatus = 'pending' | 'running' | 'accepted' | 'rejected';
 
@@ -113,7 +117,7 @@ export function registerSelfImprovementCandidate(workspaceId: string, input: Sel
   if (!/^[a-z0-9][a-z0-9._-]{2,80}$/u.test(input.key)) throw new Error('candidate key must be lowercase alphanumeric with dots, dashes or underscores');
   if (input.question.trim().length < 10) throw new Error('candidate question is required');
   if (input.hypothesis.trim().length < 10) throw new Error('candidate hypothesis is required');
-  if (!['query-expansion', 'claim-selection', 'fetch-cache', 'open-ended-architecture', 'generalization-architecture', 'continual-architecture', 'cross-domain-architecture'].includes(input.evaluator)) throw new Error('unsupported evaluator');
+  if (!['query-expansion', 'claim-selection', 'fetch-cache', 'open-ended-architecture', 'generalization-architecture', 'continual-architecture', 'cross-domain-architecture', 'causal-architecture', 'causal-latent-architecture', 'causal-nonstationary-architecture', 'causal-feedback-architecture'].includes(input.evaluator)) throw new Error('unsupported evaluator');
   if (!input.sources.length) throw new Error('candidate requires at least one research source');
   for (const source of input.sources) {
     if (!/^https:\/\//u.test(source.url)) throw new Error('candidate sources must use HTTPS');
@@ -519,6 +523,10 @@ async function evaluate(candidate: SelfImprovementCandidate, actor: string): Pro
     case 'generalization-architecture': return candidate.focus === 'continual-adaptation' ? evaluateContinualArchitecture(candidate, actor) : candidate.focus === 'cross-domain' ? evaluateCrossDomainArchitecture(candidate, actor) : evaluateGeneralizationArchitecture(candidate, actor);
     case 'continual-architecture': return evaluateContinualArchitecture(candidate, actor);
     case 'cross-domain-architecture': return evaluateCrossDomainArchitecture(candidate, actor);
+    case 'causal-architecture': return evaluateCausalArchitecture(candidate, actor);
+    case 'causal-latent-architecture': return evaluateCausalLatentArchitecture(candidate, actor);
+    case 'causal-nonstationary-architecture': return evaluateCausalNonStationaryArchitecture(candidate, actor);
+    case 'causal-feedback-architecture': return evaluateCausalFeedbackArchitecture(candidate, actor);
     default: throw new Error(`Unsupported evaluator "${candidate.evaluator}"`);
   }
 }
@@ -529,7 +537,7 @@ function scheduleResearchFollowUp(workspaceId: string, actor: string, result: Se
     evaluator?: SelfImprovementEvaluator; sources?: SelfImprovementSource[]; availableAfterMs?: number;
   } | undefined;
   if (!next?.key || !next.question || !next.hypothesis || !next.sources?.length) return;
-  const evaluator = next.evaluator === 'generalization-architecture' || next.evaluator === 'continual-architecture' || next.evaluator === 'cross-domain-architecture' ? next.evaluator : 'open-ended-architecture';
+  const evaluator = next.evaluator === 'generalization-architecture' || next.evaluator === 'continual-architecture' || next.evaluator === 'cross-domain-architecture' || next.evaluator === 'causal-architecture' || next.evaluator === 'causal-latent-architecture' || next.evaluator === 'causal-nonstationary-architecture' || next.evaluator === 'causal-feedback-architecture' ? next.evaluator : 'open-ended-architecture';
   const candidates = listSelfImprovementCandidates(workspaceId);
   if (candidates.some((candidate) => candidate.status === 'pending' && candidate.evaluator === evaluator)) return;
   const key = `${next.key}.${now.toString(36)}`.slice(0, 80);
@@ -602,6 +610,264 @@ export function seedCrossDomainResearch(workspaceId: string, actor = 'owner'): S
   }, actor);
 }
 
+async function evaluateCausalArchitecture(candidate: SelfImprovementCandidate, actor: string): Promise<SelfImprovementResult> {
+  // Bounded seed subset so one self-improvement tick stays inside a worker slice; the
+  // full pre-registered run remains available through `npm run proof:causal`.
+  const evaluation = runCausalEvaluation({ workspaceId: candidate.workspaceId, actor, seeds: CAUSAL_SEEDS.slice(0, 4), budgets: [0, 1] });
+  const row = (architecture: string, budget: number): { shd: number; effectMae: number } => {
+    const found = evaluation.table.find((item) => item.architecture === architecture && item.budget === budget);
+    return { shd: found?.shd ?? Number.NaN, effectMae: found?.effectMae ?? Number.NaN };
+  };
+  const observational = row('observational-ges', 0);
+  const active = row('active-intervention', 1);
+  const random = row('random-intervention', 1);
+  return {
+    status: evaluation.accepted ? 'accepted' : 'rejected',
+    metrics: {
+      baseline: { shd: observational.shd, effectMae: observational.effectMae, randomShd: random.shd, chanceShd: evaluation.chanceShd },
+      candidate: { shd: active.shd, effectMae: active.effectMae, randomShd: random.shd, chanceShd: evaluation.chanceShd, seeds: evaluation.seeds.length },
+    },
+    checks: evaluation.checks,
+    evidence: {
+      evaluationId: evaluation.id, seeds: evaluation.seeds, budgets: evaluation.budgets,
+      chanceShd: evaluation.chanceShd, contrasts: evaluation.contrasts, table: evaluation.table,
+      perFamily: evaluation.perFamily, noiseControl: evaluation.noiseControl,
+      masterLink: evaluation.masterLink,
+    },
+    limitations: [
+      'Linear-Gaussian mechanisms with at most 14 observed, causally sufficient variables.',
+      'Requires intervention data; observational data alone cannot orient the graph.',
+      'Validated on synthetic graphs, not on production WORA task traffic.',
+      'One pre-registered check does not clear: targeted versus random intervention selection is significant by paired t-test but not by sign test.',
+    ],
+    verification: {
+      status: evaluation.accepted ? 'passed' : 'failed',
+      method: 'causal-lab/v1 pre-registered checks, unseen families and falsification control',
+      checks: evaluation.checks,
+    },
+    verifiedAt: nowIso(),
+  };
+}
+
+async function evaluateCausalLatentArchitecture(candidate: SelfImprovementCandidate, actor: string): Promise<SelfImprovementResult> {
+  // Bounded seed subset so one tick stays inside a worker slice; the full pre-registered
+  // run remains available through `npm run proof:causal:latent`.
+  const evaluation = runLatentEvaluation({ workspaceId: candidate.workspaceId, actor, seeds: LATENT_SEEDS.slice(0, 4), budgets: [0, 1] });
+  const row = (architecture: string): { falseDirectional: number; falseConfounding: number; reversed: number; correctDirected: number; precision: number; circles: number } => {
+    const found = evaluation.table.find((item) => item.architecture === architecture);
+    return {
+      falseDirectional: found?.falseDirectional ?? Number.NaN,
+      falseConfounding: found?.falseConfounding ?? Number.NaN,
+      reversed: found?.reversed ?? Number.NaN,
+      correctDirected: found?.correctDirected ?? Number.NaN,
+      precision: found?.precision ?? Number.NaN,
+      circles: found?.circles ?? Number.NaN,
+    };
+  };
+  const baseline = row('naive-sufficient');
+  const candidateRow = row('fci-lite');
+  const interventional = row('fci-lite-interventional');
+  return {
+    status: evaluation.accepted ? 'accepted' : 'rejected',
+    metrics: {
+      baseline,
+      // the interventional arm is folded in by prefix: one experiment is the only arm that
+      // produces definite directions, so reporting it separately would hide the result
+      candidate: {
+        ...candidateRow, seeds: evaluation.seeds.length,
+        interventionalCorrectDirected: interventional.correctDirected,
+        interventionalPrecision: interventional.precision,
+        interventionalCircles: interventional.circles,
+      },
+    },
+    checks: evaluation.checks,
+    evidence: {
+      evaluationId: evaluation.id, seeds: evaluation.seeds, budgets: evaluation.budgets,
+      table: evaluation.table, perFamily: evaluation.perFamily, masterLink: evaluation.masterLink,
+    },
+    limitations: [
+      'Linear-Gaussian mechanisms with at most 14 observed variables and no selection bias.',
+      'Orientation uses unshielded colliders only; reachability rules are not implemented, so observation alone leaves most marks as circles and definite directions require an experiment.',
+      'Validated on synthetic graphs, not on production WORA task traffic.',
+      'Latent confounding is declared by the caller; the module does not detect its presence from data.',
+    ],
+    verification: {
+      status: evaluation.accepted ? 'passed' : 'failed',
+      method: 'causal-latent-lab/v1 pre-registered checks, unseen families and falsification controls',
+      checks: evaluation.checks,
+    },
+    verifiedAt: nowIso(),
+  };
+}
+
+async function evaluateCausalNonStationaryArchitecture(candidate: SelfImprovementCandidate, actor: string): Promise<SelfImprovementResult> {
+  // Bounded run: two seeds keep one tick inside a worker slice; the full pre-registered
+  // benchmark remains available through `npm run proof:causal:nonstationary`.
+  const evaluation = runNonStationaryEvaluation({ workspaceId: candidate.workspaceId, actor, seeds: NS_SEEDS });
+  const row = (architecture: string): { attributionF1: number; predictionMae: number; detectionRate: number; meanDelay: number; falseAlarmRate: number; adaptationWindows: number } => {
+    const found = evaluation.table.find((item) => item.architecture === architecture);
+    return {
+      attributionF1: found?.attributionF1 ?? Number.NaN,
+      predictionMae: found?.predictionMae ?? Number.NaN,
+      detectionRate: found?.detectionRate ?? Number.NaN,
+      meanDelay: found?.meanDelay ?? Number.NaN,
+      falseAlarmRate: found?.falseAlarmRate ?? Number.NaN,
+      adaptationWindows: found?.adaptationWindows ?? Number.NaN,
+    };
+  };
+  const tracker = row('mechanism-tracker');
+  const correlation = row('correlation-detector');
+  const staticRow = row('static');
+  return {
+    status: evaluation.accepted ? 'accepted' : 'rejected',
+    // the non-adapting arm is folded into the baseline record: it is the reference the
+    // candidate must beat, not a third contender
+    metrics: { baseline: { ...correlation, staticPredictionMae: staticRow.predictionMae }, candidate: tracker },
+    checks: evaluation.checks,
+    evidence: {
+      evaluationId: evaluation.id, seeds: evaluation.seeds, table: evaluation.table,
+      perType: evaluation.perType, contrasts: evaluation.contrasts, transfer: evaluation.transfer,
+      masterLink: evaluation.masterLink,
+    },
+    limitations: [
+      'Linear-Gaussian mechanisms in synthetic 6-node environments; the structure is a prior, not learned.',
+      'A gradual change is detected late by construction: the drift is small while it is still small.',
+      'Change type is classified eight windows after detection, so short streams report permanent.',
+      'Latent confounding is declared, never detected.',
+    ],
+    verification: {
+      status: evaluation.accepted ? 'passed' : 'failed',
+      method: 'causal-nonstationary-lab/v1 pre-registered checks on held-out environments and change types',
+      checks: evaluation.checks,
+    },
+    verifiedAt: nowIso(),
+  };
+}
+
+async function evaluateCausalFeedbackArchitecture(candidate: SelfImprovementCandidate, actor: string): Promise<SelfImprovementResult> {
+  // Bounded run: one seed and two families keep one tick inside a worker slice, and every check
+  // is still exercised. The full pre-registered benchmark is `npm run proof:causal:feedback`.
+  const evaluation = runFeedbackEvaluation({ workspaceId: candidate.workspaceId, actor, seeds: [FB_SEEDS[0]!], families: ['standard', 'dense'] });
+  const row = (arm: string): { effectError: number; mechanismF1: number; falseMechEdges: number } => {
+    const found = evaluation.table.find((item) => item.arm === arm);
+    return {
+      effectError: found?.effectError ?? Number.NaN,
+      mechanismF1: found?.mechanismF1 ?? Number.NaN,
+      falseMechEdges: found?.falseMechEdges ?? Number.NaN,
+    };
+  };
+  return {
+    status: evaluation.accepted ? 'accepted' : 'rejected',
+    metrics: { baseline: row('unrolled-var'), candidate: row('feedback-aware') },
+    checks: evaluation.checks,
+    evidence: {
+      evaluationId: evaluation.id, seeds: evaluation.seeds, table: evaluation.table,
+      equivalence: evaluation.equivalence, stability: evaluation.stability,
+      confounder: evaluation.confounder, regime: evaluation.regime, perKind: evaluation.perKind,
+    },
+    limitations: [
+      'Linear-Gaussian mechanisms with soft interventions in synthetic 5-node systems.',
+      'Effects are equilibrium effects; a system in transit is not analysed.',
+      'Instantaneous mechanisms require one intervention per variable; fewer is a refusal.',
+      'A recurring change makes a refit harmful, so regime handling must distinguish the cases.',
+    ],
+    verification: {
+      status: evaluation.accepted ? 'passed' : 'failed',
+      method: 'causal-feedback-lab/v1 pre-registered checks on held-out environments and feedback kinds',
+      checks: evaluation.checks,
+    },
+    verifiedAt: nowIso(),
+  };
+}
+
+export function seedCausalFeedbackResearch(workspaceId: string, actor = 'owner'): SelfImprovementCandidate | null {
+  const key = 'causality.feedback-effects';
+  const existing = listSelfImprovementCandidates(workspaceId).find((candidate) => candidate.key === key || candidate.key.startsWith(`${key}.`));
+  if (existing) return existing;
+  const master = getActiveMasterMission(workspaceId);
+  if (master) {
+    const objective = listMasterObjectives(workspaceId, master.id).find((item) => item.title === FB_OBJECTIVE_TITLE && (item.status === 'active' || item.status === 'pending'));
+    if (objective) getOsDb().prepare("UPDATE os_master_mission_objectives SET status = 'active', updated_at = ? WHERE id = ?").run(nowIso(), objective.id);
+  }
+  return registerSelfImprovementCandidate(workspaceId, {
+    key,
+    question: 'What does an intervention effect even mean when the variables answer back?',
+    hypothesis: 'Observation identifies the reduced form and nothing more, and every instantaneous cycle shares that reduced form with an acyclic twin whose noise is correlated; one soft intervention per variable identifies the cyclic mechanisms, so a system that refuses the observational claim and pays for the interventions is right where a lag-only model is confidently wrong.',
+    evaluator: 'causal-feedback-architecture', focus: 'combined', priority: 240,
+    sources: [
+      { title: 'Structural equation modeling (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Structural_equation_modeling', claim: 'A structural model can contain cycles, in which case its solution is an equilibrium rather than a directed path.' },
+      { title: 'Vector autoregression (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Vector_autoregression', claim: 'A VAR summarises the reduced-form dynamics of a system whose contemporaneous structure is not identified without further restrictions.' },
+    ],
+  }, actor);
+}
+
+export function seedCausalNonStationaryResearch(workspaceId: string, actor = 'owner'): SelfImprovementCandidate | null {
+  const key = 'causality.nonstationary-tracking';
+  const existing = listSelfImprovementCandidates(workspaceId).find((candidate) => candidate.key === key || candidate.key.startsWith(`${key}.`));
+  if (existing) return existing;
+  const master = getActiveMasterMission(workspaceId);
+  if (master) {
+    const objective = listMasterObjectives(workspaceId, master.id).find((item) => item.title === NS_OBJECTIVE_TITLE && (item.status === 'active' || item.status === 'pending'));
+    if (objective) getOsDb().prepare("UPDATE os_master_mission_objectives SET status = 'active', updated_at = ? WHERE id = ?").run(nowIso(), objective.id);
+  }
+  return registerSelfImprovementCandidate(workspaceId, {
+    key,
+    question: 'Can WORA notice that a causal mechanism it learned has stopped being true, and say which one?',
+    hypothesis: 'Testing each node\'s local conditional law instead of its correlations localises a mechanism change to the mechanism that moved, a change-point segment restores prediction accuracy within a few windows, and withholding prediction only when the contradiction would change the answer is more useful than withholding on every contradiction.',
+    evaluator: 'causal-nonstationary-architecture', focus: 'combined', priority: 230,
+    sources: [
+      { title: 'Causality (Pearl)', url: 'https://en.wikipedia.org/wiki/Causality_(book)', claim: 'A causal mechanism is the conditional law of a variable given its parents; changing a marginal elsewhere does not change it.' },
+      { title: 'Concept drift (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Concept_drift', claim: 'A model trained on one distribution degrades when the distribution that generated the data changes.' },
+    ],
+  }, actor);
+}
+
+export function seedCausalLatentResearch(workspaceId: string, actor = 'owner'): SelfImprovementCandidate | null {
+  const key = 'causality.latent-confounder-discovery';
+  const existing = listSelfImprovementCandidates(workspaceId).find((candidate) => candidate.key === key || candidate.key.startsWith(`${key}.`));
+  if (existing) return existing;
+  // The master objective is created by runLatentEvaluation on its first completed run;
+  // seeding the candidate does not require it to exist yet.
+  const master = getActiveMasterMission(workspaceId);
+  if (master) {
+    const objective = listMasterObjectives(workspaceId, master.id).find((item) => item.title === LATENT_OBJECTIVE_TITLE && (item.status === 'active' || item.status === 'pending'));
+    if (objective) getOsDb().prepare("UPDATE os_master_mission_objectives SET status = 'active', updated_at = ? WHERE id = ?").run(nowIso(), objective.id);
+  }
+  return registerSelfImprovementCandidate(workspaceId, {
+    key,
+    question: 'Can WORA tell when a dependence it observes cannot be given a direction, instead of asserting one?',
+    hypothesis: 'A learner that represents latent confounding as a bidirected mark and leaves undetermined ends as circles stops asserting directions that do not exist, and a single well-chosen experiment recovers definite directions at full precision, using no provider, GPU or paid compute.',
+    evaluator: 'causal-latent-architecture', focus: 'combined', priority: 215,
+    sources: [
+      { title: 'Causality, Prediction, and the Causal Markov Condition (Spirtes, Glymour and Scheines)', url: 'https://en.wikipedia.org/wiki/Causality_(book)', claim: 'Causal structure is identifiable only up to an equivalence class unless the class is refined by intervention or by assumptions about unobserved variables.' },
+      { title: 'Causal inference (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Causal_inference', claim: 'An unobserved common cause produces dependence that cannot be interpreted as one variable causing the other.' },
+    ],
+  }, actor);
+}
+
+export function seedCausalResearch(workspaceId: string, actor = 'owner'): SelfImprovementCandidate | null {
+  const key = 'causality.interventional-discovery';
+  const existing = listSelfImprovementCandidates(workspaceId).find((candidate) => candidate.key === key || candidate.key.startsWith(`${key}.`));
+  if (existing) return existing;
+  // The objective is created by runCausalEvaluation on its first completed run; seeding
+  // the candidate does not require it to exist yet.
+  const master = getActiveMasterMission(workspaceId);
+  if (master) {
+    const objective = listMasterObjectives(workspaceId, master.id).find((item) => item.title === CAUSAL_OBJECTIVE_TITLE && (item.status === 'active' || item.status === 'pending'));
+    if (objective) getOsDb().prepare("UPDATE os_master_mission_objectives SET status = 'active', updated_at = ? WHERE id = ?").run(nowIso(), objective.id);
+  }
+  return registerSelfImprovementCandidate(workspaceId, {
+    key,
+    question: 'Can WORA learn what changes when a variable is intervened on, rather than only what co-varies?',
+    hypothesis: 'A minimal budget of interventions, chosen by maximum disagreement across the current Markov equivalence class, identifies causal direction and intervention effects that observational learning cannot, and does so without any provider, GPU or paid compute.',
+    evaluator: 'causal-architecture', focus: 'combined', priority: 260,
+    sources: [
+      { title: 'Interventional Markov equivalence classes (Hauser and Buhlmann, JMLR 2012)', url: 'https://arxiv.org/abs/1104.2808', claim: 'Interventional data refine the Markov equivalence class of DAGs and therefore improve causal identifiability.' },
+      { title: 'Causality (Pearl)', url: 'https://en.wikipedia.org/wiki/Causality_(book)', claim: 'Intervention semantics (do-calculus) separate causal effects from conditional associations.' },
+    ],
+  }, actor);
+}
+
 export async function selfImprovementTick(input: { workspaceId: string; actor?: string; now?: number }): Promise<SelfImprovementTickResult> {
   const actor = input.actor ?? 'os-worker';
   const now = clockNow(input.now);
@@ -645,7 +911,7 @@ export async function selfImprovementTick(input: { workspaceId: string; actor?: 
     evidence: { cycleId, checks: result.checks, verification: result.verification.status }, actor,
   });
   audit(db, { workspaceId: input.workspaceId, actor, action: 'self-improvement.cycle', subject: finished.key, detail: { status: result.status, cycleId, checks: result.checks.map((check) => `${check.id}:${check.status}`) } });
-  if (finished.evaluator === 'open-ended-architecture' || finished.evaluator === 'generalization-architecture' || finished.evaluator === 'continual-architecture' || finished.evaluator === 'cross-domain-architecture') scheduleResearchFollowUp(input.workspaceId, actor, result, now);
+  if (finished.evaluator === 'open-ended-architecture' || finished.evaluator === 'generalization-architecture' || finished.evaluator === 'continual-architecture' || finished.evaluator === 'cross-domain-architecture' || finished.evaluator === 'causal-architecture' || finished.evaluator === 'causal-latent-architecture' || finished.evaluator === 'causal-nonstationary-architecture' || finished.evaluator === 'causal-feedback-architecture') scheduleResearchFollowUp(input.workspaceId, actor, result, now);
   const pending = listSelfImprovementCandidates(input.workspaceId)
     .filter((candidate) => candidate.status === 'pending' && Date.parse(candidate.availableAt) <= now)
     .sort((left, right) => (right.priority ?? 50) - (left.priority ?? 50) || left.createdAt.localeCompare(right.createdAt));

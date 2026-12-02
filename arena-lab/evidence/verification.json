@@ -1,0 +1,128 @@
+{
+  "verifier": "arena-lab/verify.py",
+  "started_utc": "2026-12-02T01:18:01Z",
+  "checks": [
+    {
+      "name": "engineering_test_suite",
+      "returncode": 0,
+      "passed": 16,
+      "failed": 0,
+      "seconds": 1.21,
+      "ok": true
+    },
+    {
+      "name": "structure:e1_compositional.json",
+      "ok": true,
+      "missing_fields": []
+    },
+    {
+      "name": "structure:e2_causal.json",
+      "ok": true,
+      "missing_fields": []
+    },
+    {
+      "name": "structure:e3_continual.json",
+      "ok": true,
+      "missing_fields": []
+    },
+    {
+      "name": "structure:e4_synthesis.json",
+      "ok": true,
+      "missing_fields": []
+    },
+    {
+      "name": "structure:e4_scaling.json",
+      "ok": true,
+      "missing_fields": []
+    },
+    {
+      "name": "structure:e1_diagnostic.json",
+      "ok": true,
+      "missing_fields": []
+    },
+    {
+      "name": "structure:stats.json",
+      "ok": true,
+      "missing_fields": []
+    },
+    {
+      "name": "reproduce:e1_composition.py",
+      "returncode": 0,
+      "seconds": 1.72,
+      "ok": true,
+      "comparison": {
+        "compared": 104,
+        "mismatches": [],
+        "missing_in_fresh": []
+      }
+    },
+    {
+      "name": "reproduce:e2_causal.py",
+      "returncode": 0,
+      "seconds": 0.16,
+      "ok": true,
+      "comparison": {
+        "compared": 77,
+        "mismatches": [],
+        "missing_in_fresh": []
+      }
+    },
+    {
+      "name": "reproduce:e3_continual.py",
+      "returncode": 0,
+      "seconds": 1.9,
+      "ok": true,
+      "comparison": {
+        "compared": 53,
+        "mismatches": [],
+        "missing_in_fresh": []
+      }
+    },
+    {
+      "name": "reproduce:e4_synthesis.py",
+      "returncode": 0,
+      "seconds": 4.37,
+      "ok": true,
+      "comparison": {
+        "compared": 163,
+        "mismatches": [],
+        "missing_in_fresh": []
+      }
+    },
+    {
+      "name": "reproduce:e4_scaling_sweep.py",
+      "returncode": 0,
+      "seconds": 7.0,
+      "ok": true,
+      "comparison": {
+        "compared": 46,
+        "mismatches": [],
+        "missing_in_fresh": []
+      }
+    },
+    {
+      "name": "reproduce:e1_diagnose.py",
+      "returncode": 0,
+      "seconds": 6.16,
+      "ok": true,
+      "comparison": {
+        "compared": 177,
+        "mismatches": [],
+        "missing_in_fresh": []
+      }
+    },
+    {
+      "name": "reproduce:stats.py",
+      "returncode": 0,
+      "seconds": 7.35,
+      "ok": true,
+      "comparison": {
+        "compared": 37,
+        "mismatches": [],
+        "missing_in_fresh": []
+      }
+    }
+  ],
+  "ok": true,
+  "finished_utc": "2026-12-02T01:18:31Z"
+}

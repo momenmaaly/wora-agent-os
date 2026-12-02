@@ -1,0 +1,286 @@
+{
+  "experiment": "E4_program_synthesis",
+  "generated_utc": "2026-12-02T01:15:19Z",
+  "meta": {
+    "budget_evaluations": 20000,
+    "grammar": {
+      "binary": [
+        "add",
+        "sub",
+        "mul",
+        "vmax"
+      ],
+      "leaves": [
+        "x",
+        1,
+        2,
+        3
+      ],
+      "unary": [
+        "inc",
+        "dec",
+        "dbl"
+      ]
+    },
+    "hypothesis": "enumeration with equivalence pruning beats random search at equal budget",
+    "max_depth": 3,
+    "n_targets": 30
+  },
+  "per_target": [
+    {
+      "enum_evals": 31,
+      "enum_solved": true,
+      "program_size": 12,
+      "random_evals": 42,
+      "random_solved": true,
+      "target_program": "('mul', ('vmax', ('inc', ('c', 1)), ('dec', ('c', 3))), ('vmax', ('inc', ('x',)), ('sub', ('x',), ('c', 2))))"
+    },
+    {
+      "enum_evals": 1028,
+      "enum_solved": true,
+      "program_size": 6,
+      "random_evals": 1687,
+      "random_solved": true,
+      "target_program": "('mul', ('x',), ('dec', ('add', ('x',), ('x',))))"
+    },
+    {
+      "enum_evals": 3118,
+      "enum_solved": true,
+      "program_size": 8,
+      "random_evals": 11366,
+      "random_solved": true,
+      "target_program": "('add', ('c', 2), ('mul', ('dbl', ('x',)), ('add', ('x',), ('x',))))"
+    },
+    {
+      "enum_evals": 208,
+      "enum_solved": true,
+      "program_size": 4,
+      "random_evals": 1073,
+      "random_solved": true,
+      "target_program": "('dec', ('dbl', ('dbl', ('x',))))"
+    },
+    {
+      "enum_evals": 1004,
+      "enum_solved": true,
+      "program_size": 11,
+      "random_evals": 1684,
+      "random_solved": true,
+      "target_program": "('vmax', ('add', ('dbl', ('x',)), ('mul', ('x',), ('x',))), ('dbl', ('mul', ('x',), ('c', 1))))"
+    },
+    {
+      "enum_evals": 2231,
+      "enum_solved": true,
+      "program_size": 8,
+      "random_evals": 5620,
+      "random_solved": true,
+      "target_program": "('add', ('sub', ('vmax', ('x',), ('c', 2)), ('c', 3)), ('dec', ('c', 1)))"
+    },
+    {
+      "enum_evals": 943,
+      "enum_solved": true,
+      "program_size": 7,
+      "random_evals": 3887,
+      "random_solved": true,
+      "target_program": "('dec', ('vmax', ('add', ('x',), ('x',)), ('dec', ('c', 2))))"
+    },
+    {
+      "enum_evals": 34,
+      "enum_solved": true,
+      "program_size": 13,
+      "random_evals": 42,
+      "random_solved": true,
+      "target_program": "('sub', ('sub', ('dbl', ('x',)), ('dbl', ('c', 1))), ('mul', ('sub', ('c', 3), ('x',)), ('sub', ('x',), ('x',))))"
+    },
+    {
+      "enum_evals": 242,
+      "enum_solved": true,
+      "program_size": 9,
+      "random_evals": 851,
+      "random_solved": true,
+      "target_program": "('vmax', ('dbl', ('x',)), ('mul', ('dbl', ('x',)), ('vmax', ('c', 1), ('c', 3))))"
+    },
+    {
+      "enum_evals": 1432,
+      "enum_solved": true,
+      "program_size": 6,
+      "random_evals": 10337,
+      "random_solved": true,
+      "target_program": "('mul', ('inc', ('add', ('x',), ('x',))), ('c', 3))"
+    },
+    {
+      "enum_evals": 6,
+      "enum_solved": true,
+      "program_size": 2,
+      "random_evals": 8,
+      "random_solved": true,
+      "target_program": "('dec', ('x',))"
+    },
+    {
+      "enum_evals": 3301,
+      "enum_solved": true,
+      "program_size": 8,
+      "random_evals": 9155,
+      "random_solved": true,
+      "target_program": "('mul', ('mul', ('mul', ('c', 2), ('c', 2)), ('inc', ('x',))), ('x',))"
+    },
+    {
+      "enum_evals": 15812,
+      "enum_solved": true,
+      "program_size": 11,
+      "random_evals": 20000,
+      "random_solved": false,
+      "target_program": "('sub', ('sub', ('mul', ('c', 1), ('x',)), ('inc', ('x',))), ('inc', ('vmax', ('x',), ('c', 3))))"
+    },
+    {
+      "enum_evals": 3824,
+      "enum_solved": true,
+      "program_size": 11,
+      "random_evals": 205,
+      "random_solved": true,
+      "target_program": "('sub', ('sub', ('x',), ('sub', ('c', 1), ('x',))), ('add', ('mul', ('c', 3), ('x',)), ('c', 3)))"
+    },
+    {
+      "enum_evals": 30,
+      "enum_solved": true,
+      "program_size": 5,
+      "random_evals": 10,
+      "random_solved": true,
+      "target_program": "('vmax', ('x',), ('dec', ('inc', ('x',))))"
+    },
+    {
+      "enum_evals": 7,
+      "enum_solved": true,
+      "program_size": 5,
+      "random_evals": 10,
+      "random_solved": true,
+      "target_program": "('dbl', ('dec', ('add', ('c', 1), ('x',))))"
+    },
+    {
+      "enum_evals": 20000,
+      "enum_solved": false,
+      "program_size": 12,
+      "random_evals": 20000,
+      "random_solved": false,
+      "target_program": "('mul', ('vmax', ('sub', ('c', 2), ('x',)), ('sub', ('c', 1), ('c', 3))), ('dbl', ('vmax', ('x',), ('c', 1))))"
+    },
+    {
+      "enum_evals": 20000,
+      "enum_solved": false,
+      "program_size": 15,
+      "random_evals": 20000,
+      "random_solved": false,
+      "target_program": "('sub', ('sub', ('sub', ('c', 1), ('c', 2)), ('add', ('c', 1), ('x',))), ('mul', ('vmax', ('c', 3), ('x',)), ('sub', ('c', 3), ('x',))))"
+    },
+    {
+      "enum_evals": 823,
+      "enum_solved": true,
+      "program_size": 5,
+      "random_evals": 1229,
+      "random_solved": true,
+      "target_program": "('dec', ('dec', ('mul', ('x',), ('x',))))"
+    },
+    {
+      "enum_evals": 1068,
+      "enum_solved": true,
+      "program_size": 12,
+      "random_evals": 53,
+      "random_solved": true,
+      "target_program": "('vmax', ('mul', ('add', ('x',), ('c', 3)), ('vmax', ('x',), ('x',))), ('dbl', ('add', ('x',), ('x',))))"
+    },
+    {
+      "enum_evals": 18713,
+      "enum_solved": true,
+      "program_size": 14,
+      "random_evals": 20000,
+      "random_solved": false,
+      "target_program": "('mul', ('vmax', ('mul', ('x',), ('c', 1)), ('inc', ('x',))), ('sub', ('mul', ('x',), ('c', 1)), ('add', ('c', 3), ('c', 3))))"
+    },
+    {
+      "enum_evals": 20000,
+      "enum_solved": false,
+      "program_size": 14,
+      "random_evals": 14767,
+      "random_solved": true,
+      "target_program": "('vmax', ('sub', ('dec', ('c', 2)), ('vmax', ('x',), ('x',))), ('sub', ('add', ('x',), ('x',)), ('add', ('x',), ('c', 3))))"
+    },
+    {
+      "enum_evals": 5,
+      "enum_solved": true,
+      "program_size": 2,
+      "random_evals": 12,
+      "random_solved": true,
+      "target_program": "('inc', ('x',))"
+    },
+    {
+      "enum_evals": 67,
+      "enum_solved": true,
+      "program_size": 9,
+      "random_evals": 144,
+      "random_solved": true,
+      "target_program": "('vmax', ('sub', ('dbl', ('x',)), ('x',)), ('dec', ('mul', ('c', 3), ('c', 1))))"
+    },
+    {
+      "enum_evals": 209,
+      "enum_solved": true,
+      "program_size": 5,
+      "random_evals": 1160,
+      "random_solved": true,
+      "target_program": "('dbl', ('dbl', ('add', ('x',), ('x',))))"
+    },
+    {
+      "enum_evals": 15466,
+      "enum_solved": true,
+      "program_size": 10,
+      "random_evals": 20000,
+      "random_solved": false,
+      "target_program": "('add', ('mul', ('c', 1), ('x',)), ('mul', ('inc', ('x',)), ('vmax', ('x',), ('c', 1))))"
+    },
+    {
+      "enum_evals": 240,
+      "enum_solved": true,
+      "program_size": 12,
+      "random_evals": 90,
+      "random_solved": true,
+      "target_program": "('vmax', ('add', ('inc', ('x',)), ('mul', ('c', 2), ('x',))), ('mul', ('sub', ('x',), ('x',)), ('c', 1)))"
+    },
+    {
+      "enum_evals": 899,
+      "enum_solved": true,
+      "program_size": 5,
+      "random_evals": 36,
+      "random_solved": true,
+      "target_program": "('dbl', ('dbl', ('sub', ('c', 2), ('x',))))"
+    },
+    {
+      "enum_evals": 5188,
+      "enum_solved": true,
+      "program_size": 11,
+      "random_evals": 2632,
+      "random_solved": true,
+      "target_program": "('sub', ('dec', ('dbl', ('c', 2))), ('vmax', ('vmax', ('c', 1), ('c', 3)), ('sub', ('x',), ('c', 1))))"
+    },
+    {
+      "enum_evals": 376,
+      "enum_solved": true,
+      "program_size": 7,
+      "random_evals": 111,
+      "random_solved": true,
+      "target_program": "('dec', ('vmax', ('vmax', ('x',), ('x',)), ('dbl', ('c', 2))))"
+    }
+  ],
+  "results": {
+    "enumeration": {
+      "mean_evals_when_solved": 2826.1111111111113,
+      "solved": 27,
+      "solved_rate": 0.9
+    },
+    "random": {
+      "mean_evals_when_solved": 2648.44,
+      "solved": 25,
+      "solved_rate": 0.8333333333333334
+    }
+  },
+  "verdict": {
+    "h4_supported": true
+  }
+}
