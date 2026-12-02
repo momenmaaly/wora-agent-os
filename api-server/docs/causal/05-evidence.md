@@ -167,3 +167,10 @@ here asserts a direction on every confounded edge it meets and is reversed on 1.
 graph, with 43.1 % of its directional claims correct. See
 [`09-latent-confounders.md`](09-latent-confounders.md). The numbers above are unchanged; they
 are conditional on a latent-free world that this mission shows it cannot detect.
+
+*Added later again.* Mission 4 tested the other assumption these sections never enforce: that the
+mechanisms are constant. Over 56 streams the module in `10-nonstationary.md` localises a
+mechanism change with F1 1.00 where a correlation test scores 0.66, and predicts after the change
+with error 0.014 against 0.179 for a model that never adapts. Its predictive advantage over naive
+re-estimation is nil, and the report says that too.
+
