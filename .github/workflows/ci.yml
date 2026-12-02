@@ -4,6 +4,10 @@ on:
   push:
     branches: ['**']
   pull_request:
+  # A push made by the automation token does not always create a run of its own, and a branch has
+  # to be verifiable before it is trusted. This lets the same pipeline be started explicitly,
+  # against a ref, without inventing a second definition of "green".
+  workflow_dispatch:
 
 permissions:
   contents: read
