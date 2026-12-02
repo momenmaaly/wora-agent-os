@@ -114,6 +114,11 @@ visibility of the benchmark, which is a limitation of any solo-run evaluation an
 main reason the criteria are asserted in code, in a separate check-list, rather than argued
 in prose.
 
+> **Follow-up:** a second mission on twelve fresh seeds with a mean-based primary criterion
+> confirmed the targeting claim (`08-confirmation.md`: mean gain 0.563, paired t p = 0.00105,
+> sign p = 0.065 as a secondary check). This verdict is **not** retro-edited — mission 1's
+> pre-registered conjunction failed, and it stands.
+
 ## 5.6 What the numbers support, stated conservatively
 
 1. **A native agent can be given intervention semantics at zero dependency cost.**

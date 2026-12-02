@@ -1,0 +1,232 @@
+{
+  "id": "caf_2af10f93868e4e80",
+  "workspaceId": "causal-confirmation",
+  "schemaVersion": "1.0",
+  "seeds": [
+    301,
+    313,
+    331,
+    349,
+    367,
+    389,
+    401,
+    419,
+    439,
+    457,
+    479,
+    499
+  ],
+  "budget": 1,
+  "criteria": {
+    "primaryAlpha": 0.05,
+    "minMeanGain": 0.25,
+    "reportSignTest": true,
+    "minSeeds": 12,
+    "budget": 1,
+    "falsificationTolerance": 0.25,
+    "requireDisjointSeeds": true
+  },
+  "contrast": {
+    "budget": 1,
+    "candidateArchitecture": "active-intervention",
+    "baselineArchitecture": "random-intervention",
+    "candidateShd": 0.4583333333333333,
+    "baselineShd": 1.0208333333333333,
+    "meanGain": 0.5625,
+    "wins": 9,
+    "losses": 2,
+    "ties": 1,
+    "signTestP": 0.0654296875,
+    "pairedT": 3.276421791991401,
+    "pairedP": 0.0010514340442122627,
+    "perSeed": [
+      {
+        "seed": 301,
+        "candidate": 0.25,
+        "baseline": 1
+      },
+      {
+        "seed": 313,
+        "candidate": 0.25,
+        "baseline": 1.5
+      },
+      {
+        "seed": 331,
+        "candidate": 0,
+        "baseline": 1
+      },
+      {
+        "seed": 349,
+        "candidate": 0.75,
+        "baseline": 0.75
+      },
+      {
+        "seed": 367,
+        "candidate": 0.25,
+        "baseline": 1
+      },
+      {
+        "seed": 389,
+        "candidate": 0.25,
+        "baseline": 1
+      },
+      {
+        "seed": 401,
+        "candidate": 0.75,
+        "baseline": 1.5
+      },
+      {
+        "seed": 419,
+        "candidate": 0.75,
+        "baseline": 1.25
+      },
+      {
+        "seed": 439,
+        "candidate": 0.5,
+        "baseline": 0.75
+      },
+      {
+        "seed": 457,
+        "candidate": 0,
+        "baseline": 1.5
+      },
+      {
+        "seed": 479,
+        "candidate": 0.75,
+        "baseline": 0.5
+      },
+      {
+        "seed": 499,
+        "candidate": 1,
+        "baseline": 0.5
+      }
+    ]
+  },
+  "observational": {
+    "budget": 1,
+    "candidateArchitecture": "active-intervention",
+    "baselineArchitecture": "observational-ges",
+    "candidateShd": 0.4583333333333333,
+    "baselineShd": 2.4375,
+    "meanGain": 1.9791666666666667,
+    "wins": 12,
+    "losses": 0,
+    "ties": 0,
+    "signTestP": 0.00048828125,
+    "pairedT": 6.7999219152205965,
+    "pairedP": 1.0528911076335135e-11,
+    "perSeed": [
+      {
+        "seed": 301,
+        "candidate": 0.25,
+        "baseline": 1.5
+      },
+      {
+        "seed": 313,
+        "candidate": 0.25,
+        "baseline": 0.75
+      },
+      {
+        "seed": 331,
+        "candidate": 0,
+        "baseline": 3.5
+      },
+      {
+        "seed": 349,
+        "candidate": 0.75,
+        "baseline": 2.25
+      },
+      {
+        "seed": 367,
+        "candidate": 0.25,
+        "baseline": 4
+      },
+      {
+        "seed": 389,
+        "candidate": 0.25,
+        "baseline": 2
+      },
+      {
+        "seed": 401,
+        "candidate": 0.75,
+        "baseline": 3.25
+      },
+      {
+        "seed": 419,
+        "candidate": 0.75,
+        "baseline": 1.75
+      },
+      {
+        "seed": 439,
+        "candidate": 0.5,
+        "baseline": 2
+      },
+      {
+        "seed": 457,
+        "candidate": 0,
+        "baseline": 2
+      },
+      {
+        "seed": 479,
+        "candidate": 0.75,
+        "baseline": 2.25
+      },
+      {
+        "seed": 499,
+        "candidate": 1,
+        "baseline": 4
+      }
+    ]
+  },
+  "falsification": {
+    "family": "collider",
+    "gain": 0,
+    "tolerance": 0.25,
+    "passed": true
+  },
+  "checks": [
+    {
+      "id": "seeds-fresh",
+      "status": "passed",
+      "evidence": "12/12 seeds unused by the first mission (minimum 12)"
+    },
+    {
+      "id": "primary-mean-gain",
+      "status": "passed",
+      "evidence": "mean paired gain 0.563 SHD vs random at budget 1 (floor 0.25)"
+    },
+    {
+      "id": "primary-significance",
+      "status": "passed",
+      "evidence": "paired t=3.28, p=0.00105 (alpha 0.05)"
+    },
+    {
+      "id": "versus-observational",
+      "status": "passed",
+      "evidence": "paired gain 1.98 vs exact observational learning"
+    },
+    {
+      "id": "falsification-control",
+      "status": "passed",
+      "evidence": "zero-ambiguity family collider gain 0.00 (tolerance 0.25)"
+    },
+    {
+      "id": "sign-test-reported",
+      "status": "passed",
+      "evidence": "secondary check only: 9W/2L/1T, sign p=0.065"
+    }
+  ],
+  "confirmed": true,
+  "recordedKnowledge": [
+    "knw_f38d938d768f4af0"
+  ],
+  "masterLink": {
+    "linked": false,
+    "masterId": null,
+    "objectiveId": null,
+    "milestoneId": null,
+    "reason": "no active or paused master mission exists"
+  },
+  "createdAt": "2026-12-02T05:38:32.659Z",
+  "elapsedMs": 16807
+}

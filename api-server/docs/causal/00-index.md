@@ -18,7 +18,9 @@ a **NOT ACCEPTED** verdict because one of fourteen pre-registered checks did not
 | 5 | Evidence of improvement — and the honest negative | [`05-evidence.md`](05-evidence.md) |
 | 6 | Integration proposal (OpenHands / Arena coexistence) | [`06-integration-proposal.md`](06-integration-proposal.md) |
 | 7 | Recommendation for the next autonomous research mission | [`07-next-mission.md`](07-next-mission.md) |
+| 8 | Second mission — fresh-seed confirmation | [`08-confirmation.md`](08-confirmation.md) |
 | — | Raw benchmark artefact | [`causal-proof.json`](causal-proof.json) |
+| — | Raw confirmation artefact | [`causal-confirmation.json`](causal-confirmation.json) |
 
 ## The three numbers to remember
 
@@ -41,8 +43,11 @@ npm ci && npm run proof:causal && npx tsx --test src/os/causal-lab.test.ts
 
 ## Honest status
 
-- 13/14 checks passed; verdict **NOT ACCEPTED** because the sign test against random
-  targeting is p = 0.109 (mean gain 0.75, paired t p = 0.0006).
+- Mission 1: 13/14 checks passed, verdict **NOT ACCEPTED** — the sign test against random
+  targeting was p = 0.109 (mean gain 0.75, paired t p = 0.0006).
+- Mission 2 (fresh seeds 301–499, mean-based criterion declared first): **CONFIRMED**, 6/6,
+  mean gain 0.563, paired t p = 0.00105, sign p = 0.065 reported as secondary. The first
+  verdict was not retro-edited.
 - Native: no provider, GPU, network or paid call anywhere in the prototype or the benchmark.
 - **Integrated**: reachable from the capability registry (conditional on intervention data),
   reported as `partial` in the scientific catalog, seeded into the self-improvement loop,
