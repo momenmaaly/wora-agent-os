@@ -12,7 +12,9 @@ import { runDossierExperiment } from './experiment.js';
 import { refreshGlobalRoadmap } from './global-roadmap.js';
 import { selectObjective } from './objective-selection.js';
 import { evaluateMission } from './evaluation-engine.js';
+import { recordFollowUpDiscovery } from './research-followup.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
+import { resourcePressure } from './scheduler-ticks.js';
 
 export const AUTONOMY_SCHEMA_VERSION = '1.0';
 
@@ -192,15 +194,25 @@ function markDiscovery(workspaceId: string, discoveryId: string, status: 'failed
     .run(status, missionId, ` | ${note}`.slice(0, 500), nowIso(), workspaceId, discoveryId);
 }
 
-function discoveryTopics(env: NodeJS.ProcessEnv): string[] {
+function discoveryTopics(workspaceId: string, env: NodeJS.ProcessEnv): string[] {
   const configured = (env['WORA_DISCOVERY_TOPICS'] ?? '').split('||').map((entry) => entry.trim()).filter(Boolean);
-  return (configured.length ? configured : [...DEFAULT_DISCOVERY_TOPICS]).slice(0, MAX_TOPICS);
+  if (configured.length) return configured.slice(0, MAX_TOPICS);
+  const db = getOsDb();
+  const master = db.prepare("SELECT objective FROM os_master_missions WHERE workspace_id = ? AND status IN ('active','blocked') ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END, updated_at DESC LIMIT 1")
+    .get(workspaceId) as { objective?: string } | undefined;
+  const gaps = db.prepare("SELECT title FROM os_knowledge WHERE workspace_id = ? AND (kind = 'failed_approach' OR title LIKE 'open-questions:%') ORDER BY created_at DESC LIMIT 2")
+    .all(workspaceId) as Array<{ title: string }>;
+  const derived = [
+    master?.objective ? master.objective.slice(0, 240) : null,
+    ...gaps.map((gap) => gap.title.replace(/^open-questions:/u, '').slice(0, 240)),
+  ].filter((topic): topic is string => Boolean(topic));
+  return (derived.length ? derived : [...DEFAULT_DISCOVERY_TOPICS]).slice(0, MAX_TOPICS);
 }
 
 /** Observe public sources and turn the strongest signals into persisted objectives. */
 export async function runDiscoveryCycle(input: { workspaceId: string; actor?: string; topics?: string[]; env?: NodeJS.ProcessEnv }): Promise<DiscoveryCycle> {
   const env = input.env ?? process.env;
-  const topics = (input.topics?.length ? input.topics : discoveryTopics(env)).slice(0, MAX_TOPICS);
+  const topics = (input.topics?.length ? input.topics : discoveryTopics(input.workspaceId, env)).slice(0, MAX_TOPICS);
   const searches: Array<{ topic: string; result: SourceDiscovery }> = [];
   const failures: string[] = [];
   for (const topic of topics) {
@@ -263,16 +275,18 @@ function dailyMissionCount(workspaceId: string): number {
 }
 
 /** Select at most one objective and create a real cited research mission. */
-export async function autonomyTick(input: { workspaceId: string; actor?: string; env?: NodeJS.ProcessEnv; force?: boolean }): Promise<{ acted: boolean; reason: string; discovery?: DiscoveryRecord; missionId?: string; dossierStatus?: string; experimentId?: string; experimentResult?: string; missionEvaluationId?: string; plannerFallback?: string | null }> {
+export async function autonomyTick(input: { workspaceId: string; actor?: string; env?: NodeJS.ProcessEnv; force?: boolean }): Promise<{ acted: boolean; reason: string; discovery?: DiscoveryRecord; missionId?: string; dossierStatus?: string; experimentId?: string; experimentResult?: string; missionEvaluationId?: string; followUpDiscoveryId?: string; plannerFallback?: string | null }> {
   const env = input.env ?? process.env;
   const state = getAutonomyState(input.workspaceId);
   if (!state.enabled) return { acted: false, reason: state.reason };
   const budget = executionBudgetSnapshot(input.workspaceId);
   if (!budget.allowed) return { acted: false, reason: `execution budget stop: ${budget.stopReason}` };
+  const pressure = resourcePressure(input.workspaceId);
+  if (pressure.blocked) return { acted: false, reason: `resource pressure: ${pressure.reasons.join('; ')}` };
   if (!input.force && state.nextTickAt && Date.parse(state.nextTickAt) > Date.now()) return { acted: false, reason: `cooldown until ${state.nextTickAt}` };
   if (activeMissionCount(input.workspaceId) >= state.settings.maxActive) return { acted: false, reason: `active mission limit (${state.settings.maxActive}) reached` };
   if (dailyMissionCount(input.workspaceId) >= state.settings.maxDaily) return { acted: false, reason: `daily mission limit (${state.settings.maxDaily}) reached` };
-  let proposed = listDiscoveries(input.workspaceId, 20, 'proposed').filter((item) => item.sources.length > 0);
+  let proposed = listDiscoveries(input.workspaceId, 20, 'proposed').filter((item) => item.sources.length > 0 || item.createdBy === 'research-follow-up');
   if (!proposed.length) {
     const cycle = await runDiscoveryCycle({ workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', env });
     proposed = cycle.discoveries.filter((item) => item.sources.length > 0);
@@ -291,9 +305,42 @@ export async function autonomyTick(input: { workspaceId: string; actor?: string;
   }
   const attempted: Array<{ id: string; reason: string }> = [];
   const dailyRemaining = Math.max(0, state.settings.maxDaily - dailyMissionCount(input.workspaceId));
-  for (const discovery of candidates.slice(0, Math.min(3, dailyRemaining || 1))) {
-    const sources = [...discovery.sources].sort((left, right) => sourceReadability(right) - sourceReadability(left)).slice(0, 3);
+  // A verified experiment's follow-up is the next eligible research task. It is
+  // tried first; if its retrieval fails, the loop still falls back to other
+  // discoveries instead of stalling.
+  const orderedCandidates = [
+    ...candidates.filter((item) => item.createdBy === 'research-follow-up'),
+    ...candidates.filter((item) => item.createdBy !== 'research-follow-up'),
+  ];
+  for (const discovery of orderedCandidates.slice(0, Math.min(3, dailyRemaining || 1))) {
+    let sources = [...discovery.sources].sort((left, right) => sourceReadability(right) - sourceReadability(left)).slice(0, 3);
     try {
+      if (!sources.length) {
+        const search = await discoverSources({ objective: discovery.objective, maxSources: 3, maxQueries: 2, env });
+        sources = search.selected;
+        if (sources.length) {
+          getOsDb().prepare('UPDATE os_discoveries SET sources = ?, evidence = ?, rationale = rationale || ?, updated_at = ? WHERE workspace_id = ? AND id = ?')
+            .run(JSON.stringify(sources), JSON.stringify([{ kind: 'follow-up-source-discovery', queries: search.queries, attempts: search.attempts, limitations: search.limitations }]),
+              ` | Follow-up retrieval selected ${sources.length} public source(s).`.slice(0, 500), nowIso(), input.workspaceId, discovery.id);
+        }
+      }
+      if (!sources.length) {
+        attempted.push({ id: discovery.id, reason: 'follow-up question produced no usable public source' });
+        markDiscovery(input.workspaceId, discovery.id, 'failed', null, 'Follow-up retrieval produced no usable public source.');
+        continue;
+      }
+      if (sources.length < 2) {
+        const extra = await discoverSources({ objective: discovery.objective, maxSources: 4, maxQueries: 3, env }).catch(() => null);
+        if (extra) {
+          const seenUrls = new Set(sources.map((source) => source.url));
+          for (const source of extra.selected) {
+            if (!seenUrls.has(source.url)) { seenUrls.add(source.url); sources.push(source); }
+          }
+          sources = sources.sort((left, right) => sourceReadability(right) - sourceReadability(left)).slice(0, 3);
+          getOsDb().prepare('UPDATE os_discoveries SET sources = ?, rationale = rationale || ?, updated_at = ? WHERE workspace_id = ? AND id = ?')
+            .run(JSON.stringify(sources), ` | Secondary retrieval expanded the source set to ${sources.length}.`.slice(0, 500), nowIso(), input.workspaceId, discovery.id);
+        }
+      }
       const dossier = await createResearchDossier({
         workspaceId: input.workspaceId,
         objective: discovery.objective,
@@ -315,16 +362,26 @@ export async function autonomyTick(input: { workspaceId: string; actor?: string;
         .run(now, new Date(Date.now() + state.settings.cooldownMs).toISOString(), now, input.workspaceId);
       let experimentId: string | undefined;
       let experimentResult: string | undefined;
+      let followUpDiscoveryId: string | undefined;
       try {
         const experiment = await runDossierExperiment({ workspaceId: input.workspaceId, dossierId: dossier.id, actor: input.actor ?? 'autonomy' });
         experimentId = experiment.id;
         experimentResult = experiment.result;
+        if (experiment.followUp) {
+          const followUpSearch = await discoverSources({ objective: experiment.followUp.question, maxSources: 3, maxQueries: 2, env }).catch(() => null);
+          const followUpSources = followUpSearch?.selected ?? [];
+          followUpDiscoveryId = recordFollowUpDiscovery({
+            workspaceId: input.workspaceId, question: experiment.followUp.question, rationale: experiment.followUp.rationale,
+            sources: followUpSources, experimentId: experiment.id, dossierId: dossier.id,
+            result: experiment.result, verification: experiment.verification?.status ?? 'not-recorded', actor: input.actor ?? 'autonomy',
+          }) ?? undefined;
+        }
       } catch { /* a research dossier remains valid even when its experiment cannot be computed */ }
       try { refreshGlobalRoadmap(input.workspaceId, input.actor ?? 'autonomy'); } catch { /* roadmap refresh is additive */ }
-      audit(db, { workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', action: 'autonomy.tick', subject: discovery.id, detail: { objectiveDecisionId: selection.decision.id, missionId: dossier.missionId, dossierStatus: dossier.status, experimentId: experimentId ?? null, experimentResult: experimentResult ?? null, sources: sources.map((source) => source.url) } });
+      audit(db, { workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', action: 'autonomy.tick', subject: discovery.id, detail: { objectiveDecisionId: selection.decision.id, missionId: dossier.missionId, dossierStatus: dossier.status, experimentId: experimentId ?? null, experimentResult: experimentResult ?? null, followUpDiscoveryId: followUpDiscoveryId ?? null, sources: sources.map((source) => source.url) } });
       let missionEvaluationId: string | undefined;
       try { missionEvaluationId = evaluateMission({ workspaceId: input.workspaceId, missionId: dossier.missionId, actor: input.actor ?? 'autonomy' }).id; } catch { /* evaluation is additive */ }
-      return { acted: true, reason: 'created and executed a cited research mission from a discovered public source', discovery: { ...discovery, missionId: dossier.missionId, status: 'mission_created' }, missionId: dossier.missionId, dossierStatus: dossier.status, experimentId, experimentResult, missionEvaluationId, plannerFallback: 'research_dossier_public_source_discovery' };
+      return { acted: true, reason: 'created and executed a cited research mission from a discovered public source', discovery: { ...discovery, missionId: dossier.missionId, status: 'mission_created' }, missionId: dossier.missionId, dossierStatus: dossier.status, experimentId, experimentResult, missionEvaluationId, followUpDiscoveryId, plannerFallback: 'research_dossier_public_source_discovery' };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       attempted.push({ id: discovery.id, reason: reason.slice(0, 300) });

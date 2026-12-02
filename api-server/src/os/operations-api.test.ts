@@ -42,6 +42,8 @@ test('operations, model, briefing and voice webhook endpoints are real and state
   const snapshot = await operations.json() as Record<string, unknown>;
   assert.equal(snapshot['control'], 'paused');
   assert.ok((snapshot['scheduler'] as Record<string, unknown>)['durableStore'] !== undefined);
+  assert.ok((snapshot['scheduler'] as Record<string, unknown>)['ticks']);
+  assert.ok((snapshot['scheduler'] as Record<string, unknown>)['resources']);
 
   const resumed = await fetch(`${base}/operations/resume`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   assert.equal(resumed.status, 200);
@@ -49,15 +51,52 @@ test('operations, model, briefing and voice webhook endpoints are real and state
   const paused = await fetch(`${base}/operations/pause`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   assert.equal(paused.status, 200);
   assert.equal(((await paused.json()) as Record<string, unknown>)['control'], 'paused');
+  const readiness = await fetch(`${base}/operations/readiness`);
+  assert.equal(readiness.status, 200);
+  const readinessBody = await readiness.json() as Record<string, unknown>;
+  assert.ok(['ready', 'degraded', 'blocked'].includes(String(readinessBody['overall'])));
+  assert.ok(Array.isArray(readinessBody['items']));
+  assert.ok((readinessBody['items'] as Array<Record<string, unknown>>).some((item) => item['id'] === 'worker'));
+  assert.ok((readinessBody['items'] as Array<Record<string, unknown>>).some((item) => item['id'] === 'scheduler'));
+  assert.ok((readinessBody['items'] as Array<Record<string, unknown>>).some((item) => item['id'] === 'resources'));
+  assert.equal(JSON.stringify(readinessBody).includes(process.env['AUTH_SECRET']!), false);
+
+  const scheduler = await fetch(`${base}/operations/scheduler`);
+  assert.equal(scheduler.status, 200);
+  const schedulerBody = await scheduler.json() as Record<string, unknown>;
+  assert.ok(['not_started', 'alive', 'executing', 'stale'].includes(String(schedulerBody['liveness'])));
+  assert.ok(Array.isArray(schedulerBody['recentTicks']));
+
+  const resources = await fetch(`${base}/operations/resources`);
+  assert.equal(resources.status, 200);
+  const resourcesBody = await resources.json() as Record<string, unknown>;
+  assert.equal(resourcesBody['source'], 'api-process-fallback');
+  assert.ok(resourcesBody['apiProcess']);
+  assert.ok(Array.isArray(resourcesBody['unavailable']));
+  assert.equal(JSON.stringify(resourcesBody).includes(process.env['AUTH_SECRET']!), false);
+
   const stopped = await fetch(`${base}/operations/stop`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   assert.equal(stopped.status, 200);
-  assert.equal(((await stopped.json()) as Record<string, unknown>)['control'], 'stopped');
+  const stoppedBody = await stopped.json() as Record<string, unknown>;
+  assert.equal(stoppedBody['control'], 'stopped');
+  assert.equal((stoppedBody['researchCycle'] as Record<string, unknown>)['cancelled'], false);
 
   const registry = await fetch(`${base}/models/registry`);
   assert.equal(registry.status, 200);
   const registryBody = await registry.json() as Record<string, unknown>;
   assert.equal(registryBody['deterministicFallback'], true);
   assert.ok(Array.isArray(registryBody['models']));
+
+  const benchmark = await fetch(`${base}/models/benchmark`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider: 'local-openai', model: 'unconfigured-fixture' }) });
+  assert.equal(benchmark.status, 201);
+  const benchmarkBody = await benchmark.json() as Record<string, unknown>;
+  assert.equal(benchmarkBody['status'], 'failed');
+  assert.equal(benchmarkBody['reachable'], false);
+  assert.equal(JSON.stringify(benchmarkBody).includes(process.env['AUTH_SECRET']!), false);
+  const benchmarks = await fetch(`${base}/models/benchmarks`);
+  assert.equal(benchmarks.status, 200);
+  const benchmarkList = await benchmarks.json() as Record<string, unknown>;
+  assert.ok((benchmarkList['benchmarks'] as Array<Record<string, unknown>>).some((entry) => entry['id'] === benchmarkBody['id']));
 
   const voice = await fetch(`${base}/voice/status`);
   assert.equal(voice.status, 200);

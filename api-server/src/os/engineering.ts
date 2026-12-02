@@ -29,6 +29,7 @@ export interface EngineeringBenchmarkSpec {
   direction?: 'increase' | 'decrease';
   minDelta?: number;
   args?: string[];
+  runtime?: 'node' | 'tsx';
 }
 
 export interface EngineeringBenchmarkComparison {
@@ -48,6 +49,7 @@ export interface EngineeringInput {
   patch: string;
   testPath: string;
   regressionPath?: string;
+  testRuntime?: 'node' | 'tsx';
   actor: string;
   runBaselineBenchmark?: boolean;
   benchmark?: EngineeringBenchmarkSpec;
@@ -83,6 +85,7 @@ interface CandidateResult {
   changedFiles: string[];
   checks: EngineeringCheck[];
   output: Record<string, unknown>;
+  tsxCli: string | null;
   error?: string;
 }
 
@@ -118,12 +121,27 @@ function run(command: string, args: string[], cwd: string, timeout = 60_000): Pr
   });
 }
 
-async function runTests(cwd: string, testPath: string): Promise<{ code: number; output: string }> {
+function resolveTsxCli(sourcePath: string): string | null {
+  const candidates = [
+    process.env['WORA_TSX_CLI'] ?? '',
+    path.join(sourcePath, 'node_modules', 'tsx', 'dist', 'cli.mjs'),
+    path.join(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs'),
+    path.join(path.dirname(process.execPath), '..', 'lib', 'node_modules', 'tsx', 'dist', 'cli.mjs'),
+  ].filter(Boolean);
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
+}
+
+async function runTests(cwd: string, testPath: string, runtime: 'node' | 'tsx', tsxCli: string | null): Promise<{ code: number; output: string }> {
   const relative = testPath.replace(/\\/gu, '/');
   if (path.isAbsolute(relative) || relative.split('/').includes('..')) throw new Error('testPath must be relative to the candidate repository');
   const target = path.join(cwd, relative);
-  const args = existsSync(target) && statSync(target).isDirectory() ? ['--test'] : ['--test', relative];
-  const result = await run(process.execPath, args, cwd);
+  const testArgs = existsSync(target) && statSync(target).isDirectory() ? ['--test'] : ['--test', relative];
+  if (runtime === 'tsx') {
+    if (!tsxCli) throw new Error('TypeScript test runtime requested but tsx is not available');
+    const result = await run(process.execPath, [tsxCli, ...testArgs], cwd);
+    return { code: result.code, output: `${result.stdout}${result.stderr}`.slice(-MAX_TEST_OUTPUT) };
+  }
+  const result = await run(process.execPath, testArgs, cwd);
   return { code: result.code, output: `${result.stdout}${result.stderr}`.slice(-MAX_TEST_OUTPUT) };
 }
 
@@ -137,6 +155,10 @@ async function candidate(input: EngineeringInput, id: string): Promise<Candidate
   if (validation.issues.length) throw new Error(`Patch rejected: ${validation.issues.join('; ')}`);
   const branch = `wora/improvement-${id.replace(/[^a-z0-9]/giu, '-').slice(-24)}`;
   if (PROTECTED_BRANCH.test(branch)) throw new Error('Candidate branch name is protected');
+  const needsTsx = input.testRuntime === 'tsx' || input.benchmark?.runtime === 'tsx';
+  const tsxCli = needsTsx ? resolveTsxCli(source) : null;
+  if (needsTsx) checks.push({ id: 'typescript-runtime', status: tsxCli ? 'passed' : 'failed', evidence: tsxCli ? `tsx available at ${tsxCli}` : 'tsx is not available on this host' });
+  if (needsTsx && !tsxCli) throw new Error('TypeScript candidate requested but tsx is not available');
   const relative = path.join('.engineering', id);
   const root = path.join(workspacePath(input.workspaceId), relative);
   const candidatePath = path.join(root, 'repo');
@@ -167,11 +189,11 @@ async function candidate(input: EngineeringInput, id: string): Promise<Candidate
   const applied = await run('patch', ['-p1', '--batch', '--forward', '-i', patchFile], candidatePath);
   checks.push({ id: 'patch-applied', status: applied.code === 0 ? 'passed' : 'failed', evidence: applied.code === 0 ? 'patch applied cleanly' : applied.stderr.slice(0, 500) });
   if (applied.code !== 0) throw new Error('Patch did not apply cleanly');
-  const after = await runTests(candidatePath, input.testPath);
+  const after = await runTests(candidatePath, input.testPath, input.testRuntime ?? 'node', tsxCli);
   checks.push({ id: 'targeted-tests', status: after.code === 0 ? 'passed' : 'failed', evidence: after.code === 0 ? 'targeted tests passed after the candidate patch' : after.output.slice(0, 800) });
   if (after.code !== 0) throw new Error('Candidate tests failed; candidate was discarded');
   if (input.regressionPath) {
-    const regression = await runTests(candidatePath, input.regressionPath);
+    const regression = await runTests(candidatePath, input.regressionPath, input.testRuntime ?? 'node', tsxCli);
     checks.push({ id: 'regression-tests', status: regression.code === 0 ? 'passed' : 'failed', evidence: regression.code === 0 ? `regression tests passed at ${input.regressionPath}` : regression.output.slice(0, 800) });
     if (regression.code !== 0) throw new Error('Candidate regression tests failed; candidate was discarded');
   }
@@ -190,7 +212,7 @@ async function candidate(input: EngineeringInput, id: string): Promise<Candidate
   if (commit.code !== 0) throw new Error('Unable to create the isolated candidate branch');
   return {
     ok: true, sourcePath: source, branch, candidatePath: path.relative(workspacePath(input.workspaceId), candidatePath), diff: redaction.value,
-    changedFiles: validation.files, checks, output: { testOutput: after.output, branch },
+    changedFiles: validation.files, checks, output: { testOutput: after.output, branch }, tsxCli,
   };
 }
 
@@ -208,19 +230,22 @@ function parseMetric(stdout: string, metric: string): number | null {
   return null;
 }
 
-async function runBenchmarkScript(cwd: string, spec: EngineeringBenchmarkSpec): Promise<{ value: number | null; output: string }> {
+async function runBenchmarkScript(cwd: string, spec: EngineeringBenchmarkSpec, tsxCli: string | null): Promise<{ value: number | null; output: string }> {
   const script = spec.script.replace(/\\/gu, '/');
   if (path.isAbsolute(script) || script.split('/').includes('..') || PROTECTED.some((pattern) => pattern.test(script))) throw new Error(`Unsafe benchmark script path: ${spec.script}`);
   const args = (spec.args ?? []).map(String).slice(0, 20);
-  const result = await run(process.execPath, [script, ...args], cwd, 120_000);
+  if (spec.runtime === 'tsx' && !tsxCli) throw new Error('TypeScript benchmark requested but tsx is not available');
+  const result = spec.runtime === 'tsx'
+    ? await run(process.execPath, [tsxCli!, script, ...args], cwd, 120_000)
+    : await run(process.execPath, [script, ...args], cwd, 120_000);
   const output = `${result.stdout}${result.stderr}`.slice(-MAX_TEST_OUTPUT);
   if (result.code !== 0) throw new Error(`Benchmark script failed (exit ${result.code}): ${output.slice(0, 500)}`);
   return { value: parseMetric(result.stdout, spec.metric), output };
 }
 
-async function compareBenchmark(input: { sourcePath: string; candidatePath: string; spec: EngineeringBenchmarkSpec }): Promise<{ comparison: EngineeringBenchmarkComparison; checks: EngineeringCheck[] }> {
-  const baseline = await runBenchmarkScript(input.sourcePath, input.spec);
-  const candidate = await runBenchmarkScript(input.candidatePath, input.spec);
+async function compareBenchmark(input: { sourcePath: string; candidatePath: string; spec: EngineeringBenchmarkSpec; tsxCli: string | null }): Promise<{ comparison: EngineeringBenchmarkComparison; checks: EngineeringCheck[] }> {
+  const baseline = await runBenchmarkScript(input.sourcePath, input.spec, input.tsxCli);
+  const candidate = await runBenchmarkScript(input.candidatePath, input.spec, input.tsxCli);
   const direction = input.spec.direction ?? 'increase';
   const delta = baseline.value !== null && candidate.value !== null
     ? direction === 'increase' ? candidate.value - baseline.value : baseline.value - candidate.value
@@ -297,7 +322,7 @@ export async function runEngineeringCycle(input: EngineeringInput): Promise<Engi
     checks.push(...candidateResult.checks);
     if (input.benchmark) {
       const candidateAbsolute = path.join(workspacePath(input.workspaceId), candidateResult.candidatePath);
-      const comparison = await compareBenchmark({ sourcePath: candidateResult.sourcePath, candidatePath: candidateAbsolute, spec: input.benchmark });
+      const comparison = await compareBenchmark({ sourcePath: candidateResult.sourcePath, candidatePath: candidateAbsolute, spec: input.benchmark, tsxCli: candidateResult.tsxCli });
       checks.push(...comparison.checks);
       benchmark = { ...(benchmark ?? { before: null, after: null }), comparison: comparison.comparison };
     }

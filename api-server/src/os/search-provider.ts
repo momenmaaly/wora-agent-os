@@ -127,6 +127,9 @@ function canonicalUrl(raw: string): string | null {
   for (const key of [...url.searchParams.keys()]) {
     if (/^utm_/iu.test(key) || ['ref', 'source', 'campaign'].includes(key.toLowerCase())) url.searchParams.delete(key);
   }
+  // arXiv exposes the same paper as /abs/ID and /abs/IDvN. Treat the versioned
+  // URL as the same source so it cannot become a duplicate claim.
+  if (url.hostname.endsWith('arxiv.org')) { url.protocol = 'https:'; url.pathname = url.pathname.replace(/v\d+$/u, ''); }
   return url.toString();
 }
 
@@ -437,7 +440,7 @@ export function searchProviderStatuses(env: NodeJS.ProcessEnv = process.env): Se
 }
 
 /** Turn an open objective into a small, deterministic query set. No model is required. */
-export function refineQueries(objective: string, maxQueries = MAX_QUERIES): string[] {
+export function refineQueriesBaseline(objective: string, maxQueries = MAX_QUERIES): string[] {
   const clean = cleanText(objective, 1_200);
   const words = [...new Set(tokens(clean))];
   const base = words.slice(0, 14).join(' ') || clean.slice(0, 180);
@@ -450,10 +453,89 @@ export function refineQueries(objective: string, maxQueries = MAX_QUERIES): stri
   return [...new Set(queries)].slice(0, Math.min(Math.max(maxQueries, 1), MAX_QUERIES));
 }
 
+function rootQueryText(objective: string): string {
+  let text = cleanText(objective, 1_200);
+  for (let index = 0; index < 6; index += 1) {
+    const previous = text;
+    text = text.replace(/^Follow-up experiment:\s*/iu, '').trim();
+    const quoted = /for the objective\s+"([\s\S]+)"(?:\s+\(evidence set [^)]+\))?\?$/iu.exec(text)?.[1];
+    if (quoted) text = quoted.trim();
+    if (text === previous) break;
+  }
+  return text;
+}
+
+function keyphrases(text: string): { words: string[]; bigrams: string[] } {
+  const raw = text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+  const counts = new Map<string, number>();
+  const order = new Map<string, number>();
+  for (const word of raw) {
+    if (STOPWORDS.has(word)) continue;
+    counts.set(word, (counts.get(word) ?? 0) + 1);
+    if (!order.has(word)) order.set(word, order.size);
+  }
+  const words = [...counts.keys()].sort((left, right) => (counts.get(right)! - counts.get(left)!)
+    || (order.get(left)! - order.get(right)!));
+  const bigramCounts = new Map<string, number>();
+  const filtered = raw.filter((word) => !STOPWORDS.has(word));
+  for (let index = 0; index + 1 < filtered.length; index += 1) {
+    const phrase = `${filtered[index]} ${filtered[index + 1]}`;
+    bigramCounts.set(phrase, (bigramCounts.get(phrase) ?? 0) + 1);
+  }
+  const bigrams = [...bigramCounts.entries()]
+    .sort((left, right) => (right[1] - left[1]) || right[0].length - left[0].length)
+    .map(([phrase]) => phrase);
+  return { words, bigrams };
+}
+
+/**
+ * Present-term keyphrase expansion. It deliberately uses only terms that occur
+ * in the objective: generated/absent keyphrases can add vocabulary mismatch and
+ * drift, which the retrieval literature does not support as a default.
+ */
+function composeKeyphraseQuery(bigrams: string[], words: string[], maxWords: number): string {
+  const selected: string[] = [];
+  const used = new Set<string>();
+  for (const phrase of bigrams) {
+    const parts = phrase.split(' ');
+    if (parts.some((part) => used.has(part))) continue;
+    selected.push(phrase);
+    for (const part of parts) used.add(part);
+    if (used.size >= maxWords) break;
+  }
+  for (const word of words) {
+    if (used.has(word)) continue;
+    selected.push(word);
+    used.add(word);
+    if (used.size >= maxWords) break;
+  }
+  return selected.join(' ');
+}
+
+export function refineQueriesV2(objective: string, maxQueries = MAX_QUERIES): string[] {
+  const root = rootQueryText(objective);
+  const { words, bigrams } = keyphrases(root);
+  if (!words.length) return refineQueriesBaseline(root, maxQueries);
+  const key = composeKeyphraseQuery(bigrams.slice(0, 4), words, 10);
+  let focused = composeKeyphraseQuery(bigrams.slice(0, 2), words, 6);
+  if (focused === key) focused = `${words.slice(0, Math.max(1, Math.ceil(words.length / 2))).join(' ')} research`;
+  const anchor = ['benchmark', 'evaluation', 'survey', 'reproducibility'].find((term) => words.includes(term));
+  const queries = [key, focused, anchor && !focused.includes(anchor) ? `${focused} ${anchor}` : focused]
+    .map((query) => query.trim()).filter(Boolean);
+  return [...new Set(queries)].slice(0, Math.min(Math.max(maxQueries, 1), MAX_QUERIES));
+}
+
+// Adopted after self-improvement/query-expansion.v1 passed its paired live evaluation
+// (docs/evidence/self-improvement-proof-2026-12-01.json).
+export function refineQueries(objective: string, maxQueries = MAX_QUERIES): string[] {
+  return refineQueriesV2(objective, maxQueries);
+}
+
 export async function discoverSources(input: {
   objective: string;
   maxSources?: number;
   maxQueries?: number;
+  queries?: string[];
   env?: NodeJS.ProcessEnv;
   timeoutMs?: number;
 }): Promise<SourceDiscovery> {
@@ -461,7 +543,8 @@ export async function discoverSources(input: {
   if (objective.length < 3) throw new Error('A discovery objective is required');
   const env = input.env ?? process.env;
   const maxSources = Math.min(Math.max(input.maxSources ?? MAX_SOURCES, 1), 8);
-  const queries = refineQueries(objective, input.maxQueries ?? MAX_QUERIES);
+  const queries = (input.queries?.length ? input.queries : refineQueries(objective, input.maxQueries ?? MAX_QUERIES))
+    .map((query) => cleanText(query, 240)).filter(Boolean).slice(0, MAX_QUERIES);
   const timeoutMs = Math.min(Math.max(input.timeoutMs ?? DEFAULT_TIMEOUT_MS, 1_000), 30_000);
   const providers = PROVIDERS.filter((provider) => provider.enabled(env));
   const statuses = searchProviderStatuses(env);
@@ -498,26 +581,37 @@ export async function discoverSources(input: {
     .sort((left, right) => right.score - left.score || left.title.localeCompare(right.title))
     .slice(0, maxSources * 3);
   const selected: DiscoveredSource[] = [];
-  const hosts = new Set<string>();
+  const hostCounts = new Map<string, number>();
+  const providerCounts = new Map<string, number>();
   const addSelected = (hit: SearchHit): boolean => {
     if (selected.length >= maxSources) return false;
+    if (selected.some((entry) => entry.url === hit.url)) return false;
     let host = '';
     try { host = new URL(hit.url).hostname; } catch { return false; }
-    if (hosts.has(host)) return false;
-    hosts.add(host);
+    // Scholarly DOIs and arXiv abstracts legitimately share a host. Cap each
+    // host and provider instead of discarding every source after the first.
+    if ((hostCounts.get(host) ?? 0) >= 2) return false;
+    if ((providerCounts.get(hit.providerId) ?? 0) >= 2) return false;
+    hostCounts.set(host, (hostCounts.get(host) ?? 0) + 1);
+    providerCounts.set(hit.providerId, (providerCounts.get(hit.providerId) ?? 0) + 1);
     const digest = createHash('sha256').update(`${hit.url}\n${hit.title}\n${hit.snippet}`).digest('hex');
     selected.push({ ...hit, id: `src_${digest.slice(0, 16)}`, digest });
     return true;
   };
-  // One strongest result per provider first, so a high-volume scholarly index
-  // cannot crowd out repositories, datasets, patents or community evidence.
+  // Reserve half the slots for the strongest result from distinct providers,
+  // then fill the remainder by score. This keeps scholarly indexes from
+  // crowding out repositories or documentation without dropping distinct DOIs.
   const byProvider = new Map<string, SearchHit[]>();
   for (const hit of results) {
     const list = byProvider.get(hit.providerId) ?? [];
     list.push(hit);
     byProvider.set(hit.providerId, list);
   }
-  for (const hits of byProvider.values()) addSelected(hits[0]!);
+  const reserved = Math.min(byProvider.size, Math.ceil(maxSources / 2));
+  for (const hits of byProvider.values()) {
+    if (selected.length >= reserved) break;
+    addSelected(hits[0]!);
+  }
   for (const hit of results) addSelected(hit);
   return {
     schemaVersion: SEARCH_SCHEMA_VERSION,

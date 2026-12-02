@@ -1,0 +1,1285 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "wora-autonomous-research-proof",
+  "startedAt": "2026-11-30T23:31:28.452Z",
+  "completedAt": "2026-11-30T23:33:40.434Z",
+  "elapsedMs": 131982,
+  "workspaceId": "wora-research-proof",
+  "options": {
+    "cycles": 3,
+    "out": "../docs/evidence/research-proof-2026-11-23.json",
+    "keep": false,
+    "disableProviders": "datacite,patents,stackexchange,hackernews",
+    "timeoutMs": 900000
+  },
+  "runtime": {
+    "node": "v24.22.2",
+    "platform": "linux",
+    "pid": 8730,
+    "provider": "public-search-apis",
+    "paidProviderCalls": 0
+  },
+  "worker": {
+    "starts": [
+      {
+        "pid": 8757,
+        "at": "2026-11-30T23:31:29.082Z",
+        "reason": "initial"
+      },
+      {
+        "pid": 8792,
+        "at": "2026-11-30T23:31:34.099Z",
+        "reason": "after first completed experiment"
+      }
+    ],
+    "restarts": [
+      {
+        "oldPid": 8757,
+        "newPid": 8792,
+        "at": "2026-11-30T23:31:34.099Z"
+      }
+    ],
+    "logTail": [
+      "worker pid=8757 exited code=null signal=SIGKILL",
+      "worker pid=8757 killed with SIGKILL",
+      "worker pid=8792 exited code=null signal=SIGKILL",
+      "worker pid=8792 killed with SIGKILL",
+      ""
+    ]
+  },
+  "autonomy": {
+    "workspaceId": "wora-research-proof",
+    "enabled": true,
+    "reason": "research proof enable",
+    "cycles": 3,
+    "failures": 0,
+    "lastTickAt": "2026-11-30T23:33:38.345Z",
+    "nextTickAt": "2026-11-30T23:34:38.347Z",
+    "settings": {
+      "maxDaily": 6,
+      "cooldownMs": 60000,
+      "maxActive": 1
+    },
+    "createdAt": "2026-11-30T23:31:29.072Z",
+    "updatedAt": "2026-11-30T23:33:38.345Z"
+  },
+  "counts": {
+    "dossiers": 3,
+    "experiments": 3,
+    "followUps": 2,
+    "discoveries": 14,
+    "missions": 3
+  },
+  "dossiers": [
+    {
+      "id": "rdos_c8542ad751364cff",
+      "objective": "Follow-up experiment: Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial \" (evidence set c717462a)?",
+      "status": "partial",
+      "missionId": "msn_8a7296b6abc64c67",
+      "questions": [
+        {
+          "id": "rq-12cbc78d842f",
+          "question": "What verifiable evidence answers: Follow-up experiment: Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial \" (evidence set c717462a)??"
+        },
+        {
+          "id": "rq-16ed62d64149",
+          "question": "What evidence contradicts or qualifies: What verifiable evidence answers: Follow-up experiment: Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial \" (evidence set c717462a)??"
+        },
+        {
+          "id": "rq-77005af8652d",
+          "question": "What does arxiv.org establish that is relevant to the objective?"
+        },
+        {
+          "id": "rq-6aeb894f2424",
+          "question": "What does doi.org establish that is relevant to the objective?"
+        }
+      ],
+      "sources": [
+        {
+          "citation": "S1",
+          "title": "[2611.08228] Domain-specific information retrieval",
+          "url": "https://arxiv.org/abs/2611.08228",
+          "host": "arxiv.org",
+          "status": 200,
+          "digest": "d33713d7cbb88e9d729ec64989bbabef7adcd820c85ca69724e5b9a6ec6a8a4d",
+          "credibility": {
+            "score": 45,
+            "tier": "low",
+            "reasons": [
+              "No authority signal recognized; treat as unverified secondary material.",
+              "Transport is HTTPS."
+            ]
+          },
+          "sourceType": "preprint",
+          "publishedAt": null
+        },
+        {
+          "citation": "S2",
+          "title": "[2404.14464] Tree of Reviews: A Tree-based Dynamic Iterative Retrieval Framework for Multi-hop Question Answering",
+          "url": "https://arxiv.org/abs/2404.14464",
+          "host": "arxiv.org",
+          "status": 200,
+          "digest": "b250ac501bc301c44f7d77a4df7114f740dd44ced5b589c341b858e3722476c4",
+          "credibility": {
+            "score": 45,
+            "tier": "low",
+            "reasons": [
+              "No authority signal recognized; treat as unverified secondary material.",
+              "Transport is HTTPS."
+            ]
+          },
+          "sourceType": "preprint",
+          "publishedAt": null
+        },
+        {
+          "citation": "S3",
+          "title": "Redirecting",
+          "url": "https://linkinghub.elsevier.com/retrieve/pii/S0967066122000326",
+          "host": "doi.org",
+          "status": 200,
+          "digest": "e55fb1a1d731153e943b68844af12dcce8bfac917c98ffdea64c80da0607dd47",
+          "credibility": {
+            "score": 45,
+            "tier": "low",
+            "reasons": [
+              "No authority signal recognized; treat as unverified secondary material.",
+              "Transport is HTTPS."
+            ]
+          },
+          "sourceType": "scholarly",
+          "publishedAt": null
+        }
+      ],
+      "claims": [
+        {
+          "citation": "[S1]",
+          "statement": "We conclude with the main takeaways and propose research directions for the near future.",
+          "sourceUrl": "https://arxiv.org/abs/2611.08228",
+          "stance": "supports",
+          "confidence": 0.55
+        },
+        {
+          "citation": "[S2]",
+          "statement": "Recent works have introduced retrieval-augmentation in the CoT reasoning to solve multi-hop question answering.",
+          "sourceUrl": "https://arxiv.org/abs/2404.14464",
+          "stance": "supports",
+          "confidence": 0.55
+        }
+      ],
+      "contradictions": [],
+      "unansweredQuestionIds": [
+        "rq-77005af8652d",
+        "rq-6aeb894f2424"
+      ],
+      "analysis": {
+        "source": "deterministic",
+        "provider": null,
+        "model": null,
+        "fallbackReason": "provider_not_configured",
+        "knowledgeGaps": [
+          "What does arxiv.org establish that is relevant to the objective?",
+          "What does doi.org establish that is relevant to the objective?"
+        ],
+        "nextExperiments": [
+          {
+            "question": "What does arxiv.org establish that is relevant to the objective?",
+            "method": "Collect at least two independent primary sources and compare the extracted evidence.",
+            "successMetric": "Two or more independent sources support or contradict the claim with resolvable citations."
+          },
+          {
+            "question": "What does doi.org establish that is relevant to the objective?",
+            "method": "Collect at least two independent primary sources and compare the extracted evidence.",
+            "successMetric": "Two or more independent sources support or contradict the claim with resolvable citations."
+          }
+        ]
+      },
+      "sourceDiscovery": null,
+      "reportMarkdown": "# Research dossier: Follow-up experiment: Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial \" (evidence set c717462a)?\n\n- Dossier: rdos_c8542ad751364cff (v1)\n- Status: partial\n- Mission: msn_8a7296b6abc64c67 (completed)\n- Generated: 2026-11-30T23:33:38.326Z\n- Sources: 3\n\n## Research questions\n\n### rq-12cbc78d842f: What verifiable evidence answers: Follow-up experiment: Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial \" (evidence set c717462a)??\n- > We conclude with the main takeaways and propose research directions for the near future. [S1] (supports; confidence 0.55)\n- > Recent works have introduced retrieval-augmentation in the CoT reasoning to solve multi-hop question answering. [S2] (supports; confidence 0.55)\n\n### rq-16ed62d64149: What evidence contradicts or qualifies: What verifiable evidence answers: Follow-up experiment: Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial \" (evidence set c717462a)??\n- No supported claim was recorded for this question.\n\n### rq-77005af8652d: What does arxiv.org establish that is relevant to the objective?\n- No supported claim was recorded for this question.\n\n### rq-6aeb894f2424: What does doi.org establish that is relevant to the objective?\n- No supported claim was recorded for this question.\n\n## Contradictions and review items\n- No contradiction candidate was detected by the deterministic checks.\n\n## Analysis\n- Source: deterministic evidence extraction only (provider_not_configured). No model reasoning was used.\n- [fact; confidence 0.55; S1] We conclude with the main takeaways and propose research directions for the near future.\n- [fact; confidence 0.55; S2] Recent works have introduced retrieval-augmentation in the CoT reasoning to solve multi-hop question answering.\n- Open questions: What does arxiv.org establish that is relevant to the objective?; What does doi.org establish that is relevant to the objective?\n\n## Limitations\n- Research synthesis is extractive and heuristic; it does not establish truth, causality, or currentness without explicit source dates.\n- Credibility is a deterministic host and transport heuristic, not an endorsement of correctness.\n- Numeric contradictions are candidate comparisons over extracted values and require human or authoritative review.\n\n## Sources\n- [S1] [[2611.08228] Domain-specific information retrieval](https://arxiv.org/abs/2611.08228) — HTTP 200, retrieved 2026-11-30T23:33:38.325Z, credibility low (45/100). Metadata: preprint. Digest: d33713d7cbb88e9d729ec64989bbabef7adcd820c85ca69724e5b9a6ec6a8a4d.\n- [S2] [[2404.14464] Tree of Reviews: A Tree-based Dynamic Iterative Retrieval Framework for Multi-hop Question Answering](https://arxiv.org/abs/2404.14464) — HTTP 200, retrieved 2026-11-30T23:33:38.326Z, credibility low (45/100). Metadata: preprint. Digest: b250ac501bc301c44f7d77a4df7114f740dd44ced5b589c341b858e3722476c4.\n- [S3] [Redirecting](https://linkinghub.elsevier.com/retrieve/pii/S0967066122000326) — HTTP 200, retrieved 2026-11-30T23:33:38.326Z, credibility low (45/100). Metadata: scholarly. Digest: e55fb1a1d731153e943b68844af12dcce8bfac917c98ffdea64c80da0607dd47.\n\n_Every claim above is tied to a source label. Absence of evidence is not evidence of absence; unresolved contradictions remain marked._"
+    },
+    {
+      "id": "rdos_e0fe6797c717462a",
+      "objective": "Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial Regression",
+      "status": "partial",
+      "missionId": "msn_55bea8a81c8a47e6",
+      "questions": [
+        {
+          "id": "rq-3e045729efab",
+          "question": "What verifiable evidence answers: Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial Regression?"
+        },
+        {
+          "id": "rq-40787d63e6cd",
+          "question": "What evidence contradicts or qualifies: What verifiable evidence answers: Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial Regression?"
+        },
+        {
+          "id": "rq-77005af8652d",
+          "question": "What does arxiv.org establish that is relevant to the objective?"
+        },
+        {
+          "id": "rq-6aeb894f2424",
+          "question": "What does doi.org establish that is relevant to the objective?"
+        }
+      ],
+      "sources": [
+        {
+          "citation": "S1",
+          "title": "[2609.31683] Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial Regression",
+          "url": "https://arxiv.org/abs/2609.31683",
+          "host": "arxiv.org",
+          "status": 200,
+          "digest": "6fe39da4c5eecd64fec1bbf9b10551e6a15f7b4d5e01c9bcfa3a054ab1493c00",
+          "credibility": {
+            "score": 45,
+            "tier": "low",
+            "reasons": [
+              "No authority signal recognized; treat as unverified secondary material.",
+              "Transport is HTTPS."
+            ]
+          },
+          "sourceType": "preprint",
+          "publishedAt": null
+        },
+        {
+          "citation": "S2",
+          "title": "[2605.19362] Toward User Comprehension Supports for LLM Agent Skill Specifications",
+          "url": "https://arxiv.org/abs/2605.19362",
+          "host": "arxiv.org",
+          "status": 200,
+          "digest": "842935bca9ec1ea09290ccd6440c72eb4c1f58a9498996d46a8561ede628d60f",
+          "credibility": {
+            "score": 45,
+            "tier": "low",
+            "reasons": [
+              "No authority signal recognized; treat as unverified secondary material.",
+              "Transport is HTTPS."
+            ]
+          },
+          "sourceType": "preprint",
+          "publishedAt": null
+        },
+        {
+          "citation": "S3",
+          "title": "Attitudes toward private and public debt - does language matter? A survey experiment in Switzerland",
+          "url": "https://www.socialscienceregistry.org/trials/11506",
+          "host": "doi.org",
+          "status": 200,
+          "digest": "5ecf598d4385407e0eb64083c1f390b9cdd9f3bd191fecd97bcb38fb293639c2",
+          "credibility": {
+            "score": 45,
+            "tier": "low",
+            "reasons": [
+              "No authority signal recognized; treat as unverified secondary material.",
+              "Transport is HTTPS."
+            ]
+          },
+          "sourceType": "scholarly",
+          "publishedAt": null
+        }
+      ],
+      "claims": [
+        {
+          "citation": "[S1]",
+          "statement": "This work presents an end-to-end demonstration of autonomous machine learning research conducted by an agent skill on consumer hardware.",
+          "sourceUrl": "https://arxiv.org/abs/2609.31683",
+          "stance": "supports",
+          "confidence": 0.55
+        },
+        {
+          "citation": "[S2]",
+          "statement": "Users often interpret and select agent skills through their SKILL markdown specifications.",
+          "sourceUrl": "https://arxiv.org/abs/2605.19362",
+          "stance": "supports",
+          "confidence": 0.55
+        },
+        {
+          "citation": "[S3]",
+          "statement": "Attitudes toward private and public debt - does language matter?",
+          "sourceUrl": "https://www.socialscienceregistry.org/trials/11506",
+          "stance": "supports",
+          "confidence": 0.55
+        }
+      ],
+      "contradictions": [],
+      "unansweredQuestionIds": [
+        "rq-77005af8652d",
+        "rq-6aeb894f2424"
+      ],
+      "analysis": {
+        "source": "deterministic",
+        "provider": null,
+        "model": null,
+        "fallbackReason": "provider_not_configured",
+        "knowledgeGaps": [
+          "What does arxiv.org establish that is relevant to the objective?",
+          "What does doi.org establish that is relevant to the objective?"
+        ],
+        "nextExperiments": [
+          {
+            "question": "What does arxiv.org establish that is relevant to the objective?",
+            "method": "Collect at least two independent primary sources and compare the extracted evidence.",
+            "successMetric": "Two or more independent sources support or contradict the claim with resolvable citations."
+          },
+          {
+            "question": "What does doi.org establish that is relevant to the objective?",
+            "method": "Collect at least two independent primary sources and compare the extracted evidence.",
+            "successMetric": "Two or more independent sources support or contradict the claim with resolvable citations."
+          }
+        ]
+      },
+      "sourceDiscovery": null,
+      "reportMarkdown": "# Research dossier: Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial Regression\n\n- Dossier: rdos_e0fe6797c717462a (v1)\n- Status: partial\n- Mission: msn_55bea8a81c8a47e6 (completed)\n- Generated: 2026-11-30T23:32:36.990Z\n- Sources: 3\n\n## Research questions\n\n### rq-3e045729efab: What verifiable evidence answers: Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial Regression?\n- > This work presents an end-to-end demonstration of autonomous machine learning research conducted by an agent skill on consumer hardware. [S1] (supports; confidence 0.55)\n- > Users often interpret and select agent skills through their SKILL markdown specifications. [S2] (supports; confidence 0.55)\n- > Attitudes toward private and public debt - does language matter? [S3] (supports; confidence 0.55)\n\n### rq-40787d63e6cd: What evidence contradicts or qualifies: What verifiable evidence answers: Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial Regression?\n- No supported claim was recorded for this question.\n\n### rq-77005af8652d: What does arxiv.org establish that is relevant to the objective?\n- No supported claim was recorded for this question.\n\n### rq-6aeb894f2424: What does doi.org establish that is relevant to the objective?\n- No supported claim was recorded for this question.\n\n## Contradictions and review items\n- No contradiction candidate was detected by the deterministic checks.\n\n## Analysis\n- Source: deterministic evidence extraction only (provider_not_configured). No model reasoning was used.\n- [fact; confidence 0.55; S1] This work presents an end-to-end demonstration of autonomous machine learning research conducted by an agent skill on consumer hardware.\n- [fact; confidence 0.55; S2] Users often interpret and select agent skills through their SKILL markdown specifications.\n- [fact; confidence 0.55; S3] Attitudes toward private and public debt - does language matter?\n- Open questions: What does arxiv.org establish that is relevant to the objective?; What does doi.org establish that is relevant to the objective?\n\n## Limitations\n- Research synthesis is extractive and heuristic; it does not establish truth, causality, or currentness without explicit source dates.\n- Credibility is a deterministic host and transport heuristic, not an endorsement of correctness.\n- Numeric contradictions are candidate comparisons over extracted values and require human or authoritative review.\n\n## Sources\n- [S1] [[2609.31683] Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial Regression](https://arxiv.org/abs/2609.31683) — HTTP 200, retrieved 2026-11-30T23:32:36.988Z, credibility low (45/100). Metadata: preprint. Digest: 6fe39da4c5eecd64fec1bbf9b10551e6a15f7b4d5e01c9bcfa3a054ab1493c00.\n- [S2] [[2605.19362] Toward User Comprehension Supports for LLM Agent Skill Specifications](https://arxiv.org/abs/2605.19362) — HTTP 200, retrieved 2026-11-30T23:32:36.989Z, credibility low (45/100). Metadata: preprint. Digest: 842935bca9ec1ea09290ccd6440c72eb4c1f58a9498996d46a8561ede628d60f.\n- [S3] [Attitudes toward private and public debt - does language matter? A survey experiment in Switzerland](https://www.socialscienceregistry.org/trials/11506) — HTTP 200, retrieved 2026-11-30T23:32:36.989Z, credibility low (45/100). Metadata: scholarly. Digest: 5ecf598d4385407e0eb64083c1f390b9cdd9f3bd191fecd97bcb38fb293639c2.\n\n_Every claim above is tied to a source label. Absence of evidence is not evidence of absence; unresolved contradictions remain marked._"
+    },
+    {
+      "id": "rdos_7db3dd4113254930",
+      "objective": "Investigate and verify whether this public signal exposes a tractable improvement: AIn't Nothing But a Survey? Using Large Language Models for Coding German Open-Ended Survey Responses on Survey Motivation",
+      "status": "partial",
+      "missionId": "msn_833888c1533f417e",
+      "questions": [
+        {
+          "id": "rq-568a77fb4494",
+          "question": "What verifiable evidence answers: Investigate and verify whether this public signal exposes a tractable improvement: AIn't Nothing But a Survey? Using Large Language Models for Coding German Open-Ended Survey Responses on Survey Motivation?"
+        },
+        {
+          "id": "rq-a79f1645f20e",
+          "question": "What evidence contradicts or qualifies: What verifiable evidence answers: Investigate and verify whether this public signal exposes a tractable improvement: AIn't Nothing But a Survey? Using Large Language Models for Coding German Open-Ended Survey Responses on Survey Motivation?"
+        },
+        {
+          "id": "rq-77005af8652d",
+          "question": "What does arxiv.org establish that is relevant to the objective?"
+        },
+        {
+          "id": "rq-4dd2e1b8be9a",
+          "question": "What does en.wikipedia.org establish that is relevant to the objective?"
+        }
+      ],
+      "sources": [
+        {
+          "citation": "S1",
+          "title": "[2506.14634] AIn&#39;t Nothing But a Survey? Using Large Language Models for Coding German Open-Ended Survey Responses on Survey Motivation",
+          "url": "https://arxiv.org/abs/2506.14634",
+          "host": "arxiv.org",
+          "status": 200,
+          "digest": "34cb16866af133b2a0f3ad95cd9134bdb90dd4472d68d90965f76f76944d7911",
+          "credibility": {
+            "score": 45,
+            "tier": "low",
+            "reasons": [
+              "No authority signal recognized; treat as unverified secondary material.",
+              "Transport is HTTPS."
+            ]
+          },
+          "sourceType": "preprint",
+          "publishedAt": null
+        },
+        {
+          "citation": "S2",
+          "title": "[2512.14213] Graph Signal Denoising Using Regularization by Denoising and Its Parameter Estimation",
+          "url": "https://arxiv.org/abs/2512.14213",
+          "host": "arxiv.org",
+          "status": 200,
+          "digest": "8d7858f2b54ddb0d195aba0da32252e2cfa05d0e4be248fe1de28ce4ffd7c505",
+          "credibility": {
+            "score": 45,
+            "tier": "low",
+            "reasons": [
+              "No authority signal recognized; treat as unverified secondary material.",
+              "Transport is HTTPS."
+            ]
+          },
+          "sourceType": "preprint",
+          "publishedAt": null
+        },
+        {
+          "citation": "S3",
+          "title": "en.wikipedia.org",
+          "url": "https://en.wikipedia.org/wiki/Artificial_intelligence",
+          "host": "en.wikipedia.org",
+          "status": null,
+          "digest": null,
+          "credibility": {
+            "score": 60,
+            "tier": "medium",
+            "reasons": [
+              "Encyclopedic secondary source; useful for orientation, not authoritative proof.",
+              "Transport is HTTPS."
+            ]
+          },
+          "sourceType": "encyclopedia",
+          "publishedAt": null
+        }
+      ],
+      "claims": [
+        {
+          "citation": "[S1]",
+          "statement": "In this study, we investigate to what extent different LLMs can be used to code open-ended survey responses in other contexts, using German data on reasons for survey participation as an example.",
+          "sourceUrl": "https://arxiv.org/abs/2506.14634",
+          "stance": "supports",
+          "confidence": 0.55
+        },
+        {
+          "citation": "[S2]",
+          "statement": "Denoising experiments for synthetic and real-world datasets show that our proposed method improves signal denoising accuracy in mean squared error compared to existing graph signal denoising methods.",
+          "sourceUrl": "https://arxiv.org/abs/2512.14213",
+          "stance": "supports",
+          "confidence": 0.55
+        }
+      ],
+      "contradictions": [],
+      "unansweredQuestionIds": [
+        "rq-77005af8652d",
+        "rq-4dd2e1b8be9a"
+      ],
+      "analysis": {
+        "source": "deterministic",
+        "provider": null,
+        "model": null,
+        "fallbackReason": "provider_not_configured",
+        "knowledgeGaps": [
+          "What does arxiv.org establish that is relevant to the objective?",
+          "What does en.wikipedia.org establish that is relevant to the objective?"
+        ],
+        "nextExperiments": [
+          {
+            "question": "What does arxiv.org establish that is relevant to the objective?",
+            "method": "Collect at least two independent primary sources and compare the extracted evidence.",
+            "successMetric": "Two or more independent sources support or contradict the claim with resolvable citations."
+          },
+          {
+            "question": "What does en.wikipedia.org establish that is relevant to the objective?",
+            "method": "Collect at least two independent primary sources and compare the extracted evidence.",
+            "successMetric": "Two or more independent sources support or contradict the claim with resolvable citations."
+          }
+        ]
+      },
+      "sourceDiscovery": null,
+      "reportMarkdown": "# Research dossier: Investigate and verify whether this public signal exposes a tractable improvement: AIn't Nothing But a Survey? Using Large Language Models for Coding German Open-Ended Survey Responses on Survey Motivation\n\n- Dossier: rdos_7db3dd4113254930 (v1)\n- Status: partial\n- Mission: msn_833888c1533f417e (failed)\n- Generated: 2026-11-30T23:31:31.841Z\n- Sources: 3\n\n## Research questions\n\n### rq-568a77fb4494: What verifiable evidence answers: Investigate and verify whether this public signal exposes a tractable improvement: AIn't Nothing But a Survey? Using Large Language Models for Coding German Open-Ended Survey Responses on Survey Motivation?\n- > In this study, we investigate to what extent different LLMs can be used to code open-ended survey responses in other contexts, using German data on reasons for survey participation as an example. [S1] (supports; confidence 0.55)\n- > Denoising experiments for synthetic and real-world datasets show that our proposed method improves signal denoising accuracy in mean squared error compared to existing graph signal denoising methods. [S2] (supports; confidence 0.55)\n\n### rq-a79f1645f20e: What evidence contradicts or qualifies: What verifiable evidence answers: Investigate and verify whether this public signal exposes a tractable improvement: AIn't Nothing But a Survey? Using Large Language Models for Coding German Open-Ended Survey Responses on Survey Motivation?\n- No supported claim was recorded for this question.\n\n### rq-77005af8652d: What does arxiv.org establish that is relevant to the objective?\n- No supported claim was recorded for this question.\n\n### rq-4dd2e1b8be9a: What does en.wikipedia.org establish that is relevant to the objective?\n- No supported claim was recorded for this question.\n\n## Contradictions and review items\n- No contradiction candidate was detected by the deterministic checks.\n\n## Analysis\n- Source: deterministic evidence extraction only (provider_not_configured). No model reasoning was used.\n- [fact; confidence 0.55; S1] In this study, we investigate to what extent different LLMs can be used to code open-ended survey responses in other contexts, using German data on reasons for survey participation as an example.\n- [fact; confidence 0.55; S2] Denoising experiments for synthetic and real-world datasets show that our proposed method improves signal denoising accuracy in mean squared error compared to existing graph signal denoising methods.\n- Open questions: What does arxiv.org establish that is relevant to the objective?; What does en.wikipedia.org establish that is relevant to the objective?\n\n## Limitations\n- Research synthesis is extractive and heuristic; it does not establish truth, causality, or currentness without explicit source dates.\n- Credibility is a deterministic host and transport heuristic, not an endorsement of correctness.\n- Numeric contradictions are candidate comparisons over extracted values and require human or authoritative review.\n\n## Sources\n- [S1] [[2506.14634] AIn&#39;t Nothing But a Survey? Using Large Language Models for Coding German Open-Ended Survey Responses on Survey Motivation](https://arxiv.org/abs/2506.14634) — HTTP 200, retrieved 2026-11-30T23:31:31.840Z, credibility low (45/100). Metadata: preprint. Digest: 34cb16866af133b2a0f3ad95cd9134bdb90dd4472d68d90965f76f76944d7911.\n- [S2] [[2512.14213] Graph Signal Denoising Using Regularization by Denoising and Its Parameter Estimation](https://arxiv.org/abs/2512.14213) — HTTP 200, retrieved 2026-11-30T23:31:31.840Z, credibility low (45/100). Metadata: preprint. Digest: 8d7858f2b54ddb0d195aba0da32252e2cfa05d0e4be248fe1de28ce4ffd7c505.\n- [S3] [en.wikipedia.org](https://en.wikipedia.org/wiki/Artificial_intelligence) — HTTP unknown, retrieved 2026-11-30T23:31:31.681Z, credibility medium (60/100). Metadata: encyclopedia. Digest: none. Error: RESPONSE_TOO_LARGE: Response exceeds the size limit\n\n_Every claim above is tied to a source label. Absence of evidence is not evidence of absence; unresolved contradictions remain marked._"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "exp_7d2c89ad1f9742d4",
+      "dossierId": "rdos_c8542ad751364cff",
+      "missionId": "msn_8a7296b6abc64c67",
+      "result": "rejected",
+      "question": "Does the complete cited source set cover more research questions than the single highest-credibility source?",
+      "hypothesis": "Using every captured source increases question coverage compared with the single highest-credibility source.",
+      "design": {
+        "type": "post-hoc ablation on captured evidence",
+        "baseline": "https://arxiv.org/abs/2611.08228",
+        "treatment": "all sources in the dossier",
+        "questions": 4,
+        "sources": 3,
+        "claims": 2,
+        "tool": "stats.describe",
+        "execution": "deterministic computation over stored evidence; no new web retrieval"
+      },
+      "metrics": [
+        {
+          "name": "question_coverage",
+          "definition": "Fraction of research questions with at least one cited claim.",
+          "direction": "increase",
+          "baseline": 0.25,
+          "treatment": 0.25,
+          "delta": 0,
+          "passed": false
+        },
+        {
+          "name": "claims_per_question",
+          "definition": "Cited claims divided by research questions (descriptive, not a quality score).",
+          "direction": "increase",
+          "baseline": 0.25,
+          "treatment": 0.5,
+          "delta": 0.25,
+          "passed": true
+        }
+      ],
+      "verification": {
+        "schemaVersion": "1.0",
+        "independent": true,
+        "status": "passed",
+        "checks": [
+          {
+            "id": "claim-citation-integrity",
+            "status": "passed",
+            "evidence": "2 claim(s) resolve to a recorded source label"
+          },
+          {
+            "id": "claim-uniqueness",
+            "status": "passed",
+            "evidence": "claim ids are unique"
+          },
+          {
+            "id": "source-traceability",
+            "status": "passed",
+            "evidence": "every claim has a retrieved source with a SHA-256 digest"
+          },
+          {
+            "id": "baseline-selection",
+            "status": "passed",
+            "evidence": "the baseline is the highest-credibility source with claims"
+          },
+          {
+            "id": "treatment-superset",
+            "status": "passed",
+            "evidence": "the treatment claim set contains the baseline claims"
+          },
+          {
+            "id": "metric-recomputation",
+            "status": "passed",
+            "evidence": "coverage and claims-per-question recompute exactly from stored claims"
+          },
+          {
+            "id": "result-consistency",
+            "status": "passed",
+            "evidence": "result rejected follows from the recomputed metrics"
+          },
+          {
+            "id": "reproducibility-digest",
+            "status": "passed",
+            "evidence": "the reproducibility digest recomputes exactly"
+          }
+        ],
+        "method": "verifyDossierExperiment/v1: independent recomputation from stored dossier claims, source digests and metrics",
+        "originalResult": "rejected",
+        "finalResult": "rejected",
+        "verifiedAt": "2026-11-30T23:33:38.349Z"
+      },
+      "followUp": {
+        "question": "Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial\" (evidence set 51364cff)?",
+        "rationale": "The first source-set ablation was rejected (baseline 0.250 vs treatment 0.250) and independently verified (passed). Repeating the same source set would not add information; the next cycle must change retrieval or source selection.",
+        "derivedFrom": {
+          "experimentResult": "rejected",
+          "verificationStatus": "passed"
+        },
+        "createdAt": "2026-11-30T23:33:38.349Z"
+      },
+      "reproducible": {
+        "method": "citation_coverage_ablation/v1",
+        "inputDigest": "4589fc5cf87097d9a2151b2f5c9bf0f57891c2b9c1b554fa473c5c3e328dc1e1",
+        "seed": null,
+        "inputs": {
+          "dossierId": "rdos_c8542ad751364cff",
+          "sourceDigests": [
+            "d33713d7cbb88e9d729ec64989bbabef7adcd820c85ca69724e5b9a6ec6a8a4d",
+            "b250ac501bc301c44f7d77a4df7114f740dd44ced5b589c341b858e3722476c4",
+            "e55fb1a1d731153e943b68844af12dcce8bfac917c98ffdea64c80da0607dd47"
+          ],
+          "claimIds": [
+            "claim:finding:tsk_7c7be36812074370:d33713d7cbb8",
+            "claim:finding:tsk_9de24dcc445a4e8d:b250ac501bc3"
+          ]
+        }
+      },
+      "limitations": [
+        "This is a post-hoc ablation over evidence already captured by the dossier, not a new external experiment or a causal claim.",
+        "Coverage counts questions with a cited claim; it does not prove that a claim is correct.",
+        "The highest-credibility source is selected by a deterministic host/transport heuristic, not by an independent expert."
+      ],
+      "evidence": {
+        "baselineSource": "https://arxiv.org/abs/2611.08228",
+        "baselineClaimIds": [
+          "claim:finding:tsk_7c7be36812074370:d33713d7cbb8"
+        ],
+        "treatmentClaimIds": [
+          "claim:finding:tsk_7c7be36812074370:d33713d7cbb8",
+          "claim:finding:tsk_9de24dcc445a4e8d:b250ac501bc3"
+        ],
+        "sourceDigests": [
+          {
+            "url": "https://arxiv.org/abs/2611.08228",
+            "digest": "d33713d7cbb88e9d729ec64989bbabef7adcd820c85ca69724e5b9a6ec6a8a4d",
+            "status": 200,
+            "credibility": "low"
+          },
+          {
+            "url": "https://arxiv.org/abs/2404.14464",
+            "digest": "b250ac501bc301c44f7d77a4df7114f740dd44ced5b589c341b858e3722476c4",
+            "status": 200,
+            "credibility": "low"
+          },
+          {
+            "url": "https://linkinghub.elsevier.com/retrieve/pii/S0967066122000326",
+            "digest": "e55fb1a1d731153e943b68844af12dcce8bfac917c98ffdea64c80da0607dd47",
+            "status": 200,
+            "credibility": "low"
+          }
+        ],
+        "tool": {
+          "ok": true,
+          "output": {
+            "count": 2,
+            "mean": 0.25,
+            "stddev": 0,
+            "min": 0.25,
+            "q1": 0.25,
+            "median": 0.25,
+            "q3": 0.25,
+            "max": 0.25,
+            "iqr": 0,
+            "outliers": [],
+            "trendSlopePerStep": 0
+          },
+          "error": null
+        },
+        "proposedResult": "rejected",
+        "verification": {
+          "schemaVersion": "1.0",
+          "independent": true,
+          "status": "passed",
+          "checks": [
+            {
+              "id": "claim-citation-integrity",
+              "status": "passed",
+              "evidence": "2 claim(s) resolve to a recorded source label"
+            },
+            {
+              "id": "claim-uniqueness",
+              "status": "passed",
+              "evidence": "claim ids are unique"
+            },
+            {
+              "id": "source-traceability",
+              "status": "passed",
+              "evidence": "every claim has a retrieved source with a SHA-256 digest"
+            },
+            {
+              "id": "baseline-selection",
+              "status": "passed",
+              "evidence": "the baseline is the highest-credibility source with claims"
+            },
+            {
+              "id": "treatment-superset",
+              "status": "passed",
+              "evidence": "the treatment claim set contains the baseline claims"
+            },
+            {
+              "id": "metric-recomputation",
+              "status": "passed",
+              "evidence": "coverage and claims-per-question recompute exactly from stored claims"
+            },
+            {
+              "id": "result-consistency",
+              "status": "passed",
+              "evidence": "result rejected follows from the recomputed metrics"
+            },
+            {
+              "id": "reproducibility-digest",
+              "status": "passed",
+              "evidence": "the reproducibility digest recomputes exactly"
+            }
+          ],
+          "method": "verifyDossierExperiment/v1: independent recomputation from stored dossier claims, source digests and metrics",
+          "originalResult": "rejected",
+          "finalResult": "rejected",
+          "verifiedAt": "2026-11-30T23:33:38.349Z"
+        },
+        "followUp": {
+          "question": "Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial\" (evidence set 51364cff)?",
+          "rationale": "The first source-set ablation was rejected (baseline 0.250 vs treatment 0.250) and independently verified (passed). Repeating the same source set would not add information; the next cycle must change retrieval or source selection.",
+          "derivedFrom": {
+            "experimentResult": "rejected",
+            "verificationStatus": "passed"
+          },
+          "createdAt": "2026-11-30T23:33:38.349Z"
+        }
+      }
+    },
+    {
+      "id": "exp_6aa716c92e244296",
+      "dossierId": "rdos_e0fe6797c717462a",
+      "missionId": "msn_55bea8a81c8a47e6",
+      "result": "rejected",
+      "question": "Does the complete cited source set cover more research questions than the single highest-credibility source?",
+      "hypothesis": "Using every captured source increases question coverage compared with the single highest-credibility source.",
+      "design": {
+        "type": "post-hoc ablation on captured evidence",
+        "baseline": "https://arxiv.org/abs/2609.31683",
+        "treatment": "all sources in the dossier",
+        "questions": 4,
+        "sources": 3,
+        "claims": 3,
+        "tool": "stats.describe",
+        "execution": "deterministic computation over stored evidence; no new web retrieval"
+      },
+      "metrics": [
+        {
+          "name": "question_coverage",
+          "definition": "Fraction of research questions with at least one cited claim.",
+          "direction": "increase",
+          "baseline": 0.25,
+          "treatment": 0.25,
+          "delta": 0,
+          "passed": false
+        },
+        {
+          "name": "claims_per_question",
+          "definition": "Cited claims divided by research questions (descriptive, not a quality score).",
+          "direction": "increase",
+          "baseline": 0.25,
+          "treatment": 0.75,
+          "delta": 0.5,
+          "passed": true
+        }
+      ],
+      "verification": {
+        "schemaVersion": "1.0",
+        "independent": true,
+        "status": "passed",
+        "checks": [
+          {
+            "id": "claim-citation-integrity",
+            "status": "passed",
+            "evidence": "3 claim(s) resolve to a recorded source label"
+          },
+          {
+            "id": "claim-uniqueness",
+            "status": "passed",
+            "evidence": "claim ids are unique"
+          },
+          {
+            "id": "source-traceability",
+            "status": "passed",
+            "evidence": "every claim has a retrieved source with a SHA-256 digest"
+          },
+          {
+            "id": "baseline-selection",
+            "status": "passed",
+            "evidence": "the baseline is the highest-credibility source with claims"
+          },
+          {
+            "id": "treatment-superset",
+            "status": "passed",
+            "evidence": "the treatment claim set contains the baseline claims"
+          },
+          {
+            "id": "metric-recomputation",
+            "status": "passed",
+            "evidence": "coverage and claims-per-question recompute exactly from stored claims"
+          },
+          {
+            "id": "result-consistency",
+            "status": "passed",
+            "evidence": "result rejected follows from the recomputed metrics"
+          },
+          {
+            "id": "reproducibility-digest",
+            "status": "passed",
+            "evidence": "the reproducibility digest recomputes exactly"
+          }
+        ],
+        "method": "verifyDossierExperiment/v1: independent recomputation from stored dossier claims, source digests and metrics",
+        "originalResult": "rejected",
+        "finalResult": "rejected",
+        "verifiedAt": "2026-11-30T23:32:37.019Z"
+      },
+      "followUp": {
+        "question": "Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial \" (evidence set c717462a)?",
+        "rationale": "The first source-set ablation was rejected (baseline 0.250 vs treatment 0.250) and independently verified (passed). Repeating the same source set would not add information; the next cycle must change retrieval or source selection.",
+        "derivedFrom": {
+          "experimentResult": "rejected",
+          "verificationStatus": "passed"
+        },
+        "createdAt": "2026-11-30T23:32:37.019Z"
+      },
+      "reproducible": {
+        "method": "citation_coverage_ablation/v1",
+        "inputDigest": "b33d0006596bec21cb4a081060caf3353c75928c71d48c1230823ebc1c7fcd2d",
+        "seed": null,
+        "inputs": {
+          "dossierId": "rdos_e0fe6797c717462a",
+          "sourceDigests": [
+            "6fe39da4c5eecd64fec1bbf9b10551e6a15f7b4d5e01c9bcfa3a054ab1493c00",
+            "842935bca9ec1ea09290ccd6440c72eb4c1f58a9498996d46a8561ede628d60f",
+            "5ecf598d4385407e0eb64083c1f390b9cdd9f3bd191fecd97bcb38fb293639c2"
+          ],
+          "claimIds": [
+            "claim:finding:tsk_801c1bf5175f437b:6fe39da4c5ee",
+            "claim:finding:tsk_847b0d56d25942ba:842935bca9ec",
+            "claim:finding:tsk_d7b2afed0e884d34:5ecf598d4385"
+          ]
+        }
+      },
+      "limitations": [
+        "This is a post-hoc ablation over evidence already captured by the dossier, not a new external experiment or a causal claim.",
+        "Coverage counts questions with a cited claim; it does not prove that a claim is correct.",
+        "The highest-credibility source is selected by a deterministic host/transport heuristic, not by an independent expert."
+      ],
+      "evidence": {
+        "baselineSource": "https://arxiv.org/abs/2609.31683",
+        "baselineClaimIds": [
+          "claim:finding:tsk_801c1bf5175f437b:6fe39da4c5ee"
+        ],
+        "treatmentClaimIds": [
+          "claim:finding:tsk_801c1bf5175f437b:6fe39da4c5ee",
+          "claim:finding:tsk_847b0d56d25942ba:842935bca9ec",
+          "claim:finding:tsk_d7b2afed0e884d34:5ecf598d4385"
+        ],
+        "sourceDigests": [
+          {
+            "url": "https://arxiv.org/abs/2609.31683",
+            "digest": "6fe39da4c5eecd64fec1bbf9b10551e6a15f7b4d5e01c9bcfa3a054ab1493c00",
+            "status": 200,
+            "credibility": "low"
+          },
+          {
+            "url": "https://arxiv.org/abs/2605.19362",
+            "digest": "842935bca9ec1ea09290ccd6440c72eb4c1f58a9498996d46a8561ede628d60f",
+            "status": 200,
+            "credibility": "low"
+          },
+          {
+            "url": "https://www.socialscienceregistry.org/trials/11506",
+            "digest": "5ecf598d4385407e0eb64083c1f390b9cdd9f3bd191fecd97bcb38fb293639c2",
+            "status": 200,
+            "credibility": "low"
+          }
+        ],
+        "tool": {
+          "ok": true,
+          "output": {
+            "count": 2,
+            "mean": 0.25,
+            "stddev": 0,
+            "min": 0.25,
+            "q1": 0.25,
+            "median": 0.25,
+            "q3": 0.25,
+            "max": 0.25,
+            "iqr": 0,
+            "outliers": [],
+            "trendSlopePerStep": 0
+          },
+          "error": null
+        },
+        "proposedResult": "rejected",
+        "verification": {
+          "schemaVersion": "1.0",
+          "independent": true,
+          "status": "passed",
+          "checks": [
+            {
+              "id": "claim-citation-integrity",
+              "status": "passed",
+              "evidence": "3 claim(s) resolve to a recorded source label"
+            },
+            {
+              "id": "claim-uniqueness",
+              "status": "passed",
+              "evidence": "claim ids are unique"
+            },
+            {
+              "id": "source-traceability",
+              "status": "passed",
+              "evidence": "every claim has a retrieved source with a SHA-256 digest"
+            },
+            {
+              "id": "baseline-selection",
+              "status": "passed",
+              "evidence": "the baseline is the highest-credibility source with claims"
+            },
+            {
+              "id": "treatment-superset",
+              "status": "passed",
+              "evidence": "the treatment claim set contains the baseline claims"
+            },
+            {
+              "id": "metric-recomputation",
+              "status": "passed",
+              "evidence": "coverage and claims-per-question recompute exactly from stored claims"
+            },
+            {
+              "id": "result-consistency",
+              "status": "passed",
+              "evidence": "result rejected follows from the recomputed metrics"
+            },
+            {
+              "id": "reproducibility-digest",
+              "status": "passed",
+              "evidence": "the reproducibility digest recomputes exactly"
+            }
+          ],
+          "method": "verifyDossierExperiment/v1: independent recomputation from stored dossier claims, source digests and metrics",
+          "originalResult": "rejected",
+          "finalResult": "rejected",
+          "verifiedAt": "2026-11-30T23:32:37.019Z"
+        },
+        "followUp": {
+          "question": "Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial \" (evidence set c717462a)?",
+          "rationale": "The first source-set ablation was rejected (baseline 0.250 vs treatment 0.250) and independently verified (passed). Repeating the same source set would not add information; the next cycle must change retrieval or source selection.",
+          "derivedFrom": {
+            "experimentResult": "rejected",
+            "verificationStatus": "passed"
+          },
+          "createdAt": "2026-11-30T23:32:37.019Z"
+        }
+      }
+    },
+    {
+      "id": "exp_8eed1146bd5d40f3",
+      "dossierId": "rdos_7db3dd4113254930",
+      "missionId": "msn_833888c1533f417e",
+      "result": "rejected",
+      "question": "Does the complete cited source set cover more research questions than the single highest-credibility source?",
+      "hypothesis": "Using every captured source increases question coverage compared with the single highest-credibility source.",
+      "design": {
+        "type": "post-hoc ablation on captured evidence",
+        "baseline": "https://arxiv.org/abs/2506.14634",
+        "treatment": "all sources in the dossier",
+        "questions": 4,
+        "sources": 3,
+        "claims": 2,
+        "tool": "stats.describe",
+        "execution": "deterministic computation over stored evidence; no new web retrieval"
+      },
+      "metrics": [
+        {
+          "name": "question_coverage",
+          "definition": "Fraction of research questions with at least one cited claim.",
+          "direction": "increase",
+          "baseline": 0.25,
+          "treatment": 0.25,
+          "delta": 0,
+          "passed": false
+        },
+        {
+          "name": "claims_per_question",
+          "definition": "Cited claims divided by research questions (descriptive, not a quality score).",
+          "direction": "increase",
+          "baseline": 0.25,
+          "treatment": 0.5,
+          "delta": 0.25,
+          "passed": true
+        }
+      ],
+      "verification": {
+        "schemaVersion": "1.0",
+        "independent": true,
+        "status": "passed",
+        "checks": [
+          {
+            "id": "claim-citation-integrity",
+            "status": "passed",
+            "evidence": "2 claim(s) resolve to a recorded source label"
+          },
+          {
+            "id": "claim-uniqueness",
+            "status": "passed",
+            "evidence": "claim ids are unique"
+          },
+          {
+            "id": "source-traceability",
+            "status": "passed",
+            "evidence": "every claim has a retrieved source with a SHA-256 digest"
+          },
+          {
+            "id": "baseline-selection",
+            "status": "passed",
+            "evidence": "the baseline is the highest-credibility source with claims"
+          },
+          {
+            "id": "treatment-superset",
+            "status": "passed",
+            "evidence": "the treatment claim set contains the baseline claims"
+          },
+          {
+            "id": "metric-recomputation",
+            "status": "passed",
+            "evidence": "coverage and claims-per-question recompute exactly from stored claims"
+          },
+          {
+            "id": "result-consistency",
+            "status": "passed",
+            "evidence": "result rejected follows from the recomputed metrics"
+          },
+          {
+            "id": "reproducibility-digest",
+            "status": "passed",
+            "evidence": "the reproducibility digest recomputes exactly"
+          }
+        ],
+        "method": "verifyDossierExperiment/v1: independent recomputation from stored dossier claims, source digests and metrics",
+        "originalResult": "rejected",
+        "finalResult": "rejected",
+        "verifiedAt": "2026-11-30T23:31:31.862Z"
+      },
+      "followUp": {
+        "question": "Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: AIn't Nothing But a Survey? Using Large Language Models for Coding German Open-Ended Survey Respo\" (evidence set 13254930)?",
+        "rationale": "The first source-set ablation was rejected (baseline 0.250 vs treatment 0.250) and independently verified (passed). Repeating the same source set would not add information; the next cycle must change retrieval or source selection.",
+        "derivedFrom": {
+          "experimentResult": "rejected",
+          "verificationStatus": "passed"
+        },
+        "createdAt": "2026-11-30T23:31:31.862Z"
+      },
+      "reproducible": {
+        "method": "citation_coverage_ablation/v1",
+        "inputDigest": "7cdf23753fff5fe74a4b8c8142169b567bc64d54734d17934aa4f23d980f29d4",
+        "seed": null,
+        "inputs": {
+          "dossierId": "rdos_7db3dd4113254930",
+          "sourceDigests": [
+            "34cb16866af133b2a0f3ad95cd9134bdb90dd4472d68d90965f76f76944d7911",
+            "8d7858f2b54ddb0d195aba0da32252e2cfa05d0e4be248fe1de28ce4ffd7c505",
+            null
+          ],
+          "claimIds": [
+            "claim:finding:tsk_1381e46793f54531:34cb16866af1",
+            "claim:finding:tsk_449307fc6a6e4710:8d7858f2b54d"
+          ]
+        }
+      },
+      "limitations": [
+        "This is a post-hoc ablation over evidence already captured by the dossier, not a new external experiment or a causal claim.",
+        "Coverage counts questions with a cited claim; it does not prove that a claim is correct.",
+        "The highest-credibility source is selected by a deterministic host/transport heuristic, not by an independent expert."
+      ],
+      "evidence": {
+        "baselineSource": "https://arxiv.org/abs/2506.14634",
+        "baselineClaimIds": [
+          "claim:finding:tsk_1381e46793f54531:34cb16866af1"
+        ],
+        "treatmentClaimIds": [
+          "claim:finding:tsk_1381e46793f54531:34cb16866af1",
+          "claim:finding:tsk_449307fc6a6e4710:8d7858f2b54d"
+        ],
+        "sourceDigests": [
+          {
+            "url": "https://arxiv.org/abs/2506.14634",
+            "digest": "34cb16866af133b2a0f3ad95cd9134bdb90dd4472d68d90965f76f76944d7911",
+            "status": 200,
+            "credibility": "low"
+          },
+          {
+            "url": "https://arxiv.org/abs/2512.14213",
+            "digest": "8d7858f2b54ddb0d195aba0da32252e2cfa05d0e4be248fe1de28ce4ffd7c505",
+            "status": 200,
+            "credibility": "low"
+          },
+          {
+            "url": "https://en.wikipedia.org/wiki/Artificial_intelligence",
+            "digest": null,
+            "status": null,
+            "credibility": "medium"
+          }
+        ],
+        "tool": {
+          "ok": true,
+          "output": {
+            "count": 2,
+            "mean": 0.25,
+            "stddev": 0,
+            "min": 0.25,
+            "q1": 0.25,
+            "median": 0.25,
+            "q3": 0.25,
+            "max": 0.25,
+            "iqr": 0,
+            "outliers": [],
+            "trendSlopePerStep": 0
+          },
+          "error": null
+        },
+        "proposedResult": "rejected",
+        "verification": {
+          "schemaVersion": "1.0",
+          "independent": true,
+          "status": "passed",
+          "checks": [
+            {
+              "id": "claim-citation-integrity",
+              "status": "passed",
+              "evidence": "2 claim(s) resolve to a recorded source label"
+            },
+            {
+              "id": "claim-uniqueness",
+              "status": "passed",
+              "evidence": "claim ids are unique"
+            },
+            {
+              "id": "source-traceability",
+              "status": "passed",
+              "evidence": "every claim has a retrieved source with a SHA-256 digest"
+            },
+            {
+              "id": "baseline-selection",
+              "status": "passed",
+              "evidence": "the baseline is the highest-credibility source with claims"
+            },
+            {
+              "id": "treatment-superset",
+              "status": "passed",
+              "evidence": "the treatment claim set contains the baseline claims"
+            },
+            {
+              "id": "metric-recomputation",
+              "status": "passed",
+              "evidence": "coverage and claims-per-question recompute exactly from stored claims"
+            },
+            {
+              "id": "result-consistency",
+              "status": "passed",
+              "evidence": "result rejected follows from the recomputed metrics"
+            },
+            {
+              "id": "reproducibility-digest",
+              "status": "passed",
+              "evidence": "the reproducibility digest recomputes exactly"
+            }
+          ],
+          "method": "verifyDossierExperiment/v1: independent recomputation from stored dossier claims, source digests and metrics",
+          "originalResult": "rejected",
+          "finalResult": "rejected",
+          "verifiedAt": "2026-11-30T23:31:31.862Z"
+        },
+        "followUp": {
+          "question": "Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: AIn't Nothing But a Survey? Using Large Language Models for Coding German Open-Ended Survey Respo\" (evidence set 13254930)?",
+          "rationale": "The first source-set ablation was rejected (baseline 0.250 vs treatment 0.250) and independently verified (passed). Repeating the same source set would not add information; the next cycle must change retrieval or source selection.",
+          "derivedFrom": {
+            "experimentResult": "rejected",
+            "verificationStatus": "passed"
+          },
+          "createdAt": "2026-11-30T23:31:31.862Z"
+        }
+      }
+    }
+  ],
+  "followUpDiscoveries": [
+    {
+      "id": "dsc_66893a50b94745f4",
+      "objective": "Follow-up experiment: Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial\" (evidence set 51364cff)?",
+      "status": "proposed",
+      "createdBy": "research-follow-up",
+      "sourceCount": 3,
+      "missionId": null,
+      "rationale": "The first source-set ablation was rejected (baseline 0.250 vs treatment 0.250) and independently verified (passed). Repeating the same source set would not add information; the next cycle must change retrieval or source selection."
+    },
+    {
+      "id": "dsc_03bd357d4c124de1",
+      "objective": "Follow-up experiment: Which independent source set or retrieval strategy can increase question coverage beyond the single highest-credibility source for the objective \"Investigate and verify whether this public signal exposes a tractable improvement: Autonomous Research Project Management as an Agent Skill: A Case Study in Exact Spectral Spatial \" (evidence set c717462a)?",
+      "status": "mission_created",
+      "createdBy": "research-follow-up",
+      "sourceCount": 3,
+      "missionId": "msn_8a7296b6abc64c67",
+      "rationale": "The first source-set ablation was rejected (baseline 0.250 vs treatment 0.250) and independently verified (passed). Repeating the same source set would not add information; the next cycle must change retrieval or source selection."
+    }
+  ],
+  "quality": {
+    "schemaVersion": "1.0",
+    "workspaceId": "wora-research-proof",
+    "generatedAt": "2026-11-30T23:33:40.429Z",
+    "status": "verified",
+    "counts": {
+      "dossiers": 3,
+      "experiments": 3,
+      "followUpDiscoveries": 2,
+      "followUpCycles": 1,
+      "researchCycles": 0,
+      "autonomyCycles": 3,
+      "engineeringCycles": 0
+    },
+    "sources": {
+      "total": 9,
+      "meanPerDossier": 3,
+      "meanCredibilityScore": 46.6667,
+      "retrievedFraction": 0.8889,
+      "failedSources": 1
+    },
+    "claims": {
+      "total": 7,
+      "traceable": 7,
+      "traceabilityRate": 1
+    },
+    "experiments": {
+      "supported": 0,
+      "rejected": 3,
+      "inconclusive": 0,
+      "verificationPassed": 3,
+      "verificationFailed": 0,
+      "falsePositiveRate": 0,
+      "inconclusiveRate": 0,
+      "reproducibilityRate": 1,
+      "hypothesisSpecificity": 1,
+      "holdout": {
+        "applicable": false,
+        "reason": "The citation-coverage ablation is a post-hoc analysis of captured evidence; it has no development/holdout split. Holdout performance is reported only for registered research kernels."
+      }
+    },
+    "followUp": {
+      "proposed": 2,
+      "selected": 1,
+      "selectionRate": 0.5
+    },
+    "engineering": {
+      "verifiedCandidates": 0,
+      "prOpened": 0,
+      "failed": 0
+    },
+    "limitations": [
+      "Source count and credibility are deterministic heuristics, not an expert review.",
+      "Citation traceability proves that a claim points to a recorded source; it does not prove the source is correct.",
+      "Hypothesis specificity is a keyword and length heuristic, not a semantic judgement.",
+      "The citation-coverage experiment has no holdout split; holdout evidence is limited to registered research kernels.",
+      "Source retrieval failure rate in this sample: 0.111. Failed sources remain visible and never become claims.",
+      "No paid provider, GPU, purchase or deployment is used by this report."
+    ]
+  },
+  "database": {
+    "path": "/tmp/wora-research-proof-HlWJP9/wora.db",
+    "bytes": 3145728,
+    "digest": "3168a2dcec86f1be623daee10f2ef86fcfeeb6a5df0170004490f25e91d15c68",
+    "integrity": "ok"
+  },
+  "assertions": [
+    {
+      "id": "three-research-cycles",
+      "passed": true,
+      "evidence": "3 experiment(s)"
+    },
+    {
+      "id": "multiple-public-sources",
+      "passed": true,
+      "evidence": "3, 3, 3"
+    },
+    {
+      "id": "traceable-claims",
+      "passed": true,
+      "evidence": "7/7"
+    },
+    {
+      "id": "independent-verification",
+      "passed": true,
+      "evidence": "passed, passed, passed"
+    },
+    {
+      "id": "follow-up-proposed",
+      "passed": true,
+      "evidence": "2 follow-up discovery(ies)"
+    },
+    {
+      "id": "follow-up-selected",
+      "passed": true,
+      "evidence": "1/2"
+    },
+    {
+      "id": "worker-restarted",
+      "passed": true,
+      "evidence": "[{\"oldPid\":8757,\"newPid\":8792,\"at\":\"2026-11-30T23:31:34.099Z\"}]"
+    },
+    {
+      "id": "database-integrity",
+      "passed": true,
+      "evidence": "ok"
+    },
+    {
+      "id": "quality-report-verified",
+      "passed": true,
+      "evidence": "verified"
+    }
+  ],
+  "limitations": [
+    "The research question is selected from public search results and persisted capability gaps; it is not a human-curated protocol.",
+    "Source retrieval and extraction are deterministic. No model was configured, so analysis falls back to labelled deterministic extraction.",
+    "The citation-coverage ablation is post-hoc over captured evidence and has no holdout split; it is not a causal study.",
+    "Three cycles are a bounded operational proof, not a long-duration reliability soak.",
+    "No paid provider, GPU, purchase, deployment or private-account access was used."
+  ]
+}

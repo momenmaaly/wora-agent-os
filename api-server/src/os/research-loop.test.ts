@@ -9,6 +9,7 @@ const { bootstrapAsiProgram } = await import('./asi-program.js');
 const { setAutonomyEnabled } = await import('./autonomy.js');
 const { runAsiExperiment } = await import('./asi-experiments.js');
 const { setExecutionBudget } = await import('./execution-budget.js');
+const { recordKnowledge } = await import('./knowledge.js');
 const {
   generateResearchBacklog,
   listResearchBacklog,
@@ -22,6 +23,7 @@ const {
   researchLoopSnapshot,
   runResearchManifest,
   validateResearchManifest,
+  researchKernelCatalog,
 } = await import('./research-loop.js');
 
 function workspace(name: string): string {
@@ -65,6 +67,48 @@ test('a language candidate becomes a validated manifest and a real held-out run'
   const updated = listResearchBacklog(ws).find((candidate) => candidate.id === item.id);
   assert.equal(updated?.status, 'completed');
   assert.equal(updated?.outcome, 'supported');
+});
+
+test('the registered kernel catalog includes the fixed kernels and the extension experiment', () => {
+  const catalog = researchKernelCatalog();
+  assert.deepEqual(catalog.map((kernel) => kernel.kind).sort(), [
+    'extension_manifest_integrity', 'language_roundtrip', 'routing_holdout', 'verification_mutation',
+  ]);
+  const extension = catalog.find((kernel) => kernel.kind === 'extension_manifest_integrity');
+  assert.ok(extension);
+  assert.ok(extension.devCases.length > 0);
+  assert.ok(extension.holdoutCases.length > 0);
+  assert.equal('run' in extension!, false);
+});
+
+test('an extension-manifest candidate becomes a validated manifest and a real held-out run', async () => {
+  const ws = workspace('extension');
+  recordKnowledge({
+    workspaceId: ws, kind: 'failed_approach', title: 'manifest extension plugin validation gap',
+    content: 'Manifest validation has not been measured on held-out invalid packages.', provenance: 'test',
+  });
+  generateResearchBacklog({ workspaceId: ws, actor: 'test', max: 32 });
+  const item = listResearchBacklog(ws).find((candidate) => candidate.suggestedKind === 'extension_manifest_integrity');
+  assert.ok(item);
+  const manifest = promoteBacklogItem({ workspaceId: ws, backlogId: item.id, actor: 'test' });
+  assert.equal(manifest.kind, 'extension_manifest_integrity');
+  assert.ok(manifest.holdoutCases.length >= 4);
+  const run = await runResearchManifest({ workspaceId: ws, manifestId: manifest.id, actor: 'test' });
+  assert.equal(run.status, 'completed');
+  assert.equal(run.result, 'supported');
+  assert.ok(run.metrics.some((metric) => metric.name === 'invalid_manifest_rejection' && metric.treatment === 1));
+  assert.ok(run.metrics.some((metric) => metric.name === 'high_risk_permission_approval' && metric.treatment === 1));
+  assert.ok(run.evidence['digest']);
+  assert.equal((run.evidence['ablation'] as { highRiskApproval: number }).highRiskApproval, 0);
+});
+
+test('unknown experiment kinds fail validation instead of falling back to routing', () => {
+  const ws = workspace('unknown-kind');
+  generateResearchBacklog({ workspaceId: ws, actor: 'test' });
+  const item = listResearchBacklog(ws)[0]!;
+  const manifest = promoteBacklogItem({ workspaceId: ws, backlogId: item.id, actor: 'test' });
+  const errors = validateResearchManifest({ ...manifest, kind: 'unregistered_experiment' });
+  assert.ok(errors.some((error) => error.includes('unsupported experiment kind')));
 });
 
 test('manifest validation rejects leakage and unapproved paid compute', () => {

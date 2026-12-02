@@ -35,6 +35,7 @@ export const PROBLEM_KINDS = [
   'scenario_comparison',
   'extractive_summarization',
   'descriptive_statistics',
+  'causal_analysis',
 ] as const;
 
 export type ProblemKind = (typeof PROBLEM_KINDS)[number];
@@ -86,6 +87,19 @@ export interface ProblemFeatures {
   hasVehicles?: boolean;
   hasPareto?: boolean;
   hasBayes?: boolean;
+  /**
+   * Causal identification needs intervention evidence. WORA's causal engine
+   * (causal-lab.ts) learns from observational *plus* interventional data; without
+   * recorded interventions an observational request remains unsupported rather than
+   * silently answered with an association.
+   */
+  hasInterventionalData?: boolean;
+  /** the caller declares that unobserved common causes among the variables are possible */
+  hasLatentConfounders?: boolean;
+  /** the caller supplies a sequence of windows and wants mechanism changes tracked */
+  hasTemporalRegimes?: boolean;
+  /** the caller declares that variables influence each other in a loop */
+  hasFeedbackLoops?: boolean;
   hasQueue?: boolean;
   hasScenarios?: boolean;
   graphNodes?: number;
@@ -134,6 +148,10 @@ export const algorithmSelectionInputSchema = z.object({
     hasVehicles: z.boolean().optional(),
     hasPareto: z.boolean().optional(),
     hasBayes: z.boolean().optional(),
+    hasInterventionalData: z.boolean().optional(),
+    hasLatentConfounders: z.boolean().optional(),
+    hasTemporalRegimes: z.boolean().optional(),
+    hasFeedbackLoops: z.boolean().optional(),
     hasQueue: z.boolean().optional(),
     hasScenarios: z.boolean().optional(),
     graphNodes: z.number().int().positive().max(2_000).optional(),
@@ -205,6 +223,157 @@ export interface AlgorithmSelection {
 }
 
 const CATALOG: AlgorithmDefinition[] = [
+  {
+    id: 'causal-interventional-discovery',
+    domain: 'decision_causal',
+    name: 'Interventional Causal Discovery',
+    version: '1.0.0',
+    toolId: 'causal.interventional',
+    problemKinds: ['causal_analysis'],
+    scientificBasis: 'Interventional BIC structure learning over the Markov equivalence class, with interventions selected by maximum disagreement across the current class (interventional equivalence classes: Hauser and Buhlmann, JMLR 2012).',
+    preconditions: [
+      'numeric observations of the same variables, split by dataset with its intervention target and value',
+      'at least one single-variable intervention',
+      'no unobserved common causes among the modelled variables',
+    ],
+    failureConditions: [
+      'latent confounding, feedback loops or strongly non-linear mechanisms invalidate the linear-Gaussian score',
+      'more than 14 variables exceeds the exact structure-search bound',
+      'observational data alone identifies the graph only up to its equivalence class',
+    ],
+    assumptions: ['linear-Gaussian mechanisms with additive noise', 'causal sufficiency', 'one intervention target at a time'],
+    guarantee: 'Returns an acyclic directed graph and intervention-effect estimates consistent with the supplied observational and interventional data, together with the residual equivalence-class ambiguity and an explicit structural/effect error against a benchmarked truth when synthetic data is used.',
+    complexity: 'Exact subset-DP structure search, exponential in the variable count and capped at 14; the reference benchmark evaluates 12 seeds x 4 unseen graph families in about 70 s single-core.',
+    inputs: ['variable matrix per dataset', 'intervention target and value per dataset', 'optional sparse-parent bound and seed set'],
+    outputs: ['directed graph', 'intervention effect estimates per target', 'equivalence-class ambiguity', 'structural and effect error metrics'],
+    verification: [
+      'Recompute the interventional BIC of the returned graph.',
+      'Check the returned graph is acyclic and respects the sparse-parent bound.',
+      'Compare against the analytic equivalence-class chance level and the exact observational baseline.',
+    ],
+    limitations: [
+      'Linear-Gaussian mechanisms only; no latent confounders, cycles or selection bias.',
+      'Requires intervention data; observational data alone cannot orient the graph.',
+      'Validated on synthetic 8-node graphs, not on production WORA task traffic.',
+      'The advantage of targeted over random intervention selection is not statistically established (sign test p = 0.109); see docs/causal/05-evidence.md.',
+    ],
+    costClass: 'low',
+    deterministic: true,
+    maturity: 'tested',
+  },
+  {
+    id: 'causal-feedback-effects',
+    domain: 'decision_causal',
+    name: 'Causal Effects Under Feedback',
+    version: '1.0.0',
+    toolId: 'causal.feedback_effect',
+    problemKinds: ['causal_analysis'],
+    scientificBasis: 'In a linear cyclic system X = B X + A X_{t-1} + e, observation identifies only the reduced form M = (I-B)^{-1}A and the noise covariance, which every instantaneous cycle shares with an acyclic twin whose noise is correlated, so instantaneous feedback is unidentifiable from observation alone. One soft intervention per variable gives G = (I-B-A)^{-1}, and B = (S-M)(I-M)^{-1} with S = I - G^{-1} recovers the cycles, a result that makes intervention the only route to a mechanism claim.',
+    preconditions: [
+      'a sequence of observations over the same variables, in time order',
+      'one soft intervention per variable to identify the instantaneous mechanisms',
+      'the system has settled, or the caller accepts that the effects are equilibrium effects',
+    ],
+    failureConditions: [
+      'an unstable system has no equilibrium, so no total effect exists',
+      'heavy-tailed or strongly non-linear mechanisms break the linear-Gaussian identification',
+      'fewer interventions than variables leaves the instantaneous matrix underdetermined',
+    ],
+    assumptions: ['linear mechanisms with additive noise', 'piecewise-constant coefficients within the supplied windows', 'soft interventions, which shift an equation rather than clamping it'],
+    guarantee: 'Never states an instantaneous causal effect without an intervention: with observation only it reports the cycles in the lag graph as associations, refuses the instantaneous claim, and says that an acyclic twin reproduces the data exactly.',
+    complexity: 'One VAR fit over the observation windows plus one mean per intervention; the reference benchmark covers 42 streams in about 12 s single-core.',
+    inputs: ['observation windows', 'one soft intervention per variable', 'optional query for the effect of one variable on another'],
+    outputs: ['spectral radius and stability verdict', 'cycles in the lag graph, marked as associations', 'instantaneous mechanisms identified from interventions', 'total-effect matrix', 'direct, indirect and feedback-mediated parts of a queried effect, or an explicit refusal'],
+    verification: [
+      'Check that a system with a loop and its acyclic twin produce identical reduced forms.',
+      'Check that a hidden common cause with no loop produces no mechanism claim.',
+      'Check that the refusal appears when no interventions are supplied.',
+    ],
+    limitations: [
+      'Effects are equilibrium effects: for a system still in transit they are the wrong object.',
+      'Soft interventions are not hard ones; clamping a variable cuts its incoming mechanisms.',
+      'Validated on synthetic 5-node systems, not on production WORA task traffic.',
+      'The identification assumes the linear-Gaussian form; a non-linear loop is out of scope.',
+      'A recurring change makes a refit harmful, so regime handling must know which case it is in.',
+    ],
+    costClass: 'low',
+    deterministic: true,
+    maturity: 'tested-baseline',
+  },
+  {
+    id: 'causal-regime-tracking',
+    domain: 'decision_causal',
+    name: 'Non-Stationary Causal Tracking',
+    version: '1.0.0',
+    toolId: 'causal.regime_track',
+    problemKinds: ['causal_analysis'],
+    scientificBasis: 'Change detection on the local conditional mechanism p(x_i | x_pa(i)) by likelihood ratio against the current regime, with confirmation over two windows, per-mechanism change-point segments, and trajectory classification into temporary, permanent, gradual and recurring changes.',
+    preconditions: [
+      'a sequence of observation windows over the same variables, oldest first',
+      'a structure that is assumed stable across the windows, supplied or learned as a skeleton',
+    ],
+    failureConditions: [
+      'a change in the structure itself invalidates the mechanism model',
+      'strongly non-linear or heavy-tailed mechanisms break the Gaussian likelihood ratio',
+      'fewer than four windows leaves no baseline to compare against',
+    ],
+    assumptions: ['linear-Gaussian mechanisms with additive noise', 'structure stable across windows', 'causal sufficiency unless latent confounding is declared'],
+    guarantee: 'Reports which mechanisms changed rather than which correlations moved, names the change type, and refuses to predict while the current window contradicts the tracked regime and the contradiction would change the answer.',
+    complexity: 'One likelihood ratio per mechanism per window over a capped conditioning set; the reference benchmark covers 56 streams of 30 windows in about 12 s single-core.',
+    inputs: ['observation windows of the same variables', 'optional structure', 'optional intervention whose consequences are wanted'],
+    outputs: ['changed mechanisms', 'change type and detection window', 'current regime coefficients', 'intervention effects or an explicit abstention'],
+    verification: [
+      'Check that a scale change in a root variable is not attributed to its descendants.',
+      'Check that an invariant stream raises nothing.',
+      'Check that abstention coincides with windows where the stale answer is materially wrong.',
+    ],
+    limitations: [
+      'Structure is a prior: direction is not identified from observational data, only the skeleton is.',
+      'Change type is classified eight windows after detection; shorter streams report the change as permanent.',
+      'The world is assumed piecewise stationary between changes.',
+      'Validated on synthetic 6-node environments, not on production WORA task traffic.',
+    ],
+    costClass: 'low',
+    deterministic: true,
+    maturity: 'tested-baseline',
+  },
+  {
+    id: 'causal-latent-discovery',
+    domain: 'decision_causal',
+    name: 'Latent-Aware Causal Discovery',
+    version: '1.0.0',
+    toolId: 'causal.interventional',
+    problemKinds: ['causal_analysis'],
+    scientificBasis: 'Causal discovery under latent confounding: conditional-independence skeleton search with sound unshielded-collider orientation, circles for what the data do not determine, and do()-shifts from interventions to convert circles into definite directions (FCI-style PAG semantics).',
+    preconditions: [
+      'numeric observations of the same variables, split by dataset with its observed intervention target and value',
+      'the caller declares that unobserved common causes among these variables are possible',
+    ],
+    failureConditions: [
+      'feedback loops, selection bias or strongly non-linear mechanisms invalidate the linear-Gaussian tests',
+      'more than 14 variables is outside the tested range',
+      'the declared latent assumption is itself wrong: a directed edge withheld on that basis stays withheld',
+    ],
+    assumptions: ['linear-Gaussian mechanisms with additive noise', 'acyclic observed structure', 'at most 14 variables'],
+    guarantee: 'Never asserts a direction that an unobserved common cause could explain: undetermined ends are returned as circles and the caller is told which variable to intervene on next. Adjacency and unshielded colliders are still reported.',
+    complexity: 'Conditional-independence tests over subsets of both neighbourhoods, polynomial in the variable count for the capped conditioning-set size; the reference benchmark evaluates 12 seeds x 4 unseen families in under 1 s single-core.',
+    inputs: ['variable matrix per dataset', 'declared intervention target and value per dataset, optional', 'latent-confounding declaration'],
+    outputs: ['adjacency with end marks', 'ambiguous marks count', 'recommended next experiment', 'intervention effect estimates when interventions are supplied'],
+    verification: [
+      'Check that no definite direction is returned from observational data alone.',
+      'Check that a fully confounded family yields no direction at all.',
+      'Check that one intervention reduces the number of undetermined marks.',
+    ],
+    limitations: [
+      'Orientation uses unshielded colliders only; reachability rules are not implemented, so observation alone leaves most marks undetermined.',
+      'Latent confounding must be declared by the caller; it is not detected from data.',
+      'Definite directions require an experiment, which the tool recommends but does not perform.',
+      'Validated on synthetic 6-node graphs, not on production WORA task traffic.',
+    ],
+    costClass: 'low',
+    deterministic: true,
+    maturity: 'tested-baseline',
+  },
   {
     id: 'hungarian-assignment',
     domain: 'operations_research',
@@ -685,7 +854,7 @@ function structuredProblem(input: AlgorithmSelectionInput): {
   const requires = new Set(f.requires ?? []);
   if (f.negativeWeights === true) return unsupported('negative-weight shortest paths');
   const unsupportedRequirement = [...requires].find((requirement) =>
-    ['causal_analysis', 'formal_verification', 'reinforcement_learning', 'deep_learning', 'mcts', 'planning'].includes(requirement));
+    ['formal_verification', 'reinforcement_learning', 'deep_learning', 'mcts', 'planning'].includes(requirement));
   if (unsupportedRequirement) {
     const labels: Record<string, string> = {
       causal_analysis: 'causal inference', formal_verification: 'formal verification/model checking',
@@ -695,13 +864,34 @@ function structuredProblem(input: AlgorithmSelectionInput): {
     return unsupported(labels[unsupportedRequirement] ?? unsupportedRequirement.replaceAll('_', ' '));
   }
   if (f.problemType === 'planning') return unsupported('automated planning/search');
-  if (f.problemType === 'causal_analysis') return unsupported('causal inference');
   if (f.problemType === 'formal_verification') return unsupported('formal model checking');
   if (f.problemType === 'classification') return unsupported('classification/learning');
 
   const choose = (kind: ProblemKind, label: string) => ({
-    kind, confidence: 0.9, rationale: [`Structured feature: ${label}.`], warnings: [],
+    kind, confidence: 0.9, rationale: [`Structured feature: ${label}.`], warnings: [] as string[],
   });
+  const causalRequested = requires.has('causal_analysis') || f.problemType === 'causal_analysis';
+  if (causalRequested) {
+    if (f.hasFeedbackLoops === true) {
+      const scoped = choose('causal_analysis', 'a feedback system with instantaneous and delayed coupling');
+      scoped.warnings.push('Instability means no equilibrium exists, so no total effect exists: a system that does not settle is reported, not analysed.');
+      return scoped;
+    }
+    if (f.hasTemporalRegimes === true) {
+      const scoped = choose('causal_analysis', 'a sequence of observation windows over time');
+      scoped.warnings.push('The structure is treated as stable and supplied or learned as a skeleton: mechanisms are tracked, not structure.');
+      return scoped;
+    }
+    if (f.hasInterventionalData !== true && f.hasLatentConfounders !== true) {
+      return unsupported('causal inference from observational data alone (the interventional engine needs recorded interventions)');
+    }
+    if (f.hasLatentConfounders === true) {
+      const scoped = choose('causal_analysis', 'declared latent confounding among observed variables');
+      scoped.warnings.push('Orientation is withheld under latent confounding: the result is an adjacency with undetermined ends plus a recommended experiment, not a directed graph.');
+      return scoped;
+    }
+    return choose('causal_analysis', 'recorded interventions over observed variables');
+  }
   if (f.hasBipartite === true) return choose('bipartite_matching', 'bipartite graph');
   if (f.hasNetworkFlow === true || requires.has('network_flow')) return choose(f.hasMinCostFlow === true ? 'min_cost_flow' : 'max_flow', 'capacitated network flow');
   if (f.hasRouting === true || requires.has('routing')) return choose(f.hasVehicles === true ? 'vrp' : 'tsp', 'routing problem');
@@ -761,7 +951,7 @@ function detectProblem(input: AlgorithmSelectionInput): {
   const structured = structuredProblem(input);
   if (structured) return structured;
   const feature = (kind: ProblemKind, label: string) => ({
-    kind, confidence: 0.9, rationale: [`Structured feature: ${label}.`], warnings: [],
+    kind, confidence: 0.9, rationale: [`Structured feature: ${label}.`], warnings: [] as string[],
   });
   if (f.hasBipartite === true) return feature('bipartite_matching', 'bipartite graph');
   if (f.hasNetworkFlow === true) return feature(f.hasMinCostFlow === true ? 'min_cost_flow' : 'max_flow', 'capacitated network flow');
@@ -849,6 +1039,14 @@ function missingInformation(kind: DetectedProblemKind, features: ProblemFeatures
       return ['at least two objectives', 'candidate solutions with values'];
     case 'bayesian_inference':
       return ['prior parameters', 'observations or successes/trials'];
+    case 'causal_analysis':
+      // an intervention is only required when the caller believes the variables are causally
+      // sufficient; with latents declared the identified structure is still a usable answer
+      if (features.hasFeedbackLoops === true) return ['at least one window of observations', 'one soft intervention per variable'];
+      if (features.hasTemporalRegimes === true) return ['at least four consecutive windows over the same variables'];
+      return features.hasLatentConfounders === true
+        ? ['one row group per dataset over the same variables']
+        : ['one row group per dataset with its intervention target and value', 'at least one interventional dataset'];
     case 'queue_simulation':
       return ['customers', 'interarrival mean', 'service mean', 'servers', 'seed'];
     case 'scenario_comparison':
@@ -882,6 +1080,7 @@ function choiceFor(algorithmId: string, reason: string, suitability = 0.9): Algo
 
 function primaryFor(kind: ProblemKind, detectedBy: string): AlgorithmChoice | null {
   const map: Record<ProblemKind, string> = {
+    causal_analysis: 'causal-interventional-discovery',
     assignment: 'hungarian-assignment',
     shortest_path: 'dijkstra-a-star',
     employee_scheduling: 'highs-employee-scheduling',
@@ -953,7 +1152,24 @@ export function selectAlgorithm(input: AlgorithmSelectionInput): AlgorithmSelect
     };
   }
 
-  const primary = primaryFor(detected.kind, detected.rationale[0] ?? 'Detected problem class.');
+  // Two catalog entries share the causal tool. Which one answers depends on the declared
+  // assumption, not on preference: with latents declared, the sufficient-variable entry's
+  // own precondition ("no unobserved common causes") rules it out.
+  // Three catalog entries share the causal domain, and which one answers is decided by the
+  // declared situation, not by preference: a stable world with an intervention, a world with
+  // latent common causes, or a world whose mechanisms move.
+  const latentPrimary = detected.kind === 'causal_analysis' && features.hasLatentConfounders === true
+    ? choiceFor('causal-latent-discovery', 'Unobserved common causes were declared, so the entry that cannot represent them is excluded by its own precondition.')
+    : null;
+  const regimePrimary = detected.kind === 'causal_analysis' && features.hasTemporalRegimes === true
+    ? choiceFor('causal-regime-tracking', 'The caller supplied a sequence of windows, so a model that assumes one fixed regime is excluded by its own precondition.')
+    : null;
+  // feedback outranks the other causal entries: a loop invalidates the acyclic total-effect
+  // formula every other entry rests on, so it is the strongest structural fact a caller can declare
+  const feedbackPrimary = detected.kind === 'causal_analysis' && features.hasFeedbackLoops === true
+    ? choiceFor('causal-feedback-effects', 'The caller declared a feedback system, so every entry that assumes effects flow one way is excluded by its own precondition.')
+    : null;
+  const primary = feedbackPrimary ?? regimePrimary ?? latentPrimary ?? primaryFor(detected.kind, detected.rationale[0] ?? 'Detected problem class.');
   const missing = missingInformation(detected.kind, features);
   const warnings = [...detected.warnings];
   if (missing.length) warnings.push('The selected algorithm cannot run until the missing inputs are supplied.');

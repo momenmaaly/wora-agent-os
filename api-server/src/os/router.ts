@@ -33,6 +33,13 @@ import { getMissionOutcome } from './outcome-verification.js';
 import { runAlphaSmoke } from '../scripts/alpha-smoke.js';
 import { runAlphaDemo } from '../scripts/alpha-demo.js';
 import { createResearchDossier, getResearchDossier, listResearchDossiers } from './research-engine.js';
+import { buildResearchQualityReport } from './research-quality.js';
+import { drainSelfImprovementJobs, registerSelfImprovementCandidate, selfImprovementSnapshot, selfImprovementTick } from './self-improvement.js';
+import { architectureLabSnapshot, runArchitectureEvaluation } from './architecture-lab.js';
+import { openEndedSnapshot, runOpenEndedEvaluation } from './open-ended-lab.js';
+import { generalizationSnapshot, runGeneralizationEvaluation } from './generalization-lab.js';
+import { continualSnapshot, runContinualEvaluation } from './continual-lab.js';
+import { crossDomainSnapshot, runCrossDomainEvaluation } from './cross-domain-lab.js';
 import { getExperiment, listExperiments, runDossierExperiment } from './experiment.js';
 import { knowledgeSnapshot, listKnowledge, recordKnowledge } from './knowledge.js';
 import { listObjectiveDecisions } from './objective-selection.js';
@@ -45,7 +52,10 @@ import { inspectRepository as inspectEngineeringRepository, planEngineering } fr
 import { evaluateMission, evaluateSystem, listMissionEvaluations, listSystemEvaluations } from './evaluation-engine.js';
 import { inspectSelf } from './self-inspection.js';
 import { operationsSnapshot, pauseOperations, resumeOperations, stopOperations, tickOperations } from './operations.js';
+import { operationalReadiness } from './operational-readiness.js';
+import { resourceObservability, schedulerTickStatus } from './scheduler-ticks.js';
 import { modelProbeHistory, modelRegistrySnapshot, probeModelProviders, selectModelForTask, testLocalModelInference } from './model-registry.js';
+import { listModelBenchmarks, runModelBenchmark } from './model-benchmark.js';
 import { briefingTick, generateBriefing, getBriefing, latestBriefing, listBriefings, nextBriefingAt, placeBriefingCall, recordVoiceCallStatus, recordVoiceResponse, voiceStatus, verifyVoiceToken, briefingTwiml } from './briefing.js';
 import { decideCapability, discoverCapabilityCandidates, evaluateCapabilityCandidate, getCapabilityCandidate, listCapabilityCandidates } from './capability-discovery.js';
 import { analyzeProblemReasoning, buildDeterministicReasoning, filterReasoningForActor } from './reasoning-engine.js';
@@ -58,7 +68,7 @@ import { redactSecrets } from './secrets.js';
 import { createResearchProgram, getResearchProgram, listResearchPrograms, updateResearchProgram, addResearchWorkstream, updateResearchWorkstream, linkMissionToWorkstream } from './research-program.js';
 import { ASI_EXPERIMENT_KINDS, getAsiExperimentRun, listAsiExperimentRuns, runAsiExperiment, runAllAsiExperiments, type AsiExperimentKind } from './asi-experiments.js';
 import { bootstrapAndRunAsiProgram, generateAsiReport, getAsiProgram, latestAsiReport, asiHypotheses, asiExperimentPortfolio, asiCostPlan, asiRoadmap, refreshAsiRoadmap } from './asi-program.js';
-import { generateResearchBacklog, listResearchBacklog, listResearchManifests, listResearchRuns, listResearchCycles, listEngineeringProposals, promoteBacklogItem, researchLoopSnapshot, researchLoopTick, runResearchManifest, languageDiscoverySnapshot, ResearchLeaseConflict } from './research-loop.js';
+import { generateResearchBacklog, listResearchBacklog, listResearchManifests, listResearchRuns, listResearchCycles, listEngineeringProposals, promoteBacklogItem, researchLoopSnapshot, researchLoopTick, runResearchManifest, languageDiscoverySnapshot, researchKernelCatalog, ResearchLeaseConflict } from './research-loop.js';
 import { runBenchmarkSuite, listBenchmarkRuns } from './benchmarks.js';
 import { listMethodEvidence, getMethodEvidence, revokeMethodEvidence, supersedeMethodEvidence } from './method-evidence.js';
 import { runDecisionQualityBenchmark } from './decision-quality.js';
@@ -69,6 +79,11 @@ import { classifyAction } from './actions.js';
 import { repairRepository, inspectRepository } from './code-repair.js';
 import { recoveryReport, recoverWorkspace, listBlockedTasks, retryBlockedTask } from './recovery.js';
 import { workerSnapshot } from './worker.js';
+import {
+  addBacklogItem, getMasterMission, listBacklog, missionRuntimeSnapshot, missionRuntimeTick,
+  registerMasterMission, retryBacklogItem, seedDefaultMasterMission, setMasterStatus,
+  type BacklogKind, type MasterStatus,
+} from './mission-runtime.js';
 import { migrationStatus } from './migrations.js';
 import { SPECIALIZATIONS } from './specializations.js';
 import {
@@ -260,6 +275,12 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
       { method: 'POST', pattern: /^\/code-repair$/ },
       { method: 'POST', pattern: /^\/recovery$/ },
       { method: 'POST', pattern: /^\/recovery\/tasks\/[^/]+\/retry$/ },
+      { method: 'POST', pattern: /^\/mission-runtime\/register$/ },
+      { method: 'POST', pattern: /^\/mission-runtime\/seed$/ },
+      { method: 'POST', pattern: /^\/mission-runtime\/tick$/ },
+      { method: 'POST', pattern: /^\/mission-runtime\/backlog$/ },
+      { method: 'POST', pattern: /^\/mission-runtime\/backlog\/[^/]+\/retry$/ },
+      { method: 'POST', pattern: /^\/mission-runtime\/[^/]+\/status$/ },
       { method: 'POST', pattern: /^\/code-repair\/inspect$/ },
       { method: 'POST', pattern: /^\/devices\/pair$/ },
       { method: 'POST', pattern: /^\/devices\/[^/]+\/revoke$/ },
@@ -290,6 +311,109 @@ export function createOsRouter(options: { production?: boolean } = {}): Router {
     if (err instanceof Error && err.message.includes('SQLite writer lease')) throw err;
     logger.warn({ err }, 'interrupted-mission recovery failed');
   }
+
+  /* ─── Durable master-mission runtime ──────────────── */
+  const missionBacklogSchema = z.object({
+    title: z.string().trim().min(3).max(240),
+    objective: z.string().trim().min(10).max(4000),
+    kind: z.enum(['research', 'engineering', 'verification', 'operations', 'recovery']).optional(),
+    track: z.string().trim().min(1).max(40).nullable().optional(),
+    priority: z.number().int().min(0).max(10000).optional(),
+    objectiveId: z.string().trim().max(120).nullable().optional(),
+    milestoneId: z.string().trim().max(120).nullable().optional(),
+    dependsOn: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
+    maxAttempts: z.number().int().min(1).max(5).optional(),
+    requiresModel: z.boolean().optional(),
+    status: z.enum(['pending', 'ready', 'blocked']).optional(),
+    blockerReason: z.string().trim().max(500).optional(),
+  }).strict();
+  const masterObjectiveSchema = z.object({
+    title: z.string().trim().min(3).max(240),
+    description: z.string().trim().max(2000).optional(),
+    priority: z.number().int().min(0).max(10000).optional(),
+    milestones: z.array(z.object({ title: z.string().trim().min(3).max(240), acceptance: z.array(z.string().trim().max(400)).max(20).optional() }).strict()).max(30).optional(),
+    backlog: z.array(z.object({
+      title: z.string().trim().min(3).max(240), objective: z.string().trim().min(10).max(4000),
+      kind: z.enum(['research', 'engineering', 'verification', 'operations', 'recovery']).optional(),
+      track: z.string().trim().min(1).max(40).nullable().optional(), priority: z.number().int().min(0).max(10000).optional(),
+      status: z.enum(['pending', 'ready', 'blocked']).optional(), dependsOn: z.array(z.number().int().min(0).max(100)).max(50).optional(),
+      maxAttempts: z.number().int().min(1).max(5).optional(), requiresModel: z.boolean().optional(),
+      milestoneIndex: z.number().int().min(0).max(30).optional(), blockerReason: z.string().trim().max(500).optional(),
+    }).strict()).max(100).optional(),
+  }).strict();
+  const masterMissionSchema = z.object({
+    key: z.string().trim().regex(/^[a-z0-9][a-z0-9._-]{2,80}$/u),
+    title: z.string().trim().min(3).max(160), objective: z.string().trim().min(10).max(8000),
+    version: z.number().int().min(1).max(10000).optional(),
+    status: z.enum(['active', 'paused', 'completed', 'blocked', 'cancelled']).optional(),
+    phase: z.string().trim().max(240).optional(), budgetUsdMonth: z.number().min(0).max(1_000_000).optional(),
+    objectives: z.array(masterObjectiveSchema).max(30).optional(),
+  }).strict();
+
+  router.get('/mission-runtime', asyncWrap((req, res) => {
+    const masterId = typeof req.query['masterId'] === 'string' ? req.query['masterId'] : undefined;
+    res.json(missionRuntimeSnapshot(workspace(res), masterId));
+  }));
+
+  router.post('/mission-runtime/register', asyncWrap((req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = masterMissionSchema.parse(req.body ?? {});
+    const master = registerMasterMission(workspace(res), body as Parameters<typeof registerMasterMission>[1], actor(res));
+    res.status(201).json(missionRuntimeSnapshot(workspace(res), master.id));
+  }));
+
+  router.post('/mission-runtime/seed', asyncWrap((req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 5, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const master = seedDefaultMasterMission(workspace(res), actor(res));
+    res.status(201).json(missionRuntimeSnapshot(workspace(res), master.id));
+  }));
+
+  router.post('/mission-runtime/tick', asyncWrap(async (req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 20, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ masterId: z.string().trim().min(1).max(120).optional(), execute: z.boolean().optional() }).strict().parse(req.body ?? {});
+    const result = await missionRuntimeTick({ workspaceId: workspace(res), masterId: body.masterId, actor: actor(res), execute: body.execute });
+    res.json(result);
+  }));
+
+  router.get('/mission-runtime/:id', asyncWrap((req, res) => {
+    const master = getMasterMission(workspace(res), param(req, 'id'));
+    if (!master) { res.status(404).json({ error: 'Master mission not found' }); return; }
+    res.json(missionRuntimeSnapshot(workspace(res), master.id));
+  }));
+
+  router.get('/mission-runtime/:id/backlog', asyncWrap((req, res) => {
+    const master = getMasterMission(workspace(res), param(req, 'id'));
+    if (!master) { res.status(404).json({ error: 'Master mission not found' }); return; }
+    res.json({ backlog: listBacklog(workspace(res), master.id) });
+  }));
+
+  router.post('/mission-runtime/backlog', asyncWrap((req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 30, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = missionBacklogSchema.extend({ masterId: z.string().trim().min(1).max(120) }).parse(req.body ?? {});
+    const item = addBacklogItem(workspace(res), body.masterId, { ...body, kind: body.kind as BacklogKind | undefined }, actor(res));
+    res.status(201).json(item);
+  }));
+
+  router.post('/mission-runtime/backlog/:id/retry', asyncWrap((req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 30, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const item = retryBacklogItem(workspace(res), param(req, 'id'), actor(res));
+    if (!item) { res.status(404).json({ error: 'Backlog item not found' }); return; }
+    res.json(item);
+  }));
+
+  router.post('/mission-runtime/:id/status', asyncWrap((req, res) => {
+    if (roleRank(roleOf(res)) < roleRank('admin')) { res.status(403).json({ error: 'Admin role required' }); return; }
+    if (!rateLimit(workspace(res), 20, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({ status: z.enum(['active', 'paused', 'completed', 'blocked', 'cancelled']), reason: z.string().trim().max(500).optional() }).strict().parse(req.body ?? {});
+    const master = setMasterStatus(workspace(res), param(req, 'id'), body.status as MasterStatus, actor(res), body.reason ?? '');
+    if (!master) { res.status(404).json({ error: 'Master mission not found' }); return; }
+    res.json(master);
+  }));
 
   /* ─── Code repair, recovery and observability ──────── */
   const codeRepairSchema = z.object({
@@ -1159,6 +1283,7 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
       maxMissionsPerDay: z.number().int().min(1).max(1_000).optional(),
       maxTaskRunsPerMission: z.number().int().min(1).max(10_000).optional(),
       maxAiTokensPerDay: z.number().int().min(1_000).max(1_000_000_000).optional(),
+      maxResearchRuntimeMinutesPerDay: z.number().int().min(1).max(1_440).optional(),
       maxCostUsdPerDay: z.number().finite().min(0).max(1_000_000).optional(),
       maxConsecutiveFailures: z.number().int().min(1).max(1_000).optional(),
     }).strict().parse(req.body ?? {});
@@ -1978,6 +2103,100 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
     res.json({ providers: searchProviderStatuses(), queryRefinement: refineQueries('example open research objective') });
   });
 
+  router.get('/research/quality', asyncWrap((_req, res) => {
+    res.json(buildResearchQualityReport(workspace(res)));
+  }));
+
+  router.get('/self-improvement', asyncWrap((_req, res) => {
+    res.json(selfImprovementSnapshot(workspace(res)));
+  }));
+
+  router.post('/self-improvement/candidates', asyncWrap((req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    const body = z.object({
+      key: z.string().trim().min(3).max(80),
+      question: z.string().trim().min(10).max(1_000),
+      hypothesis: z.string().trim().min(10).max(1_000),
+      evaluator: z.enum(['query-expansion', 'claim-selection', 'fetch-cache', 'open-ended-architecture', 'generalization-architecture', 'continual-architecture', 'cross-domain-architecture']),
+      sources: z.array(z.object({ title: z.string().trim().min(1).max(300), url: z.string().url().startsWith('https://'), claim: z.string().trim().min(1).max(1_000) })).min(1).max(8),
+      priority: z.number().int().min(0).max(200).optional(),
+      focus: z.enum(['combined', 'macro-transfer', 'generalization', 'continual-adaptation', 'cross-domain', 'zero-shot', 'compositional']).optional(),
+      availableAt: z.string().datetime().optional(),
+    }).strict().parse(req.body ?? {});
+    res.status(201).json(registerSelfImprovementCandidate(workspace(res), body, actor(res)));
+  }));
+
+  router.post('/self-improvement/tick', asyncWrap(async (req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    // the tick answers "what did you schedule", not "what did you discover": evaluation is a
+    // durable job now, so this returns immediately however expensive the research behind it is
+    res.json(await selfImprovementTick({ workspaceId: workspace(res), actor: actor(res) }));
+  }));
+
+  /**
+   * Run queued research now, in the caller's request.
+   *
+   * The worker process advances the queue on its own; this route exists so an operator (or a
+   * test) can drive one bounded batch without starting a second process, and so the queue is
+   * observable from outside the worker.
+   */
+  router.post('/self-improvement/research/run', asyncWrap(async (req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    const body = (req.body ?? {}) as { maxJobs?: number; budgetMs?: number };
+    const maxJobs = Number.isFinite(body.maxJobs) ? Math.min(Math.max(Number(body.maxJobs), 1), 5) : 1;
+    const budgetMs = Number.isFinite(body.budgetMs) ? Math.min(Math.max(Number(body.budgetMs), 1_000), 15 * 60_000) : 120_000;
+    const drained = await drainSelfImprovementJobs({ workspaceId: workspace(res), actor: actor(res), maxJobs, budgetMs });
+    res.json({ ...drained, snapshot: selfImprovementSnapshot(workspace(res)) });
+  }));
+
+  router.get('/architecture-lab', asyncWrap((_req, res) => {
+    res.json(architectureLabSnapshot(workspace(res)));
+  }));
+
+  router.post('/architecture-lab/run', asyncWrap((req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    res.status(201).json(runArchitectureEvaluation({ workspaceId: workspace(res), actor: actor(res) }));
+  }));
+
+  router.get('/open-ended-lab', asyncWrap((_req, res) => {
+    res.json(openEndedSnapshot(workspace(res)));
+  }));
+
+  router.post('/open-ended-lab/run', asyncWrap((req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    const body = z.object({ focus: z.enum(['combined', 'macro-transfer']).optional() }).strict().parse(req.body ?? {});
+    res.status(201).json(runOpenEndedEvaluation({ workspaceId: workspace(res), actor: actor(res), focus: body.focus }));
+  }));
+
+  router.get('/generalization-lab', asyncWrap((_req, res) => {
+    res.json(generalizationSnapshot(workspace(res)));
+  }));
+
+  router.post('/generalization-lab/run', asyncWrap((req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    const body = z.object({ focus: z.enum(['generalization', 'continual-adaptation', 'cross-domain']).optional() }).strict().parse(req.body ?? {});
+    res.status(201).json(runGeneralizationEvaluation({ workspaceId: workspace(res), actor: actor(res), focus: body.focus }));
+  }));
+
+  router.get('/continual-lab', asyncWrap((_req, res) => {
+    res.json(continualSnapshot(workspace(res)));
+  }));
+
+  router.get('/cross-domain-lab', asyncWrap((_req, res) => {
+    res.json(crossDomainSnapshot(workspace(res)));
+  }));
+  router.post('/cross-domain-lab/run', asyncWrap((req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    const body = z.object({ focus: z.enum(['cross-domain', 'zero-shot', 'compositional']).optional() }).strict().parse(req.body ?? {});
+    res.status(201).json(runCrossDomainEvaluation({ workspaceId: workspace(res), actor: actor(res), focus: body.focus }));
+  }));
+
+  router.post('/continual-lab/run', asyncWrap((req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    z.object({}).strict().parse(req.body ?? {});
+    res.status(201).json(runContinualEvaluation({ workspaceId: workspace(res), actor: actor(res) }));
+  }));
+
   /* ─── WORA Personal: autonomous discovery and owner control ─── */
   const autonomyOwnerOnly = (res: Response) => {
     if (roleOf(res) === 'owner' || roleOf(res) === 'admin') return true;
@@ -2131,6 +2350,10 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
   }));
 
   /* ─── WORA Personal: autonomous research discovery loop ─── */
+  router.get('/research-loop/kernels', asyncWrap((_req, res) => {
+    res.json({ schemaVersion: '1.0', kernels: researchKernelCatalog() });
+  }));
+
   router.get('/research-loop', asyncWrap((_req, res) => {
     res.json(researchLoopSnapshot(workspace(res)));
   }));
@@ -2215,6 +2438,16 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
 
   router.get('/operations/continuous', asyncWrap((_req, res) => {
     res.json(operationsSnapshot(workspace(res)).continuous);
+  }));
+  router.get('/operations/scheduler', asyncWrap((_req, res) => {
+    res.json(schedulerTickStatus(workspace(res)));
+  }));
+  router.get('/operations/resources', asyncWrap((_req, res) => {
+    res.json(resourceObservability(workspace(res)));
+  }));
+
+  router.get('/operations/readiness', asyncWrap(async (_req, res) => {
+    res.json(await operationalReadiness(workspace(res)));
   }));
 
   router.post('/operations/pause', asyncWrap((req, res) => {
@@ -2400,6 +2633,22 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
       body: z.string().max(20_000),
     }).strict().optional(),
   }).strict();
+
+  router.get('/models/benchmarks', asyncWrap((req, res) => {
+    const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 20;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be between 1 and 100' }); return; }
+    res.json({ benchmarks: listModelBenchmarks(workspace(res), rawLimit) });
+  }));
+
+  router.post('/models/benchmark', asyncWrap(async (req, res) => {
+    if (!autonomyOwnerOnly(res)) return;
+    if (!rateLimit(workspace(res), 3, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }
+    const body = z.object({
+      provider: z.enum(['ollama', 'local-openai']),
+      model: z.string().trim().min(1).max(200),
+    }).strict().parse(req.body ?? {});
+    res.status(201).json(await runModelBenchmark({ workspaceId: workspace(res), actor: actor(res), ...body }));
+  }));
 
   router.post('/models/inference-test', asyncWrap(async (req, res) => {
     if (!rateLimit(workspace(res), 10, req.path)) { res.status(429).json({ error: 'Rate limit exceeded' }); return; }

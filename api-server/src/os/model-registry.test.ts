@@ -47,4 +47,9 @@ test('model discovery proves reachability from a real local provider response an
   const missing = models.modelRegistrySnapshot({ env: {} });
   assert.equal(missing.deterministicFallback, true);
   assert.equal(missing.models.every((model) => model.status === 'not_configured'), true);
+  assert.equal(missing.providers.find((provider) => provider.id === 'ollama')?.configured, false);
+  assert.equal(missing.providers.find((provider) => provider.id === 'local-openai')?.configured, false);
+  assert.equal(missing.providers.every((provider) => provider.configured === false), true);
+  const ollama = models.modelRegistrySnapshot({ env: { WORA_OLLAMA_URL: 'http://127.0.0.1:11434' } });
+  assert.equal(ollama.providers.find((provider) => provider.id === 'ollama')?.configured, true, 'a local Ollama endpoint needs no API key');
 });

@@ -107,6 +107,19 @@ test('autonomy discovers an objective, creates a cited research mission, and obe
   const updated = autonomy.listDiscoveries(WS, 20).find((item) => item.id === proposed!.id);
   assert.equal(updated?.status, 'mission_created');
   assert.equal(updated?.missionId, tick.missionId);
+  assert.ok(tick.experimentId, 'the research cycle must execute a reproducible experiment');
+  const { getExperiment } = await import('./experiment.js');
+  const experiment = getExperiment(WS, tick.experimentId!);
+  assert.equal(experiment?.verification?.status, 'passed');
+  assert.ok(experiment?.followUp?.question);
+  assert.ok(tick.followUpDiscoveryId, 'a verified experiment must propose a follow-up research question');
+  const followUp = autonomy.listDiscoveries(WS, 20).find((item) => item.id === tick.followUpDiscoveryId);
+  assert.equal(followUp?.createdBy, 'research-follow-up');
+  assert.ok((followUp?.sources.length ?? 0) >= 1, 'the follow-up must carry public sources');
+
+  const second = await autonomy.autonomyTick({ workspaceId: WS, actor: 'test', force: true });
+  assert.equal(second.acted, true, second.reason);
+  assert.equal(second.discovery?.id, tick.followUpDiscoveryId, 'the verified follow-up must be selected before unrelated proposals');
 
   autonomy.setAutonomyEnabled(WS, false, 'owner', 'test pause');
   const paused = await autonomy.autonomyTick({ workspaceId: WS, force: true });
@@ -114,7 +127,25 @@ test('autonomy discovers an objective, creates a cited research mission, and obe
   assert.match(paused.reason, /pause|disabled/iu);
 });
 
-test('autonomy moves to another public source when the first dossier has no evidence', { timeout: 120_000 }, async () => {
+test('discovery topics derive from the active master mission and persisted capability gaps', { timeout: 120_000 }, async () => {
+  const autonomy = await import('./autonomy.js');
+  const { getOsDb, nowIso } = await import('./db.js');
+  const WS = 'wora-autonomy-topics-test';
+  const ts = nowIso();
+  getOsDb().prepare(`INSERT INTO os_master_missions
+    (id, workspace_id, mission_key, title, objective, version, status, phase, budget_usd_month, created_by, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, 1, 'active', '', 30, 'test', ?, ?)`)
+    .run('mm_topics', WS, 'topics', 'Topics mission', 'Verify autonomous public research source verification', ts, ts);
+  getOsDb().prepare(`INSERT INTO os_knowledge
+    (id, workspace_id, kind, title, content, confidence, created_at, updated_at)
+    VALUES (?, ?, 'failed_approach', ?, ?, 0.4, ?, ?)`)
+    .run('kn_topics', WS, 'failed_approach: missing independent verification', 'The previous approach lacked independent verification.', ts, ts);
+  const cycle = await autonomy.runDiscoveryCycle({ workspaceId: WS, actor: 'test' });
+  assert.ok(cycle.topics.some((topic) => topic.includes('Verify autonomous public research source verification')), JSON.stringify(cycle.topics));
+  assert.ok(cycle.topics.some((topic) => topic.includes('missing independent verification')), JSON.stringify(cycle.topics));
+});
+
+test('autonomy expands the source set when the first discovered source is unreadable', { timeout: 120_000 }, async () => {
   process.env['WORA_SEARCH_ARXIV_URL'] = `${base}/arxiv-multi`;
   const autonomy = await import('./autonomy.js');
   const WS = 'wora-autonomy-failover-test';
@@ -124,6 +155,11 @@ test('autonomy moves to another public source when the first dossier has no evid
   const tick = await autonomy.autonomyTick({ workspaceId: WS, actor: 'test', force: true });
   assert.equal(tick.acted, true, tick.reason);
   assert.ok(['completed', 'partial'].includes(tick.dossierStatus ?? ''), tick.dossierStatus);
-  const failed = autonomy.listDiscoveries(WS, 20).filter((item) => item.status === 'failed');
-  assert.ok(failed.length >= 1, JSON.stringify(autonomy.listDiscoveries(WS, 20)));
+  const { listResearchDossiers, getResearchDossier } = await import('./research-engine.js');
+  const summary = listResearchDossiers(WS, 1)[0];
+  assert.ok(summary, 'a dossier must be recorded');
+  const dossier = getResearchDossier(WS, summary.id);
+  assert.ok(dossier?.sources.some((source) => source.status !== null && source.status >= 400), 'the unreadable source is retained honestly');
+  assert.ok(dossier?.sources.some((source) => source.status !== null && source.status < 400), 'secondary retrieval added a readable source');
+  assert.ok((dossier?.claims.length ?? 0) >= 1);
 });

@@ -1,0 +1,14 @@
+{
+  "name": "missionqueue",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dependency-aware task scheduler used as the disposable engineering testbed for the ARENA capability assessment.",
+  "scripts": {
+    "test": "node --test",
+    "test:reporter": "node --test --test-reporter=tap"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

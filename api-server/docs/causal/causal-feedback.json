@@ -1,0 +1,369 @@
+{
+  "id": "fb-41-67-42",
+  "accepted": true,
+  "seeds": [
+    41,
+    67
+  ],
+  "families": [
+    "standard",
+    "dense",
+    "strong-delay"
+  ],
+  "streams": 42,
+  "stableStreams": 36,
+  "unstableStreams": 6,
+  "table": [
+    {
+      "arm": "no-feedback",
+      "effectError": 0.566884,
+      "effectCoverage": 1,
+      "associationF1": 0.506939,
+      "mechanismF1": 0.285714,
+      "mechanismExactRate": 0,
+      "falseMechEdges": 0,
+      "assertsAcyclic": 0,
+      "answersWithoutIntervention": 1,
+      "errorWithoutIntervention": 0.577833
+    },
+    {
+      "arm": "unrolled-var",
+      "effectError": 0.566884,
+      "effectCoverage": 1,
+      "associationF1": 0.506939,
+      "mechanismF1": 0.285714,
+      "mechanismExactRate": 0,
+      "falseMechEdges": 0,
+      "assertsAcyclic": 0,
+      "answersWithoutIntervention": 1,
+      "errorWithoutIntervention": 0.577833
+    },
+    {
+      "arm": "svar-recursive",
+      "effectError": 0.438307,
+      "effectCoverage": 1,
+      "associationF1": 0.506939,
+      "mechanismF1": 0.285714,
+      "mechanismExactRate": 0,
+      "falseMechEdges": 0,
+      "assertsAcyclic": 0,
+      "answersWithoutIntervention": 1,
+      "errorWithoutIntervention": 0.466756
+    },
+    {
+      "arm": "feedback-aware",
+      "effectError": 0.047074,
+      "effectCoverage": 1,
+      "associationF1": 0.506939,
+      "mechanismF1": 0.857143,
+      "mechanismExactRate": 0.8,
+      "falseMechEdges": 0,
+      "assertsAcyclic": 0,
+      "answersWithoutIntervention": 0,
+      "errorWithoutIntervention": null
+    }
+  ],
+  "equivalence": {
+    "mError": 0,
+    "sigmaError": 0,
+    "twinLoopEdges": 0,
+    "trueLoopEdges": 2
+  },
+  "stability": {
+    "accuracy": 1,
+    "stableStreams": 36,
+    "unstableStreams": 6,
+    "unstableRefusals": 6
+  },
+  "confounder": [
+    {
+      "arm": "no-feedback",
+      "mechanismEdgesPerStream": 0,
+      "associationEdgesPerStream": 1.833333
+    },
+    {
+      "arm": "unrolled-var",
+      "mechanismEdgesPerStream": 0,
+      "associationEdgesPerStream": 1.833333
+    },
+    {
+      "arm": "svar-recursive",
+      "mechanismEdgesPerStream": 0,
+      "associationEdgesPerStream": 1.833333
+    },
+    {
+      "arm": "feedback-aware",
+      "mechanismEdgesPerStream": 0,
+      "associationEdgesPerStream": 1.833333
+    }
+  ],
+  "regime": [
+    {
+      "mechanism": "sudden",
+      "staleError": 1.842551,
+      "refitError": 0.041631,
+      "ratio": 0.022594
+    },
+    {
+      "mechanism": "gradual",
+      "staleError": 0.941263,
+      "refitError": 0.045469,
+      "ratio": 0.048306
+    },
+    {
+      "mechanism": "recurring",
+      "staleError": 0.022999,
+      "refitError": 0.798714,
+      "ratio": 34.728607
+    }
+  ],
+  "delayedStreamF1": 1,
+  "instantStreamAssociationF1": 0.340825,
+  "checks": [
+    {
+      "id": "equivalence",
+      "status": "passed",
+      "value": 0,
+      "target": "m and sigma error <= 1e-9",
+      "evidence": "a system with 2 instantaneous loop edges has an acyclic twin with 0 that reproduces its reduced form to 0.0e+0 and its noise covariance to 0.0e+0: the two are the same distribution"
+    },
+    {
+      "id": "association-honesty",
+      "status": "passed",
+      "value": 0,
+      "target": "no mechanism claim and no effect answer without intervention",
+      "evidence": "with no intervention the feedback-aware arm answers 0% of total-effect queries, where the lag-only arm answers 100% of them with median relative error 0.58; it also claims no instantaneous mechanism, where the baselines orient every association and so assert an acyclic system on all 30 streams that have one"
+    },
+    {
+      "id": "delayed-identifiable",
+      "status": "passed",
+      "value": 1,
+      "target": "F1 >= 0.8",
+      "evidence": "on the 6 streams whose loops are carried entirely by lags, observation alone recovers them at F1 1.00 — as associations, since a hidden common cause produces the same signature. On the streams whose loops are instantaneous the same lag graph reaches only 0.34"
+    },
+    {
+      "id": "interventional-mechanism",
+      "status": "passed",
+      "value": 0.857143,
+      "target": "F1 >= 0.8, exact on >= 60%",
+      "evidence": "instantaneous loop edges claimed as mechanisms at F1 0.86, exactly on 80% of streams that have one, 0 false edges in total"
+    },
+    {
+      "id": "effect-error",
+      "status": "passed",
+      "value": 0.047074,
+      "target": "median <= 0.2",
+      "evidence": "median relative total-effect error 0.047 over 36 stable streams"
+    },
+    {
+      "id": "beats-baselines",
+      "status": "passed",
+      "value": 0.086862,
+      "target": "at most half the best lag-only baseline",
+      "evidence": "on the 30 streams with instantaneous feedback: 0.047 against 0.543 for the best lag-only family"
+    },
+    {
+      "id": "stability",
+      "status": "passed",
+      "value": 1,
+      "target": "accuracy >= 0.9",
+      "evidence": "42/42 systems classified from the fitted spectral radius (36 stable, 6 unstable); the feedback-aware arm refused every total-effect query on the 6 systems it found unstable, where the baselines answered all of them"
+    },
+    {
+      "id": "confounder-not-loop",
+      "status": "passed",
+      "value": 0,
+      "target": "<= 0.05 mechanism edges per stream",
+      "evidence": "with a hidden common cause and no loop, the feedback-aware arm claims 0.00 mechanism edges per stream; the lag-only arm sees 1.83 lag cycles per stream and cannot tell them apart"
+    },
+    {
+      "id": "regime",
+      "status": "passed",
+      "value": 0.022594,
+      "target": "sudden <= 0.33, gradual <= 0.5, recurring >= 2",
+      "evidence": "sudden: stale 1.843 vs refit 0.042 (refit/stale 0.0); gradual: stale 0.941 vs refit 0.045 (refit/stale 0.0); recurring: stale 0.023 vs refit 0.799 (refit/stale 34.7)"
+    },
+    {
+      "id": "reproducible",
+      "status": "passed",
+      "value": 1,
+      "target": "same seeds and code path",
+      "evidence": "seeds 41, 67, 42 streams, 3 environment families, no network or GPU"
+    }
+  ],
+  "perKind": [
+    {
+      "kind": "stable-positive",
+      "streams": 6,
+      "instantLoops": 6,
+      "arms": {
+        "no-feedback": {
+          "effectError": 0.69233,
+          "mechanismF1": 0
+        },
+        "unrolled-var": {
+          "effectError": 0.69233,
+          "mechanismF1": 0
+        },
+        "svar-recursive": {
+          "effectError": 0.435657,
+          "mechanismF1": 0
+        },
+        "feedback-aware": {
+          "effectError": 0.049804,
+          "mechanismF1": 1
+        }
+      }
+    },
+    {
+      "kind": "stable-negative",
+      "streams": 6,
+      "instantLoops": 6,
+      "arms": {
+        "no-feedback": {
+          "effectError": 0.514934,
+          "mechanismF1": 0
+        },
+        "unrolled-var": {
+          "effectError": 0.514934,
+          "mechanismF1": 0
+        },
+        "svar-recursive": {
+          "effectError": 0.503045,
+          "mechanismF1": 0
+        },
+        "feedback-aware": {
+          "effectError": 0.039043,
+          "mechanismF1": 1
+        }
+      }
+    },
+    {
+      "kind": "delayed",
+      "streams": 6,
+      "instantLoops": 0,
+      "arms": {
+        "no-feedback": {
+          "effectError": 0.093527,
+          "mechanismF1": 1
+        },
+        "unrolled-var": {
+          "effectError": 0.093527,
+          "mechanismF1": 1
+        },
+        "svar-recursive": {
+          "effectError": 0.027029,
+          "mechanismF1": 1
+        },
+        "feedback-aware": {
+          "effectError": 0.063607,
+          "mechanismF1": 1
+        }
+      }
+    },
+    {
+      "kind": "multi-loop",
+      "streams": 6,
+      "instantLoops": 6,
+      "arms": {
+        "no-feedback": {
+          "effectError": 0.751436,
+          "mechanismF1": 0
+        },
+        "unrolled-var": {
+          "effectError": 0.751436,
+          "mechanismF1": 0
+        },
+        "svar-recursive": {
+          "effectError": 0.575372,
+          "mechanismF1": 0
+        },
+        "feedback-aware": {
+          "effectError": 0.042463,
+          "mechanismF1": 1
+        }
+      }
+    },
+    {
+      "kind": "hidden-confounder",
+      "streams": 6,
+      "instantLoops": 0,
+      "arms": {
+        "no-feedback": {
+          "effectError": 0.433898,
+          "mechanismF1": 1
+        },
+        "unrolled-var": {
+          "effectError": 0.433898,
+          "mechanismF1": 1
+        },
+        "svar-recursive": {
+          "effectError": 0.352182,
+          "mechanismF1": 1
+        },
+        "feedback-aware": {
+          "effectError": 0.03916,
+          "mechanismF1": 1
+        }
+      }
+    },
+    {
+      "kind": "unstable",
+      "streams": 6,
+      "instantLoops": 6,
+      "arms": {
+        "no-feedback": {
+          "effectError": null,
+          "mechanismF1": 0
+        },
+        "unrolled-var": {
+          "effectError": null,
+          "mechanismF1": 0
+        },
+        "svar-recursive": {
+          "effectError": null,
+          "mechanismF1": 0
+        },
+        "feedback-aware": {
+          "effectError": null,
+          "mechanismF1": 0
+        }
+      }
+    },
+    {
+      "kind": "equivalent-pair",
+      "streams": 6,
+      "instantLoops": 6,
+      "arms": {
+        "no-feedback": {
+          "effectError": 0.694818,
+          "mechanismF1": 0
+        },
+        "unrolled-var": {
+          "effectError": 0.694818,
+          "mechanismF1": 0
+        },
+        "svar-recursive": {
+          "effectError": 0.501407,
+          "mechanismF1": 0
+        },
+        "feedback-aware": {
+          "effectError": 0.055804,
+          "mechanismF1": 1
+        }
+      }
+    }
+  ],
+  "criteria": {
+    "equivalence": "the acyclic twin reproduces the reduced form M and the noise covariance Sigma of a genuine instantaneous loop to within 1e-9, so observational data cannot separate them",
+    "associationHonesty": "in observational mode the feedback-aware arm claims no instantaneous mechanism on any stream and states that it cannot, where a lag-only or recursive arm asserts an acyclic orientation",
+    "delayedIdentifiable": "a cycle carried by lags is detected from observation alone with F1 >= 0.8 (association level)",
+    "interventionalMechanism": "with one soft intervention per node, instantaneous loop edges are claimed as mechanisms with F1 >= 0.8 and exactly on >= 60% of streams that have one",
+    "effectError": "median relative total-effect error <= 0.2 on stable streams",
+    "beatsBaselines": "on streams with instantaneous feedback, median relative effect error is at most half the best lag-only baseline",
+    "stability": "stable and unstable systems are classified with accuracy >= 0.9",
+    "confounderNotLoop": "on streams whose only association comes from a hidden common cause, the feedback-aware arm claims zero mechanism loops, where a lag-only arm claims at least one per stream",
+    "regime": "after a sudden change a refit is at least 3x better than the stale model (refit/stale <= 0.33), after a gradual change at least 2x better (<= 0.5), and after a recurrence the stale model is at least 2x better than one fitted during the excursion (>= 2)",
+    "reproducible": "same seeds and code path; only the declared design parameters differ"
+  }
+}

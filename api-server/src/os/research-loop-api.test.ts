@@ -67,6 +67,16 @@ test('owner bootstraps the program and generates a provenance-backed research ba
   assert.ok(items.items.length >= body.created.length);
 });
 
+test('the research kernel catalog is readable and does not expose executable functions', async () => {
+  const response = await api('/research-loop/kernels', ALICE);
+  assert.equal(response.status, 200);
+  const body = await json<{ schemaVersion: string; kernels: Array<{ kind: string; label: string; metrics: string[] }> }>(response);
+  assert.equal(body.schemaVersion, '1.0');
+  assert.ok(body.kernels.some((kernel) => kernel.kind === 'extension_manifest_integrity'));
+  assert.ok(body.kernels.every((kernel) => kernel.metrics.length >= 2));
+  assert.ok(body.kernels.every((kernel) => !Object.prototype.hasOwnProperty.call(kernel, 'run')));
+});
+
 test('viewer is denied mutations but may read the research loop', async () => {
   setWorkspaceRole('wora-alice', 'alice', 'viewer', 'test');
   const denied = await api('/research-loop/backlog', ALICE, { method: 'POST', body: JSON.stringify({}) });
@@ -113,4 +123,18 @@ test('language designs and benchmark are readable without secrets and are honest
   assert.equal(body.latestBenchmark.recommendation, 'continue-research');
   assert.equal(body.latestBenchmark.comparisons.find((entry) => entry.candidate === 'wora-graph')?.supported, false);
   assert.equal(JSON.stringify(body).includes(SECRET), false);
+});
+
+test('measured research quality is readable without URLs or secrets', async () => {
+  const response = await api('/research/quality', ALICE);
+  assert.equal(response.status, 200);
+  const text = await response.text();
+  const body = JSON.parse(text) as { schemaVersion: string; status: string; counts: { dossiers: number; experiments: number }; limitations: string[] };
+  assert.equal(body.schemaVersion, '1.0');
+  assert.ok(['verified', 'partial', 'unverified'].includes(body.status));
+  assert.equal(typeof body.counts.dossiers, 'number');
+  assert.equal(typeof body.counts.experiments, 'number');
+  assert.ok(body.limitations.some((line) => /holdout/iu.test(line)));
+  assert.ok(!/https?:\/\//u.test(text), 'quality report must not expose source URLs');
+  assert.ok(!/secret|token|api[_-]?key/iu.test(text), 'quality report must not expose credentials');
 });

@@ -9,6 +9,8 @@ const { bootstrapAsiProgram } = await import('./asi-program.js');
 const { setAutonomyEnabled } = await import('./autonomy.js');
 const {
   beginResearchCycle,
+  cancelResearchCycle,
+  claimResearchBacklog,
   claimResearchRun,
   finalizeResearchRun,
   generateResearchBacklog,
@@ -366,4 +368,72 @@ test('owner pause and the execution budget remain hard stops with leases present
   assert.equal(getResearchWorkspaceLease(budgetWs), null);
   assert.equal(listResearchRuns(budgetWs).length, 0);
   assert.equal(getOsDb().prepare('SELECT COUNT(*) AS n FROM os_research_daily_admissions WHERE workspace_id = ?').get(budgetWs)?.n, 0);
+});
+
+
+test('owner stop revokes a running research kernel before it can commit', async () => {
+  const ws = workspace('owner-stop');
+  const entered = deferred();
+  const gate = deferred();
+  const pending = researchLoopTick({
+    workspaceId: ws, actor: 'worker', force: true, leaseTtlMs: 30_000, heartbeatMs: 5_000,
+    kernel: async () => { entered.resolve(); await gate.promise; return supportedKernel(); },
+  });
+  await entered.promise;
+  const cancellation = cancelResearchCycle({ workspaceId: ws, actor: 'owner', reason: 'owner stopped the soak' });
+  assert.equal(cancellation.cancelled, true);
+  assert.equal(getResearchWorkspaceLease(ws), null);
+  gate.resolve();
+  const result = await pending;
+  assert.equal(result.acted, false);
+  assert.match(result.reason, /lease lost|ownership/u);
+  assert.equal(listResearchRuns(ws).length, 0, 'a revoked worker must not commit its result');
+  const cycle = listResearchCycles(ws).find((entry) => entry.id === cancellation.cycleId);
+  assert.equal(cycle?.status, 'failed');
+  assert.match(cycle?.reason ?? '', /owner stopped the soak/u);
+});
+
+test('owner stop closes an orphan started cycle even when its workspace lease is missing', () => {
+  const ws = workspace('orphan-stop');
+  const db = getOsDb();
+  const id = newId('rcy');
+  const ts = new Date().toISOString();
+  db.prepare(`INSERT INTO os_research_cycles (id, workspace_id, status, reason, error, started_at, created_at)
+    VALUES (?, ?, 'started', '', '', ?, ?)`).run(id, ws, ts, ts);
+  const cancellation = cancelResearchCycle({ workspaceId: ws, actor: 'owner', reason: 'owner stopped an orphan' });
+  assert.equal(cancellation.cancelled, true);
+  assert.equal(cancellation.cycleId, id);
+  const cycle = listResearchCycles(ws).find((entry) => entry.id === id);
+  assert.equal(cycle?.status, 'failed');
+  assert.match(cycle?.reason ?? '', /owner stopped an orphan/u);
+});
+
+test('a kernel result cannot commit after the runtime budget guard stops the run', async () => {
+  const ws = workspace('budget-guard');
+  const manifest = firstManifest(ws);
+  const run = await runResearchManifest({
+    workspaceId: ws, manifestId: manifest.id, actor: 'test', ownerToken: 'budget-guard-owner', leaseTtlMs: 30_000,
+    kernel: supportedKernel,
+    beforeCommit: () => { throw new Error('execution budget stop: daily research runtime limit reached (1/1 minutes)'); },
+  });
+  assert.equal(run.status, 'failed');
+  assert.match(String(run.evidence['error']), /execution budget stop/u);
+});
+
+test('recovery closes an expired running run lease and releases its backlog item', () => {
+  const ws = workspace('stale-run-lease');
+  const first = beginResearchCycle({ workspaceId: ws, ownerToken: 'old', cycleId: newId('cyc'), ttlMs: 1_000, nowMs: 1_000, maxCyclesPerDay: 5 });
+  assert.equal(first.admitted, true);
+  generateResearchBacklog({ workspaceId: ws, actor: 'test' });
+  const claimed = claimResearchBacklog({ workspaceId: ws, ownerToken: 'old', fencing: first.lease!.fencing, ttlMs: 1_000, nowMs: 1_000 });
+  assert.ok(claimed);
+  getOsDb().prepare(`INSERT INTO os_research_run_leases
+    (workspace_id, manifest_id, run_key, owner_token, fencing, status, attempt, heartbeat_at, expires_at, last_error, created_at, updated_at)
+    VALUES (?, 'manifest-stale', 'stale:run1', 'old', 1, 'running', 1, 1000, 1500, '', ?, ?)`)
+    .run(ws, new Date(1_000).toISOString(), new Date(1_000).toISOString());
+
+  const recovered = beginResearchCycle({ workspaceId: ws, ownerToken: 'new', cycleId: newId('cyc'), ttlMs: 1_000, nowMs: 2_500, maxCyclesPerDay: 5 });
+  assert.equal(recovered.admitted, true);
+  assert.equal(getResearchRunLease(ws, 'stale:run1')?.status, 'failed');
+  assert.equal(listResearchBacklog(ws).find((entry) => entry.id === claimed!.id)?.status, 'ready');
 });

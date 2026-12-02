@@ -53,6 +53,11 @@ test('research dossier produces a persisted reproducible experiment with metrics
   assert.ok(['supported', 'rejected', 'inconclusive'].includes(experiment.result));
   assert.match(String(experiment.reproducible['inputDigest']), /^[a-f0-9]{64}$/u);
   assert.ok(experiment.evidence['tool']);
+  assert.equal(experiment.verification?.status, 'passed', JSON.stringify(experiment.verification));
+  assert.ok(experiment.verification?.checks.length >= 7);
+  assert.ok(experiment.verification?.checks.every((check) => check.status === 'passed'));
+  assert.ok(experiment.followUp?.question.includes('objective'), JSON.stringify(experiment.followUp));
+  assert.equal(experiment.evidence['verification'] && (experiment.evidence['verification'] as Record<string, unknown>)['independent'], true);
   assert.ok(getExperiment('wora-experiment-test', experiment.id));
   assert.equal(listExperiments('wora-experiment-test').length, 1);
   assert.equal(listExperiments('other-workspace').length, 0);
@@ -63,4 +68,41 @@ test('research dossier produces a persisted reproducible experiment with metrics
   assert.equal(again.id, experiment.id, 'a dossier experiment is not silently duplicated');
   const tick = await experimentTick({ workspaceId: 'wora-experiment-test', actor: 'test' });
   assert.equal(tick.acted, false, 'the durable tick sees no dossier without an experiment');
+  const { buildResearchQualityReport } = await import('./research-quality.js');
+  const quality = buildResearchQualityReport('wora-experiment-test');
+  assert.equal(quality.counts.dossiers, 1);
+  assert.equal(quality.counts.experiments, 1);
+  assert.equal(quality.claims.traceabilityRate, 1);
+  assert.equal(quality.experiments.verificationPassed, 1);
+  assert.equal(quality.experiments.verificationFailed, 0);
+  assert.equal(quality.experiments.falsePositiveRate, 0);
+  assert.equal(quality.experiments.holdout.applicable, false);
+  assert.ok(quality.experiments.reproducibilityRate >= 1);
+  assert.ok(quality.limitations.some((line) => /holdout/iu.test(line)));
+  assert.equal(buildResearchQualityReport('another-workspace').counts.experiments, 0);
+});
+
+test('independent verification rejects a tampered dossier instead of trusting stored metrics', { timeout: 90_000 }, async () => {
+  const { createResearchDossier } = await import('./research-engine.js');
+  const { runDossierExperiment, verifyDossierExperiment } = await import('./experiment.js');
+  const dossier = await createResearchDossier({
+    workspaceId: 'wora-experiment-tamper', actor: 'test',
+    objective: 'Research reliability benchmark evidence and unresolved benchmark gaps for long-running agents',
+    urls: [`${base}/a`, `${base}/b`],
+  });
+  const experiment = await runDossierExperiment({ workspaceId: 'wora-experiment-tamper', dossierId: dossier.id, actor: 'test' });
+  const tamperedClaims = dossier.claims.map((claim) => ({ ...claim, sourceUrl: 'https://unrecorded.example/tampered' }));
+  const tampered = verifyDossierExperiment({
+    dossier: { ...dossier, claims: tamperedClaims },
+    treatmentClaims: tamperedClaims,
+    baselineClaims: dossier.claims,
+    baselineSourceUrl: typeof experiment.design['baseline'] === 'string' ? experiment.design['baseline'] : null,
+    metrics: experiment.metrics,
+    result: experiment.result,
+    inputDigest: String(experiment.reproducible['inputDigest'] ?? ''),
+  });
+  assert.equal(tampered.status, 'failed');
+  assert.equal(tampered.finalResult, 'inconclusive');
+  assert.ok(tampered.checks.some((check) => check.id === 'claim-citation-integrity' && check.status === 'failed'));
+  assert.ok(tampered.checks.some((check) => check.id === 'source-traceability' && check.status === 'failed'));
 });

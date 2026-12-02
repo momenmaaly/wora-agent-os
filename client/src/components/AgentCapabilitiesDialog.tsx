@@ -29,7 +29,10 @@ export function AgentCapabilitiesDialog({ agentId, agentName, onClose }: { agent
   const [busy, setBusy] = useState<string | null>(null);
   const [deniedPackages, setDeniedPackages] = useState('');
   const [deniedTools, setDeniedTools] = useState('');
+  const [deniedPermissions, setDeniedPermissions] = useState('');
   const [extraPermissions, setExtraPermissions] = useState('');
+  const [organizationId, setOrganizationId] = useState('');
+  const [projectIds, setProjectIds] = useState('');
   const [autoLoad, setAutoLoad] = useState(true);
   const [toolId, setToolId] = useState('');
   const [toolInput, setToolInput] = useState('{"text":"hello"}');
@@ -40,7 +43,10 @@ export function AgentCapabilitiesDialog({ agentId, agentName, onClose }: { agent
     setPolicy(nextPolicy);
     setDeniedPackages(nextPolicy.deniedPackages.join(', '));
     setDeniedTools(nextPolicy.deniedTools.join(', '));
+    setDeniedPermissions(nextPolicy.deniedPermissions.join(', '));
     setExtraPermissions(nextPolicy.extraPermissions.join(', '));
+    setOrganizationId(nextPolicy.organizationId ?? '');
+    setProjectIds(nextPolicy.projectIds.join(', '));
     setAutoLoad(nextPolicy.autoLoad);
     const firstTool = nextProfile.plugins.flatMap((plugin) => plugin.tools)[0] ?? '';
     setToolId((current) => current || firstTool);
@@ -72,7 +78,10 @@ export function AgentCapabilitiesDialog({ agentId, agentName, onClose }: { agent
       const result = await extensionsApi.setPolicy(agentId, {
         deniedPackages: splitList(deniedPackages),
         deniedTools: splitList(deniedTools),
+        deniedPermissions: splitList(deniedPermissions),
         extraPermissions: canGrant ? splitList(extraPermissions) : policy?.extraPermissions ?? [],
+        organizationId: canGrant ? (organizationId.trim() || null) : policy?.organizationId ?? null,
+        projectIds: splitList(projectIds),
         autoLoad,
       });
       apply(result.profile, result.policy);
@@ -171,12 +180,20 @@ export function AgentCapabilitiesDialog({ agentId, agentName, onClose }: { agent
           </li>)}</ul>
         </section>}
 
+        {profile.conflicts.length > 0 && <section>
+          <h3><CircleAlert size={16} aria-hidden="true" /> {t('ext.dependencyConflicts')}</h3>
+          <ul className="ext-blocked">{profile.conflicts.map((conflict) => <li key={conflict}>{conflict}</li>)}</ul>
+        </section>}
+
         <section className="ext-policy">
           <h3>{t('ext.policy')}</h3>
           <p className="subtle">{t('ext.policyHint')}</p>
           <label className="ext-check"><input type="checkbox" checked={autoLoad} disabled={!canEdit} onChange={(event) => setAutoLoad(event.target.checked)} /><span>{t('ext.autoLoadAgent')}</span></label>
+          {canGrant && <label className="os-field">{t('ext.organizationId')}<input value={organizationId} disabled={!canGrant} onChange={(event) => setOrganizationId(event.target.value)} dir="ltr" placeholder="org-id" /></label>}
+          <label className="os-field">{t('ext.projectIds')}<input value={projectIds} disabled={!canEdit} onChange={(event) => setProjectIds(event.target.value)} dir="ltr" placeholder="project-id, project-id" /></label>
           <label className="os-field">{t('ext.deniedPackages')}<input value={deniedPackages} disabled={!canEdit} onChange={(event) => setDeniedPackages(event.target.value)} dir="ltr" placeholder="wora.echo-mcp, wora.qa-testing" /></label>
           <label className="os-field">{t('ext.deniedTools')}<input value={deniedTools} disabled={!canEdit} onChange={(event) => setDeniedTools(event.target.value)} dir="ltr" placeholder="wora.echo-mcp.echo" /></label>
+          <label className="os-field">{t('ext.deniedPermissions')}<input value={deniedPermissions} disabled={!canEdit} onChange={(event) => setDeniedPermissions(event.target.value)} dir="ltr" placeholder="secrets.read" /></label>
           {canGrant && <label className="os-field">{t('ext.extraPermissions')}<input value={extraPermissions} disabled={!canGrant} onChange={(event) => setExtraPermissions(event.target.value)} dir="ltr" placeholder="memory:read, repository.read" /></label>}
         </section>
 

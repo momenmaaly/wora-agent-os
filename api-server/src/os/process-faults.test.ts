@@ -53,6 +53,7 @@ async function stop(child: ChildProcess | null, signal: NodeJS.Signals = 'SIGTER
   if (!child || child.exitCode !== null || child.signalCode !== null) return;
   await new Promise<void>((resolve) => {
     child.once('exit', () => resolve());
+    try { if (child.pid) process.kill(-child.pid, signal); } catch { /* not a process-group leader */ }
     try { child.kill(signal); } catch { resolve(); }
     setTimeout(resolve, 3_000).unref();
   });

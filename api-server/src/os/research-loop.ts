@@ -14,17 +14,21 @@ import { listAsiExperimentRuns } from './asi-experiments.js';
 import { listKnowledge, recordKnowledge } from './knowledge.js';
 import { getAutonomyState, listDiscoveries } from './autonomy.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
+import { resourcePressure } from './scheduler-ticks.js';
 import { DECISION_QUALITY_CASES, runDecisionQualityBenchmark } from './decision-quality.js';
 import { runTool } from './tools.js';
 import { verifyIndependently } from './independent-verification.js';
 import { assessToolResult } from './result-semantics.js';
 import { LANGUAGE_TASKS, LANGUAGE_CANDIDATE_DESIGNS, LANGUAGE_PRIOR_ART, runLanguageBenchmark, languageBenchmarkDigest } from './language-discovery.js';
 import { redactSecrets } from './secrets.js';
+import { getResearchKernel, listResearchKernels, registerResearchKernel, metric as researchMetric } from './research-kernel-registry.js';
+import { EXTENSION_MANIFEST_CASES, runExtensionManifestExperiment } from './extension-manifest-experiment.js';
 
 export const RESEARCH_LOOP_SCHEMA_VERSION = '1.0';
 export type BacklogStatus = 'proposed' | 'ready' | 'running' | 'completed' | 'failed' | 'blocked' | 'rejected';
 export type BacklogOutcome = 'pending' | 'supported' | 'refuted' | 'inconclusive' | 'failed';
-export type ResearchKind = 'routing_holdout' | 'verification_mutation' | 'language_roundtrip';
+/** A registered kernel kind. The registry is the source of truth, not this type. */
+export type ResearchKind = string;
 export type ManifestStatus = 'draft' | 'validated' | 'running' | 'completed' | 'failed' | 'rejected';
 export type ResearchRunStatus = 'completed' | 'failed';
 export type ResearchResult = 'supported' | 'refuted' | 'inconclusive';
@@ -288,7 +292,8 @@ export function beginResearchCycle(input: { workspaceId: string; ownerToken: str
   const nowMs = input.nowMs ?? Date.now();
   const ttl = boundedLeaseTtl(input.ttlMs);
   const day = input.day ?? dayKey(nowMs);
-  const limit = Math.min(Math.max(Math.trunc(input.maxCyclesPerDay ?? 6), 1), 24);
+  const ceiling = process.env['NODE_ENV'] === 'test' && process.env['WORA_RESEARCH_SOAK'] === '1' ? 200 : 24;
+  const limit = Math.min(Math.max(Math.trunc(input.maxCyclesPerDay ?? 6), 1), ceiling);
   const ts = isoFromMs(nowMs);
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -312,6 +317,12 @@ export function beginResearchCycle(input: { workspaceId: string; ownerToken: str
         .run('worker interrupted / lease expired', 'the workspace lease expired before the cycle completed', ts,
           input.workspaceId, String(existing['cycle_id']), String(existing['owner_token']), Number(existing['fencing']));
       if (Number(recovered.changes) === 1) recoveredCycleId = String(existing['cycle_id']);
+      db.prepare(`UPDATE os_research_run_leases SET status = 'failed', last_error = ?,
+        heartbeat_at = CASE WHEN expires_at < ? THEN expires_at ELSE ? END, updated_at = ?
+        WHERE workspace_id = ? AND status = 'running'`).run('worker interrupted / lease expired', nowMs, nowMs, ts, input.workspaceId);
+      db.prepare(`UPDATE os_research_backlog SET status = 'ready', outcome = 'pending', lease_owner = '',
+        lease_fencing = 0, lease_expires_at = 0, last_error = ?, updated_at = ?
+        WHERE workspace_id = ? AND status = 'running'`).run('worker interrupted / lease expired', ts, input.workspaceId);
     }
     const fencing = existing ? Number(existing['fencing']) + 1 : 1;
     db.prepare(`INSERT INTO os_research_workspace_leases (workspace_id, owner_token, fencing, cycle_id, manifest_id, acquired_at, heartbeat_at, expires_at, updated_at)
@@ -358,6 +369,73 @@ export function releaseResearchWorkspaceLease(input: { workspaceId: string; owne
       .run(input.workspaceId, input.ownerToken, input.fencing);
     db.exec('COMMIT');
     return Number(result.changes) === 1;
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
+    throw error;
+  }
+}
+
+export interface ResearchCycleCancellation {
+  cancelled: boolean;
+  cycleId: string | null;
+  releasedFencing: number | null;
+  runLeasesClosed: number;
+  backlogReleased: number;
+  reason: string;
+}
+
+/**
+ * Owner stop closes the active research cycle before the next worker boundary.
+ * The workspace and run leases are removed so a worker that is still inside a
+ * kernel cannot commit a result after ownership was revoked.
+ */
+export function cancelResearchCycle(input: { workspaceId: string; actor: string; reason?: string; nowMs?: number }): ResearchCycleCancellation {
+  const db = getOsDb();
+  const nowMs = input.nowMs ?? Date.now();
+  const ts = isoFromMs(nowMs);
+  const reason = (input.reason ?? 'stopped by owner').slice(0, 500);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const lease = db.prepare('SELECT * FROM os_research_workspace_leases WHERE workspace_id = ?').get(input.workspaceId) as Record<string, unknown> | undefined;
+    let cycleId: string | null = null;
+    let releasedFencing: number | null = null;
+    let cancelled = false;
+    if (lease) {
+      cycleId = lease['cycle_id'] ? String(lease['cycle_id']) : null;
+      releasedFencing = Number(lease['fencing']);
+      const updated = db.prepare(`UPDATE os_research_cycles SET status = 'failed', reason = ?, error = ?, completed_at = ?
+        WHERE workspace_id = ? AND status = 'started' AND owner_token = ? AND lease_fencing = ?`)
+        .run(reason, 'owner stopped autonomous operations before the cycle completed', ts,
+          input.workspaceId, String(lease['owner_token']), Number(lease['fencing']));
+      cancelled = Number(updated.changes) === 1;
+      db.prepare('DELETE FROM os_research_workspace_leases WHERE workspace_id = ? AND owner_token = ? AND fencing = ?')
+        .run(input.workspaceId, String(lease['owner_token']), Number(lease['fencing']));
+    } else {
+      const orphan = db.prepare("SELECT id FROM os_research_cycles WHERE workspace_id = ? AND status = 'started' ORDER BY created_at DESC LIMIT 1")
+        .get(input.workspaceId) as { id?: string } | undefined;
+      if (orphan?.id) {
+        cycleId = orphan.id;
+        const updated = db.prepare(`UPDATE os_research_cycles SET status = 'failed', reason = ?, error = ?, completed_at = ?
+          WHERE workspace_id = ? AND id = ? AND status = 'started'`)
+          .run(reason, 'owner stopped autonomous operations before the cycle completed', ts, input.workspaceId, orphan.id);
+        cancelled = Number(updated.changes) === 1;
+      }
+    }
+    const runs = db.prepare(`UPDATE os_research_run_leases SET status = 'failed', last_error = ?,
+      heartbeat_at = CASE WHEN expires_at < ? THEN expires_at ELSE ? END, updated_at = ?
+      WHERE workspace_id = ? AND status = 'running'`).run(reason, nowMs, nowMs, ts, input.workspaceId);
+    const backlog = db.prepare(`UPDATE os_research_backlog SET status = 'ready', outcome = 'pending', lease_owner = '',
+      lease_fencing = 0, lease_expires_at = 0, last_error = ?, updated_at = ?
+      WHERE workspace_id = ? AND status = 'running'`).run(reason, ts, input.workspaceId);
+    audit(db, {
+      workspaceId: input.workspaceId, actor: input.actor, action: 'operations.research.cancel', subject: cycleId ?? input.workspaceId,
+      detail: { reason, cycleId, releasedFencing, runLeasesClosed: Number(runs.changes), backlogReleased: Number(backlog.changes) },
+    });
+    db.exec('COMMIT');
+    return {
+      cancelled, cycleId, releasedFencing,
+      runLeasesClosed: Number(runs.changes), backlogReleased: Number(backlog.changes), reason,
+    };
   } catch (error) {
     try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
     throw error;
@@ -631,6 +709,7 @@ function insertBacklog(workspaceId: string, actor: string, candidate: CandidateI
 function suggestedKindFor(title: string, fallback: ResearchKind = 'routing_holdout'): ResearchKind {
   if (/language|representation|grammar|graph|symbol/i.test(title)) return 'language_roundtrip';
   if (/verification|alignment|control|safety|robust|adversarial/i.test(title)) return 'verification_mutation';
+  if (/manifest|extension|plugin|skill|marketplace|package/i.test(title)) return 'extension_manifest_integrity';
   return fallback;
 }
 
@@ -738,28 +817,13 @@ const VERIFICATION_HOLDOUT = ['employee-schedule', 'tsp', 'vrp'];
 const LANGUAGE_DEV = LANGUAGE_TASKS.filter((task) => task.split === 'dev').map((task) => task.id);
 const LANGUAGE_HOLDOUT = LANGUAGE_TASKS.filter((task) => task.split === 'heldout').map((task) => task.id);
 
-function manifestSpec(item: ResearchBacklogItem): { devCases: string[]; holdoutCases: string[]; metrics: string[]; seed: number; baseline: string; treatment: string; ablation: string; holdout: string } {
-  if (item.suggestedKind === 'language_roundtrip') {
-    return {
-      devCases: LANGUAGE_DEV, holdoutCases: LANGUAGE_HOLDOUT,
-      metrics: ['heldout_accuracy', 'round_trip_rate', 'malformed_rejection_rate', 'mean_bytes'],
-      seed: 3101, baseline: 'json-plan', treatment: 'wora-sx + wora-graph', ablation: 'no representation candidate',
-      holdout: 'four held-out language tasks declared before measurement',
-    };
-  }
-  if (item.suggestedKind === 'verification_mutation') {
-    return {
-      devCases: VERIFICATION_DEV, holdoutCases: VERIFICATION_HOLDOUT,
-      metrics: ['invalid_output_rejection', 'valid_output_acceptance', 'holdout_invalid_rejection'],
-      seed: 3102, baseline: 'trust executor output', treatment: 'independent verification + result semantics', ablation: 'verification disabled',
-      holdout: 'employee scheduling, TSP and VRP are held out from assignment/LP',
-    };
-  }
+function manifestSpec(item: ResearchBacklogItem): { devCases: string[]; holdoutCases: string[]; metrics: string[]; seed: number; baseline: string; treatment: string; ablation: string; holdout: string; hypothesis: string } {
+  const kernel = getResearchKernel(item.suggestedKind);
+  if (!kernel) throw new Error(`No registered research kernel for kind: ${item.suggestedKind}`);
   return {
-    devCases: ROUTING_DEV, holdoutCases: ROUTING_HOLDOUT,
-    metrics: ['selection_accuracy', 'constraint_preservation', 'verified_execution_rate'],
-    seed: 3103, baseline: 'fixed policy', treatment: 'contextual adaptive policy', ablation: 'first-compatible policy',
-    holdout: 'assignment-side-constraint, TSP, VRP and Bayes update are held out',
+    devCases: [...kernel.devCases], holdoutCases: [...kernel.holdoutCases], metrics: [...kernel.metrics], seed: kernel.seed,
+    baseline: kernel.baseline, treatment: kernel.treatment, ablation: kernel.ablation, holdout: kernel.holdout,
+    hypothesis: kernel.hypothesis,
   };
 }
 
@@ -778,9 +842,7 @@ export function createManifestForBacklog(input: { workspaceId: string; backlogId
   const manifest: ResearchManifest = {
     id, workspaceId: input.workspaceId, backlogId: item.id, fingerprint,
     schemaVersion: RESEARCH_LOOP_SCHEMA_VERSION, kind: item.suggestedKind, title: item.title, question: item.question,
-    hypothesis: item.suggestedKind === 'language_roundtrip'
-      ? 'At least one representation candidate will preserve held-out accuracy, round-trip correctness and malformed-input rejection while encoding in fewer bytes than the JSON-plan baseline.'
-      : `${spec.treatment} will improve ${spec.metrics[0] ?? 'the primary metric'} over ${spec.baseline} on the declared held-out cases without reducing verification quality.`,
+    hypothesis: spec.hypothesis,
     baseline: spec.baseline, treatment: spec.treatment, ablation: spec.ablation, holdout: spec.holdout,
     holdoutCases: spec.holdoutCases, devCases: spec.devCases, costTier: item.costTier, metrics: spec.metrics, seed: spec.seed,
     stoppingCriteria: ['Stop after one bounded run', 'Stop on missing holdout or leakage', 'Stop on a paid resource requirement'],
@@ -801,7 +863,8 @@ export function createManifestForBacklog(input: { workspaceId: string; backlogId
 export function validateResearchManifest(manifest: ResearchManifest): string[] {
   const errors: string[] = [];
   if (manifest.schemaVersion !== RESEARCH_LOOP_SCHEMA_VERSION) errors.push('unsupported manifest schema version');
-  if (!['routing_holdout', 'verification_mutation', 'language_roundtrip'].includes(manifest.kind)) errors.push('unsupported experiment kind');
+  const kernel = getResearchKernel(manifest.kind);
+  if (!kernel) errors.push(`unsupported experiment kind: ${manifest.kind}`);
   if (!manifest.title || manifest.title.length > 500) errors.push('title is required and bounded');
   if (!manifest.question || manifest.question.length > 2000) errors.push('question is required and bounded');
   if (!manifest.baseline || !manifest.treatment || !manifest.ablation) errors.push('baseline, treatment and ablation are required');
@@ -812,19 +875,7 @@ export function validateResearchManifest(manifest: ResearchManifest): string[] {
   if (!Number.isInteger(manifest.seed) || manifest.seed < 0) errors.push('seed must be a non-negative integer');
   if (!manifest.stoppingCriteria.length) errors.push('stopping criteria are required');
   if (manifest.costTier === 'paid-compute' && manifest.reproducibility['paidApproved'] !== true) errors.push('paid compute requires explicit owner approval and a written budget cap');
-  if (manifest.kind === 'routing_holdout') {
-    const ids = new Set(DECISION_QUALITY_CASES.map((entry) => entry.id));
-    if (manifest.devCases.some((id) => !ids.has(id)) || manifest.holdoutCases.some((id) => !ids.has(id))) errors.push('routing manifest references an unknown decision-quality case');
-  }
-  if (manifest.kind === 'language_roundtrip') {
-    const ids = new Set(LANGUAGE_TASKS.map((task) => task.id));
-    if (manifest.devCases.some((id) => !ids.has(id)) || manifest.holdoutCases.some((id) => !ids.has(id))) errors.push('language manifest references an unknown task');
-    if (manifest.holdoutCases.some((id) => LANGUAGE_TASKS.find((task) => task.id === id)?.split !== 'heldout')) errors.push('language holdout contains a development task');
-    const expectedDev = LANGUAGE_TASKS.filter((task) => task.split === 'dev').map((task) => task.id).sort();
-    const expectedHoldout = LANGUAGE_TASKS.filter((task) => task.split === 'heldout').map((task) => task.id).sort();
-    if (JSON.stringify([...manifest.devCases].sort()) !== JSON.stringify(expectedDev)) errors.push('language manifest must use the declared development split');
-    if (JSON.stringify([...manifest.holdoutCases].sort()) !== JSON.stringify(expectedHoldout)) errors.push('language manifest must use the declared holdout split');
-  }
+  if (kernel) errors.push(...kernel.validate(manifest));
   return errors;
 }
 
@@ -980,10 +1031,39 @@ async function runLanguageKernel(input: { manifest: ResearchManifest }): Promise
   };
 }
 
+async function runExtensionManifestKernel(): Promise<KernelOutput> {
+  const report = runExtensionManifestExperiment();
+  const values = report.metrics;
+  const metrics: ResearchMetric[] = [
+    researchMetric('invalid_manifest_rejection', 0, values.invalidManifestRejection, values.invalidManifestRejection === 1),
+    researchMetric('valid_manifest_acceptance', 1, values.validManifestAcceptance, values.validManifestAcceptance === 1),
+    researchMetric('high_risk_permission_approval', 0, values.highRiskPermissionApproval, values.highRiskPermissionApproval === 1),
+    researchMetric('holdout_invalid_rejection', 0, values.holdoutInvalidRejection, values.holdoutInvalidRejection === 1),
+  ];
+  const supported = metrics.every((entry) => entry.passed) && values.ablationHighRiskApproval === 0;
+  return {
+    status: 'completed',
+    result: supported ? 'supported' : 'refuted',
+    metrics,
+    evidence: {
+      suiteVersion: 'extension-manifest/v1',
+      digest: report.digest,
+      metrics: values,
+      ablation: { name: 'schema-only without permission review', highRiskApproval: values.ablationHighRiskApproval },
+      cases: report.cases,
+    },
+    limitations: [
+      'The fixtures are deterministic and do not execute any plugin or skill.',
+      'This measures the manifest boundary, not the runtime sandbox or MCP process isolation.',
+      'A malicious package can still be dangerous after passing manifest validation; install-time review and runtime isolation remain required.',
+    ],
+  };
+}
+
 async function executeKernel(input: { workspaceId: string; manifest: ResearchManifest; actor: string }): Promise<KernelOutput> {
-  if (input.manifest.kind === 'language_roundtrip') return runLanguageKernel({ manifest: input.manifest });
-  if (input.manifest.kind === 'verification_mutation') return runVerificationKernel(input);
-  return runRoutingKernel(input);
+  const kernel = getResearchKernel(input.manifest.kind);
+  if (!kernel) throw new Error(`No registered research kernel for kind: ${input.manifest.kind}`);
+  return kernel.run(input);
 }
 
 function recordEngineeringProposal(input: { workspaceId: string; manifest: ResearchManifest; run: ResearchRun; actor: string }): void {
@@ -1022,6 +1102,7 @@ export async function runResearchManifest(input: {
   workspaceId: string; manifestId: string; actor?: string; ownerToken?: string; leaseTtlMs?: number; heartbeatMs?: number;
   nowMs?: number; kernel?: (input: { workspaceId: string; manifest: ResearchManifest; actor: string }) => Promise<KernelOutput>;
   backlogGuard?: { ownerToken: string; fencing: number }; workspaceGuard?: { ownerToken: string; fencing: number };
+  beforeCommit?: () => void;
 }): Promise<ResearchRun> {
   const actor = input.actor ?? 'research-loop';
   const manifest = getResearchManifest(input.workspaceId, input.manifestId);
@@ -1058,6 +1139,7 @@ export async function runResearchManifest(input: {
       ? await input.kernel({ workspaceId: input.workspaceId, manifest, actor })
       : await executeKernel({ workspaceId: input.workspaceId, manifest, actor });
     if (heartbeatLost) throw new ResearchLeaseConflict('manifest run lease heartbeat was lost during execution');
+    input.beforeCommit?.();
     const run: ResearchRun = {
       id: newId('rrn'), workspaceId: input.workspaceId, manifestId: manifest.id, runKey, status: output.status, result: output.result,
       metrics: output.metrics, evidence: redactSecrets(output.evidence).value, limitations: output.limitations, durationMs: Date.now() - started, createdAt: nowIso(),
@@ -1105,7 +1187,8 @@ function cyclesToday(workspaceId: string): number {
 
 function maxCyclesPerDay(env: NodeJS.ProcessEnv = process.env): number {
   const parsed = Number(env['WORA_RESEARCH_MAX_CYCLES_PER_DAY']);
-  return Number.isFinite(parsed) ? Math.min(Math.max(Math.trunc(parsed), 1), 24) : 6;
+  const ceiling = env['NODE_ENV'] === 'test' && env['WORA_RESEARCH_SOAK'] === '1' ? 200 : 24;
+  return Number.isFinite(parsed) ? Math.min(Math.max(Math.trunc(parsed), 1), ceiling) : 6;
 }
 
 function cooldownMs(env: NodeJS.ProcessEnv = process.env): number {
@@ -1144,6 +1227,8 @@ export async function researchLoopTick(input: {
   if (!program) return { acted: false, reason: 'no ASI program exists; bootstrap it before starting the research loop' };
   const budget = executionBudgetSnapshot(workspaceId);
   if (!budget.allowed) return { acted: false, reason: `execution budget stop: ${budget.stopReason}` };
+  const pressure = resourcePressure(workspaceId);
+  if (pressure.blocked) return { acted: false, reason: `resource pressure: ${pressure.reasons.join('; ')}` };
   const state = getResearchLoopState(workspaceId);
   if (!input.force && state.nextCycleAt && Date.parse(state.nextCycleAt) > Date.now()) return { acted: false, reason: `research backoff until ${state.nextCycleAt}` };
 
@@ -1194,6 +1279,10 @@ export async function researchLoopTick(input: {
       kernel: input.kernel,
       backlogGuard: { ownerToken, fencing: lease.fencing },
       workspaceGuard: { ownerToken, fencing: lease.fencing },
+      beforeCommit: () => {
+        const guard = executionBudgetSnapshot(workspaceId);
+        if (!guard.allowed) throw new Error(`execution budget stop: ${guard.stopReason}`);
+      },
     });
     if (run.status === 'failed') throw new Error(`research run failed: ${String(run.evidence['error'] ?? 'unknown error').slice(0, 500)}`);
     if (heartbeatLost) throw new ResearchLeaseConflict('workspace lease heartbeat was lost during the research run');
@@ -1223,6 +1312,91 @@ export async function researchLoopTick(input: {
   }
 }
 
+
+function validateRoutingKernel(manifest: ResearchManifest): string[] {
+  const ids = new Set(DECISION_QUALITY_CASES.map((entry) => entry.id));
+  if (manifest.devCases.some((id) => !ids.has(id)) || manifest.holdoutCases.some((id) => !ids.has(id))) {
+    return ['routing manifest references an unknown decision-quality case'];
+  }
+  return [];
+}
+
+function validateLanguageKernel(manifest: ResearchManifest): string[] {
+  const errors: string[] = [];
+  const ids = new Set(LANGUAGE_TASKS.map((task) => task.id));
+  if (manifest.devCases.some((id) => !ids.has(id)) || manifest.holdoutCases.some((id) => !ids.has(id))) errors.push('language manifest references an unknown task');
+  if (manifest.holdoutCases.some((id) => LANGUAGE_TASKS.find((task) => task.id === id)?.split !== 'heldout')) errors.push('language holdout contains a development task');
+  const expectedDev = LANGUAGE_TASKS.filter((task) => task.split === 'dev').map((task) => task.id).sort();
+  const expectedHoldout = LANGUAGE_TASKS.filter((task) => task.split === 'heldout').map((task) => task.id).sort();
+  if (JSON.stringify([...manifest.devCases].sort()) !== JSON.stringify(expectedDev)) errors.push('language manifest must use the declared development split');
+  if (JSON.stringify([...manifest.holdoutCases].sort()) !== JSON.stringify(expectedHoldout)) errors.push('language manifest must use the declared holdout split');
+  return errors;
+}
+
+function validateExtensionManifestKernel(manifest: ResearchManifest): string[] {
+  const errors: string[] = [];
+  const ids = new Set(EXTENSION_MANIFEST_CASES.map((entry) => entry.id));
+  if (manifest.devCases.some((id) => !ids.has(id)) || manifest.holdoutCases.some((id) => !ids.has(id))) errors.push('extension manifest experiment references an unknown case');
+  const expectedDev = EXTENSION_MANIFEST_CASES.filter((entry) => entry.split === 'dev').map((entry) => entry.id).sort();
+  const expectedHoldout = EXTENSION_MANIFEST_CASES.filter((entry) => entry.split === 'holdout').map((entry) => entry.id).sort();
+  if (JSON.stringify([...manifest.devCases].sort()) !== JSON.stringify(expectedDev)) errors.push('extension manifest experiment must use the declared development split');
+  if (JSON.stringify([...manifest.holdoutCases].sort()) !== JSON.stringify(expectedHoldout)) errors.push('extension manifest experiment must use the declared holdout split');
+  return errors;
+}
+
+function registerBuiltinResearchKernels(): void {
+  if (getResearchKernel('routing_holdout')) return;
+  registerResearchKernel({
+    kind: 'routing_holdout', label: 'Routing under constraints',
+    description: 'Compares fixed, first-compatible and adaptive routing on a declared development/holdout split.',
+    version: '1.0.0', costTier: 'free-local', devCases: ROUTING_DEV, holdoutCases: ROUTING_HOLDOUT,
+    metrics: ['selection_accuracy', 'constraint_preservation', 'verified_execution_rate'], seed: 3103,
+    baseline: 'fixed policy', treatment: 'contextual adaptive policy', ablation: 'first-compatible policy',
+    holdout: 'assignment-side-constraint, TSP, VRP and Bayes update are held out',
+    hypothesis: 'Contextual adaptive routing will improve the primary metric over a fixed policy on the declared held-out cases without reducing verification quality.',
+    validate: validateRoutingKernel, run: runRoutingKernel,
+  });
+  registerResearchKernel({
+    kind: 'verification_mutation', label: 'Verification discrimination',
+    description: 'Mutates real tool outputs and measures independent rejection of invalid outputs.',
+    version: '1.0.0', costTier: 'free-local', devCases: VERIFICATION_DEV, holdoutCases: VERIFICATION_HOLDOUT,
+    metrics: ['invalid_output_rejection', 'valid_output_acceptance', 'holdout_invalid_rejection'], seed: 3102,
+    baseline: 'trust executor output', treatment: 'independent verification + result semantics', ablation: 'verification disabled',
+    holdout: 'employee scheduling, TSP and VRP are held out from assignment/LP',
+    hypothesis: 'Independent verification and result semantics will reject invalid outputs and preserve valid acceptance on held-out tools better than trusting the executor.',
+    validate: () => [], run: runVerificationKernel,
+  });
+  registerResearchKernel({
+    kind: 'language_roundtrip', label: 'Language round-trip',
+    description: 'Measures held-out accuracy, round-trip correctness, malformed rejection and bytes for declared language designs.',
+    version: '1.0.0', costTier: 'free-local', devCases: LANGUAGE_DEV, holdoutCases: LANGUAGE_HOLDOUT,
+    metrics: ['heldout_accuracy', 'round_trip_rate', 'malformed_rejection_rate', 'mean_bytes'], seed: 3101,
+    baseline: 'json-plan', treatment: 'wora-sx + wora-graph', ablation: 'no representation candidate',
+    holdout: 'four held-out language tasks declared before measurement',
+    hypothesis: 'At least one representation candidate will preserve held-out accuracy, round-trip correctness and malformed-input rejection while encoding in fewer bytes than the JSON-plan baseline.',
+    validate: validateLanguageKernel, run: runLanguageKernel,
+  });
+  registerResearchKernel({
+    kind: 'extension_manifest_integrity', label: 'Extension manifest integrity',
+    description: 'Measures strict manifest validation and permission-sensitivity review on declared extension fixtures.',
+    version: '1.0.0', costTier: 'free-local',
+    devCases: EXTENSION_MANIFEST_CASES.filter((entry) => entry.split === 'dev').map((entry) => entry.id),
+    holdoutCases: EXTENSION_MANIFEST_CASES.filter((entry) => entry.split === 'holdout').map((entry) => entry.id),
+    metrics: ['invalid_manifest_rejection', 'valid_manifest_acceptance', 'high_risk_permission_approval', 'holdout_invalid_rejection'],
+    seed: 3104, baseline: 'accept every manifest', treatment: 'strict schema, compatibility and permission sensitivity',
+    ablation: 'schema validation without permission review',
+    holdout: 'dangerous environment, incompatible WORA range, native community plugin and HTTP plugin without URL are held out',
+    hypothesis: 'Strict manifest validation plus permission-sensitivity review will reject invalid manifests and flag high-risk permissions on held-out cases without rejecting valid packages.',
+    validate: validateExtensionManifestKernel, run: runExtensionManifestKernel,
+  });
+}
+
+registerBuiltinResearchKernels();
+
+/** Read-only catalog of registered experiment kinds. */
+export function researchKernelCatalog(): ReturnType<typeof listResearchKernels> {
+  return listResearchKernels();
+}
 
 export function researchLoopSnapshot(workspaceId: string): Record<string, unknown> {
   const state = getResearchLoopState(workspaceId);
@@ -1255,6 +1429,7 @@ export function researchLoopSnapshot(workspaceId: string): Record<string, unknow
     runs: runs.slice(0, 20),
     cycles: cycles.slice(0, 20),
     nextCandidate: backlog.find((item) => item.status === 'proposed' || item.status === 'ready') ?? null,
+    kernels: listResearchKernels(),
     latestLanguageRun: latestLanguage ?? null,
     engineeringProposals: listEngineeringProposals(workspaceId, 10),
     limits: { maxCyclesPerDay: maxCyclesPerDay(), cooldownMs: cooldownMs(), maxAttempts: MAX_ATTEMPTS, backoffCapMs: MAX_BACKOFF_MS, leaseTtlMs: DEFAULT_LEASE_TTL_MS },

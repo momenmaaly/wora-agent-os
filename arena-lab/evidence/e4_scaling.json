@@ -1,0 +1,73 @@
+{
+  "cells": [
+    {
+      "budget": 2000,
+      "enum_minus_random": 2,
+      "enumeration_solved": 11,
+      "max_depth": 2,
+      "n_targets": 12,
+      "random_solved": 9
+    },
+    {
+      "budget": 20000,
+      "enum_minus_random": -1,
+      "enumeration_solved": 11,
+      "max_depth": 2,
+      "n_targets": 12,
+      "random_solved": 12
+    },
+    {
+      "budget": 2000,
+      "enum_minus_random": 2,
+      "enumeration_solved": 9,
+      "max_depth": 3,
+      "n_targets": 12,
+      "random_solved": 7
+    },
+    {
+      "budget": 20000,
+      "enum_minus_random": 0,
+      "enumeration_solved": 12,
+      "max_depth": 3,
+      "n_targets": 12,
+      "random_solved": 12
+    },
+    {
+      "budget": 2000,
+      "enum_minus_random": -3,
+      "enumeration_solved": 2,
+      "max_depth": 4,
+      "n_targets": 12,
+      "random_solved": 5
+    },
+    {
+      "budget": 20000,
+      "enum_minus_random": 2,
+      "enumeration_solved": 8,
+      "max_depth": 4,
+      "n_targets": 12,
+      "random_solved": 6
+    }
+  ],
+  "experiment": "E4_scaling_sweep",
+  "generated_utc": "2026-12-02T01:15:48Z",
+  "meta": {
+    "budgets": [
+      2000,
+      20000
+    ],
+    "depths": [
+      2,
+      3,
+      4
+    ],
+    "n_targets": 12,
+    "note": "grammar and evaluator identical to e4_synthesis.py",
+    "target_seed": 7
+  },
+  "verdict": {
+    "enumeration_never_worse": false,
+    "max_margin": 2,
+    "mean_margin": 0.3333333333333333
+  }
+}

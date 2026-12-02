@@ -18,12 +18,20 @@ import { experimentTick } from './experiment.js';
 import { asiExperimentTick } from './asi-experiments.js';
 import { getAsiProgram } from './asi-program.js';
 import { researchLoopTick } from './research-loop.js';
+import { missionRuntimeTick } from './mission-runtime.js';
+import { selfImprovementTick, seedGeneralizationResearch, seedContinualResearch, seedCrossDomainResearch, seedCausalResearch, seedCausalLatentResearch, seedCausalNonStationaryResearch, seedCausalFeedbackResearch } from './self-improvement.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { normalizeWorkerIntervalMs } from './worker-health.js';
+import {
+  beginSchedulerTick, finishSchedulerTick, newWorkerBootId, resourceObservability, resourcePressure,
+  schedulerTickStatus, type SchedulerTickWork,
+} from './scheduler-ticks.js';
 
 export interface WorkerStatus {
   mode: 'opt-in-worker';
   durableStore: boolean;
+  workerBootId: string;
+  schedulerTicks: true;
   missionLease: true;
   taskLeases: true;
   checkpoints: true;
@@ -38,12 +46,18 @@ export interface WorkerRunResult {
   failed: string[];
   skipped: string[];
   budgetStopped: string[];
+  resourceStopped: string[];
+  work: SchedulerTickWork;
 }
+
+const WORKER_BOOT_ID = newWorkerBootId();
 
 export function workerStatus(): WorkerStatus {
   return {
     mode: 'opt-in-worker',
     durableStore: process.env['WORA_OS_DB'] !== ':memory:',
+    workerBootId: WORKER_BOOT_ID,
+    schedulerTicks: true,
     missionLease: true,
     taskLeases: true,
     checkpoints: true,
@@ -68,32 +82,121 @@ function runnableMissions(workspaceId: string | null): Array<{ id: string; works
 /** Execute at most `maxMissions` resumable failed missions once. */
 export async function runWorkerOnce(options: { workspaceId?: string | null; actor?: string; maxMissions?: number } = {}): Promise<WorkerRunResult> {
   const workspaceId = options.workspaceId ?? null;
+  const work: SchedulerTickWork = {};
+  let tick: { tickId: string } | null = null;
+  if (workspaceId) {
+    try { tick = beginSchedulerTick({ workspaceId, schedulerId: options.actor ?? 'durable-worker', workerBootId: WORKER_BOOT_ID }); }
+    catch { tick = null; }
+  }
+  try {
+    const result = await runWorkerCycle(options, work);
+    if (tick && workspaceId) {
+      try { finishSchedulerTick({ tickId: tick.tickId, workspaceId, status: 'completed', work }); } catch { /* tick evidence failure must not lose completed work */ }
+    }
+    return result;
+  } catch (error) {
+    if (tick && workspaceId) {
+      try { finishSchedulerTick({ tickId: tick.tickId, workspaceId, status: 'failed', work, error: error instanceof Error ? error.message : String(error) }); }
+      catch { /* preserve the original error */ }
+    }
+    throw error;
+  }
+}
+
+async function runWorkerCycle(options: { workspaceId?: string | null; actor?: string; maxMissions?: number }, work: SchedulerTickWork): Promise<WorkerRunResult> {
+  const workspaceId = options.workspaceId ?? null;
   const maxMissions = Math.min(Math.max(options.maxMissions ?? 1, 1), 10);
-  const result: WorkerRunResult = { workspaceId, attempted: [], completed: [], failed: [], skipped: [], budgetStopped: [] };
+  const result: WorkerRunResult = { workspaceId, attempted: [], completed: [], failed: [], skipped: [], budgetStopped: [], resourceStopped: [], work };
   if (workspaceId) heartbeatContinuousTest(workspaceId);
+  const pressure = workspaceId ? resourcePressure(workspaceId) : null;
+  const resourceHeld = pressure?.blocked === true;
+  if (resourceHeld) {
+    work.resourceHeld = pressure.reasons;
+    result.resourceStopped.push('workspace');
+  }
+  // The durable master-mission runtime creates or reconciles its next real
+  // mission before the worker scans the queue, so a newly selected backlog item
+  // can execute in this same cycle. It uses the existing mission/task leases.
+  if (workspaceId && !resourceHeld) {
+    try {
+      const runtime = await withProgressHeartbeat(workspaceId, () => missionRuntimeTick({ workspaceId, actor: options.actor ?? 'os-worker', execute: false }));
+      work.missionRuntimeActed = runtime.acted;
+      work.missionRuntimeReason = runtime.reason;
+    } catch { /* master-mission failure must not stop recovery work */ }
+  }
   const candidates = runnableMissions(workspaceId).slice(0, maxMissions);
   // Autonomous discovery is a separate opt-in state; this is a no-op until the
   // owner enables it. It creates a cited research mission, then the normal
   // worker path owns execution on the next cycle.
-  if (workspaceId) {
-    try { await withProgressHeartbeat(workspaceId, () => autonomyTick({ workspaceId, actor: options.actor ?? 'os-worker' })); } catch { /* autonomy failure must not stop recovery work */ }
-    try { await withProgressHeartbeat(workspaceId, () => briefingTick({ workspaceId, actor: options.actor ?? 'os-worker' })); } catch { /* briefing generation/delivery must not stop recovery work */ }
-    try { await withProgressHeartbeat(workspaceId, () => experimentTick({ workspaceId, actor: options.actor ?? 'os-worker' })); } catch { /* experiment failure must not stop recovery work */ }
+  if (workspaceId && !resourceHeld) {
+    try {
+      const autonomy = await withProgressHeartbeat(workspaceId, () => autonomyTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      work.autonomyActed = autonomy.acted;
+    } catch { /* autonomy failure must not stop recovery work */ }
+    try {
+      const briefing = await withProgressHeartbeat(workspaceId, () => briefingTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      work.briefingActed = briefing.acted;
+    } catch { /* briefing generation/delivery must not stop recovery work */ }
+    try {
+      const experiment = await withProgressHeartbeat(workspaceId, () => experimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      work.experimentActed = experiment.acted;
+    } catch { /* experiment failure must not stop recovery work */ }
     try {
       if (getAutonomyState(workspaceId).enabled && getAsiProgram(workspaceId)) {
-        await withProgressHeartbeat(workspaceId, () => asiExperimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+        const asi = await withProgressHeartbeat(workspaceId, () => asiExperimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+        work.asiExperimentActed = asi.acted;
       }
     } catch { /* ASI experiment failure must not stop recovery work */ }
     try {
-      await withProgressHeartbeat(workspaceId, () => researchLoopTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      const research = await withProgressHeartbeat(workspaceId, () => researchLoopTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      work.researchActed = research.acted;
+      work.researchCycleId = research.cycle?.id ?? null;
+      work.researchRunId = research.run?.id ?? null;
+      work.researchStatus = research.run?.status ?? research.cycle?.status ?? null;
+      work.researchResult = research.run?.result ?? null;
     } catch { /* research-loop failure must not stop recovery work */ }
+    try {
+      const seeded = seedGeneralizationResearch(workspaceId, options.actor ?? 'os-worker');
+      work.generalizationSeeded = seeded?.key ?? null;
+      const continualSeeded = seedContinualResearch(workspaceId, options.actor ?? 'os-worker');
+      work.continualSeeded = continualSeeded?.key ?? null;
+      const crossDomainSeeded = seedCrossDomainResearch(workspaceId, options.actor ?? 'os-worker');
+      work.crossDomainSeeded = crossDomainSeeded?.key ?? null;
+      const causalSeeded = seedCausalResearch(workspaceId, options.actor ?? 'os-worker');
+      work.causalSeeded = causalSeeded?.key ?? null;
+      const causalLatentSeeded = seedCausalLatentResearch(workspaceId, options.actor ?? 'os-worker');
+      work.causalLatentSeeded = causalLatentSeeded?.key ?? null;
+      const causalNonStationarySeeded = seedCausalNonStationaryResearch(workspaceId, options.actor ?? 'os-worker');
+      work.causalNonStationarySeeded = causalNonStationarySeeded?.key ?? null;
+      const causalFeedbackSeeded = seedCausalFeedbackResearch(workspaceId, options.actor ?? 'os-worker');
+      work.causalFeedbackSeeded = causalFeedbackSeeded?.key ?? null;
+    } catch { /* research seeding must not stop recovery work */ }
+    try {
+      const improvement = await withProgressHeartbeat(workspaceId, () => selfImprovementTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      // the tick only queues research now: the benchmark itself runs in the research runner,
+      // so this cycle stays bounded no matter how expensive the experiment is
+      work.selfImprovementActed = improvement.acted;
+      work.selfImprovementCandidate = improvement.candidateKey ?? null;
+      work.selfImprovementStatus = improvement.jobStatus ?? improvement.status ?? null;
+      work.selfImprovementNext = improvement.nextCandidateKey ?? null;
+      work.researchJobId = improvement.jobId ?? null;
+    } catch { /* self-improvement failure must not stop recovery work */ }
   }
   const budget = workspaceId ? executionBudgetSnapshot(workspaceId) : null;
   for (const mission of candidates) {
     const db = getOsDb();
     const missionBudget = budget ?? executionBudgetSnapshot(mission.workspace_id);
+    const autonomousMission = mission.requested_by === 'autonomy' || mission.requested_by === 'mission-runtime';
+    if (autonomousMission && resourceHeld) {
+      result.resourceStopped.push(mission.id);
+      continue;
+    }
+    if (autonomousMission && !missionBudget.allowed) {
+      result.budgetStopped.push(mission.id);
+      continue;
+    }
     const runCount = Number((db.prepare('SELECT COUNT(*) AS n FROM os_runs WHERE mission_id = ?').get(mission.id) as { n?: number } | undefined)?.n ?? 0);
-    if (mission.requested_by === 'autonomy' && runCount >= missionBudget.limits.maxTaskRunsPerMission) {
+    if (autonomousMission && runCount >= missionBudget.limits.maxTaskRunsPerMission) {
       result.budgetStopped.push(mission.id);
       continue;
     }
@@ -123,6 +226,12 @@ export async function runWorkerOnce(options: { workspaceId?: string | null; acto
       releaseMissionLease({ workspaceId: mission.workspace_id, missionId: mission.id, ownerId: owner });
     }
   }
+  work.attempted = result.attempted;
+  work.completed = result.completed;
+  work.failed = result.failed;
+  work.skipped = result.skipped;
+  work.budgetStopped = result.budgetStopped;
+  work.resourceStopped = result.resourceStopped;
   return result;
 }
 
@@ -171,6 +280,8 @@ export function workerSnapshot(workspaceId: string): Record<string, unknown> {
     limits: getExecutionLimits(workspaceId),
     recovery: recoveryReport(workspaceId),
     continuous: continuousTestStatus(workspaceId),
+    scheduler: schedulerTickStatus(workspaceId),
+    resources: resourceObservability(workspaceId),
     activeLeases: listTaskLeases(workspaceId).length,
     activeMissionLeases: listMissionLeases(workspaceId).length,
     runnableMissions: runnableMissions(workspaceId).map((mission) => ({ id: mission.id, status: mission.status })),

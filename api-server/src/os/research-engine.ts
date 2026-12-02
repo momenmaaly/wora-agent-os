@@ -75,6 +75,7 @@ function normalizeUrl(raw: string): string {
     if (/token|key|secret|password|signature|sig/iu.test(key)) throw new Error('Research source URLs must not contain secret-like query parameters');
   }
   url.hash = '';
+  if (url.hostname.endsWith('arxiv.org')) { url.protocol = 'https:'; url.pathname = url.pathname.replace(/v\d+$/u, ''); }
   return url.toString();
 }
 
@@ -134,10 +135,54 @@ function taskOutput(detail: NonNullable<ReturnType<typeof getMissionDetail>>, ta
   return outputs.at(-1) ?? null;
 }
 
-function firstSentence(value: string): string {
+export function firstSentenceBaseline(value: string): string {
   const text = value.replace(/\s+/gu, ' ').trim();
   const match = /^(.{20,600}?[.!?])(?:\s|$)/u.exec(text);
   return (match?.[1] ?? text.slice(0, 600)).trim();
+}
+
+const CLAIM_BOILERPLATE = /(?:all rights reserved|cookie|subscribe|newsletter|copyright|licen[cs]e|download|sign in|privacy policy|terms of use|keywords?\s*:|doi\s*:|author information)/iu;
+const CLAIM_CUE = /\b(?:we|this (?:study|paper|work)|results?|findings?)\b[^.]{0,80}\b(?:find|show|demonstrate|observe|report|conclude|propose|suggest|reveal|outperform|improve|increase|decrease|reduce|indicate)\b|\b(?:significant|accuracy|evidence|benchmark|reproducib|state-of-the-art|baseline)\b/iu;
+const CLAIM_NUMBER = /(?:\b\d+(?:\.\d+)?\s*(?:%|percent|ms|s|seconds?|minutes?|hours?|days?)\b|\bn\s*=\s*\d+)/iu;
+
+function sentenceTokens(value: string): Set<string> {
+  return new Set((value.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter((token) => !['the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'were', 'our', 'their', 'has', 'have'].includes(token)));
+}
+
+export function claimSentenceQuality(sentence: string): { informative: boolean; boilerplate: boolean; score: number } {
+  const boilerplate = CLAIM_BOILERPLATE.test(sentence);
+  const cue = CLAIM_CUE.test(sentence);
+  const number = CLAIM_NUMBER.test(sentence);
+  return { informative: !boilerplate && (cue || number), boilerplate, score: (cue ? 2 : 0) + (number ? 1 : 0) - (boilerplate ? 2 : 0) };
+}
+
+/**
+ * Select a claim-like sentence instead of blindly taking the first sentence.
+ * The cues are derived from claim/evidence sentence classification work: result
+ * and conclusion sentences are more useful than page chrome or related-work
+ * openings, while question-term overlap keeps the sentence on-topic.
+ */
+export function selectClaimSentence(value: string, question = ''): string {
+  const text = value.replace(/\s+/gu, ' ').trim();
+  const sentences = (text.match(/[^.!?]+[.!?]+/gu) ?? [text])
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length >= 40 && sentence.length <= 600);
+  if (!sentences.length) return firstSentenceBaseline(text);
+  const questionTerms = sentenceTokens(question);
+  let best = sentences[0]!;
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const [index, sentence] of sentences.entries()) {
+    if (CLAIM_BOILERPLATE.test(sentence)) continue;
+    let score = 0;
+    if (CLAIM_CUE.test(sentence)) score += 3;
+    if (CLAIM_NUMBER.test(sentence)) score += 2;
+    const overlap = [...sentenceTokens(sentence)].filter((token) => questionTerms.has(token)).length;
+    score += Math.min(overlap, 4) * 0.75;
+    if (index >= 1 && index <= 6) score += 0.5;
+    if (sentence.length >= 80 && sentence.length <= 350) score += 0.5;
+    if (score > bestScore) { best = sentence; bestScore = score; }
+  }
+  return (bestScore > Number.NEGATIVE_INFINITY ? best : firstSentenceBaseline(text)).trim();
 }
 
 const quote = (value: string): string => value.replace(/\s+/gu, ' ').replace(/[<>]/gu, ' ').trim().slice(0, 500);
@@ -319,9 +364,11 @@ function buildDossier(input: {
   const claims: DossierClaim[] = eligibleFindings.flatMap((finding) => {
     const citation = findingCitation.get(finding.id);
     if (!citation) return [];
+    const questionId = finding.questionIds[0] ?? null;
+    const questionText = plan.questions.find((question) => question.id === questionId)?.question ?? '';
     return [{
-      id: `claim:${finding.id}`, questionId: finding.questionIds[0] ?? null,
-      statement: firstSentence(finding.excerpt), citation: `[${citation}]`,
+      id: `claim:${finding.id}`, questionId,
+      statement: selectClaimSentence(finding.excerpt, questionText), citation: `[${citation}]`,
       sourceUrl: finding.url ?? '', stance: finding.stance,
       confidence: finding.strength === 'strong' ? 0.75 : finding.strength === 'moderate' ? 0.55 : 0.35,
       digest: finding.digest,

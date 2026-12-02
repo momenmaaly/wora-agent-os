@@ -49,12 +49,18 @@ Candidates remain `proposed` until a manifest passes validation. They are never 
 - Default cooldown: 5 minutes (`WORA_RESEARCH_COOLDOWN_MS`).
 - Default daily cap: 6 reserved cycles (`WORA_RESEARCH_MAX_CYCLES_PER_DAY`). Admission and reservation are one atomic transaction and persist across process restarts.
 - Failure backoff: 60 seconds, doubling per consecutive failure, capped at 1 hour.
-- The existing execution budget gate is checked before every cycle.
+- The existing execution budget gate is checked before every cycle. It now includes `maxResearchRuntimeMinutesPerDay` (default 180), measured from completed run intervals plus active cycle/run lease time capped at lease expiry. A zero cost limit blocks only actual estimated spend, not free local kernels. A `beforeCommit` guard refuses a kernel result after the budget has stopped the workspace.
 - Autonomy is opt-in; a disabled state is a hard stop.
+- Owner stop cancels the active cycle, removes the workspace and run leases, and returns running backlog items to `ready`. A kernel that returns after stop cannot commit.
+- `GET /api/os/operations/readiness` reports the loop as `verified`, `configured-but-unverified`, `unavailable` or `disabled` with evidence and owner actions. `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md` records the measured 120-cycle soak, including a real child-process `SIGKILL` and recovery from the same database.
+- `WORA_RESEARCH_SOAK=1` raises the hard daily cycle ceiling to 200 only for the isolated soak harness. Production keeps the 24-cycle ceiling.
 
 ## 5. Experiment kernels
 
-All kernels are deterministic, local and CPU-only.
+All kernels are deterministic, local and CPU-only. Kinds are registered in
+`api-server/src/os/research-kernel-registry.ts`; validation and execution both
+resolve through that registry. Adding a kernel requires a registered definition,
+declared dev/holdout cases and at least two metrics — not an `if` branch.
 
 ### `routing_holdout`
 
@@ -68,9 +74,18 @@ Runs five real tool outputs (assignment, LP, employee scheduling, TSP, VRP), the
 
 Runs the representation benchmark described in `docs/WORA_LANGUAGE_DISCOVERY.md`. It compares JSON-plan baseline, `wora-sx` and `wora-graph` on development and held-out tasks with round-trip, malformed-input and size metrics.
 
+### `extension_manifest_integrity`
+
+Measures the extension manifest boundary on declared fixtures. The baseline
+accepts every manifest; the treatment applies strict schema, compatibility and
+permission-sensitivity review; the ablation skips permission review. It records
+invalid-manifest rejection, valid-manifest acceptance, high-risk permission
+approval and held-out invalid rejection. It never installs or executes a
+package.
+
 ## 6. Persistence
 
-Migration 25 adds the research-loop records. Migration 26 adds the reliability controls:
+Migration 25 adds the research-loop records. Migration 26 adds the reliability controls. Migration 28 rebuilds `os_research_manifests` without a hardcoded kind CHECK so registered kernels can be added without weakening validation.
 
 - `os_research_backlog` — candidate questions, provenance, ranking, status, outcome and attempts.
 - `os_research_manifests` — validated experiment contracts, splits, metrics, seed and reproducibility.
@@ -179,6 +194,17 @@ Optional controls:
 - `WORA_RESEARCH_COOLDOWN_MS` — cycle cooldown.
 - `WORA_RESEARCH_MAX_CYCLES_PER_DAY` — daily started-cycle cap.
 - `POST /api/os/research-loop/tick` with `{"force":true}` for an owner-triggered cycle. Force bypasses the cooldown, not the budget or paid-resource gate.
+
+Measured operational proof:
+
+```bash
+cd api-server
+npm run proof:research -- --cycles 3 --out ../docs/evidence/research-proof-2026-11-23.json
+npm run proof:engineering
+curl -s -H "Authorization: Bearer $TOKEN" "$HOST/api/os/research/quality"
+```
+
+`proof:research` runs the real worker against a temporary file database, kills and restarts the worker after the first experiment, and records public sources, claims, independent verification, follow-ups and database integrity. `GET /api/os/research/quality` returns the same measured quality fields without URLs or secrets.
 
 ## 11. Security and reliability
 

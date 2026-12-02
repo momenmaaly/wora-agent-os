@@ -27,6 +27,12 @@ import { simulatePert, simulateQueue, type QueueModel } from './simulation.js';
 import { solveScenarios, type ScenarioModel } from './simulation-advanced.js';
 import { FORMULATION_KINDS, formulateScientificProblem, type FormulationKind } from './scientific-formulation.js';
 import { PROBLEM_KINDS, selectAlgorithm, algorithmSelectionInputSchema } from './algorithms.js';
+import { greedyDag, type CausalDataset } from './causal-lab.js';
+import { learnPag } from './causal-latent-lab.js';
+import {
+  estimateRegime, learnStructure, makeTracker, type Environment,
+} from './causal-nonstationary-lab.js';
+import { loopEdges, edgesOf, fitVar, recoverInstantaneous, decomposeEffect, matInv, matSub, matAdd, identity, FB_TOOL_THRESHOLD } from './causal-feedback-lab.js';
 import { classifyAction } from './actions.js';
 import { understandProblem } from './problem.js';
 import { selectScientificMethod } from './science.js';
@@ -502,6 +508,457 @@ const forecastTool: ToolDefinition = {
   },
 };
 
+/* ─── causal.regime_track ───────────────────────────────── */
+const regimeWindowSchema = z.object({
+  rows: z.array(z.array(z.number().finite())).min(20).max(5000),
+  label: z.string().min(1).max(40).optional(),
+}).strict();
+
+
+const feedbackWindowSchema = z.object({
+  rows: z.array(z.array(z.number().finite()).min(2).max(14)).min(2).max(20000),
+  label: z.string().max(120).optional(),
+});
+
+const feedbackToolSchema = z.object({
+  variables: z.array(z.string().min(1).max(60)).min(2).max(12),
+  /** consecutive observations of every variable, in time order, within each window */
+  windows: z.array(feedbackWindowSchema).min(1).max(40),
+  /**
+   * One soft intervention per variable: an exogenous shift added to that variable's equation.
+   * The unit must be the caller's own: a shift of `shift` in the variable's own units.
+   */
+  interventions: z.array(z.object({
+    target: z.string().min(1).max(60),
+    shift: z.number().finite().default(1),
+    windows: z.array(feedbackWindowSchema).min(1).max(20),
+  })).max(12).optional(),
+  /** the effect that is wanted: total, direct, indirect and feedback-mediated */
+  query: z.object({ from: z.string().min(1).max(60), to: z.string().min(1).max(60) }).optional(),
+});
+
+const feedbackTool: ToolDefinition = {
+  id: 'causal.feedback_effect',
+  name: 'Causal Effects Under Feedback',
+  description: 'Estimates intervention effects in a system where variables feed back into each other. From a sequence of observations it reports the cycles visible in the lag structure and whether the system has a stable equilibrium; with one soft intervention per variable it identifies the instantaneous mechanisms, including cycles, and reports the total effect with its direct, indirect and feedback-mediated parts. Without interventions it refuses to state an instantaneous effect, because a loop and a hidden common cause produce the same observational signature and no amount of observation separates them.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      variables: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 12 },
+      windows: {
+        type: 'array', minItems: 1, maxItems: 40,
+        items: { type: 'object', properties: { rows: { type: 'array', items: { type: 'array', items: { type: 'number' } } }, label: { type: 'string' } }, required: ['rows'], additionalProperties: false },
+      },
+      interventions: {
+        type: 'array', maxItems: 12,
+        items: {
+          type: 'object',
+          properties: {
+            target: { type: 'string' }, shift: { type: 'number' },
+            windows: { type: 'array', items: { type: 'object', properties: { rows: { type: 'array', items: { type: 'array', items: { type: 'number' } } }, label: { type: 'string' } }, required: ['rows'], additionalProperties: false } },
+          },
+          required: ['target', 'windows'], additionalProperties: false,
+        },
+      },
+      query: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, required: ['from', 'to'], additionalProperties: false },
+    },
+    required: ['variables', 'windows'],
+    additionalProperties: false,
+  },
+  schema: feedbackToolSchema,
+  permission: null,
+  risk: 'low',
+  environment: 'host',
+  timeoutMs: 20_000,
+  execute(input: z.infer<typeof feedbackToolSchema>) {
+    const names = input.variables;
+    const nodes = names.length;
+    const index = new Map(names.map((name, position) => [name, position]));
+    if (index.size !== nodes) return { refused: true, reason: 'variable names must be unique' };
+    for (const [position, window] of input.windows.entries()) {
+      for (const row of window.rows) {
+        if (row.length !== nodes) return { refused: true, reason: `window ${position} has rows of width ${row.length}, expected ${nodes}` };
+        if (row.some((value) => !Number.isFinite(value))) return { refused: true, reason: `window ${position} contains a non-finite value` };
+      }
+    }
+
+    const observations = input.windows.map((window) => window.rows);
+    const fit = fitVar(observations, nodes);
+    const delayedCycles = [...loopEdges(fit.m, FB_TOOL_THRESHOLD)].sort();
+    const stability = { radius: fit.radius, stable: fit.radius < 1 };
+
+    const interventions = input.interventions ?? [];
+    if (interventions.length === 0) {
+      return {
+        refused: false,
+        stability,
+        delayedCycles,
+        delayedCyclesAre: 'associations',
+        mechanisms: {
+          identified: false,
+          cycles: [] as string[],
+          reason: 'a cycle in the lag structure is equally well explained by a hidden common cause: every system with instantaneous feedback has an acyclic twin with correlated noise that reproduces the same distribution exactly, so no observation identifies it',
+        },
+        totalEffects: null,
+        abstained: true,
+        reason: 'no intervention supplied, so the instantaneous part of any effect is not identified; delayed cycles are reported as associations, not as mechanisms',
+      };
+    }
+
+    if (interventions.length !== nodes) {
+      return {
+        refused: true,
+        reason: `feedback identification needs one intervention per variable: ${interventions.length} supplied for ${nodes} variables, so the instantaneous matrix is underdetermined`,
+      };
+    }
+    const ordered: number[][][][] = Array.from({ length: nodes }, () => []);
+    for (const entry of interventions) {
+      const target = index.get(entry.target);
+      if (target === undefined) return { refused: true, reason: `unknown intervention target ${entry.target}` };
+      if (entry.windows.some((window) => window.rows.some((row) => row.length !== nodes))) {
+        return { refused: true, reason: `intervention on ${entry.target} has rows of the wrong width` };
+      }
+      ordered[target] = entry.windows.map((window) => window.rows);
+    }
+    if (ordered.some((windows) => windows === undefined || windows.length === 0)) {
+      return { refused: true, reason: 'every variable needs its own intervention to identify the instantaneous mechanisms' };
+    }
+    // normalise each column by the shift that produced it, so a caller working in its own units
+    // is not silently read as a unit intervention
+    const meanOf = (windows: number[][][]): number[] => {
+      const total = new Array<number>(nodes).fill(0);
+      let count = 0;
+      for (const window of windows) for (const row of window) {
+        for (let i = 0; i < nodes; i++) total[i] = total[i]! + row[i]!;
+        count++;
+      }
+      return total.map((value) => value / Math.max(1, count));
+    };
+    const baseline = meanOf(observations);
+    const g = Array.from({ length: nodes }, () => new Array<number>(nodes).fill(0));
+    for (let k = 0; k < nodes; k++) {
+      const entry = interventions.find((item) => index.get(item.target) === k)!;
+      const shifted = meanOf(ordered[k]!);
+      const scale = entry.shift === 0 ? 1 : entry.shift;
+      for (let i = 0; i < nodes; i++) g[i]![k] = (shifted[i]! - baseline[i]!) / scale;
+    }
+    if (!stability.stable) {
+      // no equilibrium means no total effect: reporting (I-B-A)^{-1} here would be arithmetic
+      // about a state the system never reaches
+      return {
+        refused: false,
+        stability,
+        delayedCycles,
+        delayedCyclesAre: 'associations',
+        mechanisms: { identified: false, cycles: [] as string[], reason: 'the system does not settle, so there is no equilibrium for a mechanism to act at' },
+        totalEffects: null,
+        abstained: true,
+        reason: `the fitted dynamics have spectral radius ${fit.radius.toFixed(3)} >= 1: the process diverges, so no steady-state effect exists to report`,
+      };
+    }
+    const recovered = recoverInstantaneous(fit.m, g);
+    if (!recovered) {
+      return {
+        refused: false,
+        stability,
+        delayedCycles,
+        mechanisms: { identified: false, cycles: [] as string[], reason: 'the identification equations were singular on this data, so no instantaneous mechanism is claimed' },
+        totalEffects: null,
+        abstained: true,
+        reason: 'singular system: the observation and intervention data do not determine the instantaneous matrix',
+      };
+    }
+    const mechanismCycles = [...loopEdges(recovered.b, FB_TOOL_THRESHOLD)].sort();
+    const total = matInv(matSub(identity(nodes), matAdd(recovered.b, recovered.a)));
+    const result: Record<string, unknown> = {
+      refused: false,
+      stability,
+      delayedCycles,
+      delayedCyclesAre: 'associations',
+      mechanisms: { identified: true, cycles: mechanismCycles, instantaneousEdges: [...edgesOf(recovered.b, FB_TOOL_THRESHOLD)].sort() },
+      // response[i][k]: how variable i moves when variable k is shifted by one unit
+      totalEffects: total.map((row, i) => ({
+        variable: names[i]!,
+        response: Object.fromEntries(row.map((value, j) => [names[j]!, Math.round(value * 1e6) / 1e6])),
+      })),
+      abstained: false,
+    };
+    if (input.query) {
+      const from = index.get(input.query.from), to = index.get(input.query.to);
+      if (from === undefined || to === undefined) return { refused: true, reason: 'unknown variable in query' };
+      result['query'] = { from: input.query.from, to: input.query.to, ...decomposeEffect(recovered.b, recovered.a, from, to) };
+    }
+    return result;
+  },
+};
+
+const regimeToolSchema = z.object({
+  variables: z.array(z.string().min(1).max(60)).min(2).max(14),
+  /** consecutive windows of observations, oldest first */
+  windows: z.array(regimeWindowSchema).min(4).max(60),
+  /** parent sets supplied by the caller; learned from the first windows when omitted */
+  structure: z.array(z.object({ from: z.string().min(1).max(60), to: z.string().min(1).max(60) })).optional(),
+  /** withhold a prediction only when the contradiction would change it by this fraction */
+  materiality: z.number().finite().min(0).max(1).default(0.25),
+  /** the intervention whose consequences are wanted, under the current regime */
+  predict: z.object({ variable: z.string().min(1).max(60), value: z.number().finite() }).optional(),
+}).strict();
+
+const regimeTool: ToolDefinition = {
+  id: 'causal.regime_track',
+  name: 'Non-Stationary Causal Tracking',
+  description: 'Tracks changes in causal mechanisms across a sequence of observation windows. Tests each node\'s local mechanism against the current regime instead of watching correlations, so a scale change upstream is not mistaken for a change downstream. Reports which mechanisms changed, whether the change was temporary, permanent, gradual or recurring, and predicts intervention effects under the current regime or abstains when the answer is not safe to give.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      variables: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 14 },
+      windows: {
+        type: 'array', minItems: 4, maxItems: 60,
+        items: { type: 'object', properties: { rows: { type: 'array', items: { type: 'array', items: { type: 'number' } } }, label: { type: 'string' } }, required: ['rows'], additionalProperties: false },
+      },
+      structure: { type: 'array', items: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, required: ['from', 'to'], additionalProperties: false } },
+      materiality: { type: 'number', minimum: 0, maximum: 1 },
+      predict: { type: 'object', properties: { variable: { type: 'string' }, value: { type: 'number' } }, required: ['variable', 'value'], additionalProperties: false },
+    },
+    required: ['variables', 'windows'],
+    additionalProperties: false,
+  },
+  schema: regimeToolSchema,
+  permission: null,
+  risk: 'low',
+  environment: 'host',
+  timeoutMs: 20_000,
+  execute(input: z.infer<typeof regimeToolSchema>) {
+    const names = input.variables;
+    const nodes = names.length;
+    const index = new Map(names.map((name, position) => [name, position]));
+    if (index.size !== nodes) return { refused: true, reason: 'variable names must be unique' };
+    for (const [position, window] of input.windows.entries()) {
+      for (const row of window.rows) {
+        if (row.length !== nodes) return { refused: true, reason: `window ${position} has rows of width ${row.length}, expected ${nodes}` };
+      }
+    }
+
+    // structure: supplied, or learned from the earliest windows (skeleton only - direction is
+    // not identified from observation, so a learned structure is reported as such)
+    let parents: number[][];
+    let structureSource: 'provided' | 'learned';
+    if (input.structure?.length) {
+      parents = Array.from({ length: nodes }, () => [] as number[]);
+      for (const edge of input.structure) {
+        const from = index.get(edge.from);
+        const to = index.get(edge.to);
+        if (from === undefined || to === undefined) return { refused: true, reason: `unknown variable in edge ${edge.from}->${edge.to}` };
+        if (from === to) return { refused: true, reason: 'self edges are not allowed' };
+        parents[to]!.push(from);
+      }
+      structureSource = 'provided';
+    } else {
+      const warmup = input.windows.slice(0, Math.max(2, Math.floor(input.windows.length / 5)));
+      parents = learnStructure(warmup.map((window) => window.rows), nodes);
+      structureSource = 'learned';
+    }
+
+    const environment: Environment = {
+      id: 'tool', nodes, parents,
+      order: [...Array(nodes).keys()],
+      beta: Array.from({ length: nodes }, () => new Array<number>(nodes).fill(0)),
+      sigma: new Array<number>(nodes).fill(1),
+    };
+    const warmupCount = Math.max(2, Math.floor(input.windows.length / 5));
+    const initial = estimateRegime(environment, input.windows.slice(0, warmupCount).map((window) => window.rows));
+    const tracker = makeTracker('mechanism-tracker', environment, initial, { materiality: input.materiality });
+
+    const changes: Array<{ variable: string; kind: string; window: number }> = [];
+    let detectedWindows: number[] = [];
+    for (let position = warmupCount; position < input.windows.length; position += 1) {
+      const observation = tracker.observe(input.windows[position]!.rows, position);
+      if (observation.detectedAt !== null && observation.detectedAt === position) detectedWindows.push(position);
+      for (const event of observation.classifications) {
+        if (!changes.some((change) => change.variable === names[event.node])) {
+          changes.push({ variable: names[event.node]!, kind: event.kind, window: position });
+        }
+      }
+    }
+    const attributed = tracker.attributed().map((node) => names[node]!);
+    const regime = tracker.regime();
+    const coefficients: Record<string, Record<string, number>> = {};
+    for (let node = 0; node < nodes; node += 1) {
+      if (!parents[node]!.length) continue;
+      coefficients[names[node]!] = {};
+      for (const parent of parents[node]!) coefficients[names[node]!]![names[parent]!] = Math.round((regime.beta[node]![parent] ?? 0) * 1000) / 1000;
+    }
+
+    let prediction: Record<string, unknown> | null = null;
+    if (input.predict) {
+      const target = index.get(input.predict.variable);
+      if (target === undefined) return { refused: true, reason: `cannot predict an unknown variable ${input.predict.variable}` };
+      const effects = tracker.predict(target, input.predict.value);
+      prediction = effects
+        ? { variable: input.predict.variable, value: input.predict.value, effects: Object.fromEntries(effects.map((value, position) => [names[position]!, Math.round(value * 1000) / 1000])) }
+        : { abstained: true, reason: 'the current window contradicts the tracked regime and the two would give materially different answers, so no prediction is given' };
+    }
+
+    return {
+      refused: false,
+      structure: { source: structureSource, edges: parents.flatMap((list, child) => list.map((parent) => ({ from: names[parent]!, to: names[child]! }))), directionIdentified: structureSource === 'provided' },
+      windowsAnalysed: input.windows.length - warmupCount,
+      changedMechanisms: attributed,
+      changes,
+      detectionWindows: detectedWindows,
+      currentRegime: coefficients,
+      prediction,
+      assumptions: ['linear-Gaussian mechanisms', 'structure stable across windows', 'no unobserved common causes unless declared', 'at most 14 variables'],
+      limitations: [
+        'Direction is only identified where the caller supplies it; a learned structure is a skeleton.',
+        'A change is classified at least eight windows after it is detected; change *type* for a stream shorter than that is reported as permanent.',
+        'Abstention covers the window in which the data contradict the model and the contradiction would change the answer.',
+      ],
+    };
+  },
+};
+
+/* ─── causal.interventional ─────────────────────────────── */
+const causalDatasetSchema = z.object({
+  rows: z.array(z.array(z.number().finite())).min(20).max(5000),
+  /** variable whose mechanism was replaced in this dataset, or null for observational */
+  intervenedVariable: z.string().min(1).max(60).nullable().default(null),
+  value: z.number().finite().default(0),
+}).strict();
+
+const causalToolSchema = z.object({
+  variables: z.array(z.string().min(1).max(60)).min(2).max(14),
+  datasets: z.array(causalDatasetSchema).min(1).max(12),
+  /** the caller's own claim about unobserved common causes among these variables */
+  possibleLatentConfounding: z.boolean().default(false),
+}).strict();
+
+const causalTool: ToolDefinition = {
+  id: 'causal.interventional',
+  name: 'Interventional Causal Discovery',
+  description: 'Learns a directed graph over 2-14 variables from observational plus single-variable interventional data by BIC-scored greedy search. When the caller declares possible latent confounding it refuses to orient from observation alone and instead returns the ambiguous structure plus the variable whose experiment would resolve most of it.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      variables: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 14 },
+      datasets: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 12,
+        items: {
+          type: 'object',
+          properties: {
+            rows: { type: 'array', items: { type: 'array', items: { type: 'number' } } },
+            intervenedVariable: { type: ['string', 'null'] },
+            value: { type: 'number' },
+          },
+          required: ['rows'],
+          additionalProperties: false,
+        },
+      },
+      possibleLatentConfounding: { type: 'boolean' },
+    },
+    required: ['variables', 'datasets'],
+    additionalProperties: false,
+  },
+  schema: causalToolSchema,
+  permission: null,
+  risk: 'low',
+  environment: 'host',
+  timeoutMs: 15_000,
+  execute(input: z.infer<typeof causalToolSchema>) {
+    const names = input.variables;
+    const nodes = names.length;
+    const index = new Map(names.map((name, position) => [name, position]));
+    if (index.size !== nodes) return { refused: true, reason: 'variable names must be unique' };
+
+    for (const [position, dataset] of input.datasets.entries()) {
+      for (const row of dataset.rows) {
+        if (row.length !== nodes) return { refused: true, reason: `dataset ${position} has rows of width ${row.length}, expected ${nodes}` };
+      }
+      if (dataset.intervenedVariable !== null && !index.has(dataset.intervenedVariable)) {
+        return { refused: true, reason: `dataset ${position} intervenes on unknown variable "${dataset.intervenedVariable}"` };
+      }
+    }
+
+    const observational = input.datasets.filter((dataset) => dataset.intervenedVariable === null);
+    const interventional = input.datasets.filter((dataset) => dataset.intervenedVariable !== null);
+    const datasets: CausalDataset[] = input.datasets.map((dataset) => ({
+      rows: dataset.rows,
+      intervention: dataset.intervenedVariable === null ? null : index.get(dataset.intervenedVariable)!,
+      value: dataset.value,
+    }));
+    const base = observational[0] ?? interventional[0]!;
+    const round = (value: number): number => Math.round(value * 1000) / 1000;
+
+    // total effect of each intervened variable: the mean shift against the observational baseline
+    const columnMean = (rows: number[][], column: number): number =>
+      rows.reduce((total, row) => total + row[column]!, 0) / Math.max(rows.length, 1);
+    const effects = interventional.map((dataset) => {
+      const target = index.get(dataset.intervenedVariable!)!;
+      const per: Record<string, number> = {};
+      for (let column = 0; column < nodes; column += 1) {
+        if (column === target) continue;
+        per[names[column]!] = round(columnMean(dataset.rows, column) - columnMean(base.rows, column));
+      }
+      return { variable: names[target]!, on: per };
+    });
+
+    if (input.possibleLatentConfounding) {
+      // The sufficient-variable learner would happily output a direction here. It would be
+      // wrong whenever the dependence comes from an unobserved common cause, and the output
+      // gives the operator no way to tell. So instead: report what is identified (adjacency
+      // and unambiguous colliders), leave the rest as circles, and name the useful experiment.
+      const pag = learnPag(base.rows, { nodes });
+      const edges = pag.map((edge) => ({
+        a: names[edge.a]!, b: names[edge.b]!, atA: edge.atA, atB: edge.atB,
+      }));
+      const ambiguity = new Array<number>(nodes).fill(0);
+      for (const edge of pag) {
+        if (edge.atA === 'circle') ambiguity[edge.a]! += 1;
+        if (edge.atB === 'circle') ambiguity[edge.b]! += 1;
+      }
+      let best = 0;
+      for (let node = 1; node < nodes; node += 1) if (ambiguity[node]! > ambiguity[best]!) best = node;
+      return {
+        refused: false,
+        identified: false,
+        orientationPolicy: 'withheld-under-latent-confounding',
+        reason: 'the caller declared possible latent confounding, so no direction is asserted from observational data; an intervention is required',
+        adjacency: edges.map((edge) => `${edge.a} - ${edge.b}`),
+        edges,
+        ambiguousMarks: edges.reduce((total, edge) => total + (edge.atA === 'circle' ? 1 : 0) + (edge.atB === 'circle' ? 1 : 0), 0),
+        nextExperiment: ambiguity[best]! > 0 ? { variable: names[best]!, ambiguousMarks: ambiguity[best]!, reason: 'most undetermined marks of any variable' } : null,
+        interventionEffects: effects,
+        assumptions: ['linear-Gaussian mechanisms', 'acyclic', 'no selection bias', 'at most 14 variables'],
+      };
+    }
+
+    if (!interventional.length) {
+      return {
+        refused: true,
+        reason: 'no dataset carries a single-variable intervention, so this is observational data and the interventional claim would be unsupported; supply one intervention dataset or set possibleLatentConfounding to get the identified structure',
+        observationalDatasets: observational.length,
+      };
+    }
+
+    const parents = greedyDag(datasets, nodes);
+    const directed = parents.flatMap((list, child) => list.map((parent) => [parent, child] as [number, number]));
+    return {
+      refused: false,
+      identified: true,
+      variables: names,
+      directedEdges: directed.map(([from, to]) => ({ from: names[from]!, to: names[to]! })),
+      interventionTargets: [...new Set(interventional.map((dataset) => dataset.intervenedVariable!))],
+      interventionEffects: effects,
+      observationalDatasets: observational.length,
+      interventionalDatasets: interventional.length,
+      criterion: 'BIC (penalty 2 per parameter)',
+      assumptions: ['linear-Gaussian mechanisms', 'acyclic', 'no unobserved common causes among these variables', 'at most 14 variables'],
+    };
+  },
+};
+
 /* ─── stats.describe ───────────────────────────────────── */
 const statsSchema = z.object({ series: z.array(z.number().finite()).min(2).max(100_000) }).strict();
 
@@ -973,6 +1430,35 @@ export function extractReadableText(html: string): string {
   return `${abstract} ${body}`.trim().slice(0, 4_000);
 }
 
+const FETCH_READ_CACHE = new Map<string, { expiresAt: number; value: { url: string; status: number; title: string | null; text: string; truncated: boolean } }>();
+const FETCH_READ_CACHE_TTL_MS = 5 * 60_000;
+const FETCH_READ_CACHE_MAX = 100;
+
+export function clearFetchReadCache(): void { FETCH_READ_CACHE.clear(); }
+
+export async function fetchReadPage(url: string, options: { useCache?: boolean; timeoutMs?: number } = {}): Promise<{ url: string; status: number; title: string | null; text: string; truncated: boolean }> {
+  const useCache = options.useCache !== false;
+  const cached = useCache ? FETCH_READ_CACHE.get(url) : undefined;
+  if (cached && cached.expiresAt > Date.now()) return { ...cached.value };
+  const response = await safeFetch(url, { timeoutMs: options.timeoutMs ?? 8_000, maxBytes: resolveWebFetchMaxBytes() });
+  const contentType = response.contentType.split(';')[0]?.trim().toLowerCase() ?? '';
+  const textual = !contentType || contentType.startsWith('text/')
+    || ['application/json', 'application/ld+json', 'application/xml', 'application/xhtml+xml', 'application/rss+xml', 'application/atom+xml'].includes(contentType);
+  if (!textual) throw new Error(`Unsupported content type "${contentType}" for readable web fetch`);
+  const text = response.body.toString('utf8');
+  const title = /<title[^>]*>([^<]*)<\/title>/i.exec(text)?.[1]?.trim() ?? null;
+  const stripped = extractReadableText(text);
+  const value = { url: response.url, status: response.status, title, text: stripped, truncated: stripped.length >= 4000 };
+  if (useCache) {
+    if (FETCH_READ_CACHE.size >= FETCH_READ_CACHE_MAX) {
+      const oldest = FETCH_READ_CACHE.keys().next().value;
+      if (oldest) FETCH_READ_CACHE.delete(oldest);
+    }
+    FETCH_READ_CACHE.set(url, { expiresAt: Date.now() + FETCH_READ_CACHE_TTL_MS, value });
+  }
+  return value;
+}
+
 const fetchReadTool: ToolDefinition = {
   id: 'web.fetch_read',
   name: 'Fetch & Read Web Page',
@@ -984,15 +1470,7 @@ const fetchReadTool: ToolDefinition = {
   environment: 'host',
   timeoutMs: 12_000,
   async execute(input: z.infer<typeof fetchReadSchema>) {
-    const response = await safeFetch(input.url, { timeoutMs: 8_000, maxBytes: resolveWebFetchMaxBytes() });
-    const contentType = response.contentType.split(';')[0]?.trim().toLowerCase() ?? '';
-    const textual = !contentType || contentType.startsWith('text/')
-      || ['application/json', 'application/ld+json', 'application/xml', 'application/xhtml+xml', 'application/rss+xml', 'application/atom+xml'].includes(contentType);
-    if (!textual) throw new Error(`Unsupported content type "${contentType}" for readable web fetch`);
-    const text = response.body.toString('utf8');
-    const title = /<title[^>]*>([^<]*)<\/title>/i.exec(text)?.[1]?.trim() ?? null;
-    const stripped = extractReadableText(text);
-    return { url: response.url, status: response.status, title, text: stripped, truncated: stripped.length >= 4000 };
+    return fetchReadPage(input.url);
   },
 };
 
@@ -1332,6 +1810,9 @@ const ALL_TOOLS: ToolDefinition[] = [
   formulateTool,
   monteCarloTool,
   statsTool,
+  causalTool,
+  regimeTool,
+  feedbackTool,
   forecastTool,
   decisionTool,
   maxFlowTool,
@@ -1364,7 +1845,7 @@ const toolMap = new Map(ALL_TOOLS.map((tool) => [tool.id, tool]));
 const IDEMPOTENT_TOOL_IDS = new Set([
   'system.diagnostics', 'fs.workspace_list', 'fs.workspace_read',
   'or.assignment', 'or.employee_schedule', 'or.solve_lp', 'graph.shortest_path', 'meta.formulate_scientific_problem', 'sim.monte_carlo',
-  'stats.describe', 'forecast.linear', 'decision.weighted_matrix', 'text.extract_summary',
+  'stats.describe', 'causal.interventional', 'causal.regime_track', 'forecast.linear', 'decision.weighted_matrix', 'text.extract_summary',
   'web.fetch_read', 'security.scan', 'meta.select_algorithm', 'meta.select_scientific_method',
   'meta.understand_problem', 'meta.classify_action',
   'cloud.read_file', 'cloud.list_files', 'browser.inspect', 'browser.wait',

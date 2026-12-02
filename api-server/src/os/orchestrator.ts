@@ -824,9 +824,10 @@ export function createMission(input: {
   const requestedBy = input.requestedBy ?? actor;
   // BEGIN IMMEDIATE makes the autonomy budget check and the mission insert one
   // serialized write, so concurrent workers cannot both cross the same limit.
-  db.exec(requestedBy === 'autonomy' ? 'BEGIN IMMEDIATE' : 'BEGIN');
+  const autonomousRequest = requestedBy === 'autonomy' || requestedBy === 'mission-runtime';
+  db.exec(autonomousRequest ? 'BEGIN IMMEDIATE' : 'BEGIN');
   try {
-    if (requestedBy === 'autonomy') {
+    if (autonomousRequest) {
       const budget = executionBudgetSnapshot(input.workspaceId);
       if (!budget.allowed) throw new Error(`execution budget stop: ${budget.stopReason}`);
     }
@@ -1449,6 +1450,20 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
         checkpointTask({ workspaceId: mission.workspace_id, taskId: task.id, missionId, runId, attempt, status: 'blocked', output: lastOutput, evidence: lastEvidence, checkpoint: { cancelled: true } });
         audit(db, { workspaceId: mission.workspace_id, actor: agent.name, action: 'mission.cancel.observed', subject: task.id, detail: { missionId, runId } });
         cancelledMidRun = true;
+        break;
+      }
+      // A result is only committed by the worker that still owns the lease.
+      // If the lease expired or was taken over, the stale result is recorded as
+      // failed evidence and never promoted to a completed task.
+      const commitLease = getTaskLease(mission.workspace_id, task.id);
+      if (!commitLease || commitLease.ownerId !== workerId || commitLease.expiresAt <= Date.now()) {
+        const staleReason = 'lease_lost_before_commit — the task lease expired or was reassigned before the result could be committed';
+        db.prepare('UPDATE os_runs SET status = ?, finished_at = ?, summary = ?, evidence = ?, issues = ? WHERE id = ?')
+          .run('failed', nowIso(), 'Result rejected: lease was lost before commit', JSON.stringify(lastEvidence).slice(0, 60_000), JSON.stringify([staleReason]), runId);
+        db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?').run('blocked', staleReason, nowIso(), task.id);
+        checkpointTask({ workspaceId: mission.workspace_id, taskId: task.id, missionId, runId, attempt, status: 'blocked', output: lastOutput, evidence: lastEvidence, checkpoint: { reason: 'lease_lost_before_commit' } });
+        audit(db, { workspaceId: mission.workspace_id, actor: 'orchestrator', action: 'task.lease.commit_rejected', subject: task.id, detail: { missionId, runId, ownerId: workerId } });
+        failed = true;
         break;
       }
       db.prepare('UPDATE os_runs SET status = ?, finished_at = ?, summary = ?, evidence = ?, issues = ? WHERE id = ?')

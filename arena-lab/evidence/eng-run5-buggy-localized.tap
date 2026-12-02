@@ -1,0 +1,145 @@
+=== RUN 5 (stall guard: failures localized) ===
+2026-12-02T01:13:11Z
+TAP version 13
+# Subtest: respects the concurrency ceiling under normal load
+ok 1 - respects the concurrency ceiling under normal load
+  ---
+  duration_ms: 34.644319
+  type: 'test'
+  ...
+# Subtest: respects the concurrency ceiling when tasks time out
+not ok 2 - respects the concurrency ceiling when tasks time out
+  ---
+  duration_ms: 16.333619
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:54:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    concurrency ceiling broken: 2 handlers ran at once
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:65:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: dependency order is respected
+ok 3 - dependency order is respected
+  ---
+  duration_ms: 3.849373
+  type: 'test'
+  ...
+# Subtest: priority wins, then FIFO for equal priority
+ok 4 - priority wins, then FIFO for equal priority
+  ---
+  duration_ms: 5.847318
+  type: 'test'
+  ...
+# Subtest: failed dependency blocks descendants instead of running them
+not ok 5 - failed dependency blocks descendants instead of running them
+  ---
+  duration_ms: 1501.58566
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:88:1'
+  failureType: 'testCodeFailure'
+  error: 'scheduler stalled: not idle within 1500ms; states={"failed":1,"pending":2}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    Timeout.<anonymous> (file:///home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:14:20)
+    listOnTimeout (node:internal/timers:585:17)
+    process.processTimers (node:internal/timers:521:7)
+  ...
+# Subtest: retries with deterministic exponential backoff, then succeeds
+ok 6 - retries with deterministic exponential backoff, then succeeds
+  ---
+  duration_ms: 15.652414
+  type: 'test'
+  ...
+# Subtest: exhausted retries produce a dead letter
+ok 7 - exhausted retries produce a dead letter
+  ---
+  duration_ms: 4.424751
+  type: 'test'
+  ...
+# Subtest: timeouts abort the handler and are reported as ETIMEDOUT
+ok 8 - timeouts abort the handler and are reported as ETIMEDOUT
+  ---
+  duration_ms: 20.419347
+  type: 'test'
+  ...
+# Subtest: rejects dependency cycles
+ok 9 - rejects dependency cycles
+  ---
+  duration_ms: 0.681995
+  type: 'test'
+  ...
+# Subtest: rejects unknown dependencies, duplicates, self-deps and bad values
+ok 10 - rejects unknown dependencies, duplicates, self-deps and bad values
+  ---
+  duration_ms: 0.536917
+  type: 'test'
+  ...
+# Subtest: rejects hostile ids and cannot poison prototypes
+not ok 11 - rejects hostile ids and cannot poison prototypes
+  ---
+  duration_ms: 0.524561
+  type: 'test'
+  location: '/home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:180:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The validation function is expected to return "true". Received false
+    
+    Caught error:
+    
+    QueueInputError: invalid task id: "__proto__"
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/wora-agent-os/arena-lab/eng/missionqueue/test/queue.test.js:187:12)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: id validation is linear-time (no catastrophic backtracking)
+ok 12 - id validation is linear-time (no catastrophic backtracking)
+  ---
+  duration_ms: 2.535921
+  type: 'test'
+  ...
+# Subtest: cancellation: pending tasks never run, running tasks observe abort
+ok 13 - cancellation: pending tasks never run, running tasks observe abort
+  ---
+  duration_ms: 31.329886
+  type: 'test'
+  ...
+# Subtest: capacity is enforced
+ok 14 - capacity is enforced
+  ---
+  duration_ms: 0.31148
+  type: 'test'
+  ...
+# Subtest: audit log is monotonic and accounts for every task
+ok 15 - audit log is monotonic and accounts for every task
+  ---
+  duration_ms: 6.283417
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 12
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1838.381808
+EXIT=1

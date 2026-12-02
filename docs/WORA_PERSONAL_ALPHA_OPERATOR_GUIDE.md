@@ -153,8 +153,11 @@ Defaults are conservative:
 - 24 autonomous missions per day
 - 40 task runs per mission
 - 2,000,000 estimated AI tokens per day
+- 180 autonomous research runtime minutes per day
 - $5 estimated cost per day
 - 5 consecutive failed missions
+
+A zero cost limit blocks only actual estimated spend; free deterministic research kernels remain available.
 
 Read the live budget and usage:
 
@@ -173,6 +176,25 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/
 The budget stops new autonomous work. Only missions created by the autonomy loop consume the mission and task-run budget; owner-created missions and explicit recovery remain available. Token and cost figures are estimates, not billing.
 
 Mission creation is serialized with the budget check (`BEGIN IMMEDIATE`), so two workers cannot both cross the same limit. A live 25/24 reading was an accounting defect: owner missions were counted against the autonomous budget. It is fixed and covered by sequential and two-process concurrency tests.
+
+Read the consolidated readiness report:
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  http://127.0.0.1:4000/api/os/operations/readiness
+```
+
+`overall` is `ready`, `degraded` or `blocked`. Required items are the database, scheduler ticks, worker heartbeat, owner control, research loop, budget and resource observability. The scheduler is verified only when a completed worker tick records identifiable work; an active lease or a readable table is not enough. `GET /api/os/operations/scheduler` and `GET /api/os/operations/resources` expose the tick and resource evidence directly. Cloud runtime, browser, model provider and backup are optional and remain explicitly `unavailable` when their probe fails.
+
+Owner stop now revokes an active research cycle and its leases. A kernel that returns after stop cannot commit its result.
+
+Run a bounded, non-destructive soak against a temporary database:
+
+```bash
+scripts/alpha-soak.sh --cycles 120 --interval-ms 500
+```
+
+The measured 120-cycle run is recorded in `docs/WORA_AUTONOMOUS_RESEARCH_READINESS.md`. It is a 75-second bounded soak with a real child-process `SIGKILL` and recovery from the same file database, not a 24-hour production load test or a host reboot. The 24-hour runtime inspection, thresholds and blocker are in `docs/WORA_SUSTAINED_OPERATION_24H.md`.
 
 ## 7. Recovery and restart
 
@@ -255,7 +277,7 @@ This never overwrites the running API process. A staging promotion record is not
 
 ## 10. Backup
 
-The durable state is in Docker volumes `os-data` (SQLite, workspace, runtime) and `mongo-data`. Stop writes, then copy the volumes with the normal Docker volume backup procedure for the compose project. Store backups outside the served workspace and encrypt them. Do not commit a database or a `.env` file.
+The durable state is in Docker volumes `os-data` (SQLite, workspace, runtime) and `mongo-data`. Stop writes, then copy the volumes with the normal Docker volume backup procedure for the compose project. Store backups outside the served workspace and encrypt them. Do not commit a database or a `.env` file. `scripts/alpha-verify-backup.sh` now also boots an isolated application process against the restored data and checks readiness, operations, budget and mission counts; it requires either `api-server/dist/verify-backup-boot.mjs` or `api-server/node_modules/.bin/tsx`.
 
 ## 11. Cost and secrets
 
