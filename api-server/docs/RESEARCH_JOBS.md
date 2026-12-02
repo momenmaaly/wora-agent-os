@@ -88,6 +88,46 @@ untouched. `executeResearchJob` runs the same `evaluate` and the same `finalizeS
 (cycle artefact, knowledge record, audit entry, research follow-up) that ran inline before. The
 candidate still reaches `accepted`/`rejected` by the same scoring; only *who* invokes it changed.
 
+## Isolation is a process boundary, not a loop
+
+Making the tick fast did not make the worker safe. An evaluator is synchronous, CPU-bound
+JavaScript, and Node has one thread: a separate *loop* inside the same process still shares it.
+Measured with the real operational worker running next to one real causal-feedback evaluation:
+
+| | inline in the worker | dispatched to a child |
+| --- | --- | --- |
+| longest event-loop gap during the evaluation | **12,231 ms** | **93 ms** (idle baseline 41 ms) |
+| operational worker cycles completed meanwhile | **1** | **13** |
+| `SIGTERM` → process exit, mid-evaluation | **11,036 ms** | **20 ms** |
+| job outcome | same verdict | same verdict |
+
+Mission leases are 30 s by default. A worker blocked through one feedback evaluation (12 s) or one
+continual evaluation (430 s) is a worker whose mission lease expires twice over, which is how a
+second worker ends up executing the same mission.
+
+The API was **not** affected in either mode: sampled from an independent process, its latency was
+3 ms p50 / 5 ms p95 / 8 ms max during an 11.4 s inline burn, against 3/5/39 ms at idle. That is a
+property of the deployment, not of the code — the API is its own process — and it stops being true
+the moment someone co-hosts a worker inside it.
+
+So the CPU work moves to a child process (`research-executor.ts`). The **queue stays in the
+operational process**: claiming, leases, fencing, deduplication and the concurrency limit are
+cheap SQL, and the parent is the only claimant, so none of those guarantees moved. What moves is
+the synchronous part.
+
+A child is used rather than a worker thread because a thread shares the address space and the
+process's fate: an out-of-memory evaluation or a native crash would take the worker with it, and it
+would need its own SQLite connection regardless. The child identifies as `WORA_OS_ROLE=worker`,
+which is the repo's supported second-write-client role; the API's advisory singleton lease is what
+keeps two *API* replicas apart, and it is not meant to block a worker.
+
+Failure paths are unchanged in spirit and stricter in fact: a child that dies without finishing
+leaves the job `running`, and the parent records the failure under the attempt it claimed, so the
+job retries with a backoff instead of waiting out a lease. A child that is killed for shutdown does
+the same. In both cases the attempt number still fences the write, so a stale child cannot overwrite
+a newer owner's result. `drainSelfImprovementJobs` falls back to inline only when the database
+cannot be shared (`:memory:`), which is the test case.
+
 ## Who drains the queue
 
 Three ways in, one queue:
@@ -109,6 +149,10 @@ The operational tick is still the thing that decides *what* is worth researching
 longer the thing that does the research.
 
 ## Tests
+
+`src/os/research-isolation.test.ts` — 6 tests, including the measurement above: a dispatched
+evaluation leaves the loop available, the same evaluation run inline does not, both reach the same
+verdict, aborting returns the job to the queue, and a dying child leaves a retryable job.
 
 `src/os/research-jobs.test.ts` — 22 tests: bounded tick, durability and evidence, dedupe and the
 enqueue race, slot freeing, lease expiry and backoff, attempt exhaustion, completed jobs not

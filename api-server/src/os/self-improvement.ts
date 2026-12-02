@@ -1030,16 +1030,27 @@ export async function executeResearchJob(job: ResearchJob, actor = 'research-wor
 /** Drive the queue from a caller that can afford to wait: used by the research runner and tests. */
 export async function drainSelfImprovementJobs(input: {
   workspaceId: string; actor?: string; maxJobs?: number; budgetMs?: number; owner?: string;
+  /**
+   * Where the evaluator runs. `inline` keeps it in this process — right for tests and for any
+   * caller that is already alone on its thread; `process` dispatches it, so a benchmark cannot
+   * hold this process's event loop. Defaults to `process` unless the database cannot be shared.
+   */
+  mode?: 'inline' | 'process'; timeoutMs?: number; signal?: AbortSignal;
 }): Promise<{ ran: number; completed: number; failed: number; requeued: number; cancelled: number; stoppedBy: string }> {
   const { drainResearchJobs } = await import('./research-jobs.js');
+  const { resolveResearchExecutionMode, processResearchRunner } = await import('./research-executor.js');
   const actor = input.actor ?? 'research-worker';
-  return drainResearchJobs({
-    workspaceId: input.workspaceId,
-    owner: input.owner ?? `research-${process.pid}`,
+  const owner = input.owner ?? `research-${process.pid}`;
+  const mode = input.mode ?? resolveResearchExecutionMode();
+  const common = {
+    workspaceId: input.workspaceId, owner,
     maxJobs: input.maxJobs ?? 3,
     budgetMs: input.budgetMs ?? 120_000,
-    execute: (job) => executeResearchJob(job, actor),
-  });
+  };
+  if (mode === 'process') {
+    return drainResearchJobs({ ...common, run: processResearchRunner({ actor, timeoutMs: input.timeoutMs, signal: input.signal }) });
+  }
+  return drainResearchJobs({ ...common, execute: (job) => executeResearchJob(job, actor) });
 }
 
 export function selfImprovementSnapshot(workspaceId: string, now = clockNow()): Record<string, unknown> {

@@ -39,6 +39,12 @@ export interface ResearchWorkerOptions {
   autoEnqueue?: boolean;
   /** false starts nothing and returns an inert handle — used where research must not run */
   enabled?: boolean;
+  /**
+   * Where the evaluator runs. Default is `process` when the database is file-backed: the
+   * operational worker shares its thread with everything else it does, and a synchronous benchmark
+   * would take that thread for minutes.
+   */
+  mode?: 'inline' | 'process';
   onCycle?: (summary: ResearchCycleSummary) => void;
 }
 
@@ -68,6 +74,8 @@ export async function runResearchCycle(options: ResearchWorkerOptions): Promise<
     owner: options.owner ?? `research-${process.pid}`,
     maxJobs: options.maxJobsPerCycle ?? 2,
     budgetMs: options.budgetMs ?? 120_000,
+    mode: options.mode,
+    signal: options.signal,
   });
   return { enqueued, ...drained };
 }

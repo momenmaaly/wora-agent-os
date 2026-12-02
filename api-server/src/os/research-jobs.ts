@@ -342,18 +342,19 @@ export interface ResearchExecution {
 }
 
 /**
- * Claim one job and run it. The executor is supplied by the caller, so this function stays free
- * of any knowledge of the evaluators and cannot create an import cycle with them.
+ * Run a job that has already been claimed, and record its outcome.
  *
- * The heartbeat keeps the lease alive for work that legitimately runs longer than one lease, and
- * a lost lease stops the run rather than letting it continue against a job someone else owns.
+ * Kept separate from claiming so that the *claim* can stay in one process while the *work* runs
+ * in another. Ownership, fencing and completion rules do not change when the execution moves: the
+ * attempt number is what fences a write, not the process that performs it.
+ *
+ * The heartbeat keeps the lease alive for work that legitimately yields to the event loop. For
+ * synchronous work it cannot fire at all, which is why the fence is the attempt and the default
+ * lease is long — see `RESEARCH_JOB_DEFAULTS`.
  */
-export async function runOneResearchJob(input: {
-  workspaceId?: string | null; owner: string; execute: (job: ResearchJob) => Promise<ResearchExecution>;
-  leaseMs?: number; maxConcurrent?: number; now?: number;
-}): Promise<{ job: ResearchJob; status: ResearchJobStatus } | null> {
-  const job = claimResearchJob({ workspaceId: input.workspaceId ?? null, owner: input.owner, leaseMs: input.leaseMs, maxConcurrent: input.maxConcurrent, now: input.now });
-  if (!job) return null;
+export async function executeClaimedJob(job: ResearchJob, input: {
+  owner: string; execute: (job: ResearchJob) => Promise<ResearchExecution>; leaseMs?: number;
+}): Promise<ResearchJobStatus> {
   const leaseMs = input.leaseMs ?? RESEARCH_JOB_DEFAULTS.leaseMs;
   const beat = setInterval(() => {
     try { heartbeatResearchJob({ workspaceId: job.workspaceId, jobId: job.id, owner: input.owner, leaseMs }); } catch { /* the completion path will report a lost lease */ }
@@ -375,8 +376,18 @@ export async function runOneResearchJob(input: {
     failResearchJob({ workspaceId: job.workspaceId, jobId: job.id, owner: input.owner, attempts: job.attempts, error: execution.error ?? 'research job failed', retry: execution.retry });
   }
   // report what the row actually says: a fenced-out runner learns it no longer owns the job
-  const current = getResearchJob(job.workspaceId, job.id) ?? job;
-  return { job: current, status: current.status };
+  return (getResearchJob(job.workspaceId, job.id) ?? job).status;
+}
+
+/** Claim one job and run it in this process. Used by tests and by the inline executor. */
+export async function runOneResearchJob(input: {
+  workspaceId?: string | null; owner: string; execute: (job: ResearchJob) => Promise<ResearchExecution>;
+  leaseMs?: number; maxConcurrent?: number; now?: number;
+}): Promise<{ job: ResearchJob; status: ResearchJobStatus } | null> {
+  const job = claimResearchJob({ workspaceId: input.workspaceId ?? null, owner: input.owner, leaseMs: input.leaseMs, maxConcurrent: input.maxConcurrent, now: input.now });
+  if (!job) return null;
+  const status = await executeClaimedJob(job, { owner: input.owner, execute: input.execute, leaseMs: input.leaseMs });
+  return { job: getResearchJob(job.workspaceId, job.id) ?? job, status };
 }
 
 /**
@@ -390,10 +401,20 @@ export async function runOneResearchJob(input: {
  *
  * Returns how much it did rather than how long it ran, which is what a caller can assert on.
  */
+export type ResearchJobRunner = (job: ResearchJob) => Promise<ResearchJobStatus>;
+
 export async function drainResearchJobs(input: {
-  workspaceId?: string | null; owner: string; execute: (job: ResearchJob) => Promise<ResearchExecution>;
+  workspaceId?: string | null; owner: string;
+  /** run the job in this process */
+  execute?: (job: ResearchJob) => Promise<ResearchExecution>;
+  /** run an already-claimed job somewhere else (another process) and report what the row says */
+  run?: ResearchJobRunner;
   maxJobs?: number; budgetMs?: number; leaseMs?: number; maxConcurrent?: number; now?: number;
 }): Promise<{ ran: number; completed: number; failed: number; requeued: number; cancelled: number; stoppedBy: 'empty' | 'max-jobs' | 'budget' }> {
+  const runner: ResearchJobRunner = input.run ?? (async (job) => {
+    if (!input.execute) throw new Error('drainResearchJobs needs either execute or run');
+    return executeClaimedJob(job, { owner: input.owner, execute: input.execute, leaseMs: input.leaseMs });
+  });
   const started = Date.now();
   const maxJobs = input.maxJobs ?? 3;
   const budgetMs = input.budgetMs ?? 60_000;
@@ -401,15 +422,17 @@ export async function drainResearchJobs(input: {
   let stoppedBy: 'empty' | 'max-jobs' | 'budget' = 'empty';
   while (ran < maxJobs) {
     if (Date.now() - started >= budgetMs) { stoppedBy = 'budget'; break; }
-    const outcome = await runOneResearchJob({
-      workspaceId: input.workspaceId ?? null, owner: input.owner, execute: input.execute,
-      leaseMs: input.leaseMs, maxConcurrent: input.maxConcurrent, now: input.now,
+    // claiming stays here, in one place, whatever process ends up doing the work
+    const job = claimResearchJob({
+      workspaceId: input.workspaceId ?? null, owner: input.owner, leaseMs: input.leaseMs,
+      maxConcurrent: input.maxConcurrent, now: input.now,
     });
-    if (!outcome) { stoppedBy = 'empty'; break; }
+    if (!job) { stoppedBy = 'empty'; break; }
+    const status = await runner(job);
     ran++;
-    if (outcome.status === 'completed') completed++;
-    else if (outcome.status === 'queued') requeued++;
-    else if (outcome.status === 'cancelled') cancelled++;
+    if (status === 'completed') completed++;
+    else if (status === 'queued') requeued++;
+    else if (status === 'cancelled') cancelled++;
     else failed++;
     if (ran >= maxJobs) { stoppedBy = 'max-jobs'; break; }
   }
