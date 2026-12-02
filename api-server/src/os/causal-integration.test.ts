@@ -251,3 +251,98 @@ test('the non-stationary objective seeds exactly once and is reachable from the 
   const matches = listSelfImprovementCandidates(workspaceId).filter((candidate) => candidate.key.startsWith('causality.nonstationary-tracking'));
   assert.equal(matches.length, 1);
 });
+
+test('a feedback system is routed to the feedback entry and outranks the other causal entries', () => {
+  const selected = selectAlgorithm({ features: { problemType: 'causal_analysis', hasFeedbackLoops: true } });
+  assert.equal(selected.status, 'selected');
+  assert.equal(selected.primary?.algorithmId, 'causal-feedback-effects');
+  assert.equal(selected.primary?.toolId, 'causal.feedback_effect');
+  assert.match(selected.warnings.join(' '), /no equilibrium exists/iu);
+
+  // a caller who declares both a loop and a regime must get the loop entry: a cycle invalidates
+  // the acyclic formula the other entries rest on
+  const both = selectAlgorithm({ features: { problemType: 'causal_analysis', hasFeedbackLoops: true, hasTemporalRegimes: true } });
+  assert.equal(both.primary?.algorithmId, 'causal-feedback-effects');
+
+  const scientific = selectScientificMethod({ features: { problemType: 'causal_analysis', hasFeedbackLoops: true } });
+  assert.equal(scientific.method?.algorithmId, 'causal-feedback-effects');
+  assert.equal(scientific.method?.status, 'partial');
+});
+
+test('the feedback tool refuses an instantaneous effect from observation alone', async () => {
+  const { runTool } = await import('./tools.js');
+  const lab = await import('./causal-feedback-lab.js');
+  const { mulberry32 } = await import('./causal-lab.js');
+  const env = lab.generateFeedbackEnv('stable-positive', 41);
+  const windows = lab.simulate(env, 3, 1500, mulberry32(1));
+  const names = [...Array(env.nodes).keys()].map((node) => `v${node}`);
+  const ctx = { workspaceId: 'ws-fb-tool', actor: 'test', permissions: new Set<string>() };
+
+  const result = await runTool('causal.feedback_effect', {
+    variables: names,
+    windows: windows.map((rows) => ({ rows })),
+  }, ctx);
+  assert.equal(result.ok, true);
+  const output = result.output as Record<string, unknown>;
+  assert.equal(output['abstained'], true, 'no intervention means no instantaneous claim');
+  assert.equal(output['totalEffects'], null);
+  assert.equal((output['mechanisms'] as { identified: boolean }).identified, false);
+  assert.equal(output['delayedCyclesAre'], 'associations');
+  assert.match(String(output['reason']), /not identified|acyclic twin/iu);
+  assert.equal((output['stability'] as { stable: boolean }).stable, true);
+});
+
+test('the feedback tool identifies the cycle and the effect when every variable is intervened on', async () => {
+  const { runTool } = await import('./tools.js');
+  const lab = await import('./causal-feedback-lab.js');
+  const { mulberry32 } = await import('./causal-lab.js');
+  const env = lab.generateFeedbackEnv('stable-positive', 41);
+  const windows = lab.simulate(env, 3, 1500, mulberry32(1));
+  const names = [...Array(env.nodes).keys()].map((node) => `v${node}`);
+  const interventions = Array.from({ length: env.nodes }, (_, node) => ({
+    target: `v${node}`,
+    shift: 1,
+    windows: lab.simulate(env, 2, 1500, mulberry32(50 + node), { intervention: { node, shift: 1 } }).map((rows) => ({ rows })),
+  }));
+  const ctx = { workspaceId: 'ws-fb-tool', actor: 'test', permissions: new Set<string>() };
+
+  const result = await runTool('causal.feedback_effect', {
+    variables: names, windows: windows.map((rows) => ({ rows })), interventions,
+    query: { from: 'v0', to: 'v1' },
+  }, ctx);
+  assert.equal(result.ok, true);
+  const output = result.output as Record<string, unknown>;
+  assert.equal(output['abstained'], false);
+  const mechanisms = output['mechanisms'] as { identified: boolean; cycles: string[] };
+  assert.equal(mechanisms.identified, true);
+  assert.deepEqual([...mechanisms.cycles].sort(), [...env.instantLoops].sort(), 'exactly the loop edges are reported as mechanisms');
+  const query = output['query'] as { total: number; direct: number; feedback: number };
+  assert.ok(query.feedback > 0, 'the loop amplifies the effect beyond the direct edge');
+  assert.ok(Math.abs(query.direct - env.b[1]![0]!) < 0.2, `direct effect ${query.direct} vs coefficient ${env.b[1]![0]}`);
+  assert.ok(query.total > query.direct);
+});
+
+test('the feedback tool reports an unstable system instead of analysing it', async () => {
+  const { runTool } = await import('./tools.js');
+  const lab = await import('./causal-feedback-lab.js');
+  const { mulberry32 } = await import('./causal-lab.js');
+  const env = lab.generateFeedbackEnv('unstable', 41);
+  const windows = lab.simulate(env, 2, 600, mulberry32(3));
+  const names = [...Array(env.nodes).keys()].map((node) => `v${node}`);
+  const ctx = { workspaceId: 'ws-fb-tool', actor: 'test', permissions: new Set<string>() };
+  const result = await runTool('causal.feedback_effect', { variables: names, windows: windows.map((rows) => ({ rows })) }, ctx);
+  assert.equal(result.ok, true);
+  const stability = (result.output as Record<string, unknown>)['stability'] as { stable: boolean; radius: number };
+  assert.equal(stability.stable, false, `radius ${stability.radius}`);
+  assert.ok(stability.radius > 1);
+});
+
+test('the feedback objective seeds exactly once and is reachable from the worker tick surface', async () => {
+  const { seedCausalFeedbackResearch, listSelfImprovementCandidates } = await import('./self-improvement.js');
+  const workspaceId = 'ws-fb-seed';
+  const first = seedCausalFeedbackResearch(workspaceId, 'test');
+  assert.equal(first?.key, 'causality.feedback-effects');
+  assert.equal(first?.evaluator, 'causal-feedback-architecture');
+  assert.equal(seedCausalFeedbackResearch(workspaceId, 'test')?.id, first?.id);
+  assert.equal(listSelfImprovementCandidates(workspaceId).filter((candidate) => candidate.key.startsWith('causality.feedback-effects')).length, 1);
+});

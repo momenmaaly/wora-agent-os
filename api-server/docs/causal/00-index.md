@@ -21,10 +21,12 @@ a **NOT ACCEPTED** verdict because one of fourteen pre-registered checks did not
 | 8 | Second mission — fresh-seed confirmation | [`08-confirmation.md`](08-confirmation.md) |
 | 9 | Third mission — causal discovery under latent confounding | [`09-latent-confounders.md`](09-latent-confounders.md) |
 | 10 | Fourth mission — non-stationary causal intelligence | [`10-nonstationary.md`](10-nonstationary.md) |
+| 11 | Fifth mission — causal reasoning under feedback | [`11-feedback.md`](11-feedback.md) |
 | — | Raw benchmark artefact | [`causal-proof.json`](causal-proof.json) |
 | — | Raw confirmation artefact | [`causal-confirmation.json`](causal-confirmation.json) |
 | — | Raw latent-confounder artefact | [`causal-latent.json`](causal-latent.json) |
 | — | Raw non-stationary artefacts | [`causal-nonstationary.json`](causal-nonstationary.json), [`causal-nonstationary-followup.json`](causal-nonstationary-followup.json) |
+| — | Raw feedback artefact | [`causal-feedback.json`](causal-feedback.json) |
 
 ## The three numbers to remember
 
@@ -42,8 +44,8 @@ while the budget is tight.
 
 ```bash
 cd api-server
-npm ci && npm run proof:causal && npm run proof:causal:confirm && npm run proof:causal:latent && npm run proof:causal:nonstationary
-npx tsx --test src/os/causal-lab.test.ts src/os/causal-latent-lab.test.ts src/os/causal-nonstationary-lab.test.ts src/os/causal-integration.test.ts
+npm ci && npm run proof:causal && npm run proof:causal:confirm && npm run proof:causal:latent && npm run proof:causal:nonstationary && npm run proof:causal:feedback
+npx tsx --test src/os/causal-lab.test.ts src/os/causal-latent-lab.test.ts src/os/causal-nonstationary-lab.test.ts src/os/causal-feedback-lab.test.ts src/os/causal-integration.test.ts
 ```
 
 ## Honest status
@@ -68,4 +70,9 @@ npx tsx --test src/os/causal-lab.test.ts src/os/causal-latent-lab.test.ts src/os
   never-adapting model (40W/0L, p = 0.00002), change type 88 % over four classes. Against a
   re-estimating baseline the predictive gain is nil (+0.001, p = 0.38) — the advantage is in
   attribution, retention and abstention, and the report says so. Follow-up 4b **ACCEPTED** 5/5.
+- Mission 5 (feedback, seeds 41–67 plus an independent replication on 5–113, 42 streams):
+  **ACCEPTED 10/10** and replicated 10/10. Total-effect error 0.047 against 0.543 for the best
+  lag-only arm, instantaneous loops identified exactly on 80 % of streams, 0 false cycle edges,
+  stability 42/42, and a proof rather than a claim that an instantaneous loop and a hidden common
+  cause are the same distribution (difference 0.0e+0).
 - Not merged to `main`, not deployed. Draft PR open on this branch.

@@ -98,6 +98,8 @@ export interface ProblemFeatures {
   hasLatentConfounders?: boolean;
   /** the caller supplies a sequence of windows and wants mechanism changes tracked */
   hasTemporalRegimes?: boolean;
+  /** the caller declares that variables influence each other in a loop */
+  hasFeedbackLoops?: boolean;
   hasQueue?: boolean;
   hasScenarios?: boolean;
   graphNodes?: number;
@@ -149,6 +151,7 @@ export const algorithmSelectionInputSchema = z.object({
     hasInterventionalData: z.boolean().optional(),
     hasLatentConfounders: z.boolean().optional(),
     hasTemporalRegimes: z.boolean().optional(),
+    hasFeedbackLoops: z.boolean().optional(),
     hasQueue: z.boolean().optional(),
     hasScenarios: z.boolean().optional(),
     graphNodes: z.number().int().positive().max(2_000).optional(),
@@ -257,6 +260,45 @@ const CATALOG: AlgorithmDefinition[] = [
     costClass: 'low',
     deterministic: true,
     maturity: 'tested',
+  },
+  {
+    id: 'causal-feedback-effects',
+    domain: 'decision_causal',
+    name: 'Causal Effects Under Feedback',
+    version: '1.0.0',
+    toolId: 'causal.feedback_effect',
+    problemKinds: ['causal_analysis'],
+    scientificBasis: 'In a linear cyclic system X = B X + A X_{t-1} + e, observation identifies only the reduced form M = (I-B)^{-1}A and the noise covariance, which every instantaneous cycle shares with an acyclic twin whose noise is correlated, so instantaneous feedback is unidentifiable from observation alone. One soft intervention per variable gives G = (I-B-A)^{-1}, and B = (S-M)(I-M)^{-1} with S = I - G^{-1} recovers the cycles, a result that makes intervention the only route to a mechanism claim.',
+    preconditions: [
+      'a sequence of observations over the same variables, in time order',
+      'one soft intervention per variable to identify the instantaneous mechanisms',
+      'the system has settled, or the caller accepts that the effects are equilibrium effects',
+    ],
+    failureConditions: [
+      'an unstable system has no equilibrium, so no total effect exists',
+      'heavy-tailed or strongly non-linear mechanisms break the linear-Gaussian identification',
+      'fewer interventions than variables leaves the instantaneous matrix underdetermined',
+    ],
+    assumptions: ['linear mechanisms with additive noise', 'piecewise-constant coefficients within the supplied windows', 'soft interventions, which shift an equation rather than clamping it'],
+    guarantee: 'Never states an instantaneous causal effect without an intervention: with observation only it reports the cycles in the lag graph as associations, refuses the instantaneous claim, and says that an acyclic twin reproduces the data exactly.',
+    complexity: 'One VAR fit over the observation windows plus one mean per intervention; the reference benchmark covers 42 streams in about 12 s single-core.',
+    inputs: ['observation windows', 'one soft intervention per variable', 'optional query for the effect of one variable on another'],
+    outputs: ['spectral radius and stability verdict', 'cycles in the lag graph, marked as associations', 'instantaneous mechanisms identified from interventions', 'total-effect matrix', 'direct, indirect and feedback-mediated parts of a queried effect, or an explicit refusal'],
+    verification: [
+      'Check that a system with a loop and its acyclic twin produce identical reduced forms.',
+      'Check that a hidden common cause with no loop produces no mechanism claim.',
+      'Check that the refusal appears when no interventions are supplied.',
+    ],
+    limitations: [
+      'Effects are equilibrium effects: for a system still in transit they are the wrong object.',
+      'Soft interventions are not hard ones; clamping a variable cuts its incoming mechanisms.',
+      'Validated on synthetic 5-node systems, not on production WORA task traffic.',
+      'The identification assumes the linear-Gaussian form; a non-linear loop is out of scope.',
+      'A recurring change makes a refit harmful, so regime handling must know which case it is in.',
+    ],
+    costClass: 'low',
+    deterministic: true,
+    maturity: 'tested-baseline',
   },
   {
     id: 'causal-regime-tracking',
@@ -830,6 +872,11 @@ function structuredProblem(input: AlgorithmSelectionInput): {
   });
   const causalRequested = requires.has('causal_analysis') || f.problemType === 'causal_analysis';
   if (causalRequested) {
+    if (f.hasFeedbackLoops === true) {
+      const scoped = choose('causal_analysis', 'a feedback system with instantaneous and delayed coupling');
+      scoped.warnings.push('Instability means no equilibrium exists, so no total effect exists: a system that does not settle is reported, not analysed.');
+      return scoped;
+    }
     if (f.hasTemporalRegimes === true) {
       const scoped = choose('causal_analysis', 'a sequence of observation windows over time');
       scoped.warnings.push('The structure is treated as stable and supplied or learned as a skeleton: mechanisms are tracked, not structure.');
@@ -995,6 +1042,7 @@ function missingInformation(kind: DetectedProblemKind, features: ProblemFeatures
     case 'causal_analysis':
       // an intervention is only required when the caller believes the variables are causally
       // sufficient; with latents declared the identified structure is still a usable answer
+      if (features.hasFeedbackLoops === true) return ['at least one window of observations', 'one soft intervention per variable'];
       if (features.hasTemporalRegimes === true) return ['at least four consecutive windows over the same variables'];
       return features.hasLatentConfounders === true
         ? ['one row group per dataset over the same variables']
@@ -1116,7 +1164,12 @@ export function selectAlgorithm(input: AlgorithmSelectionInput): AlgorithmSelect
   const regimePrimary = detected.kind === 'causal_analysis' && features.hasTemporalRegimes === true
     ? choiceFor('causal-regime-tracking', 'The caller supplied a sequence of windows, so a model that assumes one fixed regime is excluded by its own precondition.')
     : null;
-  const primary = regimePrimary ?? latentPrimary ?? primaryFor(detected.kind, detected.rationale[0] ?? 'Detected problem class.');
+  // feedback outranks the other causal entries: a loop invalidates the acyclic total-effect
+  // formula every other entry rests on, so it is the strongest structural fact a caller can declare
+  const feedbackPrimary = detected.kind === 'causal_analysis' && features.hasFeedbackLoops === true
+    ? choiceFor('causal-feedback-effects', 'The caller declared a feedback system, so every entry that assumes effects flow one way is excluded by its own precondition.')
+    : null;
+  const primary = feedbackPrimary ?? regimePrimary ?? latentPrimary ?? primaryFor(detected.kind, detected.rationale[0] ?? 'Detected problem class.');
   const missing = missingInformation(detected.kind, features);
   const warnings = [...detected.warnings];
   if (missing.length) warnings.push('The selected algorithm cannot run until the missing inputs are supplied.');

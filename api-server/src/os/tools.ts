@@ -32,6 +32,7 @@ import { learnPag } from './causal-latent-lab.js';
 import {
   estimateRegime, learnStructure, makeTracker, type Environment,
 } from './causal-nonstationary-lab.js';
+import { loopEdges, edgesOf, fitVar, recoverInstantaneous, decomposeEffect, matInv, matSub, matAdd, identity, FB_TOOL_THRESHOLD } from './causal-feedback-lab.js';
 import { classifyAction } from './actions.js';
 import { understandProblem } from './problem.js';
 import { selectScientificMethod } from './science.js';
@@ -512,6 +513,184 @@ const regimeWindowSchema = z.object({
   rows: z.array(z.array(z.number().finite())).min(20).max(5000),
   label: z.string().min(1).max(40).optional(),
 }).strict();
+
+
+const feedbackWindowSchema = z.object({
+  rows: z.array(z.array(z.number().finite()).min(2).max(14)).min(2).max(20000),
+  label: z.string().max(120).optional(),
+});
+
+const feedbackToolSchema = z.object({
+  variables: z.array(z.string().min(1).max(60)).min(2).max(12),
+  /** consecutive observations of every variable, in time order, within each window */
+  windows: z.array(feedbackWindowSchema).min(1).max(40),
+  /**
+   * One soft intervention per variable: an exogenous shift added to that variable's equation.
+   * The unit must be the caller's own: a shift of `shift` in the variable's own units.
+   */
+  interventions: z.array(z.object({
+    target: z.string().min(1).max(60),
+    shift: z.number().finite().default(1),
+    windows: z.array(feedbackWindowSchema).min(1).max(20),
+  })).max(12).optional(),
+  /** the effect that is wanted: total, direct, indirect and feedback-mediated */
+  query: z.object({ from: z.string().min(1).max(60), to: z.string().min(1).max(60) }).optional(),
+});
+
+const feedbackTool: ToolDefinition = {
+  id: 'causal.feedback_effect',
+  name: 'Causal Effects Under Feedback',
+  description: 'Estimates intervention effects in a system where variables feed back into each other. From a sequence of observations it reports the cycles visible in the lag structure and whether the system has a stable equilibrium; with one soft intervention per variable it identifies the instantaneous mechanisms, including cycles, and reports the total effect with its direct, indirect and feedback-mediated parts. Without interventions it refuses to state an instantaneous effect, because a loop and a hidden common cause produce the same observational signature and no amount of observation separates them.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      variables: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 12 },
+      windows: {
+        type: 'array', minItems: 1, maxItems: 40,
+        items: { type: 'object', properties: { rows: { type: 'array', items: { type: 'array', items: { type: 'number' } } }, label: { type: 'string' } }, required: ['rows'], additionalProperties: false },
+      },
+      interventions: {
+        type: 'array', maxItems: 12,
+        items: {
+          type: 'object',
+          properties: {
+            target: { type: 'string' }, shift: { type: 'number' },
+            windows: { type: 'array', items: { type: 'object', properties: { rows: { type: 'array', items: { type: 'array', items: { type: 'number' } } }, label: { type: 'string' } }, required: ['rows'], additionalProperties: false } },
+          },
+          required: ['target', 'windows'], additionalProperties: false,
+        },
+      },
+      query: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, required: ['from', 'to'], additionalProperties: false },
+    },
+    required: ['variables', 'windows'],
+    additionalProperties: false,
+  },
+  schema: feedbackToolSchema,
+  permission: null,
+  risk: 'low',
+  environment: 'host',
+  timeoutMs: 20_000,
+  execute(input: z.infer<typeof feedbackToolSchema>) {
+    const names = input.variables;
+    const nodes = names.length;
+    const index = new Map(names.map((name, position) => [name, position]));
+    if (index.size !== nodes) return { refused: true, reason: 'variable names must be unique' };
+    for (const [position, window] of input.windows.entries()) {
+      for (const row of window.rows) {
+        if (row.length !== nodes) return { refused: true, reason: `window ${position} has rows of width ${row.length}, expected ${nodes}` };
+        if (row.some((value) => !Number.isFinite(value))) return { refused: true, reason: `window ${position} contains a non-finite value` };
+      }
+    }
+
+    const observations = input.windows.map((window) => window.rows);
+    const fit = fitVar(observations, nodes);
+    const delayedCycles = [...loopEdges(fit.m, FB_TOOL_THRESHOLD)].sort();
+    const stability = { radius: fit.radius, stable: fit.radius < 1 };
+
+    const interventions = input.interventions ?? [];
+    if (interventions.length === 0) {
+      return {
+        refused: false,
+        stability,
+        delayedCycles,
+        delayedCyclesAre: 'associations',
+        mechanisms: {
+          identified: false,
+          cycles: [] as string[],
+          reason: 'a cycle in the lag structure is equally well explained by a hidden common cause: every system with instantaneous feedback has an acyclic twin with correlated noise that reproduces the same distribution exactly, so no observation identifies it',
+        },
+        totalEffects: null,
+        abstained: true,
+        reason: 'no intervention supplied, so the instantaneous part of any effect is not identified; delayed cycles are reported as associations, not as mechanisms',
+      };
+    }
+
+    if (interventions.length !== nodes) {
+      return {
+        refused: true,
+        reason: `feedback identification needs one intervention per variable: ${interventions.length} supplied for ${nodes} variables, so the instantaneous matrix is underdetermined`,
+      };
+    }
+    const ordered: number[][][][] = Array.from({ length: nodes }, () => []);
+    for (const entry of interventions) {
+      const target = index.get(entry.target);
+      if (target === undefined) return { refused: true, reason: `unknown intervention target ${entry.target}` };
+      if (entry.windows.some((window) => window.rows.some((row) => row.length !== nodes))) {
+        return { refused: true, reason: `intervention on ${entry.target} has rows of the wrong width` };
+      }
+      ordered[target] = entry.windows.map((window) => window.rows);
+    }
+    if (ordered.some((windows) => windows === undefined || windows.length === 0)) {
+      return { refused: true, reason: 'every variable needs its own intervention to identify the instantaneous mechanisms' };
+    }
+    // normalise each column by the shift that produced it, so a caller working in its own units
+    // is not silently read as a unit intervention
+    const meanOf = (windows: number[][][]): number[] => {
+      const total = new Array<number>(nodes).fill(0);
+      let count = 0;
+      for (const window of windows) for (const row of window) {
+        for (let i = 0; i < nodes; i++) total[i] = total[i]! + row[i]!;
+        count++;
+      }
+      return total.map((value) => value / Math.max(1, count));
+    };
+    const baseline = meanOf(observations);
+    const g = Array.from({ length: nodes }, () => new Array<number>(nodes).fill(0));
+    for (let k = 0; k < nodes; k++) {
+      const entry = interventions.find((item) => index.get(item.target) === k)!;
+      const shifted = meanOf(ordered[k]!);
+      const scale = entry.shift === 0 ? 1 : entry.shift;
+      for (let i = 0; i < nodes; i++) g[i]![k] = (shifted[i]! - baseline[i]!) / scale;
+    }
+    if (!stability.stable) {
+      // no equilibrium means no total effect: reporting (I-B-A)^{-1} here would be arithmetic
+      // about a state the system never reaches
+      return {
+        refused: false,
+        stability,
+        delayedCycles,
+        delayedCyclesAre: 'associations',
+        mechanisms: { identified: false, cycles: [] as string[], reason: 'the system does not settle, so there is no equilibrium for a mechanism to act at' },
+        totalEffects: null,
+        abstained: true,
+        reason: `the fitted dynamics have spectral radius ${fit.radius.toFixed(3)} >= 1: the process diverges, so no steady-state effect exists to report`,
+      };
+    }
+    const recovered = recoverInstantaneous(fit.m, g);
+    if (!recovered) {
+      return {
+        refused: false,
+        stability,
+        delayedCycles,
+        mechanisms: { identified: false, cycles: [] as string[], reason: 'the identification equations were singular on this data, so no instantaneous mechanism is claimed' },
+        totalEffects: null,
+        abstained: true,
+        reason: 'singular system: the observation and intervention data do not determine the instantaneous matrix',
+      };
+    }
+    const mechanismCycles = [...loopEdges(recovered.b, FB_TOOL_THRESHOLD)].sort();
+    const total = matInv(matSub(identity(nodes), matAdd(recovered.b, recovered.a)));
+    const result: Record<string, unknown> = {
+      refused: false,
+      stability,
+      delayedCycles,
+      delayedCyclesAre: 'associations',
+      mechanisms: { identified: true, cycles: mechanismCycles, instantaneousEdges: [...edgesOf(recovered.b, FB_TOOL_THRESHOLD)].sort() },
+      // response[i][k]: how variable i moves when variable k is shifted by one unit
+      totalEffects: total.map((row, i) => ({
+        variable: names[i]!,
+        response: Object.fromEntries(row.map((value, j) => [names[j]!, Math.round(value * 1e6) / 1e6])),
+      })),
+      abstained: false,
+    };
+    if (input.query) {
+      const from = index.get(input.query.from), to = index.get(input.query.to);
+      if (from === undefined || to === undefined) return { refused: true, reason: 'unknown variable in query' };
+      result['query'] = { from: input.query.from, to: input.query.to, ...decomposeEffect(recovered.b, recovered.a, from, to) };
+    }
+    return result;
+  },
+};
 
 const regimeToolSchema = z.object({
   variables: z.array(z.string().min(1).max(60)).min(2).max(14),
@@ -1633,6 +1812,7 @@ const ALL_TOOLS: ToolDefinition[] = [
   statsTool,
   causalTool,
   regimeTool,
+  feedbackTool,
   forecastTool,
   decisionTool,
   maxFlowTool,

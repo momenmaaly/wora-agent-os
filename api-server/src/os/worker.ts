@@ -19,7 +19,7 @@ import { asiExperimentTick } from './asi-experiments.js';
 import { getAsiProgram } from './asi-program.js';
 import { researchLoopTick } from './research-loop.js';
 import { missionRuntimeTick } from './mission-runtime.js';
-import { selfImprovementTick, seedGeneralizationResearch, seedContinualResearch, seedCrossDomainResearch, seedCausalResearch, seedCausalLatentResearch, seedCausalNonStationaryResearch } from './self-improvement.js';
+import { selfImprovementTick, seedGeneralizationResearch, seedContinualResearch, seedCrossDomainResearch, seedCausalResearch, seedCausalLatentResearch, seedCausalNonStationaryResearch, seedCausalFeedbackResearch } from './self-improvement.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { normalizeWorkerIntervalMs } from './worker-health.js';
 import {
@@ -168,6 +168,8 @@ async function runWorkerCycle(options: { workspaceId?: string | null; actor?: st
       work.causalLatentSeeded = causalLatentSeeded?.key ?? null;
       const causalNonStationarySeeded = seedCausalNonStationaryResearch(workspaceId, options.actor ?? 'os-worker');
       work.causalNonStationarySeeded = causalNonStationarySeeded?.key ?? null;
+      const causalFeedbackSeeded = seedCausalFeedbackResearch(workspaceId, options.actor ?? 'os-worker');
+      work.causalFeedbackSeeded = causalFeedbackSeeded?.key ?? null;
     } catch { /* research seeding must not stop recovery work */ }
     try {
       const improvement = await withProgressHeartbeat(workspaceId, () => selfImprovementTick({ workspaceId, actor: options.actor ?? 'os-worker' }));

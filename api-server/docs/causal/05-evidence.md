@@ -174,3 +174,9 @@ mechanism change with F1 1.00 where a correlation test scores 0.66, and predicts
 with error 0.014 against 0.179 for a model that never adapts. Its predictive advantage over naive
 re-estimation is nil, and the report says that too.
 
+*Added again.* Mission 5 tested the assumption none of the others touch: that effects flow one way.
+In a loop, the acyclic total-effect formula is not merely inaccurate, it is undefined, and an
+instantaneous cycle has an acyclic twin that reproduces its reduced form to 0.0e+0 — so the honest
+output from observation alone is a refusal, not a number. With one intervention per variable the
+effect error falls from 0.543 to 0.047. Details in `11-feedback.md`.
+
