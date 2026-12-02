@@ -173,10 +173,13 @@ async function runWorkerCycle(options: { workspaceId?: string | null; actor?: st
     } catch { /* research seeding must not stop recovery work */ }
     try {
       const improvement = await withProgressHeartbeat(workspaceId, () => selfImprovementTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      // the tick only queues research now: the benchmark itself runs in the research runner,
+      // so this cycle stays bounded no matter how expensive the experiment is
       work.selfImprovementActed = improvement.acted;
       work.selfImprovementCandidate = improvement.candidateKey ?? null;
-      work.selfImprovementStatus = improvement.status ?? null;
+      work.selfImprovementStatus = improvement.jobStatus ?? improvement.status ?? null;
       work.selfImprovementNext = improvement.nextCandidateKey ?? null;
+      work.researchJobId = improvement.jobId ?? null;
     } catch { /* self-improvement failure must not stop recovery work */ }
   }
   const budget = workspaceId ? executionBudgetSnapshot(workspaceId) : null;

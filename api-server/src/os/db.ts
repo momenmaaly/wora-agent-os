@@ -307,6 +307,33 @@ CREATE TABLE IF NOT EXISTS os_local_job_events (
 );
 CREATE INDEX IF NOT EXISTS idx_os_local_job_events_job ON os_local_job_events(workspace_id, job_id, created_at);
 
+CREATE TABLE IF NOT EXISTS os_research_jobs (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  candidate_id TEXT,
+  candidate_key TEXT NOT NULL,
+  evaluator TEXT NOT NULL,
+  priority INTEGER NOT NULL DEFAULT 50,
+  status TEXT NOT NULL DEFAULT 'queued',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  max_attempts INTEGER NOT NULL DEFAULT 2,
+  available_at INTEGER NOT NULL DEFAULT 0,
+  lease_owner TEXT,
+  lease_expires_at INTEGER,
+  payload TEXT NOT NULL DEFAULT '{}',
+  result TEXT,
+  error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  started_at TEXT,
+  finished_at TEXT,
+  duration_ms INTEGER
+);
+-- one active job per candidate: a second enqueue cannot create a duplicate row
+CREATE UNIQUE INDEX IF NOT EXISTS idx_os_research_jobs_active ON os_research_jobs(workspace_id, candidate_key) WHERE status IN ('queued','running');
+CREATE INDEX IF NOT EXISTS idx_os_research_jobs_queue ON os_research_jobs(workspace_id, status, priority, created_at);
+CREATE INDEX IF NOT EXISTS idx_os_research_jobs_lease ON os_research_jobs(status, lease_expires_at);
+
 CREATE TABLE IF NOT EXISTS os_settings (
   workspace_id TEXT NOT NULL,
   key TEXT NOT NULL,

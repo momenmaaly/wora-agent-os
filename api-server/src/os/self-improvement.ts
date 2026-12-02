@@ -18,6 +18,11 @@ import { runCrossDomainEvaluation, CROSS_DOMAIN_OBJECTIVE_TITLE } from './cross-
 import { runCausalEvaluation, CAUSAL_SEEDS, CAUSAL_OBJECTIVE_TITLE } from './causal-lab.js';
 import { LATENT_SEEDS, LATENT_OBJECTIVE_TITLE, runLatentEvaluation } from './causal-latent-lab.js';
 import { NS_OBJECTIVE_TITLE, NS_SEEDS, runNonStationaryEvaluation } from './causal-nonstationary-lab.js';
+import {
+  enqueueResearchJob, recoverExpiredResearchJobs, researchJobSnapshot,
+  researchJobCountForCandidate, RESEARCH_JOB_DEFAULTS,
+  type ResearchJob, type ResearchJobStatus, type ResearchExecution,
+} from './research-jobs.js';
 import { FB_OBJECTIVE_TITLE, FB_SEEDS, runFeedbackEvaluation } from './causal-feedback-lab.js';
 import { getActiveMasterMission, listMasterObjectives } from './mission-runtime.js';
 
@@ -83,6 +88,9 @@ export interface SelfImprovementTickResult {
   candidateKey?: string;
   status?: SelfImprovementStatus;
   nextCandidateKey?: string | null;
+  /** the durable job this tick created (or found already queued) */
+  jobId?: string | null;
+  jobStatus?: ResearchJobStatus | null;
 }
 
 function view(row: Record<string, unknown>): SelfImprovementCandidate {
@@ -160,21 +168,25 @@ function recoverStaleClaims(workspaceId: string, now: number): void {
   }
 }
 
-function claimNext(workspaceId: string, actor: string, now: number): SelfImprovementCandidate | null {
+/**
+ * Claim one specific candidate. A research job names the candidate it was created for, so the
+ * executor must take that one: claiming "the next pending candidate" would let two jobs swap
+ * work, and would let a job evaluate something it was never enqueued for.
+ */
+function claimCandidateById(workspaceId: string, candidateId: string, actor: string, now: number): SelfImprovementCandidate | null {
   const db = getOsDb();
   db.exec('BEGIN IMMEDIATE');
   try {
-    const pending = listSelfImprovementCandidates(workspaceId)
-      .filter((candidate) => candidate.status === 'pending' && Date.parse(candidate.availableAt) <= now)
-      .sort((left, right) => (right.priority ?? 50) - (left.priority ?? 50) || left.createdAt.localeCompare(right.createdAt))[0];
-    if (!pending) { db.exec('COMMIT'); return null; }
+    const candidate = listSelfImprovementCandidates(workspaceId).find((entry) => entry.id === candidateId);
+    if (!candidate) { db.exec('COMMIT'); return null; }
+    if (candidate.status === 'accepted' || candidate.status === 'rejected') { db.exec('COMMIT'); return candidate; }
     const claimedAt = new Date(now).toISOString();
-    const claimed: SelfImprovementCandidate = { ...pending, status: 'running', claimedAt, claimedBy: actor, updatedAt: claimedAt };
+    const claimed: SelfImprovementCandidate = { ...candidate, status: 'running', claimedAt, claimedBy: actor, updatedAt: claimedAt };
     save(claimed);
     db.exec('COMMIT');
     return claimed;
   } catch (error) {
-    try { db.exec('ROLLBACK'); } catch { /* preserve original error */ }
+    try { db.exec('ROLLBACK'); } catch { /* preserve the original error */ }
     throw error;
   }
 }
@@ -868,12 +880,126 @@ export function seedCausalResearch(workspaceId: string, actor = 'owner'): SelfIm
   }, actor);
 }
 
+/**
+ * Everything that happens *because* an evaluation finished: persist the candidate, write the
+ * cycle artefact, record the knowledge, audit it, and schedule the follow-up. Split out of the
+ * tick so the same effects happen whoever runs the evaluation — a tick, a research runner, or a
+ * test driving the queue by hand.
+ */
+function finalizeSelfImprovement(
+  input: { workspaceId: string; actor: string; now: number },
+  finished: SelfImprovementCandidate,
+  result: SelfImprovementResult,
+): void {
+  const { workspaceId, actor, now } = input;
+  const db = getOsDb();
+  const cycleId = newId('sic');
+  const cycle = {
+    schemaVersion: SELF_IMPROVEMENT_SCHEMA_VERSION, id: cycleId, workspaceId,
+    candidateKey: finished.key, question: finished.question, hypothesis: finished.hypothesis,
+    status: result.status, metrics: result.metrics, checks: result.checks, verification: result.verification,
+    evidence: result.evidence, limitations: result.limitations, sources: finished.sources, createdAt: nowIso(),
+  };
+  db.prepare('INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?)')
+    .run(cycleId, workspaceId, `self-improvement-cycle:${finished.key}`, CYCLE_KIND, redactSecrets(JSON.stringify(cycle)).value, cycle.createdAt);
+  recordKnowledge({
+    workspaceId,
+    kind: result.status === 'accepted' ? 'proven_improvement' : 'failed_approach',
+    title: `Self-improvement ${result.status}: ${finished.key}`,
+    content: `${finished.question}\n\nHypothesis: ${finished.hypothesis}\n\nResult: ${JSON.stringify(result.metrics)}\n\nChecks: ${JSON.stringify(result.checks)}\n\nLimitations: ${result.limitations.join('; ')}`,
+    provenance: 'self-improvement', confidence: result.status === 'accepted' ? 0.7 : 0.4,
+    relatedType: 'self-improvement-candidate', relatedId: finished.id,
+    evidence: { cycleId, checks: result.checks, verification: result.verification.status }, actor,
+  });
+  audit(db, { workspaceId, actor, action: 'self-improvement.cycle', subject: finished.key, detail: { status: result.status, cycleId, checks: result.checks.map((check) => `${check.id}:${check.status}`) } });
+  if (finished.evaluator === 'open-ended-architecture' || finished.evaluator === 'generalization-architecture' || finished.evaluator === 'continual-architecture' || finished.evaluator === 'cross-domain-architecture' || finished.evaluator === 'causal-architecture' || finished.evaluator === 'causal-latent-architecture' || finished.evaluator === 'causal-nonstationary-architecture' || finished.evaluator === 'causal-feedback-architecture') scheduleResearchFollowUp(workspaceId, actor, result, now);
+}
+
+function nextPendingCandidate(workspaceId: string, now: number): SelfImprovementCandidate | null {
+  return listSelfImprovementCandidates(workspaceId)
+    .filter((candidate) => candidate.status === 'pending' && Date.parse(candidate.availableAt) <= now)
+    // a candidate that has used up its jobs is not retried forever: it stays pending, with every
+    // failure on its jobs, and stops costing CPU until something else changes it
+    .filter((candidate) => researchJobCountForCandidate(workspaceId, candidate.key) < RESEARCH_JOB_DEFAULTS.maxJobsPerCandidate)
+    .sort((left, right) => (right.priority ?? 50) - (left.priority ?? 50) || left.createdAt.localeCompare(right.createdAt))[0] ?? null;
+}
+
+/**
+ * The worker tick.
+ *
+ * It no longer evaluates anything. It reclaims expired work, then records the intention to run
+ * the next candidate as a durable job and returns. The cost of a tick is now a handful of SQLite
+ * statements regardless of how expensive the research behind it is — which is the whole point:
+ * a benchmark that takes minutes must not decide how fast recovery work can move.
+ */
 export async function selfImprovementTick(input: { workspaceId: string; actor?: string; now?: number }): Promise<SelfImprovementTickResult> {
   const actor = input.actor ?? 'os-worker';
   const now = clockNow(input.now);
+  // leases are written against the wall clock, so recovery must read them that way too; a tick
+  // reasoning at a logical time would otherwise expire healthy jobs that are running right now
+  const recovery = recoverExpiredResearchJobs({ workspaceId: input.workspaceId, now: clockNow() });
   recoverStaleClaims(input.workspaceId, now);
-  const claimed = claimNext(input.workspaceId, actor, now);
-  if (!claimed) return { acted: false, reason: 'no pending self-improvement candidate', nextCandidateKey: null };
+  const next = nextPendingCandidate(input.workspaceId, now);
+  if (!next) {
+    return {
+      acted: false,
+      reason: recovery.requeued || recovery.failed
+        ? `no pending candidate; recovered ${recovery.requeued} requeued and ${recovery.failed} failed research jobs`
+        : 'no pending self-improvement candidate',
+      nextCandidateKey: null,
+      jobId: null,
+      jobStatus: null,
+    };
+  }
+  const enqueued = enqueueResearchJob({
+    workspaceId: input.workspaceId, candidateKey: next.key, candidateId: next.id,
+    // the queue runs on the wall clock even when the tick is reasoning at a logical one: a job
+    // scheduled against a simulated future must still be claimable now, or nothing ever runs.
+    // The logical time travels in the payload and is applied when the candidate is claimed.
+    now: clockNow(), payload: { dueAt: now },
+    evaluator: next.evaluator, priority: next.priority ?? 50,
+  });
+  return {
+    acted: enqueued.created,
+    reason: enqueued.created ? `enqueued research job for ${next.key}` : `job for ${next.key}: ${enqueued.reason}`,
+    candidateKey: next.key,
+    jobId: enqueued.job?.id ?? null,
+    jobStatus: enqueued.job?.status ?? null,
+    nextCandidateKey: nextPendingCandidate(input.workspaceId, now)?.key ?? null,
+  };
+}
+
+/**
+ * Execute one claimed job. This is the only place an evaluator runs, and it is never called from
+ * a worker tick: the caller is a research runner that has already decided it can afford the time.
+ *
+ * The candidate is re-read from the database rather than trusted from the job payload. A job whose
+ * candidate was accepted or rejected in the meantime — by an earlier attempt, or by another
+ * runner — is completed as a no-op instead of being evaluated twice.
+ */
+export async function executeResearchJob(job: ResearchJob, actor = 'research-worker'): Promise<ResearchExecution> {
+  /**
+   * The tick decides *when* a candidate is due; the runner decides *where* it runs. Those are
+   * different clocks. A tick that enqueued work for a cooldown 2 hours ahead must not be undone by
+   * a runner that claims with the wall clock and finds the candidate not yet due — it would retry
+   * forever against a candidate that is simply early. Taking the later of the two keeps both
+   * meanings: real time still advances the claim, and a logical schedule is never rewound.
+   */
+  const dueAt = Number(job.payload?.['dueAt'] ?? 0);
+  const now = Math.max(clockNow(), Number.isFinite(dueAt) ? dueAt : 0);
+  const candidate = listSelfImprovementCandidates(job.workspaceId).find((entry) => entry.id === job.candidateId || entry.key === job.candidateKey);
+  if (!candidate) {
+    return { status: 'failed', error: `candidate ${job.candidateKey} no longer exists`, retry: false };
+  }
+  if (candidate.status === 'accepted' || candidate.status === 'rejected') {
+    return {
+      status: 'completed',
+      result: { skipped: true, reason: `candidate already ${candidate.status}`, candidateKey: candidate.key, status: candidate.status },
+    };
+  }
+  const claimed = claimCandidateById(job.workspaceId, candidate.id, actor, now);
+  if (!claimed) return { status: 'failed', error: `candidate ${candidate.key} could not be claimed`, retry: true };
+
   let result: SelfImprovementResult;
   try {
     result = await evaluate(claimed, actor);
@@ -891,31 +1017,29 @@ export async function selfImprovementTick(input: { workspaceId: string; actor?: 
   }
   const finished: SelfImprovementCandidate = { ...claimed, status: result.status, result, updatedAt: nowIso() };
   save(finished);
-  const db = getOsDb();
-  const cycleId = newId('sic');
-  const cycle = {
-    schemaVersion: SELF_IMPROVEMENT_SCHEMA_VERSION, id: cycleId, workspaceId: input.workspaceId,
-    candidateKey: finished.key, question: finished.question, hypothesis: finished.hypothesis,
-    status: result.status, metrics: result.metrics, checks: result.checks, verification: result.verification,
-    evidence: result.evidence, limitations: result.limitations, sources: finished.sources, createdAt: nowIso(),
+  finalizeSelfImprovement({ workspaceId: job.workspaceId, actor, now }, finished, result);
+  return {
+    status: 'completed',
+    result: {
+      candidateKey: finished.key, candidateStatus: result.status, cycleStatus: result.status,
+      checks: result.checks, verification: result.verification.status,
+    },
   };
-  db.prepare('INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?)')
-    .run(cycleId, input.workspaceId, `self-improvement-cycle:${finished.key}`, CYCLE_KIND, redactSecrets(JSON.stringify(cycle)).value, cycle.createdAt);
-  recordKnowledge({
+}
+
+/** Drive the queue from a caller that can afford to wait: used by the research runner and tests. */
+export async function drainSelfImprovementJobs(input: {
+  workspaceId: string; actor?: string; maxJobs?: number; budgetMs?: number; owner?: string;
+}): Promise<{ ran: number; completed: number; failed: number; requeued: number; cancelled: number; stoppedBy: string }> {
+  const { drainResearchJobs } = await import('./research-jobs.js');
+  const actor = input.actor ?? 'research-worker';
+  return drainResearchJobs({
     workspaceId: input.workspaceId,
-    kind: result.status === 'accepted' ? 'proven_improvement' : 'failed_approach',
-    title: `Self-improvement ${result.status}: ${finished.key}`,
-    content: `${finished.question}\n\nHypothesis: ${finished.hypothesis}\n\nResult: ${JSON.stringify(result.metrics)}\n\nChecks: ${JSON.stringify(result.checks)}\n\nLimitations: ${result.limitations.join('; ')}`,
-    provenance: 'self-improvement', confidence: result.status === 'accepted' ? 0.7 : 0.4,
-    relatedType: 'self-improvement-candidate', relatedId: finished.id,
-    evidence: { cycleId, checks: result.checks, verification: result.verification.status }, actor,
+    owner: input.owner ?? `research-${process.pid}`,
+    maxJobs: input.maxJobs ?? 3,
+    budgetMs: input.budgetMs ?? 120_000,
+    execute: (job) => executeResearchJob(job, actor),
   });
-  audit(db, { workspaceId: input.workspaceId, actor, action: 'self-improvement.cycle', subject: finished.key, detail: { status: result.status, cycleId, checks: result.checks.map((check) => `${check.id}:${check.status}`) } });
-  if (finished.evaluator === 'open-ended-architecture' || finished.evaluator === 'generalization-architecture' || finished.evaluator === 'continual-architecture' || finished.evaluator === 'cross-domain-architecture' || finished.evaluator === 'causal-architecture' || finished.evaluator === 'causal-latent-architecture' || finished.evaluator === 'causal-nonstationary-architecture' || finished.evaluator === 'causal-feedback-architecture') scheduleResearchFollowUp(input.workspaceId, actor, result, now);
-  const pending = listSelfImprovementCandidates(input.workspaceId)
-    .filter((candidate) => candidate.status === 'pending' && Date.parse(candidate.availableAt) <= now)
-    .sort((left, right) => (right.priority ?? 50) - (left.priority ?? 50) || left.createdAt.localeCompare(right.createdAt));
-  return { acted: true, reason: `evaluated ${finished.key}`, candidateKey: finished.key, status: result.status, nextCandidateKey: pending[0]?.key ?? null };
 }
 
 export function selfImprovementSnapshot(workspaceId: string, now = clockNow()): Record<string, unknown> {

@@ -7,7 +7,7 @@ process.env['WORA_OS_DB'] = ':memory:';
 const { selectAlgorithm } = await import('./algorithms.js');
 const { selectScientificMethod } = await import('./science.js');
 const { runCausalEvaluation, CAUSAL_OBJECTIVE_TITLE } = await import('./causal-lab.js');
-const { seedCausalResearch, selfImprovementTick, listSelfImprovementCandidates } = await import('./self-improvement.js');
+const { seedCausalResearch, selfImprovementTick, drainSelfImprovementJobs, listSelfImprovementCandidates } = await import('./self-improvement.js');
 const { registerMasterMission, listMasterObjectives, addBacklogItem } = await import('./mission-runtime.js');
 const { getOsDb } = await import('./db.js');
 
@@ -75,6 +75,10 @@ test('seeding registers one causal self-improvement candidate and the tick evalu
   const tick = await selfImprovementTick({ workspaceId, actor: 'test' });
   assert.equal(tick.acted, true);
   assert.equal(tick.candidateKey, 'causality.interventional-discovery');
+  assert.ok(tick.jobId, 'the tick records a durable job instead of running the benchmark');
+  assert.equal(tick.jobStatus, 'queued');
+  const ran = await drainSelfImprovementJobs({ workspaceId, actor: 'test' });
+  assert.equal(ran.completed, 1, 'the queued job runs to completion outside the tick');
   const candidate = listSelfImprovementCandidates(workspaceId).find((item) => item.key === 'causality.interventional-discovery')!;
   assert.ok(['accepted', 'rejected'].includes(candidate.status));
   assert.ok((candidate.result?.checks ?? []).length >= 10);
