@@ -34,7 +34,7 @@ import { runAlphaSmoke } from '../scripts/alpha-smoke.js';
 import { runAlphaDemo } from '../scripts/alpha-demo.js';
 import { createResearchDossier, getResearchDossier, listResearchDossiers } from './research-engine.js';
 import { buildResearchQualityReport } from './research-quality.js';
-import { registerSelfImprovementCandidate, selfImprovementSnapshot, selfImprovementTick } from './self-improvement.js';
+import { drainSelfImprovementJobs, registerSelfImprovementCandidate, selfImprovementSnapshot, selfImprovementTick } from './self-improvement.js';
 import { architectureLabSnapshot, runArchitectureEvaluation } from './architecture-lab.js';
 import { openEndedSnapshot, runOpenEndedEvaluation } from './open-ended-lab.js';
 import { generalizationSnapshot, runGeneralizationEvaluation } from './generalization-lab.js';
@@ -2128,7 +2128,25 @@ function highRiskAgentCapabilities(permissions: readonly string[], tools: readon
 
   router.post('/self-improvement/tick', asyncWrap(async (req, res) => {
     if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    // the tick answers "what did you schedule", not "what did you discover": evaluation is a
+    // durable job now, so this returns immediately however expensive the research behind it is
     res.json(await selfImprovementTick({ workspaceId: workspace(res), actor: actor(res) }));
+  }));
+
+  /**
+   * Run queued research now, in the caller's request.
+   *
+   * The worker process advances the queue on its own; this route exists so an operator (or a
+   * test) can drive one bounded batch without starting a second process, and so the queue is
+   * observable from outside the worker.
+   */
+  router.post('/self-improvement/research/run', asyncWrap(async (req, res) => {
+    if (roleOf(res) !== 'owner' && roleOf(res) !== 'admin') { res.status(403).json({ error: 'Owner or admin role required' }); return; }
+    const body = (req.body ?? {}) as { maxJobs?: number; budgetMs?: number };
+    const maxJobs = Number.isFinite(body.maxJobs) ? Math.min(Math.max(Number(body.maxJobs), 1), 5) : 1;
+    const budgetMs = Number.isFinite(body.budgetMs) ? Math.min(Math.max(Number(body.budgetMs), 1_000), 15 * 60_000) : 120_000;
+    const drained = await drainSelfImprovementJobs({ workspaceId: workspace(res), actor: actor(res), maxJobs, budgetMs });
+    res.json({ ...drained, snapshot: selfImprovementSnapshot(workspace(res)) });
   }));
 
   router.get('/architecture-lab', asyncWrap((_req, res) => {

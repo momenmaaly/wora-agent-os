@@ -6,7 +6,7 @@ process.env['WORA_OS_DB'] = ':memory:';
 
 const { generateContinualSeed, evaluateContinualSeed, runContinualEvaluation, continualSnapshot, CONTINUAL_OBJECTIVE_TITLE, CONTINUAL_MILESTONE_TITLE } = await import('./continual-lab.js');
 const { registerMasterMission, getMasterMission, missionRuntimeSnapshot } = await import('./mission-runtime.js');
-const { seedContinualResearch, selfImprovementTick, listSelfImprovementCandidates } = await import('./self-improvement.js');
+const { seedContinualResearch, selfImprovementTick, drainSelfImprovementJobs, listSelfImprovementCandidates } = await import('./self-improvement.js');
 
 test('sequential stages include sudden, gradual, reversal and unseen-family shifts with disjoint holdouts', () => {
   const stages = generateContinualSeed(11);
@@ -76,7 +76,10 @@ test('the worker tick seeds the persisted continual mission and continues after 
   const now = Date.now();
   const first = await selfImprovementTick({ workspaceId, actor: 'test', now });
   assert.equal(first.acted, true);
-  assert.equal(first.status, 'accepted', JSON.stringify(listSelfImprovementCandidates(workspaceId).map((candidate) => ({ key: candidate.key, status: candidate.status, checks: candidate.result?.checks }))));
+  assert.ok(first.jobId, 'the tick enqueues a durable job rather than evaluating');
+  assert.equal((await drainSelfImprovementJobs({ workspaceId, actor: 'test' })).completed, 1);
+  const firstCandidate = listSelfImprovementCandidates(workspaceId).find((candidate) => candidate.key === first.candidateKey)!;
+  assert.equal(firstCandidate.status, 'accepted', JSON.stringify(listSelfImprovementCandidates(workspaceId).map((candidate) => ({ key: candidate.key, status: candidate.status, checks: candidate.result?.checks }))));
   const afterFirst = listSelfImprovementCandidates(workspaceId);
   assert.equal(afterFirst.filter((candidate) => candidate.status === 'accepted').length, 1);
   const followUp = afterFirst.find((candidate) => candidate.status === 'pending');
@@ -86,6 +89,8 @@ test('the worker tick seeds the persisted continual mission and continues after 
   assert.equal(tooEarly.acted, false);
   const second = await selfImprovementTick({ workspaceId, actor: 'test', now: now + 2 * 60 * 60_000 });
   assert.equal(second.acted, true);
-  assert.equal(second.status, 'accepted');
+  assert.equal((await drainSelfImprovementJobs({ workspaceId, actor: 'test' })).completed, 1);
+  const secondCandidate = listSelfImprovementCandidates(workspaceId).find((candidate) => candidate.key === second.candidateKey)!;
+  assert.equal(secondCandidate.status, 'accepted');
   assert.equal(listSelfImprovementCandidates(workspaceId).filter((candidate) => candidate.status === 'accepted').length, 2);
 });

@@ -103,11 +103,19 @@ test('self-improvement runs the open-ended evaluator and schedules a cooled-down
 
   const tick = await api('/self-improvement/tick', OWNER, { method: 'POST', body: '{}' });
   assert.equal(tick.status, 200);
-  const tickBody = await tick.json() as { acted: boolean; status: string; candidateKey: string; nextCandidateKey: string | null };
+  const tickBody = await tick.json() as { acted: boolean; jobStatus: string; jobId: string | null; candidateKey: string; nextCandidateKey: string | null };
   assert.equal(tickBody.acted, true);
-  assert.equal(tickBody.status, 'accepted');
+  assert.equal(tickBody.jobStatus, 'queued', 'the tick schedules the evaluation instead of running it');
+  assert.ok(tickBody.jobId);
   assert.equal(tickBody.candidateKey, 'open-ended.combined.api');
-  assert.equal(tickBody.nextCandidateKey, null, 'the follow-up is not available until its cooldown expires');
+
+  // the evaluation happens when the queue is driven, and it produces exactly the same verdict
+  const runCycle = await api('/self-improvement/research/run', OWNER, { method: 'POST', body: JSON.stringify({ maxJobs: 1 }) });
+  assert.equal(runCycle.status, 200);
+  const cycleBody = await runCycle.json() as { ran: number; completed: number; failed: number };
+  assert.equal(cycleBody.ran, 1);
+  assert.equal(cycleBody.completed, 1, JSON.stringify(cycleBody));
+  assert.equal(cycleBody.failed, 0);
 
   const snapshot = await api('/self-improvement');
   const body = await snapshot.json() as {

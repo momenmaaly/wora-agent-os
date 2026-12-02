@@ -17,15 +17,42 @@ if (process.env['WORA_OS_DB'] === ':memory:') {
   process.exit(2);
 }
 const { startWorker, workerStatus } = await import('../os/worker.js');
+const { startResearchWorker } = await import('../os/research-worker.js');
 const intervalMs = Number(process.env['WORA_OS_WORKER_INTERVAL_MS'] ?? 15_000);
 const handle = startWorker({ workspaceId, intervalMs, actor: 'os-worker', maxMissions: 1 });
+/**
+ * Research runs on its own loop, in the same process.
+ *
+ * The operational tick only queues work; something has to drain that queue, or the research the
+ * missions ship would silently stop happening in production. This is that something — a separate
+ * loop with its own cadence, so a seven-minute experiment delays the next experiment and nothing
+ * else. `npm run research:worker` runs the same loop in a dedicated process when a deployment
+ * would rather keep the two apart.
+ */
+/**
+ * Set `WORA_OS_RESEARCH_INTERVAL_MS=0` to disable, or `npm run research:worker` to run research in
+ * its own process instead. Tests that spawn this worker to exercise mission or job lifecycles get
+ * the operational loop only: a research cycle started behind their assertions would run a real
+ * benchmark inside the fixture.
+ */
+const researchSetting = process.env['WORA_OS_RESEARCH_INTERVAL_MS'];
+const researchEnabled = researchSetting !== '0' && !(process.env['NODE_ENV'] === 'test' && researchSetting === undefined);
+const researchIntervalMs = Number(researchSetting ?? 30_000);
+const research = startResearchWorker({
+  workspaceId, intervalMs: researchIntervalMs, actor: 'research-worker', maxJobsPerCycle: 1,
+  enabled: researchEnabled,
+  onCycle: (summary) => {
+    if (summary.ran || summary.enqueued) console.log(JSON.stringify({ event: 'research.cycle', workspaceId, ...summary }));
+  },
+});
 // The worker-loop sleep timer is unref'ed, so the process needs one ref'ed
 // handle to stay alive between cycles in every environment.
 const keepAlive = setInterval(() => undefined, 60_000);
-console.log(JSON.stringify({ event: 'worker.started', workspaceId, intervalMs, pid: process.pid, status: workerStatus() }));
+console.log(JSON.stringify({ event: 'worker.started', workspaceId, intervalMs, researchIntervalMs, pid: process.pid, status: workerStatus() }));
 const shutdown = () => {
   handle.stop();
-  void handle.done.finally(() => { clearInterval(keepAlive); process.exit(0); });
+  research.stop();
+  void Promise.allSettled([handle.done, research.done]).finally(() => { clearInterval(keepAlive); process.exit(0); });
 };
 process.once('SIGTERM', shutdown);
 process.once('SIGINT', shutdown);

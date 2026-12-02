@@ -70,6 +70,7 @@ export interface SchedulerTickWork {
   selfImprovementActed?: boolean;
   selfImprovementCandidate?: string | null;
   selfImprovementStatus?: string | null;
+  researchJobId?: string | null;
   selfImprovementNext?: string | null;
   resourceHeld?: string[];
 }
@@ -365,7 +366,8 @@ function summarizeWork(work: SchedulerTickWork, status: 'completed' | 'failed', 
     `briefing=${work.briefingActed ? 'acted' : 'idle'}`,
     `experiment=${work.experimentActed ? 'acted' : 'idle'}`,
     `asiExperiment=${work.asiExperimentActed ? 'acted' : 'idle'}`,
-    `selfImprovement=${work.selfImprovementActed ? `${work.selfImprovementCandidate ?? 'candidate'}:${work.selfImprovementStatus ?? 'evaluated'}` : 'idle'}`,
+    `selfImprovement=${work.selfImprovementActed ? `${work.selfImprovementCandidate ?? 'candidate'}:${work.selfImprovementStatus ?? 'queued'}` : 'idle'}`,
+    `researchJob=${work.researchJobId ?? 'none'}`,
   ];
   if (work.missionRuntimeReason) parts.push(`runtime=${work.missionRuntimeReason.slice(0, 300)}`);
   if (work.researchCycleId) parts.push(`cycle=${work.researchCycleId}`);
