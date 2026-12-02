@@ -30,7 +30,8 @@
     "proof:continual": "tsx src/scripts/continual-proof.ts",
     "proof:cross-domain": "tsx src/scripts/cross-domain-proof.ts",
     "proof:causal": "tsx src/scripts/causal-proof.ts",
-    "evidence:reconcile-phase3": "tsx src/scripts/reconcile-phase3-evidence.ts"
+    "evidence:reconcile-phase3": "tsx src/scripts/reconcile-phase3-evidence.ts",
+    "proof:causal:confirm": "tsx src/scripts/causal-confirmation.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.9.0",
