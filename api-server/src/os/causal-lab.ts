@@ -185,7 +185,7 @@ export interface CausalSeedResult {
 
 // ----------------------------------------------------------------------------- rng
 
-function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6D2B79F5) >>> 0;
@@ -196,7 +196,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function gaussian(rng: () => number): number {
+export function gaussian(rng: () => number): number {
   let u = 0;
   let v = 0;
   while (u === 0) u = rng();
@@ -581,7 +581,7 @@ export function exactDag(datasets: CausalDataset[], nodes: number): number[][] {
 
 // ----------------------------------------------------------- observational (PC-lite)
 
-function correlationMatrix(rows: number[][]): number[][] {
+export function correlationMatrix(rows: number[][]): number[][] {
   const n = rows[0]!.length;
   const mean = new Array<number>(n).fill(0);
   for (const row of rows) for (let i = 0; i < n; i += 1) mean[i]! += row[i]! / rows.length;
@@ -611,13 +611,13 @@ function erf(x: number): number {
   return sign * (1 - poly * Math.exp(-t * t));
 }
 
-function fisherP(r: number, n: number, k: number): number {
+export function fisherP(r: number, n: number, k: number): number {
   const clamped = Math.max(-0.999999, Math.min(0.999999, r));
   const z = 0.5 * Math.log((1 + clamped) / (1 - clamped)) * Math.sqrt(Math.max(n - k - 3, 1));
   return 2 * (1 - 0.5 * (1 + erf(Math.abs(z) / Math.SQRT2)));
 }
 
-function partialCorrelation(corr: number[][], i: number, j: number, condition: number[]): number {
+export function partialCorrelation(corr: number[][], i: number, j: number, condition: number[]): number {
   if (condition.length === 0) return corr[i]![j]!;
   const index = [i, j, ...condition];
   const sub = index.map((row) => index.map((col) => corr[row]![col]!));

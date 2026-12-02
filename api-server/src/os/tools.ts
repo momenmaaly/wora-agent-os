@@ -27,6 +27,8 @@ import { simulatePert, simulateQueue, type QueueModel } from './simulation.js';
 import { solveScenarios, type ScenarioModel } from './simulation-advanced.js';
 import { FORMULATION_KINDS, formulateScientificProblem, type FormulationKind } from './scientific-formulation.js';
 import { PROBLEM_KINDS, selectAlgorithm, algorithmSelectionInputSchema } from './algorithms.js';
+import { greedyDag, type CausalDataset } from './causal-lab.js';
+import { learnPag } from './causal-latent-lab.js';
 import { classifyAction } from './actions.js';
 import { understandProblem } from './problem.js';
 import { selectScientificMethod } from './science.js';
@@ -498,6 +500,147 @@ const forecastTool: ToolDefinition = {
       residualStddev: round(residualStddev),
       projections,
       disclaimer: 'Naive linear extrapolation from the provided series. R²/holdout MAE describe fit on THIS series only; they are not a promise of future accuracy. For anything with stakes, compare against a domain forecaster with real exogenous data.',
+    };
+  },
+};
+
+/* ─── causal.interventional ─────────────────────────────── */
+const causalDatasetSchema = z.object({
+  rows: z.array(z.array(z.number().finite())).min(20).max(5000),
+  /** variable whose mechanism was replaced in this dataset, or null for observational */
+  intervenedVariable: z.string().min(1).max(60).nullable().default(null),
+  value: z.number().finite().default(0),
+}).strict();
+
+const causalToolSchema = z.object({
+  variables: z.array(z.string().min(1).max(60)).min(2).max(14),
+  datasets: z.array(causalDatasetSchema).min(1).max(12),
+  /** the caller's own claim about unobserved common causes among these variables */
+  possibleLatentConfounding: z.boolean().default(false),
+}).strict();
+
+const causalTool: ToolDefinition = {
+  id: 'causal.interventional',
+  name: 'Interventional Causal Discovery',
+  description: 'Learns a directed graph over 2-14 variables from observational plus single-variable interventional data by BIC-scored greedy search. When the caller declares possible latent confounding it refuses to orient from observation alone and instead returns the ambiguous structure plus the variable whose experiment would resolve most of it.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      variables: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 14 },
+      datasets: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 12,
+        items: {
+          type: 'object',
+          properties: {
+            rows: { type: 'array', items: { type: 'array', items: { type: 'number' } } },
+            intervenedVariable: { type: ['string', 'null'] },
+            value: { type: 'number' },
+          },
+          required: ['rows'],
+          additionalProperties: false,
+        },
+      },
+      possibleLatentConfounding: { type: 'boolean' },
+    },
+    required: ['variables', 'datasets'],
+    additionalProperties: false,
+  },
+  schema: causalToolSchema,
+  permission: null,
+  risk: 'low',
+  environment: 'host',
+  timeoutMs: 15_000,
+  execute(input: z.infer<typeof causalToolSchema>) {
+    const names = input.variables;
+    const nodes = names.length;
+    const index = new Map(names.map((name, position) => [name, position]));
+    if (index.size !== nodes) return { refused: true, reason: 'variable names must be unique' };
+
+    for (const [position, dataset] of input.datasets.entries()) {
+      for (const row of dataset.rows) {
+        if (row.length !== nodes) return { refused: true, reason: `dataset ${position} has rows of width ${row.length}, expected ${nodes}` };
+      }
+      if (dataset.intervenedVariable !== null && !index.has(dataset.intervenedVariable)) {
+        return { refused: true, reason: `dataset ${position} intervenes on unknown variable "${dataset.intervenedVariable}"` };
+      }
+    }
+
+    const observational = input.datasets.filter((dataset) => dataset.intervenedVariable === null);
+    const interventional = input.datasets.filter((dataset) => dataset.intervenedVariable !== null);
+    const datasets: CausalDataset[] = input.datasets.map((dataset) => ({
+      rows: dataset.rows,
+      intervention: dataset.intervenedVariable === null ? null : index.get(dataset.intervenedVariable)!,
+      value: dataset.value,
+    }));
+    const base = observational[0] ?? interventional[0]!;
+    const round = (value: number): number => Math.round(value * 1000) / 1000;
+
+    // total effect of each intervened variable: the mean shift against the observational baseline
+    const columnMean = (rows: number[][], column: number): number =>
+      rows.reduce((total, row) => total + row[column]!, 0) / Math.max(rows.length, 1);
+    const effects = interventional.map((dataset) => {
+      const target = index.get(dataset.intervenedVariable!)!;
+      const per: Record<string, number> = {};
+      for (let column = 0; column < nodes; column += 1) {
+        if (column === target) continue;
+        per[names[column]!] = round(columnMean(dataset.rows, column) - columnMean(base.rows, column));
+      }
+      return { variable: names[target]!, on: per };
+    });
+
+    if (input.possibleLatentConfounding) {
+      // The sufficient-variable learner would happily output a direction here. It would be
+      // wrong whenever the dependence comes from an unobserved common cause, and the output
+      // gives the operator no way to tell. So instead: report what is identified (adjacency
+      // and unambiguous colliders), leave the rest as circles, and name the useful experiment.
+      const pag = learnPag(base.rows, { nodes });
+      const edges = pag.map((edge) => ({
+        a: names[edge.a]!, b: names[edge.b]!, atA: edge.atA, atB: edge.atB,
+      }));
+      const ambiguity = new Array<number>(nodes).fill(0);
+      for (const edge of pag) {
+        if (edge.atA === 'circle') ambiguity[edge.a]! += 1;
+        if (edge.atB === 'circle') ambiguity[edge.b]! += 1;
+      }
+      let best = 0;
+      for (let node = 1; node < nodes; node += 1) if (ambiguity[node]! > ambiguity[best]!) best = node;
+      return {
+        refused: false,
+        identified: false,
+        orientationPolicy: 'withheld-under-latent-confounding',
+        reason: 'the caller declared possible latent confounding, so no direction is asserted from observational data; an intervention is required',
+        adjacency: edges.map((edge) => `${edge.a} - ${edge.b}`),
+        edges,
+        ambiguousMarks: edges.reduce((total, edge) => total + (edge.atA === 'circle' ? 1 : 0) + (edge.atB === 'circle' ? 1 : 0), 0),
+        nextExperiment: ambiguity[best]! > 0 ? { variable: names[best]!, ambiguousMarks: ambiguity[best]!, reason: 'most undetermined marks of any variable' } : null,
+        interventionEffects: effects,
+        assumptions: ['linear-Gaussian mechanisms', 'acyclic', 'no selection bias', 'at most 14 variables'],
+      };
+    }
+
+    if (!interventional.length) {
+      return {
+        refused: true,
+        reason: 'no dataset carries a single-variable intervention, so this is observational data and the interventional claim would be unsupported; supply one intervention dataset or set possibleLatentConfounding to get the identified structure',
+        observationalDatasets: observational.length,
+      };
+    }
+
+    const parents = greedyDag(datasets, nodes);
+    const directed = parents.flatMap((list, child) => list.map((parent) => [parent, child] as [number, number]));
+    return {
+      refused: false,
+      identified: true,
+      variables: names,
+      directedEdges: directed.map(([from, to]) => ({ from: names[from]!, to: names[to]! })),
+      interventionTargets: [...new Set(interventional.map((dataset) => dataset.intervenedVariable!))],
+      interventionEffects: effects,
+      observationalDatasets: observational.length,
+      interventionalDatasets: interventional.length,
+      criterion: 'BIC (penalty 2 per parameter)',
+      assumptions: ['linear-Gaussian mechanisms', 'acyclic', 'no unobserved common causes among these variables', 'at most 14 variables'],
     };
   },
 };
@@ -1353,6 +1496,7 @@ const ALL_TOOLS: ToolDefinition[] = [
   formulateTool,
   monteCarloTool,
   statsTool,
+  causalTool,
   forecastTool,
   decisionTool,
   maxFlowTool,
@@ -1385,7 +1529,7 @@ const toolMap = new Map(ALL_TOOLS.map((tool) => [tool.id, tool]));
 const IDEMPOTENT_TOOL_IDS = new Set([
   'system.diagnostics', 'fs.workspace_list', 'fs.workspace_read',
   'or.assignment', 'or.employee_schedule', 'or.solve_lp', 'graph.shortest_path', 'meta.formulate_scientific_problem', 'sim.monte_carlo',
-  'stats.describe', 'forecast.linear', 'decision.weighted_matrix', 'text.extract_summary',
+  'stats.describe', 'causal.interventional', 'forecast.linear', 'decision.weighted_matrix', 'text.extract_summary',
   'web.fetch_read', 'security.scan', 'meta.select_algorithm', 'meta.select_scientific_method',
   'meta.understand_problem', 'meta.classify_action',
   'cloud.read_file', 'cloud.list_files', 'browser.inspect', 'browser.wait',
