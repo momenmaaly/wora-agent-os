@@ -163,3 +163,91 @@ test('the latent capability is registered as partial and the latent objective se
   const bare = selectAlgorithm({ features: { problemType: 'causal_analysis' } });
   assert.equal(bare.status, 'unsupported');
 });
+
+test('a windowed causal request reaches the regime-tracking entry, and a stable one does not', () => {
+  const windowed = selectAlgorithm({ features: { problemType: 'causal_analysis', hasTemporalRegimes: true } });
+  assert.equal(windowed.status, 'selected');
+  assert.equal(windowed.primary?.algorithmId, 'causal-regime-tracking');
+  assert.equal(windowed.primary?.toolId, 'causal.regime_track');
+  assert.match(windowed.warnings.join(' '), /structure is treated as stable/iu);
+
+  const stable = selectAlgorithm({ features: { problemType: 'causal_analysis', hasInterventionalData: true } });
+  assert.equal(stable.primary?.algorithmId, 'causal-interventional-discovery', 'a stable world must not be routed to the change tracker');
+
+  const scientific = selectScientificMethod({ features: { problemType: 'causal_analysis', hasTemporalRegimes: true } });
+  assert.equal(scientific.method?.algorithmId, 'causal-regime-tracking');
+  assert.equal(scientific.method?.status, 'partial');
+});
+
+test('the regime tracker names the changed mechanism and predicts under the new regime', async () => {
+  const { runTool } = await import('./tools.js');
+  const lab = await import('./causal-nonstationary-lab.js');
+  const { mulberry32 } = await import('./causal-lab.js');
+  const stream = lab.buildStream('permanent', 'chain', 'heavy-tail', 67);
+  const windows = stream.regimes.map((regime, window) =>
+    lab.sampleWindow(stream.env, regime, lab.NS_SAMPLES, mulberry32(window * 3 + 1)));
+  const variables = [...Array(stream.env.nodes).keys()].map((node) => `x${node}`);
+  const edges = stream.env.parents.flatMap((list, child) => list.map((parent) => ({ from: `x${parent}`, to: `x${child}` })));
+  const ctx = { workspaceId: 'ws-ns-tool', actor: 'test', permissions: new Set<string>() };
+
+  const result = await runTool('causal.regime_track', {
+    variables, windows: windows.slice(0, 13).map((rows) => ({ rows })), structure: edges,
+  }, ctx);
+  assert.equal(result.ok, true);
+  const output = result.output as Record<string, unknown>;
+  assert.equal(output['refused'], false);
+  const changed = output['changedMechanisms'] as string[];
+  assert.deepEqual(changed, stream.truth.map((entry) => `x${entry.node}`), 'exactly the mechanism that moved is reported');
+  assert.ok((output['detectionWindows'] as number[]).length >= 1);
+  const structure = output['structure'] as { source: string; directionIdentified: boolean; edges: Array<{ from: string; to: string }> };
+  assert.equal(structure.source, 'provided');
+  assert.equal(structure.directionIdentified, true);
+  // a supplied structure must be echoed exactly
+  assert.deepEqual(
+    structure.edges.map((edge) => `${edge.from}>${edge.to}`).sort(),
+    edges.map((edge) => `${edge.from}>${edge.to}`).sort(),
+  );
+});
+
+test('the regime tracker abstains rather than answering from a contradicted model', async () => {
+  const { runTool } = await import('./tools.js');
+  const lab = await import('./causal-nonstationary-lab.js');
+  const { mulberry32 } = await import('./causal-lab.js');
+  const stream = lab.buildStream('permanent', 'chain', 'heavy-tail', 67);
+  const windows = stream.regimes.map((regime, window) =>
+    lab.sampleWindow(stream.env, regime, lab.NS_SAMPLES, mulberry32(window * 3 + 1)));
+  const variables = [...Array(stream.env.nodes).keys()].map((node) => `x${node}`);
+  const edges = stream.env.parents.flatMap((list, child) => list.map((parent) => ({ from: `x${parent}`, to: `x${child}` })));
+  const ctx = { workspaceId: 'ws-ns-tool', actor: 'test', permissions: new Set<string>() };
+  const target = `x${stream.env.parents[stream.truth[0]!.node]![0]!}`;
+  const ask = async (cut: number, materiality: number) => {
+    const result = await runTool('causal.regime_track', {
+      variables, windows: windows.slice(0, cut).map((rows) => ({ rows })), structure: edges,
+      materiality, predict: { variable: target, value: 1 },
+    }, ctx);
+    return (result.output as Record<string, unknown>)['prediction'] as Record<string, unknown>;
+  };
+
+  // the window in which the data contradict the model but confirmation has not arrived yet
+  const contradicted = await ask(stream.onset + 1, 0);
+  assert.equal(contradicted['abstained'], true, 'a contradicted model must not answer');
+  assert.match(String(contradicted['reason']), /contradicts/iu);
+
+  // the same request one window later, after the mechanism has been re-estimated
+  const settled = await ask(stream.onset + 3, 0);
+  assert.equal(settled['abstained'], undefined, 'once the regime is re-established the tool answers');
+  const effects = settled['effects'] as Record<string, number>;
+  assert.equal(Object.keys(effects).length, variables.length);
+  assert.ok(Math.abs(effects[target]!) > 0.5, 'an intervention moves its own variable');
+});
+
+test('the non-stationary objective seeds exactly once and is reachable from the worker tick surface', async () => {
+  const { seedCausalNonStationaryResearch, listSelfImprovementCandidates } = await import('./self-improvement.js');
+  const workspaceId = 'ws-ns-seed';
+  const first = seedCausalNonStationaryResearch(workspaceId, 'test');
+  assert.equal(first?.key, 'causality.nonstationary-tracking');
+  assert.equal(first?.evaluator, 'causal-nonstationary-architecture');
+  assert.equal(seedCausalNonStationaryResearch(workspaceId, 'test')?.id, first?.id);
+  const matches = listSelfImprovementCandidates(workspaceId).filter((candidate) => candidate.key.startsWith('causality.nonstationary-tracking'));
+  assert.equal(matches.length, 1);
+});

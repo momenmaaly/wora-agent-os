@@ -96,6 +96,8 @@ export interface ProblemFeatures {
   hasInterventionalData?: boolean;
   /** the caller declares that unobserved common causes among the variables are possible */
   hasLatentConfounders?: boolean;
+  /** the caller supplies a sequence of windows and wants mechanism changes tracked */
+  hasTemporalRegimes?: boolean;
   hasQueue?: boolean;
   hasScenarios?: boolean;
   graphNodes?: number;
@@ -146,6 +148,7 @@ export const algorithmSelectionInputSchema = z.object({
     hasBayes: z.boolean().optional(),
     hasInterventionalData: z.boolean().optional(),
     hasLatentConfounders: z.boolean().optional(),
+    hasTemporalRegimes: z.boolean().optional(),
     hasQueue: z.boolean().optional(),
     hasScenarios: z.boolean().optional(),
     graphNodes: z.number().int().positive().max(2_000).optional(),
@@ -254,6 +257,43 @@ const CATALOG: AlgorithmDefinition[] = [
     costClass: 'low',
     deterministic: true,
     maturity: 'tested',
+  },
+  {
+    id: 'causal-regime-tracking',
+    domain: 'decision_causal',
+    name: 'Non-Stationary Causal Tracking',
+    version: '1.0.0',
+    toolId: 'causal.regime_track',
+    problemKinds: ['causal_analysis'],
+    scientificBasis: 'Change detection on the local conditional mechanism p(x_i | x_pa(i)) by likelihood ratio against the current regime, with confirmation over two windows, per-mechanism change-point segments, and trajectory classification into temporary, permanent, gradual and recurring changes.',
+    preconditions: [
+      'a sequence of observation windows over the same variables, oldest first',
+      'a structure that is assumed stable across the windows, supplied or learned as a skeleton',
+    ],
+    failureConditions: [
+      'a change in the structure itself invalidates the mechanism model',
+      'strongly non-linear or heavy-tailed mechanisms break the Gaussian likelihood ratio',
+      'fewer than four windows leaves no baseline to compare against',
+    ],
+    assumptions: ['linear-Gaussian mechanisms with additive noise', 'structure stable across windows', 'causal sufficiency unless latent confounding is declared'],
+    guarantee: 'Reports which mechanisms changed rather than which correlations moved, names the change type, and refuses to predict while the current window contradicts the tracked regime and the contradiction would change the answer.',
+    complexity: 'One likelihood ratio per mechanism per window over a capped conditioning set; the reference benchmark covers 56 streams of 30 windows in about 12 s single-core.',
+    inputs: ['observation windows of the same variables', 'optional structure', 'optional intervention whose consequences are wanted'],
+    outputs: ['changed mechanisms', 'change type and detection window', 'current regime coefficients', 'intervention effects or an explicit abstention'],
+    verification: [
+      'Check that a scale change in a root variable is not attributed to its descendants.',
+      'Check that an invariant stream raises nothing.',
+      'Check that abstention coincides with windows where the stale answer is materially wrong.',
+    ],
+    limitations: [
+      'Structure is a prior: direction is not identified from observational data, only the skeleton is.',
+      'Change type is classified eight windows after detection; shorter streams report the change as permanent.',
+      'The world is assumed piecewise stationary between changes.',
+      'Validated on synthetic 6-node environments, not on production WORA task traffic.',
+    ],
+    costClass: 'low',
+    deterministic: true,
+    maturity: 'tested-baseline',
   },
   {
     id: 'causal-latent-discovery',
@@ -790,6 +830,11 @@ function structuredProblem(input: AlgorithmSelectionInput): {
   });
   const causalRequested = requires.has('causal_analysis') || f.problemType === 'causal_analysis';
   if (causalRequested) {
+    if (f.hasTemporalRegimes === true) {
+      const scoped = choose('causal_analysis', 'a sequence of observation windows over time');
+      scoped.warnings.push('The structure is treated as stable and supplied or learned as a skeleton: mechanisms are tracked, not structure.');
+      return scoped;
+    }
     if (f.hasInterventionalData !== true && f.hasLatentConfounders !== true) {
       return unsupported('causal inference from observational data alone (the interventional engine needs recorded interventions)');
     }
@@ -950,6 +995,7 @@ function missingInformation(kind: DetectedProblemKind, features: ProblemFeatures
     case 'causal_analysis':
       // an intervention is only required when the caller believes the variables are causally
       // sufficient; with latents declared the identified structure is still a usable answer
+      if (features.hasTemporalRegimes === true) return ['at least four consecutive windows over the same variables'];
       return features.hasLatentConfounders === true
         ? ['one row group per dataset over the same variables']
         : ['one row group per dataset with its intervention target and value', 'at least one interventional dataset'];
@@ -1061,10 +1107,16 @@ export function selectAlgorithm(input: AlgorithmSelectionInput): AlgorithmSelect
   // Two catalog entries share the causal tool. Which one answers depends on the declared
   // assumption, not on preference: with latents declared, the sufficient-variable entry's
   // own precondition ("no unobserved common causes") rules it out.
+  // Three catalog entries share the causal domain, and which one answers is decided by the
+  // declared situation, not by preference: a stable world with an intervention, a world with
+  // latent common causes, or a world whose mechanisms move.
   const latentPrimary = detected.kind === 'causal_analysis' && features.hasLatentConfounders === true
     ? choiceFor('causal-latent-discovery', 'Unobserved common causes were declared, so the entry that cannot represent them is excluded by its own precondition.')
     : null;
-  const primary = latentPrimary ?? primaryFor(detected.kind, detected.rationale[0] ?? 'Detected problem class.');
+  const regimePrimary = detected.kind === 'causal_analysis' && features.hasTemporalRegimes === true
+    ? choiceFor('causal-regime-tracking', 'The caller supplied a sequence of windows, so a model that assumes one fixed regime is excluded by its own precondition.')
+    : null;
+  const primary = regimePrimary ?? latentPrimary ?? primaryFor(detected.kind, detected.rationale[0] ?? 'Detected problem class.');
   const missing = missingInformation(detected.kind, features);
   const warnings = [...detected.warnings];
   if (missing.length) warnings.push('The selected algorithm cannot run until the missing inputs are supplied.');

@@ -29,6 +29,9 @@ import { FORMULATION_KINDS, formulateScientificProblem, type FormulationKind } f
 import { PROBLEM_KINDS, selectAlgorithm, algorithmSelectionInputSchema } from './algorithms.js';
 import { greedyDag, type CausalDataset } from './causal-lab.js';
 import { learnPag } from './causal-latent-lab.js';
+import {
+  estimateRegime, learnStructure, makeTracker, type Environment,
+} from './causal-nonstationary-lab.js';
 import { classifyAction } from './actions.js';
 import { understandProblem } from './problem.js';
 import { selectScientificMethod } from './science.js';
@@ -500,6 +503,138 @@ const forecastTool: ToolDefinition = {
       residualStddev: round(residualStddev),
       projections,
       disclaimer: 'Naive linear extrapolation from the provided series. R²/holdout MAE describe fit on THIS series only; they are not a promise of future accuracy. For anything with stakes, compare against a domain forecaster with real exogenous data.',
+    };
+  },
+};
+
+/* ─── causal.regime_track ───────────────────────────────── */
+const regimeWindowSchema = z.object({
+  rows: z.array(z.array(z.number().finite())).min(20).max(5000),
+  label: z.string().min(1).max(40).optional(),
+}).strict();
+
+const regimeToolSchema = z.object({
+  variables: z.array(z.string().min(1).max(60)).min(2).max(14),
+  /** consecutive windows of observations, oldest first */
+  windows: z.array(regimeWindowSchema).min(4).max(60),
+  /** parent sets supplied by the caller; learned from the first windows when omitted */
+  structure: z.array(z.object({ from: z.string().min(1).max(60), to: z.string().min(1).max(60) })).optional(),
+  /** withhold a prediction only when the contradiction would change it by this fraction */
+  materiality: z.number().finite().min(0).max(1).default(0.25),
+  /** the intervention whose consequences are wanted, under the current regime */
+  predict: z.object({ variable: z.string().min(1).max(60), value: z.number().finite() }).optional(),
+}).strict();
+
+const regimeTool: ToolDefinition = {
+  id: 'causal.regime_track',
+  name: 'Non-Stationary Causal Tracking',
+  description: 'Tracks changes in causal mechanisms across a sequence of observation windows. Tests each node\'s local mechanism against the current regime instead of watching correlations, so a scale change upstream is not mistaken for a change downstream. Reports which mechanisms changed, whether the change was temporary, permanent, gradual or recurring, and predicts intervention effects under the current regime or abstains when the answer is not safe to give.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      variables: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 14 },
+      windows: {
+        type: 'array', minItems: 4, maxItems: 60,
+        items: { type: 'object', properties: { rows: { type: 'array', items: { type: 'array', items: { type: 'number' } } }, label: { type: 'string' } }, required: ['rows'], additionalProperties: false },
+      },
+      structure: { type: 'array', items: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, required: ['from', 'to'], additionalProperties: false } },
+      materiality: { type: 'number', minimum: 0, maximum: 1 },
+      predict: { type: 'object', properties: { variable: { type: 'string' }, value: { type: 'number' } }, required: ['variable', 'value'], additionalProperties: false },
+    },
+    required: ['variables', 'windows'],
+    additionalProperties: false,
+  },
+  schema: regimeToolSchema,
+  permission: null,
+  risk: 'low',
+  environment: 'host',
+  timeoutMs: 20_000,
+  execute(input: z.infer<typeof regimeToolSchema>) {
+    const names = input.variables;
+    const nodes = names.length;
+    const index = new Map(names.map((name, position) => [name, position]));
+    if (index.size !== nodes) return { refused: true, reason: 'variable names must be unique' };
+    for (const [position, window] of input.windows.entries()) {
+      for (const row of window.rows) {
+        if (row.length !== nodes) return { refused: true, reason: `window ${position} has rows of width ${row.length}, expected ${nodes}` };
+      }
+    }
+
+    // structure: supplied, or learned from the earliest windows (skeleton only - direction is
+    // not identified from observation, so a learned structure is reported as such)
+    let parents: number[][];
+    let structureSource: 'provided' | 'learned';
+    if (input.structure?.length) {
+      parents = Array.from({ length: nodes }, () => [] as number[]);
+      for (const edge of input.structure) {
+        const from = index.get(edge.from);
+        const to = index.get(edge.to);
+        if (from === undefined || to === undefined) return { refused: true, reason: `unknown variable in edge ${edge.from}->${edge.to}` };
+        if (from === to) return { refused: true, reason: 'self edges are not allowed' };
+        parents[to]!.push(from);
+      }
+      structureSource = 'provided';
+    } else {
+      const warmup = input.windows.slice(0, Math.max(2, Math.floor(input.windows.length / 5)));
+      parents = learnStructure(warmup.map((window) => window.rows), nodes);
+      structureSource = 'learned';
+    }
+
+    const environment: Environment = {
+      id: 'tool', nodes, parents,
+      order: [...Array(nodes).keys()],
+      beta: Array.from({ length: nodes }, () => new Array<number>(nodes).fill(0)),
+      sigma: new Array<number>(nodes).fill(1),
+    };
+    const warmupCount = Math.max(2, Math.floor(input.windows.length / 5));
+    const initial = estimateRegime(environment, input.windows.slice(0, warmupCount).map((window) => window.rows));
+    const tracker = makeTracker('mechanism-tracker', environment, initial, { materiality: input.materiality });
+
+    const changes: Array<{ variable: string; kind: string; window: number }> = [];
+    let detectedWindows: number[] = [];
+    for (let position = warmupCount; position < input.windows.length; position += 1) {
+      const observation = tracker.observe(input.windows[position]!.rows, position);
+      if (observation.detectedAt !== null && observation.detectedAt === position) detectedWindows.push(position);
+      for (const event of observation.classifications) {
+        if (!changes.some((change) => change.variable === names[event.node])) {
+          changes.push({ variable: names[event.node]!, kind: event.kind, window: position });
+        }
+      }
+    }
+    const attributed = tracker.attributed().map((node) => names[node]!);
+    const regime = tracker.regime();
+    const coefficients: Record<string, Record<string, number>> = {};
+    for (let node = 0; node < nodes; node += 1) {
+      if (!parents[node]!.length) continue;
+      coefficients[names[node]!] = {};
+      for (const parent of parents[node]!) coefficients[names[node]!]![names[parent]!] = Math.round((regime.beta[node]![parent] ?? 0) * 1000) / 1000;
+    }
+
+    let prediction: Record<string, unknown> | null = null;
+    if (input.predict) {
+      const target = index.get(input.predict.variable);
+      if (target === undefined) return { refused: true, reason: `cannot predict an unknown variable ${input.predict.variable}` };
+      const effects = tracker.predict(target, input.predict.value);
+      prediction = effects
+        ? { variable: input.predict.variable, value: input.predict.value, effects: Object.fromEntries(effects.map((value, position) => [names[position]!, Math.round(value * 1000) / 1000])) }
+        : { abstained: true, reason: 'the current window contradicts the tracked regime and the two would give materially different answers, so no prediction is given' };
+    }
+
+    return {
+      refused: false,
+      structure: { source: structureSource, edges: parents.flatMap((list, child) => list.map((parent) => ({ from: names[parent]!, to: names[child]! }))), directionIdentified: structureSource === 'provided' },
+      windowsAnalysed: input.windows.length - warmupCount,
+      changedMechanisms: attributed,
+      changes,
+      detectionWindows: detectedWindows,
+      currentRegime: coefficients,
+      prediction,
+      assumptions: ['linear-Gaussian mechanisms', 'structure stable across windows', 'no unobserved common causes unless declared', 'at most 14 variables'],
+      limitations: [
+        'Direction is only identified where the caller supplies it; a learned structure is a skeleton.',
+        'A change is classified at least eight windows after it is detected; change *type* for a stream shorter than that is reported as permanent.',
+        'Abstention covers the window in which the data contradict the model and the contradiction would change the answer.',
+      ],
     };
   },
 };
@@ -1497,6 +1632,7 @@ const ALL_TOOLS: ToolDefinition[] = [
   monteCarloTool,
   statsTool,
   causalTool,
+  regimeTool,
   forecastTool,
   decisionTool,
   maxFlowTool,
@@ -1529,7 +1665,7 @@ const toolMap = new Map(ALL_TOOLS.map((tool) => [tool.id, tool]));
 const IDEMPOTENT_TOOL_IDS = new Set([
   'system.diagnostics', 'fs.workspace_list', 'fs.workspace_read',
   'or.assignment', 'or.employee_schedule', 'or.solve_lp', 'graph.shortest_path', 'meta.formulate_scientific_problem', 'sim.monte_carlo',
-  'stats.describe', 'causal.interventional', 'forecast.linear', 'decision.weighted_matrix', 'text.extract_summary',
+  'stats.describe', 'causal.interventional', 'causal.regime_track', 'forecast.linear', 'decision.weighted_matrix', 'text.extract_summary',
   'web.fetch_read', 'security.scan', 'meta.select_algorithm', 'meta.select_scientific_method',
   'meta.understand_problem', 'meta.classify_action',
   'cloud.read_file', 'cloud.list_files', 'browser.inspect', 'browser.wait',

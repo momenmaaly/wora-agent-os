@@ -32,7 +32,8 @@
     "proof:causal": "tsx src/scripts/causal-proof.ts",
     "evidence:reconcile-phase3": "tsx src/scripts/reconcile-phase3-evidence.ts",
     "proof:causal:confirm": "tsx src/scripts/causal-confirmation.ts",
-    "proof:causal:latent": "tsx src/scripts/causal-latent-proof.ts"
+    "proof:causal:latent": "tsx src/scripts/causal-latent-proof.ts",
+    "proof:causal:nonstationary": "tsx src/scripts/causal-nonstationary-proof.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.9.0",
