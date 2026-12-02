@@ -94,6 +94,8 @@ export interface ProblemFeatures {
    * silently answered with an association.
    */
   hasInterventionalData?: boolean;
+  /** the caller declares that unobserved common causes among the variables are possible */
+  hasLatentConfounders?: boolean;
   hasQueue?: boolean;
   hasScenarios?: boolean;
   graphNodes?: number;
@@ -143,6 +145,7 @@ export const algorithmSelectionInputSchema = z.object({
     hasPareto: z.boolean().optional(),
     hasBayes: z.boolean().optional(),
     hasInterventionalData: z.boolean().optional(),
+    hasLatentConfounders: z.boolean().optional(),
     hasQueue: z.boolean().optional(),
     hasScenarios: z.boolean().optional(),
     graphNodes: z.number().int().positive().max(2_000).optional(),
@@ -251,6 +254,43 @@ const CATALOG: AlgorithmDefinition[] = [
     costClass: 'low',
     deterministic: true,
     maturity: 'tested',
+  },
+  {
+    id: 'causal-latent-discovery',
+    domain: 'decision_causal',
+    name: 'Latent-Aware Causal Discovery',
+    version: '1.0.0',
+    toolId: 'causal.interventional',
+    problemKinds: ['causal_analysis'],
+    scientificBasis: 'Causal discovery under latent confounding: conditional-independence skeleton search with sound unshielded-collider orientation, circles for what the data do not determine, and do()-shifts from interventions to convert circles into definite directions (FCI-style PAG semantics).',
+    preconditions: [
+      'numeric observations of the same variables, split by dataset with its observed intervention target and value',
+      'the caller declares that unobserved common causes among these variables are possible',
+    ],
+    failureConditions: [
+      'feedback loops, selection bias or strongly non-linear mechanisms invalidate the linear-Gaussian tests',
+      'more than 14 variables is outside the tested range',
+      'the declared latent assumption is itself wrong: a directed edge withheld on that basis stays withheld',
+    ],
+    assumptions: ['linear-Gaussian mechanisms with additive noise', 'acyclic observed structure', 'at most 14 variables'],
+    guarantee: 'Never asserts a direction that an unobserved common cause could explain: undetermined ends are returned as circles and the caller is told which variable to intervene on next. Adjacency and unshielded colliders are still reported.',
+    complexity: 'Conditional-independence tests over subsets of both neighbourhoods, polynomial in the variable count for the capped conditioning-set size; the reference benchmark evaluates 12 seeds x 4 unseen families in under 1 s single-core.',
+    inputs: ['variable matrix per dataset', 'declared intervention target and value per dataset, optional', 'latent-confounding declaration'],
+    outputs: ['adjacency with end marks', 'ambiguous marks count', 'recommended next experiment', 'intervention effect estimates when interventions are supplied'],
+    verification: [
+      'Check that no definite direction is returned from observational data alone.',
+      'Check that a fully confounded family yields no direction at all.',
+      'Check that one intervention reduces the number of undetermined marks.',
+    ],
+    limitations: [
+      'Orientation uses unshielded colliders only; reachability rules are not implemented, so observation alone leaves most marks undetermined.',
+      'Latent confounding must be declared by the caller; it is not detected from data.',
+      'Definite directions require an experiment, which the tool recommends but does not perform.',
+      'Validated on synthetic 6-node graphs, not on production WORA task traffic.',
+    ],
+    costClass: 'low',
+    deterministic: true,
+    maturity: 'tested-baseline',
   },
   {
     id: 'hungarian-assignment',
@@ -746,12 +786,17 @@ function structuredProblem(input: AlgorithmSelectionInput): {
   if (f.problemType === 'classification') return unsupported('classification/learning');
 
   const choose = (kind: ProblemKind, label: string) => ({
-    kind, confidence: 0.9, rationale: [`Structured feature: ${label}.`], warnings: [],
+    kind, confidence: 0.9, rationale: [`Structured feature: ${label}.`], warnings: [] as string[],
   });
   const causalRequested = requires.has('causal_analysis') || f.problemType === 'causal_analysis';
   if (causalRequested) {
-    if (f.hasInterventionalData !== true) {
+    if (f.hasInterventionalData !== true && f.hasLatentConfounders !== true) {
       return unsupported('causal inference from observational data alone (the interventional engine needs recorded interventions)');
+    }
+    if (f.hasLatentConfounders === true) {
+      const scoped = choose('causal_analysis', 'declared latent confounding among observed variables');
+      scoped.warnings.push('Orientation is withheld under latent confounding: the result is an adjacency with undetermined ends plus a recommended experiment, not a directed graph.');
+      return scoped;
     }
     return choose('causal_analysis', 'recorded interventions over observed variables');
   }
@@ -814,7 +859,7 @@ function detectProblem(input: AlgorithmSelectionInput): {
   const structured = structuredProblem(input);
   if (structured) return structured;
   const feature = (kind: ProblemKind, label: string) => ({
-    kind, confidence: 0.9, rationale: [`Structured feature: ${label}.`], warnings: [],
+    kind, confidence: 0.9, rationale: [`Structured feature: ${label}.`], warnings: [] as string[],
   });
   if (f.hasBipartite === true) return feature('bipartite_matching', 'bipartite graph');
   if (f.hasNetworkFlow === true) return feature(f.hasMinCostFlow === true ? 'min_cost_flow' : 'max_flow', 'capacitated network flow');
@@ -903,7 +948,11 @@ function missingInformation(kind: DetectedProblemKind, features: ProblemFeatures
     case 'bayesian_inference':
       return ['prior parameters', 'observations or successes/trials'];
     case 'causal_analysis':
-      return ['one row group per dataset with its intervention target and value', 'at least one interventional dataset'];
+      // an intervention is only required when the caller believes the variables are causally
+      // sufficient; with latents declared the identified structure is still a usable answer
+      return features.hasLatentConfounders === true
+        ? ['one row group per dataset over the same variables']
+        : ['one row group per dataset with its intervention target and value', 'at least one interventional dataset'];
     case 'queue_simulation':
       return ['customers', 'interarrival mean', 'service mean', 'servers', 'seed'];
     case 'scenario_comparison':
@@ -1009,7 +1058,13 @@ export function selectAlgorithm(input: AlgorithmSelectionInput): AlgorithmSelect
     };
   }
 
-  const primary = primaryFor(detected.kind, detected.rationale[0] ?? 'Detected problem class.');
+  // Two catalog entries share the causal tool. Which one answers depends on the declared
+  // assumption, not on preference: with latents declared, the sufficient-variable entry's
+  // own precondition ("no unobserved common causes") rules it out.
+  const latentPrimary = detected.kind === 'causal_analysis' && features.hasLatentConfounders === true
+    ? choiceFor('causal-latent-discovery', 'Unobserved common causes were declared, so the entry that cannot represent them is excluded by its own precondition.')
+    : null;
+  const primary = latentPrimary ?? primaryFor(detected.kind, detected.rationale[0] ?? 'Detected problem class.');
   const missing = missingInformation(detected.kind, features);
   const warnings = [...detected.warnings];
   if (missing.length) warnings.push('The selected algorithm cannot run until the missing inputs are supplied.');

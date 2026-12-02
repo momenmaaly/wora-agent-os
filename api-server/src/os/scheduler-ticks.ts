@@ -64,6 +64,7 @@ export interface SchedulerTickWork {
   continualSeeded?: string | null;
   crossDomainSeeded?: string | null;
   causalSeeded?: string | null;
+  causalLatentSeeded?: string | null;
   selfImprovementActed?: boolean;
   selfImprovementCandidate?: string | null;
   selfImprovementStatus?: string | null;
