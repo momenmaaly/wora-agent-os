@@ -1,7 +1,10 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { estimateRandomizedEffect, predictCounterfactual, type TreatmentObservation } from '../os/counterfactual-reasoning.js';
+import { estimateRandomizedEffect, predictCounterfactual, type AssignmentEvidence, type TreatmentObservation } from '../os/counterfactual-reasoning.js';
+
+const design: AssignmentEvidence = { status: 'verified-randomized-design', designId: 'mission8-development-randomized-design-v1' };
+const declaredAssumptions = { consistency: true, noInterference: true, additiveConstantEffect: true, unitResidualInvariantAcrossTreatments: true, structuralRegimeMatched: true };
 
 function rng(seed: number): () => number {
   let state = seed >>> 0;
@@ -14,9 +17,9 @@ function runSeed(seed: number, split: 'development' | 'validation') {
     const beta = 0.8 + next() * 1.5;
     const randomized: TreatmentObservation[] = Array.from({ length: 160 }, (_, i) => {
       const treatment = i % 2 ? 1 : -1;
-      return { treatment, outcome: 2 + beta * treatment + normal(next), randomized: true };
+      return { treatment, outcome: 2 + beta * treatment + normal(next) };
     });
-    const estimate = estimateRandomizedEffect(randomized);
+    const estimate = estimateRandomizedEffect(randomized, design);
     const factual = Array.from({ length: 32 }, (_, i) => {
       const treatment = i % 2 ? 1 : -1;
       const alternative = -treatment;
@@ -24,8 +27,8 @@ function runSeed(seed: number, split: 'development' | 'validation') {
       const noise = normal(next) * 0.2;
       const outcome = 2 + beta * treatment + latent + noise;
       const target = 2 + beta * alternative + latent + noise;
-      const prediction = predictCounterfactual({ estimate, factualTreatment: treatment, factualOutcome: outcome, alternativeTreatment: alternative });
-      return { treatment, alternative, outcome, target, prediction, persistence: outcome };
+      const prediction = predictCounterfactual({ estimate, factualTreatment: treatment, factualOutcome: outcome, alternativeTreatment: alternative, assumptions: declaredAssumptions });
+      return { treatment, alternative, outcome, target, prediction: prediction.point, predictionStatus: prediction.status, interval95: prediction.interval95, persistence: outcome };
     });
     return {
       id: `${split}-${task + 1}`, beta, estimate: estimate.slope,

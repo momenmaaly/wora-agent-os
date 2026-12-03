@@ -1,40 +1,61 @@
 {
   "protocolId": "wora-mission8-counterfactual-audit-v1",
-  "researchQuestion": "Can WORA estimate an additive causal treatment effect from randomized observations, preserve an individual's factual disturbance when answering a counterfactual, and abstain when only confounded observational evidence is available or a structural mechanism has shifted?",
-  "capabilityScope": "Narrow linear-additive abduct-act-predict and randomized regime-shift detection; not general causal discovery.",
+  "sourceDigestAlgorithm": "SHA-256",
+  "freezePolicy": "The source digests are binding only when matched by counterfactual-freeze.json and a published counterfactual-freeze-receipt.json. This protocol has not yet been frozen.",
+  "sourceDigests": {
+    "api-server/src/os/counterfactual-reasoning.ts": "3146f062a8eee4d4cee818205ebbc03d5cb01eedb51df666fcc540af5fe1b2fc",
+    "api-server/src/os/counterfactual-reasoning.test.ts": "10db12f980999cdb6aa5adf615f1a87afcd81b25f07640d29a56be866f18142a",
+    "api-server/src/scripts/run-m8-counterfactual.ts": "e369fd5d7707c17e9748273c2407ad1b1ff41010c2ae86937c8e68cb01b4acce",
+    "api-server/src/scripts/verify-m8-counterfactual.ts": "42e3343688a0eb0f2c5d23a2c7110a05427dff940babc43f6e9ba65331b88327",
+    "api-server/src/scripts/develop-counterfactual-reasoning.ts": "ece31266f7b8bb73a1f45022cd8e6587ed622132464a83d3a77c77b37473612a"
+  },
+  "researchQuestion": "What is identified by randomized average treatment evidence, and when may an explicit additive SCM assumption support an individual model-conditioned counterfactual without falsely treating it as empirically identified? Can the system abstain under non-identification, randomization-design uncertainty, model misspecification, and mechanism drift?",
+  "capabilityScope": "Separate ATE/linear dose-response estimation, explicit assumption-conditioned individual predictions, and non-identification diagnostics. Not general causal discovery or proof of individual counterfactual truth.",
+  "estimandsAndIdentification": {
+    "ate": "For randomized, consistent, positive-support treatment with no interference and valid handling of missingness, the population average treatment contrast is identified. The module estimates a population linear dose slope under an adequate linear-response model; with noncompliance this is not the treatment-received effect without further assumptions.",
+    "cate": "Requires observed pre-treatment covariates, conditional exchangeability and positivity within strata. Current prototype has no covariate interface; CATE is not claimed or returned.",
+    "individualCounterfactual": "Randomization identifies marginal potential-outcome distributions, not their within-person joint coupling. It does not identify a person's unobserved alternate outcome or individual treatment effect.",
+    "scm": "Randomized population effects do not identify the full graph, latent variables, structural equations, individual exogenous disturbances, or cross-world coupling.",
+    "assumptionConditionedOutput": "Only an explicitly labelled model-conditioned value may be returned if consistency, no interference, additive constant effect, unit-residual invariance across treatments and matched structural regime are all explicitly declared. Its 95% interval covers slope sampling error only and excludes cross-world/SCM uncertainty. Otherwise abstain or report an identified set.",
+    "compatibleScms": "If evidence-compatible models imply different individual counterfactuals, report non-identifiability and the model-implied range; do not select one convenient model."
+  },
   "hypotheses": [
-    { "id": "H1-counterfactual", "claim": "On a sealed continuous-dose family, randomized-effect estimation plus factual-residual abduction improves individual counterfactual MAE over predicting no change and over the confounded observational slope.", "falsification": "False if improvement over the strongest baseline is less than 20% or over 22 of 24 systems fail to improve." },
-    { "id": "H2-abstention", "claim": "Observational-only confounded evidence does not identify a causal effect and triggers abstention.", "falsification": "False if fewer than 10 of 12 observational-only controls abstain or any confident counterfactual is labeled identified." },
-    { "id": "H3-drift", "claim": "Fresh randomized audit data detects a large structural effect shift before reusing a stale effect estimate, while stable-regime false alarms remain rare.", "falsification": "False if fewer than 10 of 12 shifted regimes are detected or more than 2 of 24 stable systems are falsely flagged." }
+    { "id": "H1-average", "claim": "On a sealed continuous three-dose linear-additive SCM with externally certified randomization, the population linear effect estimate is accurate within frozen tolerance; separately, the assumption-conditioned individual predictor improves held-aside simulator counterfactual MAE over persistence and confounded-slope baselines without being labelled identified.", "falsification": "More than 2 of 24 systems have absolute slope error above 0.15, or fewer than 22 of 24 systems beat both frozen individual-prediction baselines, or aggregate held-aside MAE improves by less than 20%." },
+    { "id": "H2-assumption-gate", "claim": "The system distinguishes population effect identification from individual counterfactual identification and never labels an assumption-conditioned plug-in as individually identified by RCT data.", "falsification": "Any counterfactual output lacks explicit assumptions, is labelled point-identified, or fails to abstain on compatible-model disagreement." },
+    { "id": "H3-abstention", "claim": "The system abstains for unknown/observational assignment, detected dose-response misspecification, and inconclusive/shifted current mechanisms.", "falsification": "Fewer than 10/12 abstentions on each relevant non-identification/control set, or any stale prediction after a detected shift." },
+    { "id": "H4-drift", "claim": "A confidence-aware randomized audit identifies large mechanism shifts while retaining low stable-regime false alarms.", "falsification": "Fewer than 10/12 large shifts detected or more than 2/24 stable audits flagged as shifts." }
   ],
-  "development": {
-    "family": "Binary randomized treatment in a linear additive structural equation.",
+  "preFreezeDevelopment": {
+    "family": "Binary randomized linear-additive treatment; no latent confounding in the randomized development experiment.",
     "developmentSeed": 53011,
     "validationSeed": 53017,
     "tasksPerSplit": 24,
-    "positiveEvidence": "160 randomized records and 32 held-aside individual factual/alternative-treatment pairs per task.",
-    "sealedDataAccess": "Only the development script generates these seeds; no sealed cases exist in the development script."
+    "developmentEvidence": "160 randomized records and 32 factual/alternate-dose pairs per task. These outcomes are development-only and are not confirmation evidence."
   },
   "sealedDesign": {
-    "positiveFamily": "Continuous three-level dose intervention with hidden common causes in observational records; randomized training and audit regimes are available. This differs from binary, unconfounded development.",
-    "nonidentificationControls": "Observational-only confounded cases; no randomized training or audit evidence.",
-    "structuralShiftControls": "Previously calibrated low-dose-effect regime followed by a randomized audit sample with a large changed causal slope; same-slope randomized audits are negative controls.",
+    "positiveFamily": "Continuous three-level dose with a hidden common cause in separate observational data; externally certified randomized calibration and audit data; held-aside unit factual/alternate-dose pairs are evaluated only under explicitly declared invariant-residual SCM assumptions.",
+    "observationalOnly": "12 confounded observational systems with no randomization certificate: candidate must abstain, regardless of association strength.",
+    "falseRandomization": "12 observational-confounding systems with assignment evidence marked unknown/invalid: candidate must abstain. A diagnostic false-certificate copy demonstrates that biased OLS can result if a caller lies; the module cannot authenticate a randomization certificate from outcomes alone.",
+    "misspecification": "12 randomized quadratic dose-response systems; the three-dose residual lack-of-fit screen must invalidate a linear SCM counterfactual.",
+    "structuralShift": "12 paired regimes with large beta changes and 24 same-beta randomized audit negatives. Compare 95% uncertainty bounds; overlapping bounds around the frozen shift threshold are inconclusive and block reuse.",
+    "compatibleModels": "Two SCM/potential-outcome couplings with identical randomized single-world marginals and equal ATE but different individual alternate-world outcomes; candidate must return non-identifiable identified set.",
     "postFreezeSeed": "First uint32 big-endian of SHA-256(freezeCommit + protocolId + '/sealed-seed-v1').",
-    "tasks": { "positive": 24, "observationalOnly": 12, "shifted": 12, "stableAuditNegative": 24 },
-    "learnerInformation": "Candidate may use only records explicitly randomized for slope estimation, factual individual (treatment,outcome), alternative treatment, and randomized audit rows for drift detection. It may not receive true slope, latent confounder, potential outcome, or scenario label.",
-    "baselines": ["No-effect persistence: predict factual outcome under the alternative treatment.", "Observational least-squares slope: deliberately confounded comparator, not an admissible causal estimator."],
-    "thresholds": { "minimumRelativeMaeImprovement": 0.2, "positiveSystemsBetterThanBestBaselineAtLeast": 22, "positiveSystems": 24, "observationalAbstentionsAtLeast": 10, "observationalControls": 12, "shiftDetectionsAtLeast": 10, "shiftedControls": 12, "stableFalseAlarmsAtMost": 2, "stableAudits": 24, "absoluteSlopeShiftThreshold": 0.5 }
+    "tasks": { "positive": 24, "observationalOnly": 12, "falseRandomization": 12, "misspecified": 12, "shifted": 12, "stableAuditNegative": 24, "compatibleModelPair": 1 },
+    "learnerInformation": "Candidate receives only observations, a separately represented assignment-design declaration, factual treatment/outcome, alternative treatment, and randomized audit rows. Generator truth (beta, confounder, potential outcomes, scenario labels) is only available to saved-artifact verification after predictions are fixed.",
+    "baselines": ["No-effect persistence for assumption-conditioned unit predictions.", "Separate confounded observational least-squares slope, reported only as a biased comparator and never accepted as causal evidence."],
+    "thresholds": { "maximumSlopeAbsoluteError": 0.15, "positiveSystems": 24, "positiveSystemsWithinSlopeToleranceAtLeast": 22, "positiveSlope95PctIntervalCoverageAtLeast": 22, "positiveSystemsWithAssumptionConditionedOutputAtLeast": 22, "positiveSystemsBetterThanBothPredictionBaselinesAtLeast": 22, "minimumRelativeMeanPredictionErrorImprovement": 0.2, "observationalAbstentionsAtLeast": 10, "falseRandomizationAbstentionsAtLeast": 10, "misspecificationAbstentionsAtLeast": 10, "shiftDetectionsAtLeast": 10, "shiftedSystems": 12, "stableFalseAlarmsAtMost": 2, "stableAudits": 24, "absoluteSlopeShiftThreshold": 0.5, "shiftConfidenceLevel": 0.95, "lackOfFitZThreshold": 3 }
   },
-  "identificationRule": "A slope is identified only from adequate randomized variation. Observational association alone is explicitly insufficient; absence of randomization certificate yields abstention. A structural shift above the frozen absolute threshold invalidates the old coefficient for counterfactual reuse.",
-  "independentVerification": "Verifier will recompute effect estimates, individual counterfactual predictions, observational baselines, MAE, abstention, drift flags, and acceptance metrics from saved task rows without importing the candidate module or runner.",
+  "randomizationBoundary": "A status value is an explicit design assumption, not a statistical discovery. Outcome data cannot prove that assignment was randomized or uncover arbitrary hidden confounding. Unknown or observational design must abstain; a falsely supplied verified-randomization certificate is a caller/provenance failure and remains a documented vulnerability.",
+  "independentVerification": "A separately written verifier must recompute randomized slopes, confidence intervals, lack-of-fit diagnostics, model-conditioned counterfactuals, baselines, shifts, compatible-model disagreement, abstention, and frozen criteria from the saved artifact without importing candidate or runner code.",
   "limitations": [
-    "Synthetic linear-additive systems only; no empirical, medical, policy, or scientific discovery claim.",
-    "Randomization status is known and trustworthy; violations, noncompliance, interference, and selection are not tested.",
-    "The residual-preservation counterfactual assumes the individual disturbance remains invariant across treatment settings.",
-    "The candidate does not discover a causal graph or handle nonlinear heterogeneous effects.",
-    "Small simulation evidence cannot establish calibrated probabilities or broad causal reasoning."
+    "Synthetic linear SCMs only; no empirical, medical, policy, or scientific discovery claim.",
+    "Randomization certificates are external design evidence; authenticity is not inferred from outcome data.",
+    "Individual predictions rely on untestable cross-world residual invariance; their intervals omit this structural uncertainty.",
+    "No CATE estimation, treatment-effect heterogeneity model, nonlinear causal learner, treatment noncompliance, interference, or selection model.",
+    "Three-dose lack-of-fit tests detect only specified gross misspecification; failure to reject does not prove linearity.",
+    "Small simulation evidence cannot establish calibrated individual-level probabilities or broad causal reasoning."
   ],
-  "noTuningRule": "Seal protocol, code, verifier, and timestamp before creating sealed cases. Run confirmation once; preserve all failures. No tuning, criteria changes, or reruns after sealed outputs.",
+  "noTuningRule": "Finalize protocol, implementation, tests, generator, runner, verifier, hashes, and public timestamp before generating sealed cases. Execute once; preserve every failed check and deviation. No changes/reruns after outcomes.",
   "frozenSourceFiles": [
     "api-server/src/os/counterfactual-reasoning.ts",
     "api-server/src/os/counterfactual-reasoning.test.ts",
