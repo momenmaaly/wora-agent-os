@@ -1,9 +1,9 @@
 {
   "protocolId": "wora-mission7-independent-confirmation-v1",
-  "protocolSha256": "3600d9339279b17e1c4a3381e5ccd35a143982d5911dda03c49cd20201ff96a2",
+  "protocolSha256": "5ba7e81f905f53d520847ab638928ed509045e425b141f2337a2269e64fb0f98",
   "codeSha256": {
     "src/os/causal-lag-order-lab.ts": "de4cd54dd087e94368c29a7cbc0e5c3250e2828b3a876d6b0e5af49f404a085a",
-    "src/scripts/causal-lag-order-confirmation.ts": "4c855e887598969304eec30c27e194b9e184a3f95428da9432ea2f6eed2f719d",
-    "src/scripts/verify-causal-lag-order-confirmation.ts": "58289cf3003ebc190793d01570206a1b4ff86889ba3746f0415258cc0da90993"
+    "src/scripts/causal-lag-order-confirmation.ts": "977534f57aeaf0393ef4a9a2d21e366cf674e7c222e914152b05522d9d31f836",
+    "src/scripts/verify-causal-lag-order-confirmation.ts": "2e71082e172683534d1f390c38aa6f48cbf79803219d804878b9f078c46bdbfc"
   }
 }
