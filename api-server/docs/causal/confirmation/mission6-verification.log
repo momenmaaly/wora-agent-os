@@ -1,0 +1,10 @@
+Independent verifier invocation: `npx tsx src/scripts/verify-causal-representation-confirmation.ts docs/causal/confirmation/mission6-confirmation.json`
+
+Output:
+
+```text
+MISSION 6 CONFIRMATION VERIFICATION FAILED
+- replay mismatch
+```
+
+Status: **not independently verified**. The runner reported ACCEPTED and preserved all 96 seed-family rows, its checks, refusals, and digest fields. Inspection of the saved artifact showed that it contains no `replay` property although the runner computed and checked a replay in memory. The pre-frozen independent verifier requires a saved replay row and correctly refuses to validate the deterministic-replay check without it. This is an artifact/implementation defect, not evidence to weaken the verifier or criteria. The outcome artifact and frozen verifier are preserved unchanged; the runner and confirmation were not rerun, and no replay data was synthesized after seeing results. Do not describe Mission 6 as independently confirmed or accepted by this separate confirmation study.
