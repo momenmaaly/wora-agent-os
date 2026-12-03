@@ -5,7 +5,7 @@ function isSessionToken(value?: string): value is string {
 }
 
 export function isSessionError(code: string | null) {
-  return code === 'AUTH_REQUIRED' || code === 'AUTH_INVALID' || code === 'SESSION_EXPIRED';
+  return code === 'AUTH_REQUIRED' || code === 'AUTH_INVALID' || code === 'SESSION_EXPIRED' || code === 'SESSION_REVOKED';
 }
 
 /** A short-lived application session supplied by the deployment's identity layer. */
@@ -43,6 +43,19 @@ export async function connectWorkspace(raw: string, signal: AbortSignal): Promis
   catch { throw new Error('STORAGE_UNAVAILABLE'); }
 }
 
+export async function revokeWorkspaceSession(): Promise<boolean> {
+  const token = readSessionToken();
+  if (!token) return false;
+  try {
+    const url = new URL('/api/session/revoke', import.meta.env?.VITE_API_URL?.trim() || window.location.origin);
+    const response = await fetch(url, {
+      method: 'POST', headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5_000), cache: 'no-store', redirect: 'error', credentials: 'omit',
+    });
+    return response.ok || response.status === 400;
+  } catch { return false; }
+}
+
 export function clearWorkspaceSession() {
   for (const storage of ['sessionStorage', 'localStorage'] as const) {
     try { window[storage].removeItem(SESSION_KEY); }
@@ -71,4 +84,17 @@ export function rememberPreviewSession(value: unknown) {
   previewSession = value;
   try { window.localStorage.setItem(PREVIEW_SESSION_KEY, value); }
   catch { /* Ephemeral browser-only fallback. */ }
+}
+
+/** Consume a short-lived owner session supplied in the URL fragment and remove it from history. */
+export function consumeSessionLink(): string | undefined {
+  try {
+    const url = new URL(window.location.href);
+    const raw = url.hash.startsWith('#wora-session=') ? decodeURIComponent(url.hash.slice('#wora-session='.length)) : '';
+    if (!isSessionToken(raw)) return undefined;
+    window.history.replaceState(null, '', `${url.pathname}${url.search}`);
+    return raw;
+  } catch {
+    return undefined;
+  }
 }

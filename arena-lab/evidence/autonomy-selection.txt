@@ -1,0 +1,8 @@
+=== selector run (what to do next, from state) ===
+NEXT: report (priority 10)
+  Write ARENA_FULL_CAPABILITY_ASSESSMENT.md
+  expected evidence: ARENA_FULL_CAPABILITY_ASSESSMENT.md
+  2 other actionable task(s): res-e5-world-model, res-e6-meta
+
+=== blocked ===
+nothing blocked

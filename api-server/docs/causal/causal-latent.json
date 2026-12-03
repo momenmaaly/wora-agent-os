@@ -1,0 +1,236 @@
+{
+  "id": "lae_fa26327f4e72486d",
+  "workspaceId": "causal-latent-proof",
+  "schemaVersion": "1.0",
+  "seeds": [
+    1009,
+    1013,
+    1019,
+    1021,
+    1031,
+    1033,
+    1039,
+    1049,
+    1051,
+    1061,
+    1063,
+    1069
+  ],
+  "budgets": [
+    0,
+    1
+  ],
+  "table": [
+    {
+      "architecture": "naive-sufficient",
+      "budget": 0,
+      "precision": 0.43115942028985504,
+      "falseDirectional": 1.4000000000000001,
+      "falseConfounding": 0,
+      "reversed": 1.2166666666666668,
+      "correctDirected": 1.9833333333333334,
+      "circles": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    {
+      "architecture": "conservative",
+      "budget": 0,
+      "precision": 0,
+      "falseDirectional": 0,
+      "falseConfounding": 0,
+      "reversed": 0,
+      "correctDirected": 0,
+      "circles": 9.133333333333335,
+      "missing": 0.03333333333333333,
+      "extra": 0
+    },
+    {
+      "architecture": "fci-lite",
+      "budget": 0,
+      "precision": 0,
+      "falseDirectional": 0,
+      "falseConfounding": 0,
+      "reversed": 0,
+      "correctDirected": 0,
+      "circles": 7.8,
+      "missing": 0.03333333333333333,
+      "extra": 0
+    },
+    {
+      "architecture": "fci-lite-interventional",
+      "budget": 1,
+      "precision": 1,
+      "falseDirectional": 0,
+      "falseConfounding": 0,
+      "reversed": 0,
+      "correctDirected": 0.8833333333333334,
+      "circles": 5.716666666666668,
+      "missing": 0.03333333333333333,
+      "extra": 0
+    }
+  ],
+  "perFamily": [
+    {
+      "family": "confounded-pair",
+      "architecture": "naive-sufficient",
+      "falseDirectional": 1,
+      "falseConfounding": 0,
+      "correctDirected": 1.5833333333333333,
+      "circles": 0
+    },
+    {
+      "family": "latent-mediator",
+      "architecture": "naive-sufficient",
+      "falseDirectional": 1,
+      "falseConfounding": 0,
+      "correctDirected": 2.4166666666666665,
+      "circles": 0
+    },
+    {
+      "family": "mixed",
+      "architecture": "naive-sufficient",
+      "falseDirectional": 2,
+      "falseConfounding": 0,
+      "correctDirected": 1.9166666666666667,
+      "circles": 0
+    },
+    {
+      "family": "no-latent",
+      "architecture": "naive-sufficient",
+      "falseDirectional": 0,
+      "falseConfounding": 0,
+      "correctDirected": 4,
+      "circles": 0
+    },
+    {
+      "family": "fully-confounded",
+      "architecture": "naive-sufficient",
+      "falseDirectional": 3,
+      "falseConfounding": 0,
+      "correctDirected": 0,
+      "circles": 0
+    },
+    {
+      "family": "confounded-pair",
+      "architecture": "fci-lite",
+      "falseDirectional": 0,
+      "falseConfounding": 0,
+      "correctDirected": 0,
+      "circles": 8
+    },
+    {
+      "family": "latent-mediator",
+      "architecture": "fci-lite",
+      "falseDirectional": 0,
+      "falseConfounding": 0,
+      "correctDirected": 0,
+      "circles": 7.666666666666667
+    },
+    {
+      "family": "mixed",
+      "architecture": "fci-lite",
+      "falseDirectional": 0,
+      "falseConfounding": 0,
+      "correctDirected": 0,
+      "circles": 8
+    },
+    {
+      "family": "no-latent",
+      "architecture": "fci-lite",
+      "falseDirectional": 0,
+      "falseConfounding": 0,
+      "correctDirected": 0,
+      "circles": 9.333333333333334
+    },
+    {
+      "family": "fully-confounded",
+      "architecture": "fci-lite",
+      "falseDirectional": 0,
+      "falseConfounding": 0,
+      "correctDirected": 0,
+      "circles": 6
+    }
+  ],
+  "checks": [
+    {
+      "id": "seeds",
+      "status": "passed",
+      "evidence": "12 seeds (minimum 12)"
+    },
+    {
+      "id": "holdout-families-unseen",
+      "status": "passed",
+      "evidence": "dev=confounded-pair unseen holdout=latent-mediator,mixed,no-latent,fully-confounded; every seed is checked for the four unseen families actually being generated, and the dev family is kept only as an in-distribution control"
+    },
+    {
+      "id": "soundness-vs-naive",
+      "status": "passed",
+      "evidence": "directions asserted on confounded ground truth per graph: sufficient-variable learner 1.40 vs candidate 0.00 (margin 0.25). This counter is structural - a learner with no bidirected mark must turn every confounded edge into a direction - so it is reported as a capability gap, not as a statistical finding"
+    },
+    {
+      "id": "soundness-absolute",
+      "status": "passed",
+      "evidence": "candidate false directions per graph 0.000 (max 0.1)"
+    },
+    {
+      "id": "reversed-vs-naive",
+      "status": "passed",
+      "evidence": "reversed directions per graph (truth a->b, claimed b->a): sufficient-variable learner 1.22 vs candidate 0.00; this is the statistical counterpart of the structural counter above"
+    },
+    {
+      "id": "control-no-invented-confounding",
+      "status": "passed",
+      "evidence": "on the latent-free family the candidate claims confounding 0.000 times per graph"
+    },
+    {
+      "id": "informativeness",
+      "status": "passed",
+      "evidence": "definite directions per graph: observational 0.00, with one intervention 0.88 (the abstaining baseline scores 0 by construction)"
+    },
+    {
+      "id": "intervention-reduces-ambiguity",
+      "status": "passed",
+      "evidence": "circle marks per graph: observational 7.80 vs one intervention 5.72"
+    },
+    {
+      "id": "interventional-soundness",
+      "status": "passed",
+      "evidence": "with one intervention, false directions per graph 0.000 (max 0.1)"
+    },
+    {
+      "id": "falsification-control",
+      "status": "passed",
+      "evidence": "fully confounded family: false directions 0, \"correct\" directions 0 (there are none to find)"
+    },
+    {
+      "id": "naive-is-not-strawmanned",
+      "status": "passed",
+      "evidence": "on the latent-free family the sufficient-variable learner still gets 4.00 directions right with 0 wrong, so its failure elsewhere is caused by latents, not by a weak baseline"
+    },
+    {
+      "id": "native",
+      "status": "passed",
+      "evidence": "closed-form algebra; no provider, GPU, network or paid call"
+    },
+    {
+      "id": "reproducible",
+      "status": "passed",
+      "evidence": "seed 1009 recomputed: false directions 0, circles 38"
+    }
+  ],
+  "accepted": true,
+  "recordedKnowledge": [
+    "knw_e8d9bb3fbb184335"
+  ],
+  "masterLink": {
+    "linked": false,
+    "masterId": null,
+    "objectiveId": null,
+    "milestoneId": null,
+    "reason": "no active or paused master mission exists"
+  },
+  "native": true,
+  "createdAt": "2026-12-02T07:21:30.501Z",
+  "elapsedMs": 955
+}

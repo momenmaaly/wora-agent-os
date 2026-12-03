@@ -1,0 +1,515 @@
+{
+  "id": "nse_3541edcc84da4bd1",
+  "workspaceId": "causal-nonstationary-proof",
+  "schemaVersion": "1.0",
+  "seeds": [
+    41,
+    67
+  ],
+  "environments": [
+    {
+      "structure": "chain",
+      "coefficients": "heavy-tail"
+    },
+    {
+      "structure": "grid",
+      "coefficients": "near-cancellation"
+    },
+    {
+      "structure": "dense",
+      "coefficients": "alternating"
+    },
+    {
+      "structure": "two-components",
+      "coefficients": "standard"
+    }
+  ],
+  "streamTypes": [
+    "permanent",
+    "gradual",
+    "temporary",
+    "recurring",
+    "upstream-shift",
+    "invariant",
+    "latent-change"
+  ],
+  "criteria": {
+    "minSeedsPerType": 2,
+    "maxStructureErrorPerStream": 1,
+    "minDetectionRate": 0.85,
+    "maxMeanDelay": 5,
+    "maxFalseAlarmRate": 0.2,
+    "minAttributionF1": 0.6,
+    "minAttributionF1MarginOverCorrelation": 0.25,
+    "minClassificationAccuracy": 0.65,
+    "maxPredictionMaeRatioVsStatic": 0.6,
+    "minPredictionWinRate": 0.7,
+    "maxAdaptationWindows": 4,
+    "minAbstentionPrecision": 0.6,
+    "minCoverage": 0.6,
+    "minTransferHazard": 0.05,
+    "maxGatedNegativeTransfer": 0.05,
+    "alpha": 0.05
+  },
+  "table": [
+    {
+      "architecture": "static",
+      "streams": 56,
+      "detectionRate": 0,
+      "meanDelay": null,
+      "falseAlarmRate": 0,
+      "attributionPrecision": 0,
+      "attributionRecall": 0,
+      "attributionF1": 0,
+      "classificationAccuracy": 0,
+      "classificationRate": 0,
+      "predictionMae": 0.1789299323236605,
+      "coverage": 1,
+      "abstentionPrecision": 0,
+      "adaptationWindows": 2.3333333333333335,
+      "invariantParameterError": 0.014189848160227557
+    },
+    {
+      "architecture": "full-retrain",
+      "streams": 56,
+      "detectionRate": 0,
+      "meanDelay": null,
+      "falseAlarmRate": 0,
+      "attributionPrecision": 0,
+      "attributionRecall": 0,
+      "attributionF1": 0,
+      "classificationAccuracy": 0,
+      "classificationRate": 0,
+      "predictionMae": 0.012824553689727446,
+      "coverage": 1,
+      "abstentionPrecision": 0,
+      "adaptationWindows": 0.7708333333333334,
+      "invariantParameterError": 0.04295306875902686
+    },
+    {
+      "architecture": "correlation-detector",
+      "streams": 56,
+      "detectionRate": 1,
+      "meanDelay": 0.7291666666666666,
+      "falseAlarmRate": 0.125,
+      "attributionPrecision": 0.547945205479452,
+      "attributionRecall": 0.8333333333333334,
+      "attributionF1": 0.6611570247933883,
+      "classificationAccuracy": 0,
+      "classificationRate": 0,
+      "predictionMae": 0.012824553689727446,
+      "coverage": 1,
+      "abstentionPrecision": 0,
+      "adaptationWindows": 0.7708333333333334,
+      "invariantParameterError": 0.04295306875902686
+    },
+    {
+      "architecture": "mechanism-tracker",
+      "streams": 56,
+      "detectionRate": 1,
+      "meanDelay": 1.75,
+      "falseAlarmRate": 0,
+      "attributionPrecision": 1,
+      "attributionRecall": 1,
+      "attributionF1": 1,
+      "classificationAccuracy": 0.875,
+      "classificationRate": 1,
+      "predictionMae": 0.013607300144887032,
+      "coverage": 0.906084656084656,
+      "abstentionPrecision": 0.2112676056338028,
+      "adaptationWindows": 3.4210526315789473,
+      "invariantParameterError": 0.014189848160227557
+    }
+  ],
+  "perType": [
+    {
+      "type": "permanent",
+      "architecture": "static",
+      "detected": 0,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.26598339684058475
+    },
+    {
+      "type": "permanent",
+      "architecture": "full-retrain",
+      "detected": 0,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.015418414690840501
+    },
+    {
+      "type": "permanent",
+      "architecture": "correlation-detector",
+      "detected": 8,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.015418414690840501
+    },
+    {
+      "type": "permanent",
+      "architecture": "mechanism-tracker",
+      "detected": 8,
+      "streams": 8,
+      "delay": 1,
+      "predictionMae": 0.01019546800807849
+    },
+    {
+      "type": "gradual",
+      "architecture": "static",
+      "detected": 0,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.041056618104453865
+    },
+    {
+      "type": "gradual",
+      "architecture": "full-retrain",
+      "detected": 0,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.013705866664714196
+    },
+    {
+      "type": "gradual",
+      "architecture": "correlation-detector",
+      "detected": 8,
+      "streams": 8,
+      "delay": 4.375,
+      "predictionMae": 0.013705866664714196
+    },
+    {
+      "type": "gradual",
+      "architecture": "mechanism-tracker",
+      "detected": 8,
+      "streams": 8,
+      "delay": 5.5,
+      "predictionMae": 0.01191188175437383
+    },
+    {
+      "type": "temporary",
+      "architecture": "static",
+      "detected": 0,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.02917768931693016
+    },
+    {
+      "type": "temporary",
+      "architecture": "full-retrain",
+      "detected": 0,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.0154275032058355
+    },
+    {
+      "type": "temporary",
+      "architecture": "correlation-detector",
+      "detected": 8,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.0154275032058355
+    },
+    {
+      "type": "temporary",
+      "architecture": "mechanism-tracker",
+      "detected": 8,
+      "streams": 8,
+      "delay": 1,
+      "predictionMae": 0.008328840377914414
+    },
+    {
+      "type": "recurring",
+      "architecture": "static",
+      "detected": 0,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.16931013274667836
+    },
+    {
+      "type": "recurring",
+      "architecture": "full-retrain",
+      "detected": 0,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.015621416606584608
+    },
+    {
+      "type": "recurring",
+      "architecture": "correlation-detector",
+      "detected": 8,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.015621416606584608
+    },
+    {
+      "type": "recurring",
+      "architecture": "mechanism-tracker",
+      "detected": 8,
+      "streams": 8,
+      "delay": 1,
+      "predictionMae": 0.009222052116178351
+    },
+    {
+      "type": "upstream-shift",
+      "architecture": "static",
+      "detected": 0,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.0032727556990995586
+    },
+    {
+      "type": "upstream-shift",
+      "architecture": "full-retrain",
+      "detected": 0,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.005945934302597126
+    },
+    {
+      "type": "upstream-shift",
+      "architecture": "correlation-detector",
+      "detected": 8,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.005945934302597126
+    },
+    {
+      "type": "upstream-shift",
+      "architecture": "mechanism-tracker",
+      "detected": 8,
+      "streams": 8,
+      "delay": 1,
+      "predictionMae": 0.0032387590962859366
+    },
+    {
+      "type": "invariant",
+      "architecture": "static",
+      "detected": 0,
+      "streams": 8,
+      "delay": null,
+      "predictionMae": 0.006543739665760172
+    },
+    {
+      "type": "invariant",
+      "architecture": "full-retrain",
+      "detected": 0,
+      "streams": 8,
+      "delay": null,
+      "predictionMae": 0.017071030065628972
+    },
+    {
+      "type": "invariant",
+      "architecture": "correlation-detector",
+      "detected": 0,
+      "streams": 8,
+      "delay": null,
+      "predictionMae": 0.017071030065628972
+    },
+    {
+      "type": "invariant",
+      "architecture": "mechanism-tracker",
+      "detected": 0,
+      "streams": 8,
+      "delay": null,
+      "predictionMae": 0.0065225214897081
+    },
+    {
+      "type": "latent-change",
+      "architecture": "static",
+      "detected": 0,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.12366651224383825
+    },
+    {
+      "type": "latent-change",
+      "architecture": "full-retrain",
+      "detected": 0,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.01635531990855898
+    },
+    {
+      "type": "latent-change",
+      "architecture": "correlation-detector",
+      "detected": 8,
+      "streams": 8,
+      "delay": 0,
+      "predictionMae": 0.01635531990855898
+    },
+    {
+      "type": "latent-change",
+      "architecture": "mechanism-tracker",
+      "detected": 8,
+      "streams": 8,
+      "delay": 1,
+      "predictionMae": 0.01597923582668356
+    }
+  ],
+  "contrasts": [
+    {
+      "baseline": "static",
+      "stat": {
+        "meanGain": 0.11760906615503357,
+        "pairedT": 4.282542328360417,
+        "pairedP": 0.000018489926246312294,
+        "wins": 40,
+        "losses": 0,
+        "ties": 16,
+        "n": 56
+      }
+    },
+    {
+      "baseline": "full-retrain",
+      "stat": {
+        "meanGain": 0.001017613476349207,
+        "pairedT": 0.8858359140350482,
+        "pairedP": 0.37570587571009106,
+        "wins": 29,
+        "losses": 22,
+        "ties": 5,
+        "n": 56
+      }
+    },
+    {
+      "baseline": "correlation-detector",
+      "stat": {
+        "meanGain": 0.001017613476349207,
+        "pairedT": 0.8858359140350482,
+        "pairedP": 0.37570587571009106,
+        "wins": 29,
+        "losses": 22,
+        "ties": 5,
+        "n": 56
+      }
+    }
+  ],
+  "transfer": [
+    {
+      "strategy": "scratch",
+      "changed": 0.03169086938165372,
+      "invariant": 0.011794167536395003,
+      "predictionMae": 0.005993998636660556,
+      "negativeTransfer": 0,
+      "retentionGain": 0
+    },
+    {
+      "strategy": "full-transfer",
+      "changed": 1.2777405059492577,
+      "invariant": 0.021380952549000434,
+      "predictionMae": 0.07945258895444392,
+      "negativeTransfer": 1.246049636567604,
+      "retentionGain": -0.009586785012605431
+    },
+    {
+      "strategy": "invariance-gated",
+      "changed": 0.03169086938165372,
+      "invariant": 0.015442263855107396,
+      "predictionMae": 0.007158060790545671,
+      "negativeTransfer": 0,
+      "retentionGain": -0.0036480963187123933
+    }
+  ],
+  "checks": [
+    {
+      "id": "seeds-and-streams",
+      "status": "passed",
+      "evidence": "56 streams = 4 held-out environments x 7 change types x 2 seeds"
+    },
+    {
+      "id": "held-out-environments",
+      "status": "passed",
+      "evidence": "dev=tree/standard; evaluated on chain/heavy-tail, grid/near-cancellation, dense/alternating, two-components/standard"
+    },
+    {
+      "id": "structure-skeleton",
+      "status": "passed",
+      "evidence": "skeleton error per stream 0.88 (max 1) from pooled warm-up data. Direction is NOT identified: 3.50 edges per stream come back reversed, which is what a chain and its reverse must do under observational data alone - they are Markov equivalent. The tracker is therefore given the structure as a prior; orienting it is mission 1's job, and it needs interventions to do so."
+    },
+    {
+      "id": "detection-rate",
+      "status": "passed",
+      "evidence": "100% of changing streams reported (need 85%)"
+    },
+    {
+      "id": "detection-delay",
+      "status": "passed",
+      "evidence": "mean delay 1.75 windows from onset (max 5)"
+    },
+    {
+      "id": "false-alarms",
+      "status": "passed",
+      "evidence": "0% of invariant streams fired (max 20%)"
+    },
+    {
+      "id": "attribution",
+      "status": "passed",
+      "evidence": "which mechanism changed: F1 1.00 (precision 1.00, recall 1.00; need 0.6)"
+    },
+    {
+      "id": "attribution-beats-correlation",
+      "status": "passed",
+      "evidence": "F1 1.00 vs correlation detector 0.66 (margin needed 0.25)"
+    },
+    {
+      "id": "classification",
+      "status": "passed",
+      "evidence": "change type accuracy 88% over four classes (chance 25%, need 65%)"
+    },
+    {
+      "id": "prediction-vs-static",
+      "status": "passed",
+      "evidence": "post-change prediction error 0.014 vs never-adapting 0.179 (ratio 0.08, need <= 0.6); 40W/0L of 56, t=4.28, p=0.00002"
+    },
+    {
+      "id": "adaptation-speed",
+      "status": "passed",
+      "evidence": "3.42 windows to return to within 1.5x of pre-change error (max 4)"
+    },
+    {
+      "id": "retention",
+      "status": "passed",
+      "evidence": "error on mechanisms that never changed: 0.0142 vs full re-estimation 0.0430"
+    },
+    {
+      "id": "calibration",
+      "status": "failed",
+      "evidence": "when it abstained the model was wrong 21% of the time (need 60%), while still predicting 91% of windows (need 60%)"
+    },
+    {
+      "id": "transfer-hazard-exists",
+      "status": "passed",
+      "evidence": "copying a source model wholesale costs 1.246 coefficient error on changed mechanisms (need >= 0.05)"
+    },
+    {
+      "id": "transfer-avoids-negative",
+      "status": "failed",
+      "evidence": "gated transfer negative transfer 0.000 (max 0.05) and invariant-mechanism error 0.0154 vs 0.0118 from scratch"
+    },
+    {
+      "id": "native",
+      "status": "passed",
+      "evidence": "closed-form likelihood ratios and linear algebra; no provider, GPU, network or paid call"
+    },
+    {
+      "id": "reproducible",
+      "status": "passed",
+      "evidence": "stream permanent-chain-41 replayed twice: same detection, 1 attributed both times"
+    }
+  ],
+  "accepted": false,
+  "recordedKnowledge": [
+    "knw_0ddf1aea39dd4f63"
+  ],
+  "masterLink": {
+    "linked": false,
+    "masterId": null,
+    "objectiveId": null,
+    "milestoneId": null,
+    "reason": "no active or paused master mission exists"
+  },
+  "native": true,
+  "createdAt": "2026-12-02T11:34:51.521Z",
+  "elapsedMs": 10862
+}

@@ -1,0 +1,97 @@
+family,seed,graph,trueCount,recoveredCount,recoveryKind,supported,refusalReason,observed_shd,observed_count,observed_countError,observed_lagError,observed_supported,observed_scored,pca_shd,pca_count,pca_countError,pca_lagError,pca_supported,pca_scored,true_shd,true_count,true_countError,true_lagError,true_supported,true_scored,recovered_shd,recovered_count,recovered_countError,recovered_lagError,recovered_supported,recovered_scored
+identity-control,3001,fork,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,11,5,0,11,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+identity-control,3011,fork,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,8,5,0,8,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+identity-control,3019,dense,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,12,5,0,12,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+identity-control,3023,diamond,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,11,5,0,11,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+identity-control,3037,collider,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,10,5,0,10,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+identity-control,3041,fork,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,13,5,0,13,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+identity-control,3049,dense,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,6,5,0,6,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+identity-control,3059,dense,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,1,5,0,1,True,True,8,5,0,8,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+identity-control,3061,fork,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,9,5,0,9,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+identity-control,3067,collider,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,8,5,0,8,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+identity-control,3079,dense,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,12,5,0,12,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+identity-control,3083,diamond,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,9,5,0,9,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+permuted-scaled,3001,fork,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,1,5,0,1,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+permuted-scaled,3011,fork,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,1,5,0,1,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+permuted-scaled,3019,dense,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,0,5,0,0,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+permuted-scaled,3023,diamond,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,0,5,0,0,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+permuted-scaled,3037,collider,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,5,5,0,5,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+permuted-scaled,3041,fork,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,1,5,0,1,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+permuted-scaled,3049,dense,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,5,5,0,5,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+permuted-scaled,3059,dense,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,4,5,0,4,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+permuted-scaled,3061,fork,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,0,5,0,0,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+permuted-scaled,3067,collider,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,2,5,0,2,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+permuted-scaled,3079,dense,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,0,5,0,0,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+permuted-scaled,3083,diamond,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,0,5,0,0,True,True,0,5,0,0,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+orthogonal-mix,3001,fork,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,10,5,0,10,True,True,7,5,0,7,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+orthogonal-mix,3011,fork,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,12,5,0,12,True,True,8,5,0,8,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+orthogonal-mix,3019,dense,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,5,5,0,5,True,True,6,5,0,6,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+orthogonal-mix,3023,diamond,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,10,5,0,10,True,True,11,5,0,11,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+orthogonal-mix,3037,collider,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,9,5,0,9,True,True,9,5,0,9,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+orthogonal-mix,3041,fork,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,11,5,0,11,True,True,9,5,0,9,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+orthogonal-mix,3049,dense,5,5,observed,True,held-out observed-channel innovations are independent; preserve observed basis,8,5,0,8,True,True,10,5,0,10,True,True,0,5,0,0,True,True,7,5,0,7,True,True
+orthogonal-mix,3059,dense,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,9,5,0,9,True,True,12,5,0,12,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+orthogonal-mix,3061,fork,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,11,5,0,11,True,True,8,5,0,8,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+orthogonal-mix,3067,collider,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,9,5,0,9,True,True,5,5,0,5,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+orthogonal-mix,3079,dense,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,6,5,0,6,True,True,10,5,0,10,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+orthogonal-mix,3083,diamond,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,7,5,0,7,True,True,6,5,0,6,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+triangular-mix,3001,fork,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,6,5,0,6,True,True,10,5,0,10,True,True,0,5,0,0,True,True,2,5,0,2,True,True
+triangular-mix,3011,fork,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,10,5,0,10,True,True,9,5,0,9,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+triangular-mix,3019,dense,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,7,5,0,7,True,True,9,5,0,9,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+triangular-mix,3023,diamond,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,7,5,0,7,True,True,9,5,0,9,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+triangular-mix,3037,collider,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,9,5,0,9,True,True,10,5,0,10,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+triangular-mix,3041,fork,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,10,5,0,10,True,True,11,5,0,11,True,True,0,5,0,0,True,True,1,5,0,1,True,True
+triangular-mix,3049,dense,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,6,5,0,6,True,True,12,5,0,12,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+triangular-mix,3059,dense,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,11,5,0,11,True,True,10,5,0,10,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+triangular-mix,3061,fork,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,5,5,0,5,True,True,12,5,0,12,True,True,0,5,0,0,True,True,1,5,0,1,True,True
+triangular-mix,3067,collider,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,11,5,0,11,True,True,12,5,0,12,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+triangular-mix,3079,dense,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,11,5,0,11,True,True,6,5,0,6,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+triangular-mix,3083,diamond,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,8,5,0,8,True,True,8,5,0,8,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+tall-mix,3001,fork,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,29,7,2,29,True,True,12,5,0,12,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+tall-mix,3011,fork,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,23,7,2,23,True,True,8,5,0,8,True,True,0,5,0,0,True,True,1,5,0,1,True,True
+tall-mix,3019,dense,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,17,7,2,17,True,True,8,5,0,8,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+tall-mix,3023,diamond,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,28,7,2,28,True,True,9,5,0,9,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+tall-mix,3037,collider,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,16,7,2,16,True,True,7,5,0,7,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+tall-mix,3041,fork,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,26,7,2,26,True,True,12,5,0,12,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+tall-mix,3049,dense,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,23,7,2,23,True,True,8,5,0,8,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+tall-mix,3059,dense,5,5,none,False,nonlinear level/residual dependence 0.071/0.124 exceeds limits 0.12/0.11,15,7,2,15,True,True,8,5,0,8,True,True,0,5,0,0,True,True,25,5,0,25,False,True
+tall-mix,3061,fork,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,20,7,2,20,True,True,12,5,0,12,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+tall-mix,3067,collider,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,15,7,2,15,True,True,8,5,0,8,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+tall-mix,3079,dense,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,24,7,2,24,True,True,6,5,0,6,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+tall-mix,3083,diamond,5,5,ica,True,held-out innovations pass independence after ICA up to permutation and scale,25,7,2,25,True,True,6,5,0,6,True,True,0,5,0,0,True,True,0,5,0,0,True,True
+rank-deficient,3001,fork,5,4,none,False,exact duplicate observed channels make the underlying latent dimension unidentifiable,13,5,0,13,True,True,10,4,1,10,True,True,0,5,0,0,True,True,,4,1,,False,False
+rank-deficient,3011,fork,5,4,none,False,exact duplicate observed channels make the underlying latent dimension unidentifiable,10,5,0,10,True,True,13,4,1,13,True,True,0,5,0,0,True,True,,4,1,,False,False
+rank-deficient,3019,dense,5,4,none,False,exact duplicate observed channels make the underlying latent dimension unidentifiable,15,5,0,15,True,True,8,4,1,8,True,True,0,5,0,0,True,True,,4,1,,False,False
+rank-deficient,3023,diamond,5,4,none,False,exact duplicate observed channels make the underlying latent dimension unidentifiable,14,5,0,14,True,True,12,4,1,12,True,True,0,5,0,0,True,True,,4,1,,False,False
+rank-deficient,3037,collider,5,4,none,False,exact duplicate observed channels make the underlying latent dimension unidentifiable,13,5,0,13,True,True,12,4,1,12,True,True,0,5,0,0,True,True,,4,1,,False,False
+rank-deficient,3041,fork,5,4,none,False,exact duplicate observed channels make the underlying latent dimension unidentifiable,13,5,0,13,True,True,7,4,1,7,True,True,0,5,0,0,True,True,,4,1,,False,False
+rank-deficient,3049,dense,5,4,none,False,exact duplicate observed channels make the underlying latent dimension unidentifiable,9,5,0,9,True,True,9,4,1,9,True,True,0,5,0,0,True,True,,4,1,,False,False
+rank-deficient,3059,dense,5,4,none,False,exact duplicate observed channels make the underlying latent dimension unidentifiable,15,5,0,15,True,True,12,4,1,12,True,True,0,5,0,0,True,True,,4,1,,False,False
+rank-deficient,3061,fork,5,4,none,False,exact duplicate observed channels make the underlying latent dimension unidentifiable,17,5,0,17,True,True,13,4,1,13,True,True,0,5,0,0,True,True,,4,1,,False,False
+rank-deficient,3067,collider,5,4,none,False,exact duplicate observed channels make the underlying latent dimension unidentifiable,9,5,0,9,True,True,11,4,1,11,True,True,0,5,0,0,True,True,,4,1,,False,False
+rank-deficient,3079,dense,5,4,none,False,exact duplicate observed channels make the underlying latent dimension unidentifiable,15,5,0,15,True,True,6,4,1,6,True,True,0,5,0,0,True,True,,4,1,,False,False
+rank-deficient,3083,diamond,5,4,none,False,exact duplicate observed channels make the underlying latent dimension unidentifiable,10,5,0,10,True,True,12,4,1,12,True,True,0,5,0,0,True,True,,4,1,,False,False
+gaussian-mix,3001,fork,5,5,none,False,Gaussian innovations: a linear basis is not identifiable,14,5,0,14,True,True,11,5,0,11,True,True,0,5,0,0,True,True,,5,0,,False,False
+gaussian-mix,3011,fork,5,5,none,False,Gaussian innovations: a linear basis is not identifiable,16,5,0,16,True,True,14,5,0,14,True,True,0,5,0,0,True,True,,5,0,,False,False
+gaussian-mix,3019,dense,5,5,none,False,Gaussian innovations: a linear basis is not identifiable,11,5,0,11,True,True,5,5,0,5,True,True,0,5,0,0,True,True,,5,0,,False,False
+gaussian-mix,3023,diamond,5,5,none,False,Gaussian innovations: a linear basis is not identifiable,8,5,0,8,True,True,11,5,0,11,True,True,0,5,0,0,True,True,,5,0,,False,False
+gaussian-mix,3037,collider,5,5,none,False,Gaussian innovations: a linear basis is not identifiable,16,5,0,16,True,True,9,5,0,9,True,True,0,5,0,0,True,True,,5,0,,False,False
+gaussian-mix,3041,fork,5,5,none,False,Gaussian innovations: a linear basis is not identifiable,14,5,0,14,True,True,12,5,0,12,True,True,0,5,0,0,True,True,,5,0,,False,False
+gaussian-mix,3049,dense,5,5,none,False,Gaussian innovations: a linear basis is not identifiable,8,5,0,8,True,True,9,5,0,9,True,True,0,5,0,0,True,True,,5,0,,False,False
+gaussian-mix,3059,dense,5,5,none,False,Gaussian innovations: a linear basis is not identifiable,12,5,0,12,True,True,5,5,0,5,True,True,0,5,0,0,True,True,,5,0,,False,False
+gaussian-mix,3061,fork,5,5,none,False,Gaussian innovations: a linear basis is not identifiable,13,5,0,13,True,True,12,5,0,12,True,True,0,5,0,0,True,True,,5,0,,False,False
+gaussian-mix,3067,collider,5,5,none,False,Gaussian innovations: a linear basis is not identifiable,9,5,0,9,True,True,9,5,0,9,True,True,0,5,0,0,True,True,,5,0,,False,False
+gaussian-mix,3079,dense,5,5,none,False,Gaussian innovations: a linear basis is not identifiable,12,5,0,12,True,True,2,5,0,2,True,True,0,5,0,0,True,True,,5,0,,False,False
+gaussian-mix,3083,diamond,5,5,none,False,Gaussian innovations: a linear basis is not identifiable,9,5,0,9,True,True,8,5,0,8,True,True,0,5,0,0,True,True,,5,0,,False,False
+nonlinear-mix,3001,fork,5,5,none,False,nonlinear level/residual dependence 0.107/0.226 exceeds limits 0.12/0.11,7,5,0,7,True,True,10,5,0,10,True,True,0,5,0,0,True,True,,5,0,,False,False
+nonlinear-mix,3011,fork,5,5,none,False,nonlinear level/residual dependence 0.165/0.104 exceeds limits 0.12/0.11,8,5,0,8,True,True,12,5,0,12,True,True,0,5,0,0,True,True,,5,0,,False,False
+nonlinear-mix,3019,dense,5,5,none,False,innovation kurtosis 21.60 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted,7,5,0,7,True,True,10,5,0,10,True,True,0,5,0,0,True,True,,5,0,,False,False
+nonlinear-mix,3023,diamond,5,5,none,False,nonlinear level/residual dependence 0.125/0.154 exceeds limits 0.12/0.11,11,5,0,11,True,True,15,5,0,15,True,True,0,5,0,0,True,True,,5,0,,False,False
+nonlinear-mix,3037,collider,5,5,none,False,innovation kurtosis 10.19 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted,8,5,0,8,True,True,10,5,0,10,True,True,0,5,0,0,True,True,,5,0,,False,False
+nonlinear-mix,3041,fork,5,5,none,False,innovation kurtosis 16.55 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted,6,5,0,6,True,True,10,5,0,10,True,True,0,5,0,0,True,True,,5,0,,False,False
+nonlinear-mix,3049,dense,5,5,none,False,nonlinear level/residual dependence 0.127/0.228 exceeds limits 0.12/0.11,9,5,0,9,True,True,8,5,0,8,True,True,0,5,0,0,True,True,,5,0,,False,False
+nonlinear-mix,3059,dense,5,5,none,False,innovation kurtosis 17.08 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted,15,5,0,15,True,True,7,5,0,7,True,True,0,5,0,0,True,True,,5,0,,False,False
+nonlinear-mix,3061,fork,5,5,none,False,nonlinear level/residual dependence 0.205/0.247 exceeds limits 0.12/0.11,8,5,0,8,True,True,14,5,0,14,True,True,0,5,0,0,True,True,,5,0,,False,False
+nonlinear-mix,3067,collider,5,5,none,False,nonlinear level/residual dependence 0.090/0.116 exceeds limits 0.12/0.11,10,5,0,10,True,True,9,5,0,9,True,True,0,5,0,0,True,True,,5,0,,False,False
+nonlinear-mix,3079,dense,5,5,none,False,innovation kurtosis 20.28 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted,11,5,0,11,True,True,9,5,0,9,True,True,0,5,0,0,True,True,,5,0,,False,False
+nonlinear-mix,3083,diamond,5,5,none,False,nonlinear level/residual dependence 0.063/0.143 exceeds limits 0.12/0.11,5,5,0,5,True,True,10,5,0,10,True,True,0,5,0,0,True,True,,5,0,,False,False

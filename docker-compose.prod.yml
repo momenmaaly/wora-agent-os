@@ -1,3 +1,5 @@
+name: ${COMPOSE_PROJECT_NAME:-wora-personal}
+
 # ══════════════════════════════════════════════════════════════════
 #  Wora Agent OS v4.1 — Production Docker Compose (2026)
 #  Usage:
@@ -7,6 +9,40 @@
 # ══════════════════════════════════════════════════════════════════
 
 services:
+  # ── MongoDB (agent registry, legacy API collections, seeded roster) ──
+  mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-wora}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?MONGO_PASSWORD must be set in .env}
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:-wora}
+    command: ["mongod", "--auth", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - wora-net
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --username "$$MONGO_INITDB_ROOT_USERNAME"
+          --password "$$MONGO_INITDB_ROOT_PASSWORD"
+          --authenticationDatabase admin --eval 'db.adminCommand({ping:1}).ok'
+          | grep -q 1
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
   # ── Redis (BullMQ + Socket.IO Adapter + Presence + Workspaces) ──
   redis:
     image: redis:7.4-alpine
@@ -30,6 +66,9 @@ services:
       - redis-data:/data
     networks:
       - wora-net
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 10s
@@ -44,13 +83,17 @@ services:
           cpus: "0.75"
           memory: 896M
 
-  # ── API Server + Socket.IO + BullMQ Worker (horizontally scalable) ──
+  # ── API Server + Socket.IO + BullMQ Worker ──────────────────────────
+  # SQLite is single-writer. Keep exactly one API replica while os-data is a
+  # SQLite volume. Scale out only after moving the OS store to PostgreSQL.
   api:
+    image: ${WORA_API_IMAGE:-wora-api:release}
     build:
       context: .
       dockerfile: api-server/Dockerfile
     restart: unless-stopped
     environment:
+      WORA_ALLOW_DEGRADED_BROWSER: ${WORA_ALLOW_DEGRADED_BROWSER:-1}
       NODE_ENV: production
       PORT: "4000"
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -65,19 +108,63 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       STUDIO_PROVIDER: ${STUDIO_PROVIDER:-}
       STUDIO_MODEL: ${STUDIO_MODEL:-}
+      WORA_PLANNER_PROVIDER: ${WORA_PLANNER_PROVIDER:-}
+      WORA_PLANNER_MODEL: ${WORA_PLANNER_MODEL:-}
+      WORA_PLANNER_BASE_URL: ${WORA_PLANNER_BASE_URL:-}
+      WORA_PLANNER_API_KEY: ${WORA_PLANNER_API_KEY:-}
+      WORA_GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      WORA_PLANNER_TIMEOUT_MS: ${WORA_PLANNER_TIMEOUT_MS:-30000}
+      WORA_PLANNER_MAX_TOKENS: ${WORA_PLANNER_MAX_TOKENS:-3000}
+      WORA_RESEARCH_ANALYSIS_MAX_TOKENS: ${WORA_RESEARCH_ANALYSIS_MAX_TOKENS:-3000}
+      WORA_WEB_FETCH_MAX_BYTES: ${WORA_WEB_FETCH_MAX_BYTES:-2097152}
+      WORA_LOCAL_MODEL_BASE_URL: ${WORA_LOCAL_MODEL_BASE_URL:-}
+      WORA_LOCAL_MODEL_API_KEY: ${WORA_LOCAL_MODEL_API_KEY:-}
       GITHUB_SKILLS_TOKEN: ${GITHUB_SKILLS_TOKEN:-}
       MAX_SOCKETS: ${MAX_SOCKETS:-6000}
       AI_CONCURRENCY: ${AI_CONCURRENCY:-30}
       AI_REQUEST_TIMEOUT_MS: ${AI_REQUEST_TIMEOUT_MS:-90000}
       WORA_OS_DB: /app/data/wora-os.db
       WORA_WORKSPACE: /app/data/workspace
+      WORA_RUNTIME_ROOT: /app/data/runtime
+      WORA_CLOUD_PROVIDER: docker
+      WORA_BROWSER_PROVIDER: docker
+      WORA_CLOUD_IMAGE: ${WORA_CLOUD_IMAGE:-node:22-alpine}
+      WORA_BROWSER_IMAGE: ${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}
+      WORA_BROWSER_SANDBOX: ${WORA_BROWSER_SANDBOX:-chromium}
+      WORA_BROWSER_ALLOW_CONTAINER_SANDBOX: ${WORA_BROWSER_ALLOW_CONTAINER_SANDBOX:-0}
+      WORA_SECRET_KEY_FILE: /app/data/.wora-secret-key
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/api
+    ports:
+      - "127.0.0.1:${WORA_LOCAL_API_PORT:-4000}:4000"
     volumes:
       - os-data:/app/data
+      - runtime-data:/app/data/runtime
+      - runtime-certs:/certs:ro
     depends_on:
+      mongo:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
+      keyring-init:
+        condition: service_completed_successfully
+      runtime-docker:
+        condition: service_healthy
+      runtime-certs-init:
+        condition: service_completed_successfully
+      runtime-bootstrap:
+        condition: service_completed_successfully
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - wora-net
+      - wora-runtime-net
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     healthcheck:
       test:
         [
@@ -91,29 +178,209 @@ services:
       retries: 3
       start_period: 15s
     deploy:
-      replicas: 2
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 3
+      replicas: 1
       resources:
         limits:
           cpus: "1.0"
           memory: 768M
 
+  # One-shot: seed the MongoDB agent roster after Mongo is healthy.
+  seed:
+    image: ${WORA_API_IMAGE:-wora-api:release}
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      MONGO_URI: ${MONGO_URI:?MONGO_URI must be set in .env}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - wora-net
+    command: ["node", "dist/seed.mjs"]
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+
+  # ── Dedicated isolated runtime daemon (DinD) ───────────────────────
+  # The API never receives the host Docker socket. It talks to this dedicated
+  # daemon over TLS. Cloud computers and browser containers live here.
+  runtime-docker:
+    image: docker:27-dind
+    restart: unless-stopped
+    privileged: true
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - runtime-docker-data:/var/lib/docker
+      - runtime-certs:/certs
+      - runtime-data:/app/data/runtime
+    networks:
+      wora-net:
+        aliases: [docker]
+      wora-runtime-net:
+        aliases: [docker]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    healthcheck:
+      test: ["CMD-SHELL", "docker info >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+
+  # One-shot: make the DinD client certificates readable by the non-root API
+  # user without making them world-readable.
+  runtime-certs-init:
+    image: alpine:3.20
+    restart: "no"
+    volumes:
+      - runtime-certs:/certs
+    depends_on:
+      runtime-docker:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - |
+        mkdir -p /certs/api
+        cp -R /certs/client/. /certs/api/
+        chown -R 1000:1000 /certs/api
+        chmod 600 /certs/api/*.pem
+
+  # One-shot: build the pinned browser image inside the dedicated runtime daemon.
+  runtime-bootstrap:
+    image: ${WORA_API_IMAGE:-wora-api:release}
+    restart: "no"
+    environment:
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/api
+    volumes:
+      - runtime-certs:/certs:ro
+    networks:
+      - wora-runtime-net
+    depends_on:
+      runtime-docker:
+        condition: service_healthy
+      runtime-certs-init:
+        condition: service_completed_successfully
+    command:
+      - sh
+      - -ec
+      - |
+        mkdir -p /tmp/browser-context/dist /tmp/browser-context/node_modules
+        cp /app/dist/browser-runner.mjs /tmp/browser-context/dist/
+        cp -R /app/node_modules/playwright-core /tmp/browser-context/node_modules/
+        cp /app/browser-runtime.Dockerfile /tmp/browser-context/
+        if ! docker image inspect "${WORA_CLOUD_IMAGE:-node:22-alpine}" >/dev/null 2>&1; then
+          if ! docker pull "${WORA_CLOUD_IMAGE:-node:22-alpine}"; then
+            echo "WARNING: cannot pull the cloud runtime base image; starting with browser unavailable" >&2
+            exit 0
+          fi
+        fi
+        if ! docker image inspect "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}" >/dev/null 2>&1; then
+          if ! docker build -f /tmp/browser-context/browser-runtime.Dockerfile -t "${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}" /tmp/browser-context; then
+            echo "WARNING: cannot build the browser runtime image; starting with browser unavailable" >&2
+            exit 0
+          fi
+        fi
+
+  # One-shot: generate a 0600 keyring only when the volume has no key yet.
+  keyring-init:
+    image: ${WORA_API_IMAGE:-wora-api:release}
+    restart: "no"
+    environment:
+      WORA_SECRET_KEY_FILE: /app/data/.wora-secret-key
+    volumes:
+      - os-data:/app/data
+    command: ["node", "dist/init-keyring.mjs"]
+
+  # Durable mission worker. It shares the file-backed SQLite store and the
+  # runtime-data volume, but not the API listener.
+  os-worker:
+    image: ${WORA_API_IMAGE:-wora-api:release}
+    restart: unless-stopped
+    command: ["node", "dist/os-worker.mjs"]
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WORA_OS_DB: /app/data/wora-os.db
+      WORA_WORKSPACE: /app/data/workspace
+      WORA_RUNTIME_ROOT: /app/data/runtime
+      WORA_OS_WORKSPACE_ID: ${WORA_OS_WORKSPACE_ID:?WORA_OS_WORKSPACE_ID must be set in .env}
+      WORA_OS_WORKER_INTERVAL_MS: ${WORA_OS_WORKER_INTERVAL_MS:-15000}
+      WORA_CLOUD_PROVIDER: docker
+      WORA_BROWSER_PROVIDER: docker
+      WORA_CLOUD_IMAGE: ${WORA_CLOUD_IMAGE:-node:22-alpine}
+      WORA_BROWSER_IMAGE: ${WORA_BROWSER_IMAGE:-wora-browser-runtime:1.0.1}
+      WORA_BROWSER_SANDBOX: ${WORA_BROWSER_SANDBOX:-chromium}
+      WORA_BROWSER_ALLOW_CONTAINER_SANDBOX: ${WORA_BROWSER_ALLOW_CONTAINER_SANDBOX:-0}
+      WORA_SECRET_KEY_FILE: /app/data/.wora-secret-key
+      WORA_PLANNER_PROVIDER: ${WORA_PLANNER_PROVIDER:-}
+      WORA_PLANNER_MODEL: ${WORA_PLANNER_MODEL:-}
+      WORA_PLANNER_BASE_URL: ${WORA_PLANNER_BASE_URL:-}
+      WORA_PLANNER_API_KEY: ${WORA_PLANNER_API_KEY:-}
+      WORA_GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      WORA_PLANNER_TIMEOUT_MS: ${WORA_PLANNER_TIMEOUT_MS:-30000}
+      WORA_PLANNER_MAX_TOKENS: ${WORA_PLANNER_MAX_TOKENS:-3000}
+      WORA_RESEARCH_ANALYSIS_MAX_TOKENS: ${WORA_RESEARCH_ANALYSIS_MAX_TOKENS:-3000}
+      WORA_WEB_FETCH_MAX_BYTES: ${WORA_WEB_FETCH_MAX_BYTES:-2097152}
+      WORA_LOCAL_MODEL_BASE_URL: ${WORA_LOCAL_MODEL_BASE_URL:-}
+      WORA_LOCAL_MODEL_API_KEY: ${WORA_LOCAL_MODEL_API_KEY:-}
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/api
+    volumes:
+      - os-data:/app/data
+      - runtime-data:/app/data/runtime
+      - runtime-certs:/certs:ro
+    healthcheck:
+      test: ["CMD", "node", "dist/worker-health.mjs"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      keyring-init:
+        condition: service_completed_successfully
+      runtime-docker:
+        condition: service_healthy
+      runtime-certs-init:
+        condition: service_completed_successfully
+      runtime-bootstrap:
+        condition: service_completed_successfully
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - wora-net
+      - wora-runtime-net
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
   # ── Frontend Static Bundle (React + Vite served by Nginx) ──
   client:
     build:
-      context: ./client
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: client/Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL:-}
+        VITE_OS_API: ${VITE_OS_API:-}
         VITE_SOCKET_URL: ${VITE_SOCKET_URL:-}
     restart: unless-stopped
     environment:
       PORT: "80"
     networks:
       - wora-net
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/"]
       interval: 30s
@@ -132,8 +399,12 @@ services:
     image: nginx:1.27-alpine
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - "127.0.0.1:${WORA_HTTP_PORT:-8080}:80"
+      - "127.0.0.1:${WORA_HTTPS_PORT:-8443}:443"
+      # Optional phone/public ingress. The platform proxy terminates TLS and
+      # forwards HTTP; leave WORA_PUBLIC_BIND unset for loopback-only installs.
+      - "${WORA_PUBLIC_BIND:-127.0.0.1}:${WORA_PUBLIC_HTTP_PORT:-12000}:80"
+      - "${WORA_PUBLIC_BIND:-127.0.0.1}:${WORA_PUBLIC_HTTPS_PORT:-12001}:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/ssl:/etc/nginx/ssl:ro
@@ -144,6 +415,9 @@ services:
         condition: service_healthy
     networks:
       - wora-net
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     healthcheck:
       test: ["CMD", "nginx", "-t"]
       interval: 30s
@@ -170,9 +444,16 @@ services:
       - monitoring
 
 volumes:
+  mongo-data:
   redis-data:
   os-data:
+  runtime-data:
+  runtime-docker-data:
+  runtime-certs:
 
 networks:
   wora-net:
     driver: bridge
+  wora-runtime-net:
+    driver: bridge
+    internal: true
