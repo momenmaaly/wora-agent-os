@@ -1,0 +1,45 @@
+{
+  "protocolId": "wora-mission8-counterfactual-audit-v1",
+  "researchQuestion": "Can WORA estimate an additive causal treatment effect from randomized observations, preserve an individual's factual disturbance when answering a counterfactual, and abstain when only confounded observational evidence is available or a structural mechanism has shifted?",
+  "capabilityScope": "Narrow linear-additive abduct-act-predict and randomized regime-shift detection; not general causal discovery.",
+  "hypotheses": [
+    { "id": "H1-counterfactual", "claim": "On a sealed continuous-dose family, randomized-effect estimation plus factual-residual abduction improves individual counterfactual MAE over predicting no change and over the confounded observational slope.", "falsification": "False if improvement over the strongest baseline is less than 20% or over 22 of 24 systems fail to improve." },
+    { "id": "H2-abstention", "claim": "Observational-only confounded evidence does not identify a causal effect and triggers abstention.", "falsification": "False if fewer than 10 of 12 observational-only controls abstain or any confident counterfactual is labeled identified." },
+    { "id": "H3-drift", "claim": "Fresh randomized audit data detects a large structural effect shift before reusing a stale effect estimate, while stable-regime false alarms remain rare.", "falsification": "False if fewer than 10 of 12 shifted regimes are detected or more than 2 of 24 stable systems are falsely flagged." }
+  ],
+  "development": {
+    "family": "Binary randomized treatment in a linear additive structural equation.",
+    "developmentSeed": 53011,
+    "validationSeed": 53017,
+    "tasksPerSplit": 24,
+    "positiveEvidence": "160 randomized records and 32 held-aside individual factual/alternative-treatment pairs per task.",
+    "sealedDataAccess": "Only the development script generates these seeds; no sealed cases exist in the development script."
+  },
+  "sealedDesign": {
+    "positiveFamily": "Continuous three-level dose intervention with hidden common causes in observational records; randomized training and audit regimes are available. This differs from binary, unconfounded development.",
+    "nonidentificationControls": "Observational-only confounded cases; no randomized training or audit evidence.",
+    "structuralShiftControls": "Previously calibrated low-dose-effect regime followed by a randomized audit sample with a large changed causal slope; same-slope randomized audits are negative controls.",
+    "postFreezeSeed": "First uint32 big-endian of SHA-256(freezeCommit + protocolId + '/sealed-seed-v1').",
+    "tasks": { "positive": 24, "observationalOnly": 12, "shifted": 12, "stableAuditNegative": 24 },
+    "learnerInformation": "Candidate may use only records explicitly randomized for slope estimation, factual individual (treatment,outcome), alternative treatment, and randomized audit rows for drift detection. It may not receive true slope, latent confounder, potential outcome, or scenario label.",
+    "baselines": ["No-effect persistence: predict factual outcome under the alternative treatment.", "Observational least-squares slope: deliberately confounded comparator, not an admissible causal estimator."],
+    "thresholds": { "minimumRelativeMaeImprovement": 0.2, "positiveSystemsBetterThanBestBaselineAtLeast": 22, "positiveSystems": 24, "observationalAbstentionsAtLeast": 10, "observationalControls": 12, "shiftDetectionsAtLeast": 10, "shiftedControls": 12, "stableFalseAlarmsAtMost": 2, "stableAudits": 24, "absoluteSlopeShiftThreshold": 0.5 }
+  },
+  "identificationRule": "A slope is identified only from adequate randomized variation. Observational association alone is explicitly insufficient; absence of randomization certificate yields abstention. A structural shift above the frozen absolute threshold invalidates the old coefficient for counterfactual reuse.",
+  "independentVerification": "Verifier will recompute effect estimates, individual counterfactual predictions, observational baselines, MAE, abstention, drift flags, and acceptance metrics from saved task rows without importing the candidate module or runner.",
+  "limitations": [
+    "Synthetic linear-additive systems only; no empirical, medical, policy, or scientific discovery claim.",
+    "Randomization status is known and trustworthy; violations, noncompliance, interference, and selection are not tested.",
+    "The residual-preservation counterfactual assumes the individual disturbance remains invariant across treatment settings.",
+    "The candidate does not discover a causal graph or handle nonlinear heterogeneous effects.",
+    "Small simulation evidence cannot establish calibrated probabilities or broad causal reasoning."
+  ],
+  "noTuningRule": "Seal protocol, code, verifier, and timestamp before creating sealed cases. Run confirmation once; preserve all failures. No tuning, criteria changes, or reruns after sealed outputs.",
+  "frozenSourceFiles": [
+    "api-server/src/os/counterfactual-reasoning.ts",
+    "api-server/src/os/counterfactual-reasoning.test.ts",
+    "api-server/src/scripts/run-m8-counterfactual.ts",
+    "api-server/src/scripts/verify-m8-counterfactual.ts",
+    "api-server/src/scripts/develop-counterfactual-reasoning.ts"
+  ]
+}
