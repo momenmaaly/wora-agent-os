@@ -43,7 +43,7 @@
   },
   "sourceDigests": {
     "src/os/causal-representation-lab.ts": "300537f27f27e836d3fda0917d90c13f0eb84fcd7ce0395bea465cd16e8a6d59",
-    "src/scripts/causal-representation-confirmation.ts": "0cf5be8e2928714eed8ab87770b19c7ea337087376b0d3e238b6bb8cdd81dd50",
+    "src/scripts/causal-representation-confirmation.ts": "effd3f57d480fd726ad7aa9ef147f52873b9038cb3d485e47a0628d21077ad53",
     "src/scripts/verify-causal-representation-confirmation.ts": "0320c7a310a76fde869ca461fddae64f2b945cd37444462bc3ccafbc057f439f"
   }
 }

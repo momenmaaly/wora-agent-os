@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { evaluateLagSeed, type LagFamily } from '../os/causal-lag-order-lab.js';
 
 const protocolPath = new URL('../../docs/causal/confirmation/mission7-protocol.json', import.meta.url);
@@ -30,9 +31,9 @@ if (JSON.stringify(sourceDigests) !== JSON.stringify(freeze.codeSha256) || JSON.
 if (protocol.evaluationSeeds.length !== 12 || protocol.developmentSeeds.length !== 12 || new Set([...protocol.developmentSeeds, ...protocol.evaluationSeeds]).size !== 24) throw new Error('Mission 7 protocol seed design invalid or overlapping');
 if (protocol.evaluationSeeds.some(seed => Object.values(protocol.excludedSeedSets).flat().includes(seed))) throw new Error('Mission 7 confirmation seed overlaps disclosed historical seeds');
 if (protocol.design.families.length !== 4 || new Set(protocol.design.families).size !== 4) throw new Error('Mission 7 protocol family design invalid');
-const apiRoot = fileURLToPath(new URL('../../', import.meta.url));
-const out='docs/causal/confirmation/mission7-confirmation.json';
-if(process.cwd()!==apiRoot||process.argv[2])throw new Error(`Run Mission 7 confirmation from ${apiRoot} with no output override`);
+const apiRoot = resolve(fileURLToPath(new URL('../../', import.meta.url)));
+const out=fileURLToPath(new URL('../../docs/causal/confirmation/mission7-confirmation.json', import.meta.url));
+if(resolve(process.cwd())!==apiRoot)throw new Error(`Run Mission 7 confirmation from ${apiRoot}`);
 if(existsSync(out))throw new Error(`Refusing to overwrite existing confirmation artifact: ${out}`);
 const rows=protocol.design.families.flatMap(family=>protocol.evaluationSeeds.map(seed=>evaluateLagSeed(seed,family)));
 const shd=(a:Array<[number,number,number]>,b:Array<[number,number,number]>)=>{const aa=new Set(a.map(e=>e.join(':'))),bb=new Set(b.map(e=>e.join(':')));return [...aa].filter(x=>!bb.has(x)).length+[...bb].filter(x=>!aa.has(x)).length;};

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { representationForSeed, type RepFamily } from '../os/causal-representation-lab.js';
 
 const protocolPath = new URL('../../docs/causal/confirmation/mission6-protocol.json', import.meta.url);
@@ -30,9 +31,9 @@ for (const [name, digest] of Object.entries(sourceDigests)) if (freeze.codeSha25
 if (protocol.developmentSeeds.length !== 12 || protocol.evaluationSeeds.length !== 12 || new Set([...protocol.developmentSeeds, ...protocol.evaluationSeeds]).size !== 24) throw new Error('Mission 6 protocol seed design invalid or overlapping');
 if (protocol.evaluationSeeds.some(seed => Object.values(protocol.excludedSeedSets).flat().includes(seed))) throw new Error('Mission 6 confirmation seed overlaps disclosed historical seeds');
 if (protocol.design.families.length !== 8 || new Set(protocol.design.families).size !== 8) throw new Error('Mission 6 protocol family design invalid');
-const apiRoot = fileURLToPath(new URL('../../', import.meta.url));
-const out = 'docs/causal/confirmation/mission6-confirmation.json';
-if (process.cwd() !== apiRoot || process.argv[2]) throw new Error(`Run Mission 6 confirmation from ${apiRoot} with no output override`);
+const apiRoot = resolve(fileURLToPath(new URL('../../', import.meta.url)));
+const out = fileURLToPath(new URL('../../docs/causal/confirmation/mission6-confirmation.json', import.meta.url));
+if (resolve(process.cwd()) !== apiRoot) throw new Error(`Run Mission 6 confirmation from ${apiRoot}`);
 if (existsSync(out)) throw new Error(`Refusing to overwrite existing confirmation artifact: ${out}`);
 const rows = protocol.design.families.flatMap(family => protocol.evaluationSeeds.map(seed => ({ ...representationForSeed(seed, family), seed, family })));
 const by = (r: typeof rows[number], arm: string) => r.arms.find(a => a.arm === arm)!;
