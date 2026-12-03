@@ -1118,7 +1118,12 @@ export async function selfImprovementTick(input: { workspaceId: string; actor?: 
  * candidate was accepted or rejected in the meantime — by an earlier attempt, or by another
  * runner — is completed as a no-op instead of being evaluated twice.
  */
-export async function executeResearchJob(job: ResearchJob, actor = 'research-worker'): Promise<ResearchExecution> {
+export async function executeResearchJob(
+  job: ResearchJob,
+  actor = 'research-worker',
+  testEvaluator?: (candidate: SelfImprovementCandidate, actor: string) => Promise<SelfImprovementResult>,
+): Promise<ResearchExecution> {
+  if (testEvaluator && process.env['NODE_ENV'] !== 'test') throw new Error('evaluator injection is restricted to NODE_ENV=test');
   /**
    * The tick decides *when* a candidate is due; the runner decides *where* it runs. Those are
    * different clocks. A tick that enqueued work for a cooldown 2 hours ahead must not be undone by
@@ -1143,7 +1148,7 @@ export async function executeResearchJob(job: ResearchJob, actor = 'research-wor
 
   let result: SelfImprovementResult;
   try {
-    result = await evaluate(claimed, actor);
+    result = await (testEvaluator ?? evaluate)(claimed, actor);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     result = {

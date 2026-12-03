@@ -20,8 +20,9 @@
 
 ## Engineering checks and remaining work
 
-- `npm run typecheck` passed for the frozen runner/verifier sources before outcome generation.
+- `npm run typecheck` passed for the frozen runner/verifier sources before outcome generation and again for the durability test changes.
 - The earlier targeted 13-test command passed but had the Mission 7 original-evaluation rerun incident described above. It is not valid evidence of compliance with the no-rerun constraint, and no full-suite pass is claimed.
-- Not yet implemented or run: the requested SQLite-backed, cross-process durability acceptance path for both candidate types; a bounded real-world scientific study; and further generalization/capability research. These remain active requirements, not completed work.
+- New test `npx tsx --test src/os/research-jobs-durability.test.ts` passed 1/1. It uses file-backed SQLite in WAL mode and actual child processes for both seeded candidate types (register → enqueue → claim → execute/persist through shared candidate/job code → child exit → fresh-process recovery/readback), plus abrupt claim-process exits, fresh-process lease recovery, retained error/evidence, and attempt-2 terminal failure for both candidate types. To avoid violating the no-original-evaluation rule, this engineering acceptance injects an explicit `NODE_ENV=test` fixture evaluator; it validates candidate/job persistence and process boundaries, not the scientific evaluators or their fixed-seed results.
+- Still not implemented or run: the requested bounded real-world scientific study and additional generalization/capability research. These remain active requirements, not completed work.
 
 This is a continuation chronology, not an independent scientific report, an external timestamp authority, or a correction to the original benchmark artifacts.
