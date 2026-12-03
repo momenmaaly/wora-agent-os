@@ -53,7 +53,20 @@ The final Mission 6 source fingerprints are recorded inside its raw artifact and
 - SQLite completed/failure persistence across separate Node processes: locally tested; command/output and job IDs in `evidence-handoff-queue-restart.log`.
 - Mission 6 and Mission 7 candidate queue integration: locally tested; detailed evidence and missing IDs/logs in `evidence-handoff-test-record.md`.
 - Full repository suite: **not locally validated**; timeout and explicit visible Chromium failures in `evidence-handoff-test-record.md`.
-- At the time this document was first written: locally implemented/tested artifacts were uncommitted and unpushed. Final snapshot state is reported in the handoff response; no PR #35 CI status is used as evidence.
+- Snapshot commit: `64ac915a7c3c0a880c6c24813a2dabab9c5eb89d` (`Preserve WORA Mission 6 and 7 evidence snapshot`), on the authorized active development branch. It contains the full 689-path pre-snapshot inventory and the complete then-current repository patch. The branch push succeeded and created `origin/arena/f1ae422b-wora-agent-os`. This final manifest update is committed and pushed separately after publication; the final HEAD is given in the handoff response. No PR #35 CI status is used as evidence.
+
+### Evidence classification
+
+| Item | Locally implemented | Locally tested | Committed | Pushed | Independently verified |
+|---|---|---|---|---|---|
+| Mission 6 learner, tests, proof and 96-row artifact | Yes | Focused tests and proof completed | Yes | Yes | Yes, saved-row verifier; protocol-freeze/holdout caveats remain |
+| Mission 7 learner, tests, proof and 48-row artifact | Yes | Focused tests and proof completed | Yes | Yes | Yes, separate saved-row verifier; freeze/initial-outcome caveat remains |
+| Mission 6/7 per-seed CSVs | Derived from saved JSON, no evaluator run | Structural counts checked | Yes | Yes | Not separately verified as CSV files; source JSON is verified |
+| Self-improvement/worker integration | Yes | Queue execution tests passed | Yes | Yes | Local integration evidence only |
+| SQLite cross-process restart log | No source change; test fixture only | Yes, separate Node processes on a shared temporary SQLite DB | Yes | Yes | State was read back after process exit; not a third-party audit |
+| Full repository `npm test` | N/A | Incomplete: timed out; browser failures visible | Snapshot only | Yes | No full-suite pass claimed |
+
+`evidence-handoff-paths.txt` is the exact pre-snapshot 689-path working-tree inventory (60 tracked modifications, 629 additions, no deletions); it is historical and intentionally does not enumerate this later handoff-manifest metadata commit.
 
 ## Compact source/artifact manifest
 
