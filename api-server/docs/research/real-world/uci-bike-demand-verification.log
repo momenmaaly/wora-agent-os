@@ -1,0 +1,13 @@
+Independent verifier command:
+
+```sh
+WORA_BIKE_DATA_PATH=/tmp/UCI_BikeSharing_day.csv python3 src/scripts/verify-uci-bike-demand-study.py
+```
+
+Output:
+
+```text
+INDEPENDENT VERIFICATION PASSED · 366 sequential 2012 rows · weather MAE 2081.651 vs calendar+lag-7 2078.992 (-0.13% reduction) · block-bootstrap CI [-59.359,49.466] · all baselines, date provenance, data/source fingerprints and frozen criteria verified · ACCEPTED=False
+```
+
+This verifier independently recalculated saved-prediction MAE/RMSE, the paired 14-day moving-block bootstrap, source/prediction dates, lag-7 values against the pinned raw CSV, data Git blob/SHA-256, protocol/code fingerprints, and the frozen decision rule. It does not import the study runner or fit models.
