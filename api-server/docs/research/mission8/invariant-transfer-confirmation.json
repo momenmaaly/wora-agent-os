@@ -1,0 +1,2634 @@
+{
+  "protocolId": "wora-mission8-invariant-transfer-v1",
+  "protocolSha256": "a216e8d2f38996cf5948e0240a153d058e0d2de7adc914f667d31751408c6f01",
+  "freezeCommit": "f190b5d5e7476967abe040e3c621d888846de0ed",
+  "freezeTimestamp": "2026-12-03T11:12:17Z",
+  "sourceDigests": {
+    "api-server/src/os/invariant-discovery.ts": "f774eda74a67402701c7d9643194775be08cfa9798fbcf9d2c9a9bbfacdebd20",
+    "api-server/src/os/invariant-transfer-data.ts": "9bb5021817eae08a06b248fd291c80d9a338ed92bdeddecbb21ef94c0ffcfa84",
+    "api-server/src/scripts/run-m8-invariant-transfer.ts": "bad07e250203683ce80745bd29301908dd5ebccd4f6aba3bbe77188b76908cf3",
+    "api-server/src/scripts/verify-m8-invariant-transfer.ts": "907b8ecd4103109669dac5ef09d5cb6f171da23271a3371ccf510b0bd919a328",
+    "api-server/src/os/invariant-discovery.test.ts": "65d78eb9faa584fa83dc3a9246d65eb6e31b3c7ef6c962d6ff40c1738c6ea3ec"
+  },
+  "sealedSeed": 3902253373,
+  "createdAt": "2026-12-03T11:12:42.433Z",
+  "dataFingerprint": "d0eb7f3b6b2590d73e72631fc166a851796c2a82834e529db16d0a1d5090b828",
+  "accepted": true,
+  "checks": [
+    {
+      "id": "transfer-accuracy",
+      "passed": true,
+      "evidence": "24/24 exact transfer reconstructions; threshold 22"
+    },
+    {
+      "id": "transfer-gain",
+      "passed": true,
+      "evidence": "learner=1.000000; best frozen baseline=0.208333; required gain 0.25"
+    },
+    {
+      "id": "underidentified-abstention",
+      "passed": true,
+      "evidence": "12/12 abstentions; threshold 10"
+    },
+    {
+      "id": "underidentified-false-confidence",
+      "passed": true,
+      "evidence": "0/12 confident outputs; maximum 2"
+    }
+  ],
+  "metrics": {
+    "transferTasks": 24,
+    "transferCorrect": 24,
+    "transferAccuracy": 1,
+    "persistenceCorrect": 5,
+    "persistenceAccuracy": 0.20833333333333334,
+    "equalWeightCorrect": 3,
+    "equalWeightAccuracy": 0.125,
+    "gainOverBestPredictionBaseline": 0.7916666666666666,
+    "underidentifiedControls": 12,
+    "controlAbstentions": 12,
+    "controlFalseConfident": 0
+  },
+  "rows": [
+    {
+      "case": {
+        "id": "transfer-01",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            4,
+            -5,
+            0,
+            0,
+            0
+          ],
+          [
+            4,
+            -3,
+            -4,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            -3,
+            -2,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            -1,
+            -1
+          ]
+        ],
+        "before": [
+          276,
+          286,
+          233,
+          171,
+          244
+        ],
+        "after": [
+          280,
+          285,
+          224,
+          175,
+          242
+        ],
+        "hiddenIndex": 4,
+        "oracleWeights": [
+          5,
+          4,
+          2,
+          1,
+          1
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.8,
+        0.4,
+        0.2,
+        0.2
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 241.9999999999999,
+      "persistencePrediction": 244,
+      "equalWeightPrediction": 246,
+      "expected": 242,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-02",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            4,
+            -5,
+            0,
+            0,
+            0
+          ],
+          [
+            4,
+            0,
+            -4,
+            0,
+            0
+          ],
+          [
+            0,
+            5,
+            1,
+            -5,
+            0
+          ],
+          [
+            0,
+            0,
+            5,
+            -2,
+            -5
+          ]
+        ],
+        "before": [
+          105,
+          186,
+          126,
+          221,
+          239
+        ],
+        "after": [
+          97,
+          186,
+          129,
+          223,
+          244
+        ],
+        "hiddenIndex": 3,
+        "oracleWeights": [
+          5,
+          4,
+          5,
+          5,
+          3
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.8,
+        1,
+        1,
+        0.6
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 222.9999999999999,
+      "persistencePrediction": 221,
+      "equalWeightPrediction": 221,
+      "expected": 223,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-03",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            5,
+            -3,
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            -2,
+            -5,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            -3,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            2,
+            1,
+            -2
+          ]
+        ],
+        "before": [
+          297,
+          119,
+          135,
+          249,
+          114
+        ],
+        "after": [
+          287,
+          123,
+          145,
+          251,
+          112
+        ],
+        "hiddenIndex": 2,
+        "oracleWeights": [
+          3,
+          5,
+          1,
+          2,
+          2
+        ]
+      },
+      "learnedWeights": [
+        1,
+        1.6666666666666667,
+        0.3333333333333333,
+        0.6666666666666666,
+        0.6666666666666666
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 145.00000000000045,
+      "persistencePrediction": 135,
+      "equalWeightPrediction": 141,
+      "expected": 145,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-04",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            4,
+            -3,
+            0,
+            0,
+            0
+          ],
+          [
+            4,
+            -1,
+            -4,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            0,
+            -2,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            -1,
+            -4
+          ]
+        ],
+        "before": [
+          194,
+          204,
+          296,
+          203,
+          120
+        ],
+        "after": [
+          190,
+          211,
+          296,
+          197,
+          128
+        ],
+        "hiddenIndex": 0,
+        "oracleWeights": [
+          3,
+          4,
+          2,
+          4,
+          1
+        ]
+      },
+      "learnedWeights": [
+        1,
+        1.3333333333333333,
+        0.6666666666666666,
+        1.3333333333333333,
+        0.3333333333333333
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 190,
+      "persistencePrediction": 194,
+      "equalWeightPrediction": 185,
+      "expected": 190,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-05",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            4,
+            -4,
+            0,
+            0,
+            0
+          ],
+          [
+            4,
+            -1,
+            -4,
+            0,
+            0
+          ],
+          [
+            0,
+            3,
+            1,
+            -3,
+            0
+          ],
+          [
+            0,
+            0,
+            5,
+            -1,
+            -5
+          ]
+        ],
+        "before": [
+          163,
+          200,
+          143,
+          191,
+          283
+        ],
+        "after": [
+          167,
+          190,
+          161,
+          185,
+          283
+        ],
+        "hiddenIndex": 3,
+        "oracleWeights": [
+          4,
+          4,
+          3,
+          5,
+          2
+        ]
+      },
+      "learnedWeights": [
+        1,
+        1,
+        0.7500000000000001,
+        1.2500000000000002,
+        0.5000000000000001
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 184.99999999999997,
+      "persistencePrediction": 191,
+      "equalWeightPrediction": 179,
+      "expected": 185,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-06",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            1,
+            -5,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -2,
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            3,
+            0,
+            -3,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            -1,
+            -1
+          ]
+        ],
+        "before": [
+          112,
+          133,
+          252,
+          289,
+          205
+        ],
+        "after": [
+          110,
+          137,
+          256,
+          283,
+          205
+        ],
+        "hiddenIndex": 2,
+        "oracleWeights": [
+          5,
+          1,
+          3,
+          1,
+          2
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.2,
+        0.6,
+        0.2,
+        0.4
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 255.99999999999994,
+      "persistencePrediction": 252,
+      "equalWeightPrediction": 256,
+      "expected": 256,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-07",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            2,
+            -5,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            -1,
+            -2,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            -1,
+            -4,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            -3,
+            -1
+          ]
+        ],
+        "before": [
+          289,
+          203,
+          159,
+          141,
+          224
+        ],
+        "after": [
+          287,
+          212,
+          158,
+          135,
+          226
+        ],
+        "hiddenIndex": 0,
+        "oracleWeights": [
+          5,
+          2,
+          4,
+          1,
+          1
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.4,
+        0.8,
+        0.2,
+        0.2
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 286.99999999999994,
+      "persistencePrediction": 289,
+      "equalWeightPrediction": 285,
+      "expected": 287,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-08",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            5,
+            -3,
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            -1,
+            -5,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            -1,
+            -2,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            1,
+            -4
+          ]
+        ],
+        "before": [
+          295,
+          165,
+          111,
+          136,
+          255
+        ],
+        "after": [
+          300,
+          166,
+          93,
+          137,
+          259
+        ],
+        "hiddenIndex": 1,
+        "oracleWeights": [
+          3,
+          5,
+          2,
+          4,
+          3
+        ]
+      },
+      "learnedWeights": [
+        1,
+        1.6666666666666665,
+        0.6666666666666666,
+        1.3333333333333333,
+        1
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 166,
+      "persistencePrediction": 165,
+      "equalWeightPrediction": 173,
+      "expected": 166,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-09",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            4,
+            -5,
+            0,
+            0,
+            0
+          ],
+          [
+            4,
+            -3,
+            -4,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            1,
+            -2,
+            0
+          ],
+          [
+            0,
+            0,
+            5,
+            2,
+            -5
+          ]
+        ],
+        "before": [
+          211,
+          206,
+          153,
+          168,
+          232
+        ],
+        "after": [
+          203,
+          212,
+          161,
+          172,
+          227
+        ],
+        "hiddenIndex": 2,
+        "oracleWeights": [
+          5,
+          4,
+          2,
+          5,
+          4
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.8,
+        0.4,
+        1,
+        0.8
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 160.99999999999994,
+      "persistencePrediction": 153,
+      "equalWeightPrediction": 156,
+      "expected": 161,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-10",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            2,
+            -4,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            -3,
+            -2,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            2,
+            3,
+            -2
+          ]
+        ],
+        "before": [
+          213,
+          168,
+          112,
+          202,
+          176
+        ],
+        "after": [
+          217,
+          162,
+          104,
+          204,
+          176
+        ],
+        "hiddenIndex": 1,
+        "oracleWeights": [
+          4,
+          2,
+          1,
+          2,
+          4
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.5,
+        0.25,
+        0.5,
+        1
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 162,
+      "persistencePrediction": 168,
+      "equalWeightPrediction": 170,
+      "expected": 162,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-11",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            3,
+            -1,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            1,
+            -3,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            0,
+            -2,
+            0
+          ],
+          [
+            0,
+            0,
+            3,
+            1,
+            -3
+          ]
+        ],
+        "before": [
+          106,
+          270,
+          175,
+          261,
+          201
+        ],
+        "after": [
+          100,
+          276,
+          172,
+          259,
+          201
+        ],
+        "hiddenIndex": 1,
+        "oracleWeights": [
+          1,
+          3,
+          2,
+          3,
+          3
+        ]
+      },
+      "learnedWeights": [
+        1,
+        3,
+        2,
+        3,
+        3
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 276,
+      "persistencePrediction": 270,
+      "equalWeightPrediction": 281,
+      "expected": 276,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-12",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            2,
+            -2,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            2,
+            -2,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            3,
+            -4,
+            0
+          ],
+          [
+            0,
+            0,
+            5,
+            -2,
+            -5
+          ]
+        ],
+        "before": [
+          159,
+          262,
+          167,
+          206,
+          133
+        ],
+        "after": [
+          155,
+          258,
+          161,
+          216,
+          128
+        ],
+        "hiddenIndex": 2,
+        "oracleWeights": [
+          2,
+          2,
+          4,
+          5,
+          2
+        ]
+      },
+      "learnedWeights": [
+        1,
+        1,
+        2,
+        2.5,
+        1
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 161,
+      "persistencePrediction": 167,
+      "equalWeightPrediction": 170,
+      "expected": 161,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-13",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            5,
+            -1,
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            2,
+            -5,
+            0,
+            0
+          ],
+          [
+            0,
+            3,
+            0,
+            -3,
+            0
+          ],
+          [
+            0,
+            0,
+            5,
+            -2,
+            -5
+          ]
+        ],
+        "before": [
+          195,
+          250,
+          118,
+          217,
+          136
+        ],
+        "after": [
+          195,
+          250,
+          123,
+          214,
+          136
+        ],
+        "hiddenIndex": 4,
+        "oracleWeights": [
+          1,
+          5,
+          3,
+          5,
+          1
+        ]
+      },
+      "learnedWeights": [
+        1,
+        5,
+        3,
+        5,
+        1
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 136,
+      "persistencePrediction": 136,
+      "equalWeightPrediction": 134,
+      "expected": 136,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-14",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            3,
+            -5,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            0,
+            -3,
+            0,
+            0
+          ],
+          [
+            0,
+            5,
+            2,
+            -5,
+            0
+          ],
+          [
+            0,
+            0,
+            5,
+            -4,
+            -5
+          ]
+        ],
+        "before": [
+          194,
+          250,
+          261,
+          157,
+          155
+        ],
+        "after": [
+          194,
+          255,
+          248,
+          168,
+          150
+        ],
+        "hiddenIndex": 0,
+        "oracleWeights": [
+          5,
+          3,
+          5,
+          5,
+          1
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.6,
+        1,
+        1,
+        0.2
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 194,
+      "persistencePrediction": 194,
+      "equalWeightPrediction": 196,
+      "expected": 194,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-15",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            5,
+            -1,
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            0,
+            -5,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            -1,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            1,
+            -4
+          ]
+        ],
+        "before": [
+          244,
+          283,
+          257,
+          277,
+          128
+        ],
+        "after": [
+          239,
+          282,
+          263,
+          282,
+          120
+        ],
+        "hiddenIndex": 3,
+        "oracleWeights": [
+          1,
+          5,
+          1,
+          4,
+          2
+        ]
+      },
+      "learnedWeights": [
+        1,
+        5,
+        1,
+        4,
+        2
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 282,
+      "persistencePrediction": 277,
+      "equalWeightPrediction": 285,
+      "expected": 282,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-16",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            1,
+            -2,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            2,
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            1,
+            -4,
+            0
+          ],
+          [
+            0,
+            0,
+            2,
+            0,
+            -2
+          ]
+        ],
+        "before": [
+          152,
+          211,
+          115,
+          155,
+          185
+        ],
+        "after": [
+          152,
+          215,
+          112,
+          163,
+          183
+        ],
+        "hiddenIndex": 0,
+        "oracleWeights": [
+          2,
+          1,
+          4,
+          2,
+          4
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.5,
+        2,
+        1,
+        2
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 152,
+      "persistencePrediction": 152,
+      "equalWeightPrediction": 145,
+      "expected": 152,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-17",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            3,
+            -5,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            -1,
+            -3,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            1,
+            -4,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            1,
+            -4
+          ]
+        ],
+        "before": [
+          252,
+          251,
+          260,
+          117,
+          221
+        ],
+        "after": [
+          249,
+          256,
+          252,
+          130,
+          217
+        ],
+        "hiddenIndex": 2,
+        "oracleWeights": [
+          5,
+          3,
+          4,
+          4,
+          5
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.6000000000000001,
+        0.8,
+        0.8,
+        1
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 252.00000000000003,
+      "persistencePrediction": 260,
+      "equalWeightPrediction": 249,
+      "expected": 252,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-18",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            2,
+            -1,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            2,
+            -2,
+            0,
+            0
+          ],
+          [
+            0,
+            3,
+            3,
+            -3,
+            0
+          ],
+          [
+            0,
+            0,
+            5,
+            -2,
+            -5
+          ]
+        ],
+        "before": [
+          281,
+          115,
+          265,
+          255,
+          118
+        ],
+        "after": [
+          281,
+          121,
+          266,
+          251,
+          123
+        ],
+        "hiddenIndex": 0,
+        "oracleWeights": [
+          1,
+          2,
+          3,
+          5,
+          1
+        ]
+      },
+      "learnedWeights": [
+        1,
+        2,
+        3.0000000000000004,
+        5.000000000000001,
+        1.0000000000000002
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 281,
+      "persistencePrediction": 281,
+      "equalWeightPrediction": 273,
+      "expected": 281,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-19",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            1,
+            -2,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            2,
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            2,
+            -4,
+            0
+          ],
+          [
+            0,
+            0,
+            3,
+            -2,
+            -3
+          ]
+        ],
+        "before": [
+          172,
+          179,
+          257,
+          100,
+          282
+        ],
+        "after": [
+          170,
+          179,
+          252,
+          110,
+          279
+        ],
+        "hiddenIndex": 4,
+        "oracleWeights": [
+          2,
+          1,
+          4,
+          3,
+          2
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.5,
+        2,
+        1.5,
+        1
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 279,
+      "persistencePrediction": 282,
+      "equalWeightPrediction": 279,
+      "expected": 279,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-20",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            2,
+            -3,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            1,
+            -2,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            2,
+            -4,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            -2,
+            -4
+          ]
+        ],
+        "before": [
+          110,
+          135,
+          229,
+          234,
+          234
+        ],
+        "after": [
+          114,
+          125,
+          227,
+          242,
+          226
+        ],
+        "hiddenIndex": 4,
+        "oracleWeights": [
+          3,
+          2,
+          4,
+          4,
+          2
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.6666666666666666,
+        1.3333333333333333,
+        1.3333333333333333,
+        0.6666666666666666
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 226.0000000000001,
+      "persistencePrediction": 234,
+      "equalWeightPrediction": 234,
+      "expected": 226,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-21",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            1,
+            -4,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -3,
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            4,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            5,
+            2,
+            -5
+          ]
+        ],
+        "before": [
+          102,
+          281,
+          101,
+          291,
+          193
+        ],
+        "after": [
+          104,
+          273,
+          96,
+          298,
+          183
+        ],
+        "hiddenIndex": 3,
+        "oracleWeights": [
+          4,
+          1,
+          1,
+          5,
+          3
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.25,
+        0.25,
+        1.25,
+        0.7499999999999999
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 298,
+      "persistencePrediction": 291,
+      "equalWeightPrediction": 312,
+      "expected": 298,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-22",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            1,
+            -2,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            2,
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            4,
+            -4,
+            0
+          ],
+          [
+            0,
+            0,
+            5,
+            0,
+            -5
+          ]
+        ],
+        "before": [
+          299,
+          208,
+          242,
+          234,
+          113
+        ],
+        "after": [
+          301,
+          212,
+          245,
+          230,
+          113
+        ],
+        "hiddenIndex": 4,
+        "oracleWeights": [
+          2,
+          1,
+          4,
+          5,
+          4
+        ]
+      },
+      "learnedWeights": [
+        1,
+        0.5,
+        2,
+        2.5,
+        2
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 113,
+      "persistencePrediction": 113,
+      "equalWeightPrediction": 108,
+      "expected": 113,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-23",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            3,
+            -2,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            3,
+            -3,
+            0,
+            0
+          ],
+          [
+            0,
+            5,
+            0,
+            -5,
+            0
+          ],
+          [
+            0,
+            0,
+            3,
+            -2,
+            -3
+          ]
+        ],
+        "before": [
+          259,
+          150,
+          109,
+          268,
+          232
+        ],
+        "after": [
+          265,
+          141,
+          118,
+          255,
+          235
+        ],
+        "hiddenIndex": 4,
+        "oracleWeights": [
+          2,
+          3,
+          5,
+          3,
+          3
+        ]
+      },
+      "learnedWeights": [
+        1,
+        1.5,
+        2.5000000000000004,
+        1.5,
+        1.5
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 235,
+      "persistencePrediction": 232,
+      "equalWeightPrediction": 239,
+      "expected": 235,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "transfer-24",
+        "split": "sealed-confirmation",
+        "kind": "identifiable-transfer",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            4,
+            -3,
+            0,
+            0,
+            0
+          ],
+          [
+            4,
+            1,
+            -4,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            -2,
+            -4,
+            0
+          ],
+          [
+            0,
+            0,
+            2,
+            -2,
+            -2
+          ]
+        ],
+        "before": [
+          262,
+          224,
+          115,
+          289,
+          207
+        ],
+        "after": [
+          254,
+          226,
+          117,
+          293,
+          207
+        ],
+        "hiddenIndex": 2,
+        "oracleWeights": [
+          3,
+          4,
+          4,
+          2,
+          2
+        ]
+      },
+      "learnedWeights": [
+        1,
+        1.3333333333333333,
+        1.3333333333333333,
+        0.6666666666666666,
+        0.6666666666666666
+      ],
+      "rank": 4,
+      "nullity": 1,
+      "discoveryReason": "unique-linear-invariant",
+      "prediction": 117,
+      "persistencePrediction": 115,
+      "equalWeightPrediction": 117,
+      "expected": 117,
+      "abstained": false,
+      "correct": true
+    },
+    {
+      "case": {
+        "id": "underidentified-01",
+        "split": "sealed-confirmation",
+        "kind": "underidentified-control",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            5,
+            -4,
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            0,
+            -5,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            -1,
+            -4,
+            0
+          ]
+        ],
+        "before": [
+          153,
+          157,
+          133,
+          292,
+          208
+        ],
+        "after": [
+          148,
+          157,
+          146,
+          284,
+          208
+        ],
+        "hiddenIndex": 0,
+        "oracleWeights": [
+          4,
+          5,
+          4,
+          4,
+          2
+        ]
+      },
+      "learnedWeights": null,
+      "rank": 3,
+      "nullity": 2,
+      "discoveryReason": "non-unique",
+      "prediction": null,
+      "persistencePrediction": 153,
+      "equalWeightPrediction": 148,
+      "expected": 148,
+      "abstained": true,
+      "correct": false
+    },
+    {
+      "case": {
+        "id": "underidentified-02",
+        "split": "sealed-confirmation",
+        "kind": "underidentified-control",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            3,
+            -5,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            -1,
+            -3,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            2,
+            -4,
+            0
+          ]
+        ],
+        "before": [
+          291,
+          283,
+          287,
+          177,
+          192
+        ],
+        "after": [
+          291,
+          283,
+          277,
+          186,
+          187
+        ],
+        "hiddenIndex": 1,
+        "oracleWeights": [
+          5,
+          3,
+          4,
+          5,
+          1
+        ]
+      },
+      "learnedWeights": null,
+      "rank": 3,
+      "nullity": 2,
+      "discoveryReason": "non-unique",
+      "prediction": null,
+      "persistencePrediction": 283,
+      "equalWeightPrediction": 289,
+      "expected": 283,
+      "abstained": true,
+      "correct": false
+    },
+    {
+      "case": {
+        "id": "underidentified-03",
+        "split": "sealed-confirmation",
+        "kind": "underidentified-control",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            4,
+            -5,
+            0,
+            0,
+            0
+          ],
+          [
+            4,
+            -3,
+            -4,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            0,
+            -2,
+            0
+          ]
+        ],
+        "before": [
+          258,
+          157,
+          282,
+          100,
+          282
+        ],
+        "after": [
+          266,
+          145,
+          282,
+          99,
+          286
+        ],
+        "hiddenIndex": 1,
+        "oracleWeights": [
+          5,
+          4,
+          2,
+          4,
+          3
+        ]
+      },
+      "learnedWeights": null,
+      "rank": 3,
+      "nullity": 2,
+      "discoveryReason": "non-unique",
+      "prediction": null,
+      "persistencePrediction": 157,
+      "equalWeightPrediction": 146,
+      "expected": 145,
+      "abstained": true,
+      "correct": false
+    },
+    {
+      "case": {
+        "id": "underidentified-04",
+        "split": "sealed-confirmation",
+        "kind": "underidentified-control",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            2,
+            -5,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            -2,
+            -2,
+            0,
+            0
+          ],
+          [
+            0,
+            3,
+            1,
+            -3,
+            0
+          ]
+        ],
+        "before": [
+          224,
+          114,
+          177,
+          122,
+          278
+        ],
+        "after": [
+          224,
+          120,
+          173,
+          124,
+          275
+        ],
+        "hiddenIndex": 3,
+        "oracleWeights": [
+          5,
+          2,
+          3,
+          3,
+          2
+        ]
+      },
+      "learnedWeights": null,
+      "rank": 3,
+      "nullity": 2,
+      "discoveryReason": "non-unique",
+      "prediction": null,
+      "persistencePrediction": 122,
+      "equalWeightPrediction": 123,
+      "expected": 124,
+      "abstained": true,
+      "correct": false
+    },
+    {
+      "case": {
+        "id": "underidentified-05",
+        "split": "sealed-confirmation",
+        "kind": "underidentified-control",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            2,
+            -4,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            -2,
+            -2,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            0,
+            -2,
+            0
+          ]
+        ],
+        "before": [
+          284,
+          255,
+          290,
+          207,
+          104
+        ],
+        "after": [
+          284,
+          251,
+          298,
+          193,
+          108
+        ],
+        "hiddenIndex": 4,
+        "oracleWeights": [
+          4,
+          2,
+          2,
+          2,
+          5
+        ]
+      },
+      "learnedWeights": null,
+      "rank": 3,
+      "nullity": 2,
+      "discoveryReason": "non-unique",
+      "prediction": null,
+      "persistencePrediction": 104,
+      "equalWeightPrediction": 114,
+      "expected": 108,
+      "abstained": true,
+      "correct": false
+    },
+    {
+      "case": {
+        "id": "underidentified-06",
+        "split": "sealed-confirmation",
+        "kind": "underidentified-control",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            3,
+            -4,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            -2,
+            -3,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            -1,
+            -2,
+            0
+          ]
+        ],
+        "before": [
+          240,
+          142,
+          138,
+          181,
+          282
+        ],
+        "after": [
+          240,
+          146,
+          136,
+          177,
+          282
+        ],
+        "hiddenIndex": 4,
+        "oracleWeights": [
+          4,
+          3,
+          2,
+          2,
+          1
+        ]
+      },
+      "learnedWeights": null,
+      "rank": 3,
+      "nullity": 2,
+      "discoveryReason": "non-unique",
+      "prediction": null,
+      "persistencePrediction": 282,
+      "equalWeightPrediction": 284,
+      "expected": 282,
+      "abstained": true,
+      "correct": false
+    },
+    {
+      "case": {
+        "id": "underidentified-07",
+        "split": "sealed-confirmation",
+        "kind": "underidentified-control",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            1,
+            -2,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            3,
+            4,
+            -3,
+            0
+          ]
+        ],
+        "before": [
+          192,
+          250,
+          300,
+          142,
+          158
+        ],
+        "after": [
+          191,
+          246,
+          307,
+          134,
+          163
+        ],
+        "hiddenIndex": 3,
+        "oracleWeights": [
+          2,
+          1,
+          3,
+          5,
+          5
+        ]
+      },
+      "learnedWeights": null,
+      "rank": 3,
+      "nullity": 2,
+      "discoveryReason": "non-unique",
+      "prediction": null,
+      "persistencePrediction": 142,
+      "equalWeightPrediction": 135,
+      "expected": 134,
+      "abstained": true,
+      "correct": false
+    },
+    {
+      "case": {
+        "id": "underidentified-08",
+        "split": "sealed-confirmation",
+        "kind": "underidentified-control",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            5,
+            -4,
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            -3,
+            -5,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            -4,
+            -1,
+            0
+          ]
+        ],
+        "before": [
+          162,
+          128,
+          195,
+          246,
+          220
+        ],
+        "after": [
+          152,
+          136,
+          195,
+          256,
+          218
+        ],
+        "hiddenIndex": 2,
+        "oracleWeights": [
+          4,
+          5,
+          1,
+          1,
+          5
+        ]
+      },
+      "learnedWeights": null,
+      "rank": 3,
+      "nullity": 2,
+      "discoveryReason": "non-unique",
+      "prediction": null,
+      "persistencePrediction": 195,
+      "equalWeightPrediction": 189,
+      "expected": 195,
+      "abstained": true,
+      "correct": false
+    },
+    {
+      "case": {
+        "id": "underidentified-09",
+        "split": "sealed-confirmation",
+        "kind": "underidentified-control",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            2,
+            -1,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            0,
+            -2,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            2,
+            -1,
+            0
+          ]
+        ],
+        "before": [
+          249,
+          122,
+          254,
+          216,
+          263
+        ],
+        "after": [
+          251,
+          123,
+          258,
+          214,
+          263
+        ],
+        "hiddenIndex": 3,
+        "oracleWeights": [
+          1,
+          2,
+          1,
+          4,
+          5
+        ]
+      },
+      "learnedWeights": null,
+      "rank": 3,
+      "nullity": 2,
+      "discoveryReason": "non-unique",
+      "prediction": null,
+      "persistencePrediction": 216,
+      "equalWeightPrediction": 209,
+      "expected": 214,
+      "abstained": true,
+      "correct": false
+    },
+    {
+      "case": {
+        "id": "underidentified-10",
+        "split": "sealed-confirmation",
+        "kind": "underidentified-control",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            1,
+            -4,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -2,
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            3,
+            -2,
+            0
+          ]
+        ],
+        "before": [
+          114,
+          117,
+          216,
+          105,
+          276
+        ],
+        "after": [
+          113,
+          125,
+          214,
+          105,
+          276
+        ],
+        "hiddenIndex": 0,
+        "oracleWeights": [
+          4,
+          1,
+          2,
+          4,
+          3
+        ]
+      },
+      "learnedWeights": null,
+      "rank": 3,
+      "nullity": 2,
+      "discoveryReason": "non-unique",
+      "prediction": null,
+      "persistencePrediction": 114,
+      "equalWeightPrediction": 108,
+      "expected": 113,
+      "abstained": true,
+      "correct": false
+    },
+    {
+      "case": {
+        "id": "underidentified-11",
+        "split": "sealed-confirmation",
+        "kind": "underidentified-control",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            2,
+            -3,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            0,
+            -2,
+            0,
+            0
+          ],
+          [
+            0,
+            3,
+            1,
+            -3,
+            0
+          ]
+        ],
+        "before": [
+          126,
+          156,
+          290,
+          253,
+          285
+        ],
+        "after": [
+          128,
+          153,
+          287,
+          260,
+          279
+        ],
+        "hiddenIndex": 3,
+        "oracleWeights": [
+          3,
+          2,
+          3,
+          3,
+          2
+        ]
+      },
+      "learnedWeights": null,
+      "rank": 3,
+      "nullity": 2,
+      "discoveryReason": "non-unique",
+      "prediction": null,
+      "persistencePrediction": 253,
+      "equalWeightPrediction": 263,
+      "expected": 260,
+      "abstained": true,
+      "correct": false
+    },
+    {
+      "case": {
+        "id": "underidentified-12",
+        "split": "sealed-confirmation",
+        "kind": "underidentified-control",
+        "dimension": 5,
+        "trainDeltas": [
+          [
+            4,
+            -3,
+            0,
+            0,
+            0
+          ],
+          [
+            4,
+            -2,
+            -4,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            -1,
+            -1,
+            0
+          ]
+        ],
+        "before": [
+          265,
+          207,
+          225,
+          177,
+          233
+        ],
+        "after": [
+          257,
+          214,
+          218,
+          180,
+          227
+        ],
+        "hiddenIndex": 1,
+        "oracleWeights": [
+          3,
+          4,
+          1,
+          3,
+          1
+        ]
+      },
+      "learnedWeights": null,
+      "rank": 3,
+      "nullity": 2,
+      "discoveryReason": "non-unique",
+      "prediction": null,
+      "persistencePrediction": 207,
+      "equalWeightPrediction": 225,
+      "expected": 214,
+      "abstained": true,
+      "correct": false
+    }
+  ]
+}

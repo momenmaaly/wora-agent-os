@@ -1,0 +1,21 @@
+## Frozen confirmation run
+
+Command (executed once, after separate GitHub timestamp receipt was pushed):
+
+```sh
+npx tsx src/scripts/run-m8-invariant-transfer.ts
+```
+
+Output:
+
+```text
+[PASS] transfer-accuracy: 24/24 exact transfer reconstructions; threshold 22
+[PASS] transfer-gain: learner=1.000000; best frozen baseline=0.208333; required gain 0.25
+[PASS] underidentified-abstention: 12/12 abstentions; threshold 10
+[PASS] underidentified-false-confidence: 0/12 confident outputs; maximum 2
+SEALED TRANSFER ACCEPTED · 24/24 unseen-family reconstructions · baseline 0.208 · controls abstained 12/12 · data d0eb7f3b6b2590d73e72631fc166a851796c2a82834e529db16d0a1d5090b828
+```
+
+Artifact SHA-256: `cfbb97fce68c74a6348c7fc21f68dda4a3e1f8d8ca0054e7a529ad9a34da0473`. Frozen protocol SHA-256: `a216e8d2f38996cf5948e0240a153d058e0d2de7adc914f667d31751408c6f01`. Post-freeze seed: `3902253373`; data fingerprint: `d0eb7f3b6b2590d73e72631fc166a851796c2a82834e529db16d0a1d5090b828`.
+
+This outcome meets every frozen threshold. No tuning or runner rerun followed. Full per-task evidence is in `invariant-transfer-confirmation.json`.
