@@ -1,0 +1,27 @@
+{
+  "timestampingNote": "githubCommitTimestamp is the GitHub API's commit committer timestamp for freezeCommit, fetched and recorded before either confirmation runner was executed. This is a GitHub-hosted timestamp record, not a cryptographic trusted timestamp authority.",
+  "mission6": {
+    "protocolId": "wora-mission6-independent-confirmation-v1",
+    "protocolSha256": "12a1f04f612ac2d78b4b737da39bce8b56ffc9eac95143c355d014916559dd0f",
+    "freezeCommit": "e0ed2b86a00e51cc2beca31b4c28a51078905df9",
+    "githubCommitTimestamp": "2026-12-03T10:37:05Z",
+    "commitUrl": "https://github.com/momenmaaly/wora-agent-os/commit/e0ed2b86a00e51cc2beca31b4c28a51078905df9",
+    "sourceDigests": {
+      "src/os/causal-representation-lab.ts": "300537f27f27e836d3fda0917d90c13f0eb84fcd7ce0395bea465cd16e8a6d59",
+      "src/scripts/causal-representation-confirmation.ts": "1b5dd22ba57acd5ff7b066f0bde97d519e52d33c55c5458390dd51c63c5becd2",
+      "src/scripts/verify-causal-representation-confirmation.ts": "649ad0d2c5ade86e387ec6792c00673d6cc5beb13fe8cc1f105195b316164f01"
+    }
+  },
+  "mission7": {
+    "protocolId": "wora-mission7-independent-confirmation-v1",
+    "protocolSha256": "3600d9339279b17e1c4a3381e5ccd35a143982d5911dda03c49cd20201ff96a2",
+    "freezeCommit": "e0ed2b86a00e51cc2beca31b4c28a51078905df9",
+    "githubCommitTimestamp": "2026-12-03T10:37:05Z",
+    "commitUrl": "https://github.com/momenmaaly/wora-agent-os/commit/e0ed2b86a00e51cc2beca31b4c28a51078905df9",
+    "sourceDigests": {
+      "src/os/causal-lag-order-lab.ts": "de4cd54dd087e94368c29a7cbc0e5c3250e2828b3a876d6b0e5af49f404a085a",
+      "src/scripts/causal-lag-order-confirmation.ts": "4c855e887598969304eec30c27e194b9e184a3f95428da9432ea2f6eed2f719d",
+      "src/scripts/verify-causal-lag-order-confirmation.ts": "58289cf3003ebc190793d01570206a1b4ff86889ba3746f0415258cc0da90993"
+    }
+  }
+}
