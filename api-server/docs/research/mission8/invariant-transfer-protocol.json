@@ -1,0 +1,91 @@
+{
+  "protocolId": "wora-mission8-invariant-transfer-v1",
+  "researchQuestion": "Can WORA infer a reusable conservation mechanism from few observed transitions in a familiar weighted adjacent-exchange family, then use that learned method to reconstruct hidden state components in a structurally shifted weighted-reaction family, while abstaining when the available transitions do not identify a unique invariant?",
+  "capabilityScope": "A narrow algorithmic capability: discovery and use of unique linear conserved quantities from state-difference observations. The hypothesis class is explicitly provided; this is not open-ended scientific law discovery.",
+  "hypotheses": [
+    {
+      "id": "H1-transfer",
+      "claim": "A rank-aware null-space learner tested on four-compartment weighted adjacent exchanges with hidden integer invariants will transfer to five-component weighted stoichiometric reactions and reconstruct hidden components more accurately than persistence and fixed unit-weight-conservation baselines.",
+      "falsification": "Falsified if transfer accuracy is below 22/24, or improvement over the strongest frozen non-learning baseline is below 25 percentage points."
+    },
+    {
+      "id": "H2-abstention",
+      "claim": "The learner abstains rather than inventing a unique invariant when the observed transition span leaves multiple conserved quantities possible.",
+      "falsification": "Falsified if it abstains on fewer than 10/12 underidentified controls or makes more than 2 confident predictions on those controls."
+    },
+    {
+      "id": "H3-mechanism",
+      "claim": "Transfer depends on learning the general left-null-space procedure, not carrying the source-family equal weights into the target family.",
+      "falsification": "Falsified if the target-family learned predictor does not improve at least 25 percentage points over the fixed unit-weight conservation baseline."
+    }
+  ],
+  "informationBoundaries": {
+    "developmentFamily": "A four-compartment weighted exchange network. Each observed transition transfers a signed amount across exactly one adjacent edge; per-system positive integer conserved weights are hidden and vary across tasks.",
+    "validationFamily": "Held-aside seeds from the same weighted adjacent-exchange family; used only for development checks before freeze.",
+    "sealedConfirmationFamily": "Five-component weighted reaction systems with positive, task-specific integer conserved weights; observed reaction vectors are composed integer mixtures of adjacent weighted-exchange basis reactions, and test reactions are integer combinations across the full basis. This changes dimension, weight structure, and transition composition from development.",
+    "negativeControls": "Same five-component target family, but only three independent transitions are revealed, leaving nullity two; the correct outcome is abstention, not a guessed invariant.",
+    "modelInput": "Only transition delta vectors, the fully observed pre-transition state, the post-transition state with one component masked, and hidden-component index. The solver is not passed task family, true weights, expected state, or control label.",
+    "confirmationAccess": "No confirmation data or predictions may be generated, inspected, or used during implementation or development. Confirmation data is generated once after the receipt is pushed. The post-freeze deterministic seed is SHA-256(freezeCommit + protocolId + '/sealed-seed-v1'), first 32 bits unsigned big-endian."
+  },
+  "learner": {
+    "principle": "Given transition matrix D, find w in null(D) by Gaussian elimination. Return a candidate only when nullity is exactly one. Normalize its first nonzero coefficient to one. Infer the masked post-state component from w·before = w·after.",
+    "abstention": "No data, invalid dimensions, no invariant, more than one-dimensional null space, or zero coefficient for the masked component yields no prediction.",
+    "numericalTolerance": 1e-9,
+    "scopeLimit": "The input is already represented as aligned numeric state vectors and differences. The experiment does not establish autonomous discovery of representations or a causal mechanism."
+  },
+  "baselines": [
+    "Persistence: predict the masked post-state coordinate equals its pre-transition value.",
+    "Fixed unit-weight conservation: assume all component weights are one and reconstruct from the pre-state total.",
+    "Abstain-all control policy: measures conservative coverage, not predictive accuracy."
+  ],
+  "design": {
+    "developmentSeed": 132417,
+    "developmentTasks": 24,
+    "validationSeed": 132419,
+    "validationTasks": 12,
+    "confirmationPositiveTasks": 24,
+    "confirmationUnderidentifiedControls": 12,
+    "developmentDimension": 4,
+    "confirmationDimension": 5,
+    "trainingTransitions": "Exactly dimension minus one independent transition vectors for identifiable tasks; exactly dimension minus two for controls.",
+    "positiveWeights": "Each component weight is independently drawn from integers 1 through 5; first component is nonzero and weights are not disclosed to learner.",
+    "stateValues": "Pre-transition coordinates are positive integers in [100, 300]. Reaction coordinates and hidden index are drawn from the deterministic task PRNG.",
+    "metric": "Exact numeric reconstruction within absolute tolerance 1e-8; abstention is scored separately.",
+    "acceptance": {
+      "transferCorrectAtLeast": 22,
+      "transferOutOf": 24,
+      "minimumAbsoluteAccuracyGainOverBestPredictionBaseline": 0.25,
+      "underidentifiedAbstentionsAtLeast": 10,
+      "underidentifiedOutOf": 12,
+      "underidentifiedFalseConfidentAtMost": 2
+    }
+  },
+  "reproducibility": {
+    "rng": "mulberry32; seed derivation and data construction code are frozen in invariant-transfer-data.ts and run-m8-invariant-transfer.ts.",
+    "dataFingerprint": "SHA-256 of canonical JSON serialization of generated cases with hidden actual values and oracle weights, excluding model predictions.",
+    "independentVerifier": "verify-m8-invariant-transfer.ts recomputes nullity, invariant residuals, predictions, baselines, metrics, threshold decision, and dataset digest from saved rows; it does not import the learner or runner."
+  },
+  "limitations": [
+    "Synthetic, exactly linear conservation systems only; no real physical/biological data or scientific discovery claim.",
+    "State vectors and transition deltas are supplied by the benchmark; representation induction is not tested.",
+    "The null-space hypothesis class is engineered in advance and is not itself discovered from scratch.",
+    "A unique conserved linear quantity need not be the true causal mechanism; correlated or hidden processes can produce the same observed subspace.",
+    "The procedure does not identify nonlinear invariants, open systems, measurement noise, or multiple interacting laws."
+  ],
+  "noTuningRule": "Once the GitHub-timestamped freeze receipt exists, do not alter code, seed derivation, task count, baselines, tolerance, metric, thresholds, or conclusions in response to confirmation. Preserve failed outcomes and verifier errors without rerunning confirmation.",
+  "historicalEvidencePolicy": "Mission 6/7 artifacts and logs are immutable inputs to the handoff. Mission 6 is not independently confirmed. Mission 7 is restricted to its verified synthetic VAR families. Do not run either historical fixed-seed evaluator or the targeted tests that invoke it.",
+  "sourceDigests": {
+    "api-server/src/os/invariant-discovery.ts": "f774eda74a67402701c7d9643194775be08cfa9798fbcf9d2c9a9bbfacdebd20",
+    "api-server/src/os/invariant-transfer-data.ts": "9bb5021817eae08a06b248fd291c80d9a338ed92bdeddecbb21ef94c0ffcfa84",
+    "api-server/src/scripts/run-m8-invariant-transfer.ts": "bad07e250203683ce80745bd29301908dd5ebccd4f6aba3bbe77188b76908cf3",
+    "api-server/src/scripts/verify-m8-invariant-transfer.ts": "907b8ecd4103109669dac5ef09d5cb6f171da23271a3371ccf510b0bd919a328",
+    "api-server/src/os/invariant-discovery.test.ts": "65d78eb9faa584fa83dc3a9246d65eb6e31b3c7ef6c962d6ff40c1738c6ea3ec"
+  },
+  "frozenSourceFiles": [
+    "api-server/src/os/invariant-discovery.ts",
+    "api-server/src/os/invariant-transfer-data.ts",
+    "api-server/src/scripts/run-m8-invariant-transfer.ts",
+    "api-server/src/scripts/verify-m8-invariant-transfer.ts",
+    "api-server/src/os/invariant-discovery.test.ts"
+  ]
+}
