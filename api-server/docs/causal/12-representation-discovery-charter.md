@@ -1,11 +1,6 @@
 # 12. Mission 6 charter — causal representation discovery
 
-Status: **pre-registered synthetic evaluation ACCEPTED; self-improvement queue integration smoke-tested; production integration and deployment remain unvalidated.** The
-criteria below remain unchanged. The full 12-seed evaluation across all eight declared families
-passed, and a separate artifact verifier recomputed the principal contrasts and falsifier directly
-from saved per-seed results. Development calibration is reported separately. This document fixes the
-question, criterion and falsifier before the run, which is the lesson mission 1 taught the hard way
-(`07-next-mission.md` §7.2a: the primary test was mis-specified after the data was in).
+Status: **synthetic benchmark ACCEPTED on the declared 12-seed × 8-family design; not blind-holdout confirmation, generalization, or real-world discovery.** The saved 96-row evaluation and independent saved-row verifier remain unchanged. Development calibration is reported separately. The charter was updated after evaluation outcomes; its current text/hash is not an immutable pre-outcome protocol snapshot, and no freeze timestamp/hash was recorded. Earlier diagnostics also exposed the same evaluation seeds before the final implementation. See §12.9 for the chronology and inference limits. Self-improvement queue integration was smoke-tested; production integration and deployment remain unvalidated.
 
 ## 12.1 What every existing lab assumes
 
@@ -49,9 +44,9 @@ The candidate is a representation learner: lagged embedding → dimensionality/p
 mechanism estimation. The baselines are the honest ones, including *the true variables*, which no
 candidate can beat and every candidate must be compared against.
 
-## 12.4 Pre-registered criteria
+## 12.4 Declared benchmark criteria (historical; immutable freeze not recorded)
 
-Fixed before the first run, at 12 seeds per family, CPU only:
+The charter stated these criteria before the saved benchmark run, at 12 seeds per family, CPU only. The exact pre-outcome protocol bytes and timestamp were not preserved, so this is not evidence of a cryptographically frozen pre-registration:
 
 ```
 primary    : paired t-test, per-seed downstream SHD(recovered) vs SHD(observed-channels baseline),
@@ -87,19 +82,19 @@ with that evidence — the same way mission 4 did.
 ## 12.7 Known obstacle carried into this mission
 
 The causal self-improvement candidate is evaluated with a 4-seed, budget-1 smoke run
-(`self-improvement.ts:628`) but judged against full-study criteria — "4 seeds (pre-registered
+(`self-improvement.ts:628`) but judged against full-study criteria — "4 seeds (declared
 minimum 12)". That candidate can therefore essentially never be accepted, which means the research
 loop cannot promote a causal finding on its own. This is a criterion/coverage mismatch, recorded
 here because Mission 6 will produce a new candidate of exactly this shape and would inherit it.
 
 ## 12.8 Results and current interpretation (2026-12-02)
 
-The final preregistered evaluation used the exact twelve evaluation seeds across all eight declared
+The saved final benchmark used the declared twelve evaluation seeds across all eight declared
 families (96 cells, CPU only). No acceptance criterion was changed. After correcting a component
-alignment defect found by the identity falsifier, the current implementation passed the full proof;
+alignment defect found by the identity falsifier, the current implementation passed the saved proof;
 a separate verifier recomputed the principal statistics and summaries directly from the saved rows.
 The nonlinear abstention gate includes a development-calibrated extreme-innovation-kurtosis guard
-(threshold 10), fixed before evaluation and not fitted on evaluation seeds.
+(threshold 10), selected before the saved final run but after earlier evaluation-seed diagnostics.
 
 - **Verdict: ACCEPTED against the synthetic benchmark criteria.** All 14 saved checks pass,
   including the exact seed/family design, primary contrast, identity falsifier, and three refusal
@@ -160,3 +155,12 @@ outside these generator families, or an integrated production API/worker path. T
 uses a known five-variable synthetic family catalogue, and threshold selection remains based on
 only twelve development seeds per family. Production integration is a separate implementation
 step; no deployment, merge, or commit is claimed.
+
+
+## 12.9 Post-review evidence qualification (2026-12-02)
+
+The prior **ACCEPTED** verdict is retained as benchmark acceptance only: the saved implementation met its declared criteria on the recorded synthetic cells, and a separate implementation recomputed statistics from the saved rows. It is not a confirmatory independent replication, not evidence of generalization beyond the eight declared families, and not real-world scientific discovery.
+
+Earlier exploratory/proof runs exposed poor recovery, an identity component-alignment defect, and a nonlinear false acceptance on the same evaluation seeds. The learner/gating implementation was revised before the saved accepted artifact; therefore the evaluation seeds were not an untouched hidden holdout for the final implementation. The exact order of these intermediate diagnostics is recorded in the Arena conversation, but their complete console logs were not preserved as files. The current charter was updated after the accepted artifact was written (`createdAt` 2026-12-03T09:35:23.133Z; current charter file timestamp 2026-12-03 09:38:43.201811111 +0000 in the sandbox). No immutable protocol snapshot, protocol hash, or trusted freeze timestamp from before the first evaluation is available. The current document hash must not be represented as a pre-registration hash.
+
+The unchanged aggregate result, criteria, and source fingerprints remain in `causal-representation-evaluation.json`. The fresh confirmation study is separate and must not overwrite this artifact or retroactively upgrade this benchmark verdict.

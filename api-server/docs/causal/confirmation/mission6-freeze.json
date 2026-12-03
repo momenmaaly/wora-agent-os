@@ -1,0 +1,9 @@
+{
+  "protocolId": "wora-mission6-independent-confirmation-v1",
+  "protocolSha256": "12a1f04f612ac2d78b4b737da39bce8b56ffc9eac95143c355d014916559dd0f",
+  "codeSha256": {
+    "src/os/causal-representation-lab.ts": "300537f27f27e836d3fda0917d90c13f0eb84fcd7ce0395bea465cd16e8a6d59",
+    "src/scripts/causal-representation-confirmation.ts": "1b5dd22ba57acd5ff7b066f0bde97d519e52d33c55c5458390dd51c63c5becd2",
+    "src/scripts/verify-causal-representation-confirmation.ts": "649ad0d2c5ade86e387ec6792c00673d6cc5beb13fe8cc1f105195b316164f01"
+  }
+}

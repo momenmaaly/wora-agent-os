@@ -1,0 +1,49 @@
+{
+  "protocolId": "wora-mission6-independent-confirmation-v1",
+  "mission": 6,
+  "stage": "independent new-seed confirmation",
+  "scope": "Confirm the frozen causal representation learner on new deterministic synthetic seeds. This is not real-world discovery and does not alter the original benchmark verdict.",
+  "protocolVersion": 1,
+  "codeVersion": "The exact Git commit containing this protocol, the freeze manifest, and the three source files named by sourceDigests; the commit must be published before any confirmation outcome is generated.",
+  "developmentSeeds": [7001, 7019, 7027, 7043, 7057, 7069, 7079, 7103, 7121, 7151, 7177, 7193],
+  "developmentSeedDisposition": "These are the previously disclosed Mission 6 development/calibration seeds. They are historical development data, not confirmation evidence; no tuning is permitted using any confirmation seed.",
+  "evaluationSeeds": [9001, 9011, 9029, 9037, 9041, 9053, 9067, 9071, 9091, 9103, 9109, 9127],
+  "excludedSeedSets": {
+    "mission6OriginalEvaluation": [3001, 3011, 3019, 3023, 3037, 3041, 3049, 3059, 3061, 3067, 3079, 3083],
+    "mission6OriginalDevelopment": [7001, 7019, 7027, 7043, 7057, 7069, 7079, 7103, 7121, 7151, 7177, 7193],
+    "priorExploratoryMission6Evaluations": [3001, 3011, 3019, 3023, 3037, 3041, 3049, 3059, 3061, 3067, 3079, 3083]
+  },
+  "design": {
+    "families": ["identity-control", "permuted-scaled", "orthogonal-mix", "triangular-mix", "tall-mix", "rank-deficient", "gaussian-mix", "nonlinear-mix"],
+    "cells": "12 seeds × 8 families = 96 seed-family rows",
+    "generatorAndLearner": "Use the committed causal-representation-lab.ts without edits. Each cell calls representationForSeed(seed,family). Five latent variables; 1,500 retained observations after the source-defined burn-in; source-defined graph, intervention, mixing, innovation, split, rank, ICA, lag-selection, component-alignment, and abstention procedures. No truth variables may be passed to the candidate learner.",
+    "familiesSupportedForScoring": ["identity-control", "permuted-scaled", "orthogonal-mix", "triangular-mix", "tall-mix"],
+    "familiesRequiringRefusal": ["rank-deficient", "gaussian-mix", "nonlinear-mix"],
+    "scoreDefinition": "For supported-family recovered/observed SHD, use the evaluator-defined value; a null candidate score incurs the fixed 25-point abstention penalty. The primary paired gain is observed-arm SHD minus recovered-arm SHD on orthogonal-mix cells. Ground-truth SHD and all arm scores remain in each raw row."
+  },
+  "criteria": {
+    "minEvaluationSeeds": 12,
+    "alpha": 0.05,
+    "minMeanShdGainVsObserved": 1,
+    "maxGapToTrueVariables": 1.5,
+    "identityMaxAbsShdDiff": 0.25,
+    "identityMinExactCountSeeds": 10,
+    "minUnsupportedRefusedSeeds": 10,
+    "unsupportedWrongGraphsAllowed": 0,
+    "minExactCountSeedsPerFamily": 8,
+    "primaryTest": "Two-sided paired Student t-test across the 12 orthogonal-mix seed pairs; positive gain is SHD(observed) - SHD(recovered); require mean gain >= 1 and p < .05.",
+    "secondaryTest": "Exact two-sided paired sign test, report only; not decisive for acceptance.",
+    "additionalChecks": ["mean supported-family recovered-vs-true SHD gap <= 1.5", "at least 8/12 exact recovered-variable counts in every supported family", "identity control mean absolute SHD difference from true arm <= 0.25 and exact count on at least 10/12 seeds", "each unsupported family refused on at least 10/12 seeds and emitted zero confident graphs", "deterministic replay matches the saved first cell"],
+    "acceptanceRule": "Every primary and additional acceptance check must pass. Otherwise preserve all outputs and report NOT ACCEPTED; do not change code, seeds, criteria, exclusions, or the verdict after seeing outcomes."
+  },
+  "execution": {
+    "preOutcomeRequirements": ["protocol and all sourceDigests match the committed freeze manifest", "new confirmation seeds are disjoint from developmentSeeds and every excludedSeedSets entry", "confirmation output path does not already exist", "all code and protocol hashes plus a GitHub-hosted commit timestamp are recorded before executing the runner"],
+    "failureHandling": "Run once only. Preserve the complete rows, refusal reasons, failed checks, and NOT ACCEPTED verdict. Do not retry with altered code/seeds; any future study requires a newly frozen protocol and fresh unused seeds.",
+    "originalEvidence": "Do not read, modify, overwrite, or append to causal-representation-evaluation.json or its derived original benchmark files."
+  },
+  "sourceDigests": {
+    "src/os/causal-representation-lab.ts": "300537f27f27e836d3fda0917d90c13f0eb84fcd7ce0395bea465cd16e8a6d59",
+    "src/scripts/causal-representation-confirmation.ts": "1b5dd22ba57acd5ff7b066f0bde97d519e52d33c55c5458390dd51c63c5becd2",
+    "src/scripts/verify-causal-representation-confirmation.ts": "649ad0d2c5ade86e387ec6792c00673d6cc5beb13fe8cc1f105195b316164f01"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "protocolId": "wora-mission7-independent-confirmation-v1",
+  "mission": 7,
+  "stage": "independent new-seed confirmation",
+  "scope": "Confirm the frozen sparse lag-order learner on new deterministic structural-VAR seeds. This is not real-world discovery and does not alter the original benchmark verdict.",
+  "protocolVersion": 1,
+  "codeVersion": "The exact Git commit containing this protocol, the freeze manifest, and the three source files named by sourceDigests; the commit must be published before any confirmation outcome is generated.",
+  "developmentSeeds": [8101, 8111, 8123, 8147, 8161, 8179, 8191, 8209, 8221, 8237, 8243, 8263],
+  "developmentSeedDisposition": "These are the previously disclosed Mission 7 development seeds. They are historical development data, not confirmation evidence; no tuning is permitted using any confirmation seed.",
+  "evaluationSeeds": [10007, 10009, 10037, 10039, 10061, 10067, 10069, 10079, 10091, 10093, 10099, 10103],
+  "excludedSeedSets": {
+    "mission7OriginalEvaluation": [8303, 8311, 8321, 8333, 8347, 8353, 8363, 8377, 8387, 8393, 8401, 8419],
+    "mission7OriginalDevelopment": [8101, 8111, 8123, 8147, 8161, 8179, 8191, 8209, 8221, 8237, 8243, 8263],
+    "priorExploratoryMission7Evaluations": [8303, 8311, 8321, 8333, 8347, 8353, 8363, 8377, 8387, 8393, 8401, 8419]
+  },
+  "design": {
+    "families": ["order-1", "order-2", "order-3", "order-3-no-lag1"],
+    "cells": "12 seeds × 4 families = 48 seed-family rows",
+    "generatorAndLearner": "Use the committed causal-lag-order-lab.ts without edits. Each cell calls evaluateLagSeed(seed,family). Four observed variables, 1,800 retained samples after source-defined burn-in, source-defined stable sparse coefficients and independent Laplace innovations, contiguous 70/30 train/held-out split, and maximum searched lag 3. Candidate learns only from training observations using the source-defined forward BIC procedure; held-out one-step predictions use observed history. True order/edges are scoring truth only.",
+    "baselines": ["fixed lag-1 BIC-selected model", "training-mean held-out predictor", "true-order model as a non-deployable ceiling"],
+    "primaryMetric": "Lag-labelled structural Hamming distance (SHD) to true edges; per-seed paired gain = SHD(fixedLag1) - SHD(candidate), evaluated on order-3 cells only.",
+    "heldoutMetric": "Per-cell one-step held-out MSE; order-3 mean relative gain = mean((MSE_fixedLag1 - MSE_candidate) / MSE_fixedLag1)."
+  },
+  "criteria": {
+    "minEvaluationSeeds": 12,
+    "alpha": 0.05,
+    "minMeanShdGain": 1,
+    "minExactOrderSeeds": 10,
+    "maxOrder1FalseHigh": 2,
+    "minOrder3MseGain": 0.05,
+    "primaryTest": "Two-sided paired Student t-test across the 12 order-3 seed pairs; require mean lag-labelled SHD gain >= 1 and p < .05.",
+    "secondaryTest": "Exact two-sided paired sign test, reported only and not decisive for acceptance.",
+    "additionalChecks": ["at least 10/12 exact maximum-order selections in each of the four families", "at most 2/12 order-1 control cells choose a maximum order above 1", "at least 5% mean relative order-3 held-out MSE improvement over fixed lag-1", "candidate order-3 MSE below the training-mean baseline for every order-3 cell", "saved replay of first family/seed matches exactly"],
+    "acceptanceRule": "Every primary and additional acceptance check must pass. Otherwise preserve all rows and failed checks and report NOT ACCEPTED; do not change code, seeds, criteria, exclusions, or the verdict after seeing outcomes."
+  },
+  "execution": {
+    "preOutcomeRequirements": ["protocol and all sourceDigests match the committed freeze manifest", "new confirmation seeds are disjoint from developmentSeeds and every excludedSeedSets entry", "confirmation output path does not already exist", "all code and protocol hashes plus a GitHub-hosted commit timestamp are recorded before executing the runner"],
+    "failureHandling": "Run once only. Preserve all rows and failures; do not retry with altered code/seeds. Any later experiment requires a new protocol and different unused seeds.",
+    "originalEvidence": "Do not read, modify, overwrite, or append to causal-lag-order-evaluation.json or its derived original benchmark files."
+  },
+  "sourceDigests": {
+    "src/os/causal-lag-order-lab.ts": "de4cd54dd087e94368c29a7cbc0e5c3250e2828b3a876d6b0e5af49f404a085a",
+    "src/scripts/causal-lag-order-confirmation.ts": "4c855e887598969304eec30c27e194b9e184a3f95428da9432ea2f6eed2f719d",
+    "src/scripts/verify-causal-lag-order-confirmation.ts": "58289cf3003ebc190793d01570206a1b4ff86889ba3746f0415258cc0da90993"
+  }
+}
