@@ -1,0 +1,8 @@
+{
+  "protocolId": "wora-realworld-uci-bike-demand-weather-v1",
+  "protocolSha256": "e7c724ceebbce543ac5d4b8ca4e1f96a1deac57c4822b761d7a66c929c80967d",
+  "codeSha256": {
+    "src/scripts/run-uci-bike-demand-study.py": "05efc0f9a51779ba5086efc7c98bd51cd7550e2ac03ca93986ac185ac5a9d639",
+    "src/scripts/verify-uci-bike-demand-study.py": "ac289e57e8ddc24f4f6b3b3bd5f1fd9a357850821d6bdcae6426a1391f8a61a8"
+  }
+}
