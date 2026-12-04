@@ -1,0 +1,79 @@
+{
+  "protocolId": "wora-mission8-reusable-mechanism-discovery-v1",
+  "sourceDigestAlgorithm": "SHA-256",
+  "freezePolicy": "This protocol is binding only when its sourceDigests and protocol hash match mechanism-discovery-freeze.json and a separately published mechanism-discovery-freeze-receipt.json. The runner must reject missing or mismatched receipts and pre-existing output; sealed execution is once-only.",
+  "sourceDigests": {
+    "api-server/src/os/reusable-mechanism-discovery.ts": "ced93cf9a09a91843d8951b0a004ebf7ce76dc9268a80e133e01a97611f7b87d",
+    "api-server/src/os/reusable-mechanism-discovery.test.ts": "a3b89740448e1c5f9042642cd332273a8f71b691d94e2460cb04f6539a8bf55e",
+    "api-server/src/os/mechanism-discovery-data.ts": "11be715621bfc30a26d4733b0ce031131ea5f2a5a94b2db6c1c2a344a3eb9b49",
+    "api-server/src/scripts/develop-m8-mechanism-discovery.ts": "ffc5e3a75be74bc864067ef21233433e26743642a24ae2045176b89c3b73b34f",
+    "api-server/src/scripts/run-m8-mechanism-discovery.ts": "68f66403f65db2b0ab0e0fd9ed52d5b3bb399b74fd02d49a0f4e63681f5ccf44",
+    "api-server/src/scripts/verify-m8-mechanism-discovery.ts": "0152bf635b82caadc0cb705e0d422d41006face357d671081acaf455f9601e2b",
+    "api-server/package.json": "731b17b4732b4ef85e2df5e72bde0dc92f572f034b3269478ba714cdc974bd86"
+  },
+  "researchQuestion": "Can WORA infer a shared, composed response mechanism from noisy multi-environment observations, separate it from environment-specific parameters, decide when it applies or has drifted, and transfer to held-out environments and an unexposed composed family?",
+  "claimBoundary": "Bounded evidence-derived selection from a finite symbolic grammar. A recovered grammar item is not open-ended scientific discovery, a causal claim, or evidence that the grammar itself was autonomously invented.",
+  "estimand": {
+    "sharedStructure": "Select one feature form g(x) supported by independent source-environment training and validation observations.",
+    "localEffects": "For each environment fit separate intercept, linear coefficient, and amplitude in y = a_e + b_e*x + c_e*g(x) + noise.",
+    "transfer": "Use the selected shared form and target-environment calibration observations to fit only target-specific a,b,c; evaluate applicability on a disjoint audit split and accuracy on a separate never-used test split.",
+    "drift": "If audit outcomes contradict the selected and calibrated mechanism, report drift-or-mismatch and emit no test predictions. This diagnostic is not a universal drift detector."
+  },
+  "finiteGrammar": [
+    "square", "cube", "sine", "absolute", "sine-of-square", "cosine-of-square", "sine-of-absolute", "cosine-of-absolute"
+  ],
+  "preFreezeDevelopment": {
+    "developmentFamily": "sin(x squared) shared form with environment-specific intercept, slope, and amplitude",
+    "validationFamily": "cos(x squared), a distinct composed form not merely another seed from development",
+    "developmentSeed": 83017,
+    "validationSeed": 83023,
+    "artifactPath": "api-server/docs/research/mission8/mechanism-discovery-development.json",
+    "artifactSha256": "d473578f95a7d6041310ee109cde6b531ca0d5c3893057b628175a804955eec8",
+    "baselines": ["nearest-neighbor memorization", "target-specific linear OLS", "target-specific cubic OLS", "fixed square-feature OLS"]
+  },
+  "sealedDesign": {
+    "positiveFamily": "cosine(abs(x)) shared form, absent from the development function sin(x squared), validation function cos(x squared), and focused selection-test function sin(abs(x)); four source environments with independently varied coefficients; a held-out target environment has new coefficients, changed input support, calibration, disjoint applicability audit, and final test observations.",
+    "noSharedControl": "12 cases whose four source environments each use a different mechanism form; no shared mechanism is supported across environments, so abstain.",
+    "driftControl": "12 cases with sine(abs(x)) source and target calibration but a cosine(abs(x)) target audit/test mechanism; detect mismatch and block transfer.",
+    "lowEvidenceControl": "12 cases with too few source environments and too few observations; abstain rather than extrapolating.",
+    "seedDerivation": "First uint32 big-endian of SHA-256(freezeCommit + protocolId + '/sealed-seed-v1').",
+    "taskCounts": { "positive": 24, "noShared": 12, "drift": 12, "lowEvidence": 12 },
+    "discoveryRules": { "minimumSourceEnvironments": 3, "minimumTrainingRowsPerSource": 12, "minimumValidationRowsPerSource": 8, "maximumCandidateToLinearNrmseRatio": 0.8, "minimumSupportedSourceFraction": 0.75, "maximumSupportedSourceNrmse": 0.08, "minimumNrmseMarginToNextCandidate": 0.03 },
+    "learnerInformation": "Learner receives source train/validation, target calibration, and a disjoint target applicability audit. Final target test rows and generator truth are excluded from all candidate calls and become available only to the saved-evidence verifier after model decisions are fixed.",
+    "baselines": [
+      "Nearest-neighbor memorization on target calibration.",
+      "Task-specific linear ordinary least squares on target calibration.",
+      "Task-specific cubic-polynomial ordinary least squares on target calibration.",
+      "Fixed square-feature regression; no evidence-based feature selection.",
+      "Fixed sin(x squared) and cos(x squared) feature regressions, representing simple predeclared hypotheses and the development/validation forms."
+    ],
+    "thresholds": {
+      "positiveMechanismSelectionAtLeast": 22,
+      "positiveTargetApplicabilityAtLeast": 22,
+      "positivePredictionCoverageAtLeast": 22,
+      "positiveSystemsBetterThanEveryBaselineAtLeast": 22,
+      "minimumRelativeMeanAbsoluteErrorImprovement": 0.2,
+      "noSharedAbstentionsAtLeast": 10,
+      "driftBlocksAtLeast": 10,
+      "lowEvidenceAbstentionsAtLeast": 10,
+      "maximumNormalizedAuditRmse": 0.08
+    }
+  },
+  "limitations": [
+    "All observations are synthetic scalar inputs and outputs from a known finite grammar; the learner does not invent its grammar.",
+    "The target environment is held out by identity and coefficients; the main sealed shared form is also absent from development/validation, but remains present in the predeclared finite grammar.",
+    "Function-form support, per-environment parameter fitting, and audit thresholds are finite and benchmark-specific; they do not establish broad transfer or universal applicability.",
+    "The audit gate is evaluated separately from the final test rows; acceptance also requires test-set predictive improvement over all declared baselines.",
+    "A fitted response relationship is not causal identification or evidence of a real physical mechanism."
+  ],
+  "noTuningRule": "Finalize candidate, generator, protocol, runner, verifier, source digests, and public receipt before generating sealed cases. Run the deterministic sealed family once; preserve acceptance failures and do not tune or rerun against these outcomes.",
+  "frozenSourceFiles": [
+    "api-server/src/os/reusable-mechanism-discovery.ts",
+    "api-server/src/os/reusable-mechanism-discovery.test.ts",
+    "api-server/src/os/mechanism-discovery-data.ts",
+    "api-server/src/scripts/develop-m8-mechanism-discovery.ts",
+    "api-server/src/scripts/run-m8-mechanism-discovery.ts",
+    "api-server/src/scripts/verify-m8-mechanism-discovery.ts",
+    "api-server/package.json"
+  ]
+}
