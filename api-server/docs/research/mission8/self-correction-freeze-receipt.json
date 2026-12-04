@@ -1,0 +1,16 @@
+{
+  "protocolId": "wora-mission8-evidence-correction-v1",
+  "protocolSha256": "c391f4c464946913517aac64593b34ceac355c6a54f5bc2a8142a439d8890150",
+  "freezeCommit": "d836f91027951174deba28595e8d101827e5e7df",
+  "commitUrl": "https://github.com/momenmaaly/wora-agent-os/commit/d836f91027951174deba28595e8d101827e5e7df",
+  "githubCommitTimestamp": "2026-12-04T12:12:07Z",
+  "sourceDigests": {
+    "api-server/src/os/self-correction.ts": "3beb27d0cbf76799ffb17cdb1684457c461ebe13298e51b245d696bbbad1789a",
+    "api-server/src/os/self-correction.test.ts": "ccdb6bdd58fd87efe8d913420b4cb912aae264980d963ca1b82c52bbea8d72db",
+    "api-server/src/os/self-correction-data.ts": "82824c764412af6d29158b45e4c695f64465a323aa90bbe406e13f66d354954a",
+    "api-server/src/scripts/develop-m8-self-correction.ts": "52dca47c3243ff28c58c8b749729da2f21bf6954d81f7bf387d13532da4b1e25",
+    "api-server/src/scripts/run-m8-self-correction.ts": "ae8587082260ebc822d33383f3869f9181f6b7c91399f83e4aa1b9847e5833e7",
+    "api-server/src/scripts/verify-m8-self-correction.ts": "377332cf93d89d29bd9efc0842131eb114587a7b117569e780229e417e99399c",
+    "api-server/package.json": "7a3e8e3dd0943b8171439f0c8b112dd4320b123e17c3b34eac6a6aedc2e31972"
+  }
+}
