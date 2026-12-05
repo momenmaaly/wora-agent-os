@@ -1,0 +1,637 @@
+{
+  "protocolId": "wora-mission8-invariant-transfer-v1",
+  "phase": "development-and-same-family-validation-only",
+  "seeds": {
+    "development": 132417,
+    "validation": 132419
+  },
+  "sourceFamily": "four-compartment weighted adjacent exchange with unknown per-task integer invariant",
+  "rows": [
+    {
+      "id": "development-01",
+      "split": "development",
+      "expected": 170,
+      "prediction": 170,
+      "persistence": 180,
+      "equalWeight": 178,
+      "learnedWeights": [
+        1,
+        1,
+        5,
+        1
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-02",
+      "split": "development",
+      "expected": 144,
+      "prediction": 144,
+      "persistence": 144,
+      "equalWeight": 156,
+      "learnedWeights": [
+        1,
+        1,
+        1,
+        5
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-03",
+      "split": "development",
+      "expected": 161,
+      "prediction": 161,
+      "persistence": 161,
+      "equalWeight": 163,
+      "learnedWeights": [
+        1,
+        5,
+        2,
+        1
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-04",
+      "split": "development",
+      "expected": 248,
+      "prediction": 248,
+      "persistence": 248,
+      "equalWeight": 245,
+      "learnedWeights": [
+        1,
+        1,
+        2.5,
+        1
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-05",
+      "split": "development",
+      "expected": 251,
+      "prediction": 250.99999999999997,
+      "persistence": 251,
+      "equalWeight": 255,
+      "learnedWeights": [
+        1,
+        1.3333333333333333,
+        1.6666666666666663,
+        0.9999999999999998
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-06",
+      "split": "development",
+      "expected": 132,
+      "prediction": 132,
+      "persistence": 134,
+      "equalWeight": 130,
+      "learnedWeights": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-07",
+      "split": "development",
+      "expected": 294,
+      "prediction": 294,
+      "persistence": 294,
+      "equalWeight": 303,
+      "learnedWeights": [
+        1,
+        0.5,
+        1.25,
+        0.5
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-08",
+      "split": "development",
+      "expected": 160,
+      "prediction": 160,
+      "persistence": 159,
+      "equalWeight": 163,
+      "learnedWeights": [
+        1,
+        1,
+        4,
+        1
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-09",
+      "split": "development",
+      "expected": 94,
+      "prediction": 94,
+      "persistence": 106,
+      "equalWeight": 98,
+      "learnedWeights": [
+        1,
+        2,
+        3,
+        3
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-10",
+      "split": "development",
+      "expected": 208,
+      "prediction": 208,
+      "persistence": 224,
+      "equalWeight": 212,
+      "learnedWeights": [
+        1,
+        1,
+        0.75,
+        0.25
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-11",
+      "split": "development",
+      "expected": 264,
+      "prediction": 264,
+      "persistence": 264,
+      "equalWeight": 260,
+      "learnedWeights": [
+        1,
+        0.2,
+        0.6000000000000001,
+        1.0000000000000002
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-12",
+      "split": "development",
+      "expected": 153,
+      "prediction": 153,
+      "persistence": 153,
+      "equalWeight": 153,
+      "learnedWeights": [
+        1,
+        0.6666666666666666,
+        0.6666666666666666,
+        0.3333333333333333
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-13",
+      "split": "development",
+      "expected": 104,
+      "prediction": 104,
+      "persistence": 104,
+      "equalWeight": 98,
+      "learnedWeights": [
+        1,
+        1.3333333333333333,
+        1,
+        1.6666666666666667
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-14",
+      "split": "development",
+      "expected": 117,
+      "prediction": 117.00000000000009,
+      "persistence": 117,
+      "equalWeight": 117,
+      "learnedWeights": [
+        1,
+        0.3333333333333333,
+        0.3333333333333333,
+        0.3333333333333333
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-15",
+      "split": "development",
+      "expected": 251,
+      "prediction": 251,
+      "persistence": 255,
+      "equalWeight": 250,
+      "learnedWeights": [
+        1,
+        0.25,
+        1.25,
+        1
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-16",
+      "split": "development",
+      "expected": 196,
+      "prediction": 196,
+      "persistence": 211,
+      "equalWeight": 208,
+      "learnedWeights": [
+        1,
+        0.25,
+        1.25,
+        0.25
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-17",
+      "split": "development",
+      "expected": 244,
+      "prediction": 243.99999999999977,
+      "persistence": 250,
+      "equalWeight": 248,
+      "learnedWeights": [
+        1,
+        0.3333333333333333,
+        1,
+        0.3333333333333333
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-18",
+      "split": "development",
+      "expected": 285,
+      "prediction": 285,
+      "persistence": 289,
+      "equalWeight": 287,
+      "learnedWeights": [
+        1,
+        2,
+        1,
+        1
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-19",
+      "split": "development",
+      "expected": 247,
+      "prediction": 246.99999999999994,
+      "persistence": 256,
+      "equalWeight": 250,
+      "learnedWeights": [
+        1,
+        0.6666666666666666,
+        1,
+        0.3333333333333333
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-20",
+      "split": "development",
+      "expected": 246,
+      "prediction": 246,
+      "persistence": 246,
+      "equalWeight": 244,
+      "learnedWeights": [
+        1,
+        1.25,
+        0.25,
+        1.25
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-21",
+      "split": "development",
+      "expected": 273,
+      "prediction": 273,
+      "persistence": 273,
+      "equalWeight": 274,
+      "learnedWeights": [
+        1,
+        0.2,
+        0.6,
+        0.4
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-22",
+      "split": "development",
+      "expected": 139,
+      "prediction": 139,
+      "persistence": 141,
+      "equalWeight": 133,
+      "learnedWeights": [
+        1,
+        4,
+        1,
+        2
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-23",
+      "split": "development",
+      "expected": 127,
+      "prediction": 127,
+      "persistence": 129,
+      "equalWeight": 127,
+      "learnedWeights": [
+        1,
+        1,
+        1,
+        2
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "development-24",
+      "split": "development",
+      "expected": 227,
+      "prediction": 227.00000000000006,
+      "persistence": 227,
+      "equalWeight": 227,
+      "learnedWeights": [
+        1,
+        0.6666666666666666,
+        0.6666666666666666,
+        0.6666666666666666
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "validation-01",
+      "split": "validation",
+      "expected": 244,
+      "prediction": 244,
+      "persistence": 244,
+      "equalWeight": 241,
+      "learnedWeights": [
+        1,
+        0.5,
+        2,
+        2.5
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "validation-02",
+      "split": "validation",
+      "expected": 231,
+      "prediction": 231,
+      "persistence": 234,
+      "equalWeight": 228,
+      "learnedWeights": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "validation-03",
+      "split": "validation",
+      "expected": 215,
+      "prediction": 215.00000000000006,
+      "persistence": 217,
+      "equalWeight": 213,
+      "learnedWeights": [
+        1,
+        0.8,
+        0.4,
+        0.8
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "validation-04",
+      "split": "validation",
+      "expected": 295,
+      "prediction": 295,
+      "persistence": 290,
+      "equalWeight": 292,
+      "learnedWeights": [
+        1,
+        1,
+        0.4,
+        1
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "validation-05",
+      "split": "validation",
+      "expected": 197,
+      "prediction": 197,
+      "persistence": 203,
+      "equalWeight": 200,
+      "learnedWeights": [
+        1,
+        0.25,
+        0.25,
+        0.5
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "validation-06",
+      "split": "validation",
+      "expected": 241,
+      "prediction": 241,
+      "persistence": 241,
+      "equalWeight": 233,
+      "learnedWeights": [
+        1,
+        1,
+        0.3333333333333333,
+        1.6666666666666665
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "validation-07",
+      "split": "validation",
+      "expected": 209,
+      "prediction": 209,
+      "persistence": 209,
+      "equalWeight": 209,
+      "learnedWeights": [
+        1,
+        4,
+        4,
+        4
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "validation-08",
+      "split": "validation",
+      "expected": 269,
+      "prediction": 268.99999999999994,
+      "persistence": 269,
+      "equalWeight": 266,
+      "learnedWeights": [
+        1,
+        1,
+        0.8,
+        0.6000000000000001
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "validation-09",
+      "split": "validation",
+      "expected": 173,
+      "prediction": 173,
+      "persistence": 165,
+      "equalWeight": 185,
+      "learnedWeights": [
+        1,
+        2.5,
+        2,
+        2.5
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "validation-10",
+      "split": "validation",
+      "expected": 193,
+      "prediction": 193,
+      "persistence": 201,
+      "equalWeight": 195,
+      "learnedWeights": [
+        1,
+        1.5,
+        2,
+        2
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "validation-11",
+      "split": "validation",
+      "expected": 116,
+      "prediction": 116,
+      "persistence": 112,
+      "equalWeight": 120,
+      "learnedWeights": [
+        1,
+        2,
+        2.5,
+        1
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    },
+    {
+      "id": "validation-12",
+      "split": "validation",
+      "expected": 250,
+      "prediction": 250,
+      "persistence": 246,
+      "equalWeight": 247,
+      "learnedWeights": [
+        1,
+        2.5,
+        2,
+        0.5
+      ],
+      "rank": 3,
+      "nullity": 1,
+      "correct": true
+    }
+  ],
+  "summary": {
+    "development": {
+      "tasks": 24,
+      "learnerExact": 24,
+      "persistenceExact": 12,
+      "equalWeightExact": 4
+    },
+    "validation": {
+      "tasks": 12,
+      "learnerExact": 12,
+      "persistenceExact": 4,
+      "equalWeightExact": 1
+    }
+  }
+}

@@ -1,0 +1,9 @@
+Independent verifier invocation: `npx tsx src/scripts/verify-causal-lag-order-confirmation.ts docs/causal/confirmation/mission7-confirmation.json`
+
+Output:
+
+```text
+MISSION 7 CONFIRMATION INDEPENDENT VERIFICATION PASSED · 48 rows · order-3 gain 8.7500, t(11)=31.4002, p=4.0581e-12, wins/losses 12/0 · exact orders order-1 10/12, order-2 11/12, order-3 12/12, order-3-no-lag1 12/12 · order1 false-high 2/12 · held-out MSE gain 9.50% · protocol/source fingerprints matched
+```
+
+Status: independent saved-row verification passed all frozen checks. The result is confirmation within the declared synthetic VAR family only; not generalization outside it or real-world discovery.

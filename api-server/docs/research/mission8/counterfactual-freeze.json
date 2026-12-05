@@ -1,0 +1,11 @@
+{
+  "protocolId": "wora-mission8-counterfactual-audit-v1",
+  "protocolSha256": "785dc8f72217ee7585c34bfc7333959a28cc00f28f93562df57f71291d684415",
+  "codeSha256": {
+    "api-server/src/os/counterfactual-reasoning.ts": "3146f062a8eee4d4cee818205ebbc03d5cb01eedb51df666fcc540af5fe1b2fc",
+    "api-server/src/os/counterfactual-reasoning.test.ts": "10db12f980999cdb6aa5adf615f1a87afcd81b25f07640d29a56be866f18142a",
+    "api-server/src/scripts/run-m8-counterfactual.ts": "e369fd5d7707c17e9748273c2407ad1b1ff41010c2ae86937c8e68cb01b4acce",
+    "api-server/src/scripts/verify-m8-counterfactual.ts": "42e3343688a0eb0f2c5d23a2c7110a05427dff940babc43f6e9ba65331b88327",
+    "api-server/src/scripts/develop-counterfactual-reasoning.ts": "ece31266f7b8bb73a1f45022cd8e6587ed622132464a83d3a77c77b37473612a"
+  }
+}

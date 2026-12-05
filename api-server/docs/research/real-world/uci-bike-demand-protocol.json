@@ -1,0 +1,51 @@
+{
+  "protocolId": "wora-realworld-uci-bike-demand-weather-v1",
+  "studyTitle": "Does yesterday's observed weather add day-ahead bike-share demand value beyond calendar and weekly persistence?",
+  "researchQuestion": "For daily bike-share rentals in Washington, D.C., does adding only weather observed by the end of the previous day improve one-step-ahead daily demand forecasts in the next calendar year, after controlling for known calendar effects and same-weekday demand persistence?",
+  "codeVersion": "The exact runner and independent verifier bytes named in sourceDigests, committed alongside this protocol/freeze manifest; GitHub freeze commit and timestamp are recorded in uci-bike-demand-freeze-receipt.json before the final-year outcome is generated.",
+  "hypotheses": {
+    "primary": "A ridge model using prior-day observed weather in addition to target-date calendar variables and observed demand from seven days earlier reduces 2012 holdout MAE by at least 5% versus the same calendar-plus-weekly-lag ridge model, and a 14-day moving-block bootstrap 95% confidence interval for mean per-day absolute-error reduction excludes zero in the positive direction.",
+    "falsification": "The weather-augmented model fails the primary threshold or fails to beat either the lag-7 naive or month-by-weekday climatology baseline on 2012 MAE. In that case, do not claim operationally useful incremental weather value from this study."
+  },
+  "design": {
+    "dataset": {
+      "name": "UCI Bike Sharing Dataset, daily file (public GitHub mirror; upstream UCI data attribution retained)",
+      "repository": "https://github.com/Alexfer18/UCI-bike-sharing",
+      "commit": "5fdd3f8a281f464ffacb32100db77946491a1f74",
+      "path": "UCI_BikeSharing_day.csv",
+      "gitBlobSha1": "7498062a459fff5db9254f5e1a100defa6a961b5",
+      "expectedBytes": 56837,
+      "acquisition": "Fetch only from the pinned GitHub commit with `gh api repos/Alexfer18/UCI-bike-sharing/contents/UCI_BikeSharing_day.csv?ref=5fdd3f8a281f464ffacb32100db77946491a1f74 --jq .content | base64 --decode > /tmp/UCI_BikeSharing_day.csv`. The data is not redistributed in this repository because the public mirror has no license file/metadata; this protocol makes no license claim.",
+      "knownDocumentedColumns": ["instant", "dteday", "season", "yr", "mnth", "holiday", "weekday", "workingday", "weathersit", "temp", "atemp", "hum", "windspeed", "casual", "registered", "cnt"],
+      "target": "cnt, total daily rentals",
+      "split": "2011 calendar year is training/tuning only; 2012-01-01 through 2012-12-31 is the single untouched final test period. Require exactly 731 unique contiguous daily dates from 2011-01-01 through 2012-12-31, with 365 train-year and 366 test-year rows."
+    },
+    "forecastOrigin": "One-step daily operational forecast. Target-date calendar is known. Same-weekday demand lag uses the actually observed count at t-7; prior-day weather uses only the previous calendar day's observed weather. No target-day weather or target-day rental components are used. During the 2012 test year, each day's observed count becomes available for subsequent rolling one-step forecasts, as in normal daily operations.",
+    "predictors": {
+      "calendar": ["weekday one-hot", "month sine and cosine", "holiday", "workingday"],
+      "demandHistory": ["log1p count from exactly seven calendar days earlier"],
+      "weatherAddedOnlyInTreatmentModel": ["previous-day temp", "previous-day atemp", "previous-day hum", "previous-day windspeed", "previous-day weathersit one-hot"],
+      "forbiddenPredictors": ["instant", "yr", "target-date observed weather", "casual", "registered", "any future-day value"]
+    },
+    "models": [
+      "Lag-7 seasonal naive: predict the observed rental count from exactly seven calendar days earlier.",
+      "Month-by-weekday climatology: mean 2011 training count for the target month × weekday cell; unseen cells fall back to the 2011 grand mean.",
+      "Calendar+lag-7 ridge: log1p-target ridge regression with calendar features and lag-7 demand, no weather.",
+      "Calendar+lag-7+prior-weather ridge: identical model class and feature handling, adding only previous-day weather features."
+    ],
+    "trainingAndTuning": "Use 2011-01-08 through 2011-09-30 for inner training and 2011-10-01 through 2011-12-31 for chronological validation. Select ridge alpha separately for the two ridge feature sets from exactly [0.01, 0.1, 1, 10, 100] by validation MAE on original-count predictions; ties choose the smallest alpha. Fit scalers only on each training partition. Refit each selected model on all eligible 2011 rows before 2012 evaluation. No 2012 label, feature summary, metric, or plot may be examined until both models and output/verifier code are frozen and timestamped.",
+    "implementation": "Pure Python standard library only; deterministic ridge normal-equation solve with partial pivoting, no network, external ML packages, GPU, or paid resources."
+  },
+  "criteria": {
+    "primaryMetric": "2012 mean absolute error (MAE) on original daily count scale.",
+    "primaryMinimumRelativeMaeReduction": 0.05,
+    "bootstrap": {"method": "paired moving-block bootstrap of per-day absolute-error reduction (calendar+lag-7 MAE contribution minus weather-model contribution)", "blockLengthDays": 14, "replicates": 3000, "seed": 424242, "interval": "percentile 95% two-sided"},
+    "additionalAcceptanceChecks": ["weather model MAE is lower than both lag-7 seasonal naive and 2011 month-by-weekday climatology on 2012", "bootstrap 95% lower confidence bound for mean absolute-error reduction is > 0", "saved row count and dates match all 366 days of 2012 exactly", "weather features are strictly lagged by one day and all train-only normalization/tuning is recorded"],
+    "acceptanceRule": "Report ACCEPTED only if the primary relative MAE threshold and every additional acceptance check pass. Otherwise report NOT ACCEPTED and preserve the full outcome. Do not alter features, split, model, thresholds, bootstrap, or conclusions after viewing 2012 outcomes.",
+    "interpretationLimit": "This is an incremental predictive-value study, not a causal estimate of weather's effect, not evidence across cities or years beyond this one holdout, and not a claim that a model has discovered a general scientific law."
+  },
+  "sourceDigests": {
+    "src/scripts/run-uci-bike-demand-study.py": "05efc0f9a51779ba5086efc7c98bd51cd7550e2ac03ca93986ac185ac5a9d639",
+    "src/scripts/verify-uci-bike-demand-study.py": "ac289e57e8ddc24f4f6b3b3bd5f1fd9a357850821d6bdcae6426a1391f8a61a8"
+  }
+}

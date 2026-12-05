@@ -1,0 +1,201 @@
+{
+  "protocolId": "wora-mission8-reusable-mechanism-discovery-v1",
+  "status": "development-and-same-family-validation-only",
+  "interpretation": "Finite-grammar evidence-derived mechanism selection and transfer demonstration. This is not open-ended discovery, a physical mechanism claim, or sealed confirmation.",
+  "family": "four source environments and a new target environment with shared sin(x squared) shape, environment-specific affine effects and amplitude; noisy scalar observations",
+  "baselineDefinitions": {
+    "nearestNeighborMemorization": "Nearest observed calibration x in target; stores examples, no mechanism.",
+    "taskSpecificLinearRegression": "Fit intercept and slope on target calibration only.",
+    "taskSpecificCubicRegression": "OLS cubic polynomial fit on target calibration only.",
+    "fixedPredefinedSquareMechanism": "Target fit constrained to the predefined square feature; does not select a shape from cross-environment evidence."
+  },
+  "development": {
+    "seed": 83017,
+    "discovery": {
+      "status": "discovered-bounded",
+      "mechanism": "sine-of-square",
+      "description": "sine composed with square: sin(x squared)",
+      "composed": true,
+      "support": 4,
+      "validationNormalizedRmse": 0.01080668415094077,
+      "linearBaselineNormalizedRmse": 0.6789609924896867,
+      "marginToNext": 0.6419545914025092,
+      "reason": "finite-grammar mechanism selected from source-environment training evidence and independently supported on held-out source observations",
+      "scores": [
+        {
+          "id": "linear-only",
+          "normalizedRmse": 0.6789609924896867,
+          "environments": 4,
+          "perEnvironment": [
+            0.9541859869463964,
+            0.5768331396799993,
+            0.4402295275761429,
+            0.7445953157562079
+          ]
+        },
+        {
+          "id": "sine-of-square",
+          "normalizedRmse": 0.01080668415094077,
+          "environments": 4,
+          "perEnvironment": [
+            0.01020751086952257,
+            0.01639004860310107,
+            0.003209670848101513,
+            0.01341950628303793
+          ]
+        },
+        {
+          "id": "square",
+          "normalizedRmse": 0.65276127555345,
+          "environments": 4,
+          "perEnvironment": [
+            0.8651909924402816,
+            0.5655819264213995,
+            0.43992698451691165,
+            0.7403451988352072
+          ]
+        },
+        {
+          "id": "absolute",
+          "normalizedRmse": 0.6721554452840701,
+          "environments": 4,
+          "perEnvironment": [
+            0.9448618665245181,
+            0.5766835109778932,
+            0.4329275778904878,
+            0.7341488257433813
+          ]
+        },
+        {
+          "id": "sine",
+          "normalizedRmse": 0.687401409395948,
+          "environments": 4,
+          "perEnvironment": [
+            0.9528528135305196,
+            0.56690750064078,
+            0.43344111530329055,
+            0.7964042081092019
+          ]
+        },
+        {
+          "id": "cube",
+          "normalizedRmse": 0.6888867115470781,
+          "environments": 4,
+          "perEnvironment": [
+            0.9555510584680085,
+            0.5660591253321023,
+            0.4321782274716273,
+            0.8017584349165745
+          ]
+        }
+      ]
+    },
+    "targetStatus": "applicable",
+    "targetMae": 0.006483678900395018,
+    "baselines": {
+      "nearestNeighborMemorization": 0.11974094297285864,
+      "taskSpecificLinearRegression": 0.4034835033516928,
+      "taskSpecificCubicRegression": 0.3967013932707202,
+      "fixedPredefinedSquareMechanism": 0.40331509618533296
+    },
+    "sourceEnvironmentCount": 4,
+    "targetCalibrationN": 48,
+    "targetAuditN": 40
+  },
+  "validation": {
+    "seed": 83023,
+    "discovery": {
+      "status": "discovered-bounded",
+      "mechanism": "sine-of-square",
+      "description": "sine composed with square: sin(x squared)",
+      "composed": true,
+      "support": 4,
+      "validationNormalizedRmse": 0.007909259636952815,
+      "linearBaselineNormalizedRmse": 0.8720019789727022,
+      "marginToNext": 0.852706278810121,
+      "reason": "finite-grammar mechanism selected from source-environment training evidence and independently supported on held-out source observations",
+      "scores": [
+        {
+          "id": "linear-only",
+          "normalizedRmse": 0.8720019789727022,
+          "environments": 4,
+          "perEnvironment": [
+            0.6916918323616034,
+            0.7711972405216788,
+            1.0306329619432038,
+            0.9944858810643223
+          ]
+        },
+        {
+          "id": "sine-of-square",
+          "normalizedRmse": 0.007909259636952815,
+          "environments": 4,
+          "perEnvironment": [
+            0.005874138072247013,
+            0.006824273825113419,
+            0.009475414399908483,
+            0.009463212250542346
+          ]
+        },
+        {
+          "id": "square",
+          "normalizedRmse": 0.8606155384470737,
+          "environments": 4,
+          "perEnvironment": [
+            0.6514484150212091,
+            0.7789639313155214,
+            1.0191819204977293,
+            0.9928678869538351
+          ]
+        },
+        {
+          "id": "absolute",
+          "normalizedRmse": 0.8859577665258531,
+          "environments": 4,
+          "perEnvironment": [
+            0.6866129344466085,
+            0.7833531084121367,
+            1.03174693691148,
+            1.042118086333187
+          ]
+        },
+        {
+          "id": "sine",
+          "normalizedRmse": 0.8943318632822911,
+          "environments": 4,
+          "perEnvironment": [
+            0.6929777244367646,
+            0.8200521478045019,
+            1.0311271822482992,
+            1.0331703986395984
+          ]
+        },
+        {
+          "id": "cube",
+          "normalizedRmse": 0.8951575111953247,
+          "environments": 4,
+          "perEnvironment": [
+            0.6930188823491876,
+            0.8226346437335026,
+            1.0314101138844847,
+            1.033566404814124
+          ]
+        }
+      ]
+    },
+    "targetStatus": "applicable",
+    "targetMae": 0.005962403321155172,
+    "baselines": {
+      "nearestNeighborMemorization": 0.08034382130230514,
+      "taskSpecificLinearRegression": 0.3678236026757863,
+      "taskSpecificCubicRegression": 0.3659671282147543,
+      "fixedPredefinedSquareMechanism": 0.3591634340474716
+    },
+    "sourceEnvironmentCount": 4,
+    "targetCalibrationN": 48,
+    "targetAuditN": 40
+  },
+  "developmentSeed": 83017,
+  "validationSeed": 83023,
+  "artifactSha256": "e2690a90c44aea8112c044db91637fdb909179f5b48c052bf857cf2f43bf0b4d"
+}

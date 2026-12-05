@@ -1,0 +1,12 @@
+{
+  "timestampingNote": "githubCommitTimestamp is the GitHub API committer timestamp for freezeCommit, fetched before acquiring the dataset bytes or generating any final-period outcome. This is a GitHub-hosted timestamp record, not a cryptographic trusted timestamp authority.",
+  "protocolId": "wora-realworld-uci-bike-demand-weather-v1",
+  "protocolSha256": "e7c724ceebbce543ac5d4b8ca4e1f96a1deac57c4822b761d7a66c929c80967d",
+  "freezeCommit": "73286c836a9ce3eeb473c8607ad89d33d1cc3d20",
+  "githubCommitTimestamp": "2026-12-03T10:53:50Z",
+  "commitUrl": "https://github.com/momenmaaly/wora-agent-os/commit/73286c836a9ce3eeb473c8607ad89d33d1cc3d20",
+  "sourceDigests": {
+    "src/scripts/run-uci-bike-demand-study.py": "05efc0f9a51779ba5086efc7c98bd51cd7550e2ac03ca93986ac185ac5a9d639",
+    "src/scripts/verify-uci-bike-demand-study.py": "ac289e57e8ddc24f4f6b3b3bd5f1fd9a357850821d6bdcae6426a1391f8a61a8"
+  }
+}

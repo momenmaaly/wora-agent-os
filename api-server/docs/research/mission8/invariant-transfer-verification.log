@@ -1,0 +1,15 @@
+## Independent saved-artifact verification
+
+Command:
+
+```sh
+npx tsx src/scripts/verify-m8-invariant-transfer.ts
+```
+
+Output:
+
+```text
+INDEPENDENT VERIFICATION PASSED · 24/24 weighted-reaction transfer · best baseline 20.8% · underidentified abstentions 12/12 · accepted=true
+```
+
+The verifier did not import the learner or confirmation runner. It independently derived the rank/nullity and candidate invariant using elimination plus signed maximal minors, recalculated hidden-state predictions and both baselines from saved rows, checked every row against the saved oracle weights and transitions, recomputed acceptance metrics, and validated frozen source/protocol/data digests and timestamp fields. Full verifier source is pinned by the protocol and freeze manifest.

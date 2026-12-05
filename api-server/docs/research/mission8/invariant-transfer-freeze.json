@@ -1,0 +1,12 @@
+{
+  "protocolId": "wora-mission8-invariant-transfer-v1",
+  "protocolSha256": "a216e8d2f38996cf5948e0240a153d058e0d2de7adc914f667d31751408c6f01",
+  "codeSha256": {
+    "api-server/src/os/invariant-discovery.ts": "f774eda74a67402701c7d9643194775be08cfa9798fbcf9d2c9a9bbfacdebd20",
+    "api-server/src/os/invariant-transfer-data.ts": "9bb5021817eae08a06b248fd291c80d9a338ed92bdeddecbb21ef94c0ffcfa84",
+    "api-server/src/scripts/run-m8-invariant-transfer.ts": "bad07e250203683ce80745bd29301908dd5ebccd4f6aba3bbe77188b76908cf3",
+    "api-server/src/scripts/verify-m8-invariant-transfer.ts": "907b8ecd4103109669dac5ef09d5cb6f171da23271a3371ccf510b0bd919a328",
+    "api-server/src/os/invariant-discovery.test.ts": "65d78eb9faa584fa83dc3a9246d65eb6e31b3c7ef6c962d6ff40c1738c6ea3ec"
+  },
+  "timestampingNote": "This freeze manifest binds protocol and code bytes. The freeze commit and its GitHub-reported committer timestamp will be recorded separately after pushing the exact pre-outcome commit; the receipt is not part of this self-referential commit manifest."
+}

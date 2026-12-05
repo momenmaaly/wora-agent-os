@@ -1,0 +1,683 @@
+{
+  "protocolId": "wora-mission8-evidence-correction-v1",
+  "phase": "development-and-distinct-family-validation-only",
+  "claimBoundary": "Case-local Bayesian model revision over a declared finite hypothesis set. Not open-ended hypothesis invention or calibrated real-world probability.",
+  "developmentFamily": "polynomial endpoint-preserving deviations; basis x(1-x)",
+  "validationFamily": "distinct sinusoidal endpoint-preserving deviations; basis sin(pi*x)",
+  "sealedFamily": "unseen-frequency sinusoidal response sin(2*pi*x), with development-only local posterior updates",
+  "baselines": [
+    "retain active linear hypothesis without correction",
+    "uniform/random choice among unobserved candidate experiments"
+  ],
+  "development": {
+    "family": "polynomial-development",
+    "seed": 94007,
+    "tasks": 12,
+    "correctUpdates": 12,
+    "mae": 0.0006965237606200899,
+    "linearPersistenceMae": 0.1496776359141221,
+    "experimentSelectionRate": 1,
+    "cases": [
+      {
+        "id": "polynomial-development-1",
+        "trueMode": "positive-deviation",
+        "corrected": "positive-deviation",
+        "status": "corrected",
+        "targetPrediction": 2.7926149250532033,
+        "baselinePrediction": 2.6426149250532034,
+        "target": 2.791648285498377,
+        "experiment": 0.25,
+        "posterior": [
+          {
+            "id": "positive-deviation",
+            "probability": 0.9969924536010331,
+            "predictionAtTarget": 2.7926149250532033
+          },
+          {
+            "id": "linear",
+            "probability": 0.003007546398950929,
+            "predictionAtTarget": 2.6426149250532034
+          },
+          {
+            "id": "negative-deviation",
+            "probability": 1.5952954141790338e-14,
+            "predictionAtTarget": 2.4926149250532035
+          }
+        ]
+      },
+      {
+        "id": "polynomial-development-2",
+        "trueMode": "negative-deviation",
+        "corrected": "negative-deviation",
+        "status": "corrected",
+        "targetPrediction": 3.2608626403077507,
+        "baselinePrediction": 3.4108626403077507,
+        "target": 3.262441953562666,
+        "experiment": 0.25,
+        "posterior": [
+          {
+            "id": "negative-deviation",
+            "probability": 0.9965876741589759,
+            "predictionAtTarget": 3.2608626403077507
+          },
+          {
+            "id": "linear",
+            "probability": 0.0034123258410036048,
+            "predictionAtTarget": 3.4108626403077507
+          },
+          {
+            "id": "positive-deviation",
+            "probability": 2.054441569957731e-14,
+            "predictionAtTarget": 3.5608626403077506
+          }
+        ]
+      },
+      {
+        "id": "polynomial-development-3",
+        "trueMode": "positive-deviation",
+        "corrected": "positive-deviation",
+        "status": "corrected",
+        "targetPrediction": 2.4911774399613495,
+        "baselinePrediction": 2.3411774399613496,
+        "target": 2.48962231996702,
+        "experiment": 0.25,
+        "posterior": [
+          {
+            "id": "positive-deviation",
+            "probability": 0.997191676839505,
+            "predictionAtTarget": 2.4911774399613495
+          },
+          {
+            "id": "linear",
+            "probability": 0.0028083231604809555,
+            "predictionAtTarget": 2.3411774399613496
+          },
+          {
+            "id": "negative-deviation",
+            "probability": 1.3906691926575425e-14,
+            "predictionAtTarget": 2.1911774399613497
+          }
+        ]
+      },
+      {
+        "id": "polynomial-development-4",
+        "trueMode": "negative-deviation",
+        "corrected": "negative-deviation",
+        "status": "corrected",
+        "targetPrediction": 3.2744421634380707,
+        "baselinePrediction": 3.4244421634380706,
+        "target": 3.2745049779303375,
+        "experiment": 0.25,
+        "posterior": [
+          {
+            "id": "negative-deviation",
+            "probability": 0.9974229716226414,
+            "predictionAtTarget": 3.2744421634380707
+          },
+          {
+            "id": "linear",
+            "probability": 0.00257702837734699,
+            "predictionAtTarget": 3.4244421634380706
+          },
+          {
+            "id": "positive-deviation",
+            "probability": 1.170758585039739e-14,
+            "predictionAtTarget": 3.5744421634380705
+          }
+        ]
+      },
+      {
+        "id": "polynomial-development-5",
+        "trueMode": "positive-deviation",
+        "corrected": "positive-deviation",
+        "status": "corrected",
+        "targetPrediction": 2.6531663100041913,
+        "baselinePrediction": 2.5031663100041914,
+        "target": 2.6528224909096028,
+        "experiment": 0.25,
+        "posterior": [
+          {
+            "id": "positive-deviation",
+            "probability": 0.9975705002833567,
+            "predictionAtTarget": 2.6531663100041913
+          },
+          {
+            "id": "linear",
+            "probability": 0.0024294997166329087,
+            "predictionAtTarget": 2.5031663100041914
+          },
+          {
+            "id": "negative-deviation",
+            "probability": 1.0403953995651469e-14,
+            "predictionAtTarget": 2.3531663100041915
+          }
+        ]
+      },
+      {
+        "id": "polynomial-development-6",
+        "trueMode": "negative-deviation",
+        "corrected": "negative-deviation",
+        "status": "corrected",
+        "targetPrediction": 3.731427324976307,
+        "baselinePrediction": 3.8814273249763067,
+        "target": 3.7304862771998164,
+        "experiment": 0.25,
+        "posterior": [
+          {
+            "id": "negative-deviation",
+            "probability": 0.9973597256547868,
+            "predictionAtTarget": 3.731427324976307
+          },
+          {
+            "id": "linear",
+            "probability": 0.0026402743452008247,
+            "predictionAtTarget": 3.8814273249763067
+          },
+          {
+            "id": "positive-deviation",
+            "probability": 1.2290076896522737e-14,
+            "predictionAtTarget": 4.031427324976307
+          }
+        ]
+      },
+      {
+        "id": "polynomial-development-7",
+        "trueMode": "positive-deviation",
+        "corrected": "positive-deviation",
+        "status": "corrected",
+        "targetPrediction": 3.260298021295807,
+        "baselinePrediction": 3.110298021295807,
+        "target": 3.259533089993056,
+        "experiment": 0.25,
+        "posterior": [
+          {
+            "id": "positive-deviation",
+            "probability": 0.9972456160328513,
+            "predictionAtTarget": 3.260298021295807
+          },
+          {
+            "id": "linear",
+            "probability": 0.002754383967135284,
+            "predictionAtTarget": 3.110298021295807
+          },
+          {
+            "id": "negative-deviation",
+            "probability": 1.3376889612751785e-14,
+            "predictionAtTarget": 2.960298021295807
+          }
+        ]
+      },
+      {
+        "id": "polynomial-development-8",
+        "trueMode": "negative-deviation",
+        "corrected": "negative-deviation",
+        "status": "corrected",
+        "targetPrediction": 2.6804582427337302,
+        "baselinePrediction": 2.83045824273373,
+        "target": 2.6804512144764887,
+        "experiment": 0.25,
+        "posterior": [
+          {
+            "id": "negative-deviation",
+            "probability": 0.997218183444455,
+            "predictionAtTarget": 2.6804582427337302
+          },
+          {
+            "id": "linear",
+            "probability": 0.0027818165555313634,
+            "predictionAtTarget": 2.83045824273373
+          },
+          {
+            "id": "positive-deviation",
+            "probability": 1.364504906093272e-14,
+            "predictionAtTarget": 2.98045824273373
+          }
+        ]
+      },
+      {
+        "id": "polynomial-development-9",
+        "trueMode": "positive-deviation",
+        "corrected": "positive-deviation",
+        "status": "corrected",
+        "targetPrediction": 3.59911814603745,
+        "baselinePrediction": 3.44911814603745,
+        "target": 3.5996525110909716,
+        "experiment": 0.25,
+        "posterior": [
+          {
+            "id": "positive-deviation",
+            "probability": 0.9974874102798501,
+            "predictionAtTarget": 3.59911814603745
+          },
+          {
+            "id": "linear",
+            "probability": 0.0025125897201389302,
+            "predictionAtTarget": 3.44911814603745
+          },
+          {
+            "id": "negative-deviation",
+            "probability": 1.1128690124852911e-14,
+            "predictionAtTarget": 3.29911814603745
+          }
+        ]
+      },
+      {
+        "id": "polynomial-development-10",
+        "trueMode": "negative-deviation",
+        "corrected": "negative-deviation",
+        "status": "corrected",
+        "targetPrediction": 2.7207340785327836,
+        "baselinePrediction": 2.8707340785327835,
+        "target": 2.7199715615715836,
+        "experiment": 0.25,
+        "posterior": [
+          {
+            "id": "negative-deviation",
+            "probability": 0.9971244135156435,
+            "predictionAtTarget": 2.7207340785327836
+          },
+          {
+            "id": "linear",
+            "probability": 0.0028755864843419657,
+            "predictionAtTarget": 2.8707340785327835
+          },
+          {
+            "id": "positive-deviation",
+            "probability": 1.4581823371152934e-14,
+            "predictionAtTarget": 3.0207340785327834
+          }
+        ]
+      },
+      {
+        "id": "polynomial-development-11",
+        "trueMode": "positive-deviation",
+        "corrected": "positive-deviation",
+        "status": "corrected",
+        "targetPrediction": 2.226774996756576,
+        "baselinePrediction": 2.0767749967565763,
+        "target": 2.2261735983542166,
+        "experiment": 0.25,
+        "posterior": [
+          {
+            "id": "positive-deviation",
+            "probability": 0.9969142997912596,
+            "predictionAtTarget": 2.226774996756576
+          },
+          {
+            "id": "linear",
+            "probability": 0.0030857002087236653,
+            "predictionAtTarget": 2.0767749967565763
+          },
+          {
+            "id": "negative-deviation",
+            "probability": 1.6794146979995884e-14,
+            "predictionAtTarget": 1.9267749967565764
+          }
+        ]
+      },
+      {
+        "id": "polynomial-development-12",
+        "trueMode": "negative-deviation",
+        "corrected": "negative-deviation",
+        "status": "corrected",
+        "targetPrediction": 2.678406626254786,
+        "baselinePrediction": 2.828406626254786,
+        "target": 2.6786459172377364,
+        "experiment": 0.25,
+        "posterior": [
+          {
+            "id": "negative-deviation",
+            "probability": 0.9975975773672384,
+            "predictionAtTarget": 2.678406626254786
+          },
+          {
+            "id": "linear",
+            "probability": 0.002402422632751391,
+            "predictionAtTarget": 2.828406626254786
+          },
+          {
+            "id": "positive-deviation",
+            "probability": 1.017306339757073e-14,
+            "predictionAtTarget": 2.978406626254786
+          }
+        ]
+      }
+    ]
+  },
+  "validation": {
+    "family": "sine-validation",
+    "seed": 94009,
+    "tasks": 12,
+    "correctUpdates": 12,
+    "mae": 0.0007607030200111516,
+    "linearPersistenceMae": 0.5659759674934727,
+    "experimentSelectionRate": 0,
+    "cases": [
+      {
+        "id": "sine-validation-1",
+        "trueMode": "positive-deviation",
+        "corrected": "positive-deviation",
+        "status": "corrected",
+        "targetPrediction": 3.933637560046939,
+        "baselinePrediction": 3.367952135097701,
+        "target": 3.9343331609225927,
+        "experiment": null,
+        "posterior": [
+          {
+            "id": "positive-deviation",
+            "probability": 1,
+            "predictionAtTarget": 3.933637560046939
+          },
+          {
+            "id": "linear",
+            "probability": 1.1000598140741969e-55,
+            "predictionAtTarget": 3.367952135097701
+          },
+          {
+            "id": "negative-deviation",
+            "probability": 1.251022897258735e-223,
+            "predictionAtTarget": 2.8022667101484626
+          }
+        ]
+      },
+      {
+        "id": "sine-validation-2",
+        "trueMode": "negative-deviation",
+        "corrected": "negative-deviation",
+        "status": "corrected",
+        "targetPrediction": 2.673285102728559,
+        "baselinePrediction": 3.238970527677797,
+        "target": 2.672291852631411,
+        "experiment": null,
+        "posterior": [
+          {
+            "id": "negative-deviation",
+            "probability": 1,
+            "predictionAtTarget": 2.673285102728559
+          },
+          {
+            "id": "linear",
+            "probability": 1.352137119278698e-55,
+            "predictionAtTarget": 3.238970527677797
+          },
+          {
+            "id": "positive-deviation",
+            "probability": 1.8900536390028626e-223,
+            "predictionAtTarget": 3.8046559526270354
+          }
+        ]
+      },
+      {
+        "id": "sine-validation-3",
+        "trueMode": "positive-deviation",
+        "corrected": "positive-deviation",
+        "status": "corrected",
+        "targetPrediction": 3.420828625031943,
+        "baselinePrediction": 2.8551432000827046,
+        "target": 3.4215802608595327,
+        "experiment": null,
+        "posterior": [
+          {
+            "id": "positive-deviation",
+            "probability": 1,
+            "predictionAtTarget": 3.420828625031943
+          },
+          {
+            "id": "linear",
+            "probability": 3.675986256312375e-55,
+            "predictionAtTarget": 2.8551432000827046
+          },
+          {
+            "id": "negative-deviation",
+            "probability": 1.3969485678050353e-222,
+            "predictionAtTarget": 2.2894577751334664
+          }
+        ]
+      },
+      {
+        "id": "sine-validation-4",
+        "trueMode": "negative-deviation",
+        "corrected": "negative-deviation",
+        "status": "corrected",
+        "targetPrediction": 1.5538624587348102,
+        "baselinePrediction": 2.1195478836840485,
+        "target": 1.5531039314621968,
+        "experiment": null,
+        "posterior": [
+          {
+            "id": "negative-deviation",
+            "probability": 1,
+            "predictionAtTarget": 1.5538624587348102
+          },
+          {
+            "id": "linear",
+            "probability": 1.3207456793845204e-55,
+            "predictionAtTarget": 2.1195478836840485
+          },
+          {
+            "id": "positive-deviation",
+            "probability": 1.8033127614233325e-223,
+            "predictionAtTarget": 2.6852333086332867
+          }
+        ]
+      },
+      {
+        "id": "sine-validation-5",
+        "trueMode": "positive-deviation",
+        "corrected": "positive-deviation",
+        "status": "corrected",
+        "targetPrediction": 3.0029250645595233,
+        "baselinePrediction": 2.437239639610285,
+        "target": 3.00156689423156,
+        "experiment": null,
+        "posterior": [
+          {
+            "id": "positive-deviation",
+            "probability": 1,
+            "predictionAtTarget": 3.0029250645595233
+          },
+          {
+            "id": "linear",
+            "probability": 4.322589339459416e-55,
+            "predictionAtTarget": 2.437239639610285
+          },
+          {
+            "id": "negative-deviation",
+            "probability": 1.9316152029467585e-222,
+            "predictionAtTarget": 1.8715542146610469
+          }
+        ]
+      },
+      {
+        "id": "sine-validation-6",
+        "trueMode": "negative-deviation",
+        "corrected": "negative-deviation",
+        "status": "corrected",
+        "targetPrediction": 2.708958461749637,
+        "baselinePrediction": 3.2746438866988754,
+        "target": 2.708936982257096,
+        "experiment": null,
+        "posterior": [
+          {
+            "id": "negative-deviation",
+            "probability": 1,
+            "predictionAtTarget": 2.708958461749637
+          },
+          {
+            "id": "linear",
+            "probability": 1.884632460990508e-55,
+            "predictionAtTarget": 3.2746438866988754
+          },
+          {
+            "id": "positive-deviation",
+            "probability": 3.6718589765114976e-223,
+            "predictionAtTarget": 3.8403293116481136
+          }
+        ]
+      },
+      {
+        "id": "sine-validation-7",
+        "trueMode": "positive-deviation",
+        "corrected": "positive-deviation",
+        "status": "corrected",
+        "targetPrediction": 2.9181376756694726,
+        "baselinePrediction": 2.3524522507202343,
+        "target": 2.918443881191975,
+        "experiment": null,
+        "posterior": [
+          {
+            "id": "positive-deviation",
+            "probability": 1,
+            "predictionAtTarget": 2.9181376756694726
+          },
+          {
+            "id": "linear",
+            "probability": 1.1020911474022504e-55,
+            "predictionAtTarget": 2.3524522507202343
+          },
+          {
+            "id": "negative-deviation",
+            "probability": 1.255647356330919e-223,
+            "predictionAtTarget": 1.786766825770996
+          }
+        ]
+      },
+      {
+        "id": "sine-validation-8",
+        "trueMode": "negative-deviation",
+        "corrected": "negative-deviation",
+        "status": "corrected",
+        "targetPrediction": 1.5514667464173768,
+        "baselinePrediction": 2.117152171366615,
+        "target": 1.5496337325589638,
+        "experiment": null,
+        "posterior": [
+          {
+            "id": "negative-deviation",
+            "probability": 1,
+            "predictionAtTarget": 1.5514667464173768
+          },
+          {
+            "id": "linear",
+            "probability": 7.466273013473783e-56,
+            "predictionAtTarget": 2.117152171366615
+          },
+          {
+            "id": "positive-deviation",
+            "probability": 5.762890816996582e-224,
+            "predictionAtTarget": 2.6828375963158533
+          }
+        ]
+      },
+      {
+        "id": "sine-validation-9",
+        "trueMode": "positive-deviation",
+        "corrected": "positive-deviation",
+        "status": "corrected",
+        "targetPrediction": 2.707305397651587,
+        "baselinePrediction": 2.141619972702349,
+        "target": 2.707843323932225,
+        "experiment": null,
+        "posterior": [
+          {
+            "id": "positive-deviation",
+            "probability": 1,
+            "predictionAtTarget": 2.707305397651587
+          },
+          {
+            "id": "linear",
+            "probability": 9.642933343605853e-56,
+            "predictionAtTarget": 2.141619972702349
+          },
+          {
+            "id": "negative-deviation",
+            "probability": 9.612823940221873e-224,
+            "predictionAtTarget": 1.5759345477531106
+          }
+        ]
+      },
+      {
+        "id": "sine-validation-10",
+        "trueMode": "negative-deviation",
+        "corrected": "negative-deviation",
+        "status": "corrected",
+        "targetPrediction": 1.7171525858177712,
+        "baselinePrediction": 2.2828380107670094,
+        "target": 1.7182630894633846,
+        "experiment": null,
+        "posterior": [
+          {
+            "id": "negative-deviation",
+            "probability": 1,
+            "predictionAtTarget": 1.7171525858177712
+          },
+          {
+            "id": "linear",
+            "probability": 1.8465838988205102e-55,
+            "predictionAtTarget": 2.2828380107670094
+          },
+          {
+            "id": "positive-deviation",
+            "probability": 3.525094367662477e-223,
+            "predictionAtTarget": 2.8485234357162477
+          }
+        ]
+      },
+      {
+        "id": "sine-validation-11",
+        "trueMode": "positive-deviation",
+        "corrected": "positive-deviation",
+        "status": "corrected",
+        "targetPrediction": 4.357783075748905,
+        "baselinePrediction": 3.792097650799667,
+        "target": 4.3574307868678215,
+        "experiment": null,
+        "posterior": [
+          {
+            "id": "positive-deviation",
+            "probability": 1,
+            "predictionAtTarget": 4.357783075748905
+          },
+          {
+            "id": "linear",
+            "probability": 1.4080633630093668e-55,
+            "predictionAtTarget": 3.792097650799667
+          },
+          {
+            "id": "negative-deviation",
+            "probability": 2.049637488610344e-223,
+            "predictionAtTarget": 3.226412225850429
+          }
+        ]
+      },
+      {
+        "id": "sine-validation-12",
+        "trueMode": "negative-deviation",
+        "corrected": "negative-deviation",
+        "status": "corrected",
+        "targetPrediction": 2.678752963542044,
+        "baselinePrediction": 3.2444383884912824,
+        "target": 2.6783431293836704,
+        "experiment": null,
+        "posterior": [
+          {
+            "id": "negative-deviation",
+            "probability": 1,
+            "predictionAtTarget": 2.678752963542044
+          },
+          {
+            "id": "linear",
+            "probability": 8.491725837390937e-56,
+            "predictionAtTarget": 3.2444383884912824
+          },
+          {
+            "id": "positive-deviation",
+            "probability": 7.454604155795466e-224,
+            "predictionAtTarget": 3.8101238134405206
+          }
+        ]
+      }
+    ]
+  },
+  "artifactSha256": "a73a263eb849e712cd68072e0a2f1bfc2bed2642c2e632a5df5a971c225ce54b"
+}

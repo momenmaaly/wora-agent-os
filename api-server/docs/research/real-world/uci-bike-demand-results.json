@@ -1,0 +1,171 @@
+{
+  "accepted": false,
+  "checks": [
+    {
+      "evidence": "relative MAE reduction=-0.001279; required >=0.05",
+      "id": "relative-weather-mae",
+      "passed": false
+    },
+    {
+      "evidence": "14-day block bootstrap 95% CI for MAE reduction=[-59.359246,49.466385]",
+      "id": "paired-block-bootstrap",
+      "passed": false
+    },
+    {
+      "evidence": "weather MAE=2081.650567; lag7 MAE=1110.396175",
+      "id": "beats-lag7",
+      "passed": false
+    },
+    {
+      "evidence": "weather MAE=2081.650567; climatology MAE=2341.996721",
+      "id": "beats-month-weekday-climatology",
+      "passed": true
+    },
+    {
+      "evidence": "366 consecutive target days; only prior-day weather and t-7 demand used",
+      "id": "complete-2012-and-no-lookahead",
+      "passed": true
+    }
+  ],
+  "createdAt": "2026-12-03T10:54:16.449315+00:00",
+  "criteria": {
+    "acceptanceRule": "Report ACCEPTED only if the primary relative MAE threshold and every additional acceptance check pass. Otherwise report NOT ACCEPTED and preserve the full outcome. Do not alter features, split, model, thresholds, bootstrap, or conclusions after viewing 2012 outcomes.",
+    "additionalAcceptanceChecks": [
+      "weather model MAE is lower than both lag-7 seasonal naive and 2011 month-by-weekday climatology on 2012",
+      "bootstrap 95% lower confidence bound for mean absolute-error reduction is > 0",
+      "saved row count and dates match all 366 days of 2012 exactly",
+      "weather features are strictly lagged by one day and all train-only normalization/tuning is recorded"
+    ],
+    "bootstrap": {
+      "blockLengthDays": 14,
+      "interval": "percentile 95% two-sided",
+      "method": "paired moving-block bootstrap of per-day absolute-error reduction (calendar+lag-7 MAE contribution minus weather-model contribution)",
+      "replicates": 3000,
+      "seed": 424242
+    },
+    "interpretationLimit": "This is an incremental predictive-value study, not a causal estimate of weather's effect, not evidence across cities or years beyond this one holdout, and not a claim that a model has discovered a general scientific law.",
+    "primaryMetric": "2012 mean absolute error (MAE) on original daily count scale.",
+    "primaryMinimumRelativeMaeReduction": 0.05
+  },
+  "dataset": {
+    "bytes": 56837,
+    "commit": "5fdd3f8a281f464ffacb32100db77946491a1f74",
+    "gitBlobSha1": "7498062a459fff5db9254f5e1a100defa6a961b5",
+    "path": "UCI_BikeSharing_day.csv",
+    "repository": "Alexfer18/UCI-bike-sharing",
+    "rows": 731,
+    "sha256": "537e98e2c8b8f53e3094d953f847788b1dc224764a4a1e538b3e1ec4e30dac8a",
+    "testEnd": "2012-12-31",
+    "testRows": 366,
+    "testStart": "2012-01-01",
+    "trainEnd": "2011-12-31",
+    "trainRows": 365,
+    "trainStart": "2011-01-01",
+    "validationRows": 92
+  },
+  "freezeCommit": "73286c836a9ce3eeb473c8607ad89d33d1cc3d20",
+  "freezeTimestamp": "2026-12-03T10:53:50Z",
+  "interpretationLimit": "This is an incremental predictive-value study, not a causal estimate of weather's effect, not evidence across cities or years beyond this one holdout, and not a claim that a model has discovered a general scientific law.",
+  "metrics2012": {
+    "calendarRidge": {
+      "mae": 2078.9921829860536,
+      "rmse": 2329.2230302895964
+    },
+    "lag7": {
+      "mae": 1110.396174863388,
+      "rmse": 1561.849883112026
+    },
+    "monthWeekday": {
+      "mae": 2341.9967213114755,
+      "rmse": 2577.1666882296845
+    },
+    "weatherRidge": {
+      "mae": 2081.650567054215,
+      "rmse": 2353.0154834505747
+    }
+  },
+  "modelSelection": {
+    "alphaGrid": [
+      0.01,
+      0.1,
+      1.0,
+      10.0,
+      100.0
+    ],
+    "finalFit": "all eligible 2011 dates; scalers fitted on 2011 only",
+    "innerTrainingEnds": "2011-09-30",
+    "selectedAlpha": {
+      "calendar": 100.0,
+      "weather": 100.0
+    },
+    "validationDateRange": [
+      "2011-10-01",
+      "2011-12-31"
+    ],
+    "validationMaeByAlpha": {
+      "calendar": [
+        {
+          "alpha": 100.0,
+          "validationMae": 1146.7489016381965
+        },
+        {
+          "alpha": 10.0,
+          "validationMae": 1479.2093200023246
+        },
+        {
+          "alpha": 1.0,
+          "validationMae": 1577.1526997660098
+        },
+        {
+          "alpha": 0.1,
+          "validationMae": 1589.2640682980589
+        },
+        {
+          "alpha": 0.01,
+          "validationMae": 1590.500019946801
+        }
+      ],
+      "weather": [
+        {
+          "alpha": 100.0,
+          "validationMae": 1249.4917843261821
+        },
+        {
+          "alpha": 10.0,
+          "validationMae": 1461.3340382599426
+        },
+        {
+          "alpha": 1.0,
+          "validationMae": 1564.0127493855732
+        },
+        {
+          "alpha": 0.1,
+          "validationMae": 1602.3359574988876
+        },
+        {
+          "alpha": 0.01,
+          "validationMae": 1609.8524541981155
+        }
+      ]
+    }
+  },
+  "primary": {
+    "calendarRidgeMae": 2078.9921829860536,
+    "meanAbsoluteErrorReduction": -2.658384068162672,
+    "movingBlockBootstrap95Pct": {
+      "blockLengthDays": 14,
+      "lower": -59.35924592470761,
+      "replicates": 3000,
+      "seed": 424242,
+      "upper": 49.466385057061075
+    },
+    "relativeMaeReduction": -0.0012786888233236326,
+    "weatherRidgeMae": 2081.650567054215
+  },
+  "protocolId": "wora-realworld-uci-bike-demand-weather-v1",
+  "protocolSha256": "e7c724ceebbce543ac5d4b8ca4e1f96a1deac57c4822b761d7a66c929c80967d",
+  "sourceDigests": {
+    "src/scripts/run-uci-bike-demand-study.py": "05efc0f9a51779ba5086efc7c98bd51cd7550e2ac03ca93986ac185ac5a9d639",
+    "src/scripts/verify-uci-bike-demand-study.py": "ac289e57e8ddc24f4f6b3b3bd5f1fd9a357850821d6bdcae6426a1391f8a61a8"
+  }
+}

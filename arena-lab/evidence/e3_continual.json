@@ -1,0 +1,87 @@
+{
+  "experiment": "E3_continual_learning_ewc",
+  "generated_utc": "2026-12-02T01:15:27Z",
+  "meta": {
+    "ewc_lambda": 50.0,
+    "hidden": 32,
+    "hypothesis": "EWC-lite reduces forgetting vs naive sequential SGD",
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "steps_per_task": 500,
+    "tasks": 3
+  },
+  "modes": {
+    "ewc": {
+      "final_mean_mse_all_tasks": {
+        "max": 10.403890070507616,
+        "mean": 9.074193468635578,
+        "min": 7.71447424379019,
+        "n": 5,
+        "std": 1.251413242501166
+      },
+      "final_mse_task1": {
+        "max": 17.392369452187616,
+        "mean": 14.290828998875394,
+        "min": 10.043361075677531,
+        "n": 5,
+        "std": 2.924290335305606
+      },
+      "forgetting_task1": {
+        "max": 17.383812880719866,
+        "mean": 14.28387162581038,
+        "min": 10.039813278489637,
+        "n": 5,
+        "std": 2.9233003698935316
+      },
+      "per_seed_forgetting_task1": [
+        16.673271816782748,
+        13.465686090779561,
+        17.383812880719866,
+        13.856774062280094,
+        10.039813278489637
+      ]
+    },
+    "naive": {
+      "final_mean_mse_all_tasks": {
+        "max": 11.536757584233014,
+        "mean": 10.289091373767132,
+        "min": 9.028873773080344,
+        "n": 5,
+        "std": 1.0981918525388967
+      },
+      "final_mse_task1": {
+        "max": 18.708285387419988,
+        "mean": 15.374308714894799,
+        "min": 10.64333342101764,
+        "n": 5,
+        "std": 3.155230164785281
+      },
+      "forgetting_task1": {
+        "max": 18.699728815952238,
+        "mean": 15.367351341829785,
+        "min": 10.639785623829747,
+        "n": 5,
+        "std": 3.154068630511083
+      },
+      "per_seed_forgetting_task1": [
+        17.779227803296486,
+        14.903744938490863,
+        18.699728815952238,
+        14.81426952757958,
+        10.639785623829747
+      ]
+    }
+  },
+  "verdict": {
+    "caveat": "Forgetting is difference of MSEs, not accuracy; a negative value means later training accidentally helped task 1.",
+    "forgetting_ewc": 14.28387162581038,
+    "forgetting_naive": 15.367351341829785,
+    "h3_supported": true,
+    "reduction": 1.0834797160194043
+  }
+}

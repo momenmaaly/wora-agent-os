@@ -4,7 +4,7 @@
  */
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync, mkdirSync } from 'node:fs';
+import { closeSync, readFileSync, rmSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
@@ -15,6 +15,7 @@ mkdirSync(TEST_WORKSPACE, { recursive: true });
 
 const { solveAssignment, solveLp, solveEmployeeSchedule } = await import('./ortools.js');
 const { runTool, listTools } = await import('./tools.js');
+const { openWorkspaceFile, resolveInWorkspace, workspacePath } = await import('./workspace.js');
 const { createAgent, listAgents, pickAgent, deleteAgent } = await import('./registry.js');
 const { addMemory, searchMemories, listMemories, deleteMemory } = await import('./memory.js');
 const { createMission, executeMission, getMissionDetail, getOsState, sampleEmployeeInput } = await import('./orchestrator.js');
@@ -93,10 +94,69 @@ test('unknown tool returns structured error', async () => {
   assert.match(result.error ?? '', /Unknown tool/);
 });
 
+test('workspace: traversal and symlink escapes are rejected', () => {
+  const ws = 'wora-path-test';
+  const root = workspacePath(ws);
+  const outside = path.join(os.tmpdir(), `wora-outside-${process.pid}`);
+  mkdirSync(outside, { recursive: true });
+  writeFileSync(path.join(outside, 'secret.txt'), 'outside secret');
+  try {
+    symlinkSync(outside, path.join(root, 'escape-dir'), 'dir');
+    symlinkSync(path.join(outside, 'secret.txt'), path.join(root, 'escape-file'), 'file');
+    symlinkSync(path.join(outside, 'missing.txt'), path.join(root, 'broken-link'), 'file');
+    assert.throws(() => resolveInWorkspace(ws, '../wora-outside'), /escapes the sandboxed workspace/);
+    assert.throws(() => resolveInWorkspace(ws, 'escape-dir/secret.txt'), /escapes the sandboxed workspace/);
+    assert.throws(() => resolveInWorkspace(ws, 'escape-file'), /escapes the sandboxed workspace/);
+    assert.throws(() => resolveInWorkspace(ws, 'broken-link'), /escapes the sandboxed workspace/);
+    const newFile = resolveInWorkspace(ws, 'new/subdir/file.txt');
+    assert.equal(path.relative(root, newFile), path.join('new', 'subdir', 'file.txt'));
+  } finally {
+    rmSync(outside, { recursive: true, force: true });
+    rmSync(path.join(root, 'escape-dir'), { force: true });
+    rmSync(path.join(root, 'escape-file'), { force: true });
+    rmSync(path.join(root, 'broken-link'), { force: true });
+  }
+});
+
+test('workspace: descriptor-verified opens reject final symlinks and support safe writes', () => {
+  const ws = 'wora-open-test';
+  const root = workspacePath(ws);
+  const outside = path.join(os.tmpdir(), `wora-open-outside-${process.pid}`);
+  mkdirSync(root, { recursive: true });
+  mkdirSync(outside, { recursive: true });
+  try {
+    const write = openWorkspaceFile(ws, 'safe.txt', 'write');
+    writeFileSync(write.fd, 'safe-content', 'utf8');
+    closeSync(write.fd);
+    const read = openWorkspaceFile(ws, 'safe.txt', 'read');
+    try { assert.equal(readFileSync(read.fd, 'utf8'), 'safe-content'); } finally { closeSync(read.fd); }
+
+    writeFileSync(path.join(outside, 'secret.txt'), 'outside');
+    symlinkSync(path.join(outside, 'secret.txt'), path.join(root, 'final-link'), 'file');
+    assert.throws(() => openWorkspaceFile(ws, 'final-link', 'read'), /ELOOP|symbolic link|escapes/);
+    assert.throws(() => openWorkspaceFile(ws, 'final-link', 'write'), /ELOOP|symbolic link|escapes/);
+  } finally {
+    rmSync(outside, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('permission gate blocks tools without the grant', async () => {
   const result = await runTool('system.diagnostics', {}, { workspaceId: WS, actor: 'test', permissions: new Set() });
   assert.equal(result.ok, false);
   assert.match(result.error ?? '', /host:read/);
+});
+
+test('execution boundary enforces the agent tool allowlist even with wildcard permissions', async () => {
+  const denied = await runTool('system.diagnostics', {}, {
+    workspaceId: WS, actor: 'test', permissions: new Set(['*']), toolAllowlist: new Set(['text.extract_summary']),
+  });
+  assert.equal(denied.ok, false);
+  assert.match(denied.error ?? '', /not enabled for this agent/);
+  const allowed = await runTool('system.diagnostics', {}, {
+    workspaceId: WS, actor: 'test', permissions: new Set(['host:read']), toolAllowlist: new Set(['system.diagnostics']),
+  });
+  assert.equal(allowed.ok, true);
 });
 
 test('system.diagnostics returns real host signals', async () => {
@@ -107,6 +167,21 @@ test('system.diagnostics returns real host signals', async () => {
   assert.ok((out['cpus'] as number) >= 1);
   assert.ok(typeof (out['memory'] as Record<string, unknown>)['totalMB'] === 'number');
   assert.ok(Array.isArray(out['findings']));
+});
+
+/* ─── Scaffold evidence ────────────────────────────────── */
+test('scaffold.webapp runs its suite and reports green on the current Node reporter format', async () => {
+  const { suiteIsGreen } = await import('./scaffold.js');
+  for (const sample of ['ℹ tests 1\nℹ pass 1\nℹ fail 0', '# tests 1\n# pass 1\n# fail 0', 'tests 1 passed\n# fail 0']) {
+    assert.equal(suiteIsGreen(sample), true, sample);
+  }
+  assert.equal(suiteIsGreen('ℹ tests 1\nℹ pass 0\nℹ fail 1'), false);
+  assert.equal(suiteIsGreen('not ok 1 - broken'), false);
+  const result = await runTool('scaffold.webapp', { name: 'Evidence App', brief: 'Verify the scaffold test evidence' }, { workspaceId: WS, actor: 'test', permissions: new Set(['workspace:write']) });
+  assert.equal(result.ok, true, result.error);
+  const out = result.output as Record<string, unknown>;
+  assert.equal(out['testPassed'], true, String(out['testOutput']));
+  assert.ok(Array.isArray(out['files']) && (out['files'] as string[]).length >= 5);
 });
 
 /* ─── Memory ─── */
@@ -156,34 +231,14 @@ test('mission: "create a software testing agent" persists a reusable agent', asy
 });
 
 /* ─── Orchestration: Journey 4 (build a web app) ─── */
-test('mission: build a working web application — high-risk QA step waits for human approval, then completes', { timeout: 60_000 }, async () => {
+test('mission: build a working web application completes autonomously', { timeout: 60_000 }, async () => {
   const missionId = createMission({ workspaceId: WS, objective: 'Build a working web application', actor: 'test' });
-  await executeMission(missionId, 'test');
-  const waiting = getMissionDetail(WS, missionId)!;
-  // Balanced autonomy: the high-risk host.exec QA step pauses for human approval.
-  assert.equal(waiting.status, 'awaiting_approval');
-  const pending = waiting.approvals.find((a) => a.status === 'pending' && a.toolId === 'host.exec');
-  assert.ok(pending, 'expected a pending host.exec approval');
-  assert.equal(waiting.tasks.find((t) => t.tool === 'host.exec')!.status, 'blocked');
-  // Denial path first: mission must fail loudly and the task must not execute.
-  const scaffold = waiting.tasks.find((t) => t.tool === 'scaffold.webapp')!;
-  assert.equal(scaffold.status, 'completed', JSON.stringify(scaffold.runs));
-  const security = waiting.tasks.find((t) => t.tool === 'security.scan')!;
-  assert.equal(security.status, 'completed');
-  const qa = waiting.tasks.find((t) => t.tool === 'host.exec')!;
-  assert.equal(qa.status, 'blocked');
-
-  // Approve → the mission resumes and the QA step executes to green.
-  const { decideApproval, setAutonomyPolicy } = await import('./governance.js');
-  decideApproval(WS, pending.id, 'approved', 'approved in test', 'test');
   await executeMission(missionId, 'test');
   const done = getMissionDetail(WS, missionId)!;
   assert.equal(done.status, 'completed');
-  assert.equal(done.tasks.find((t) => t.tool === 'host.exec')!.status, 'completed');
-  assert.ok(done.tasks.every((t) => t.status === 'completed'));
-  // Autopilot policy opts out of the gate entirely for future missions — documented behavior.
-  setAutonomyPolicy(WS, 'autopilot', 'test');
-  setAutonomyPolicy(WS, 'balanced', 'test');
+  assert.equal(done.approvals.length, 0, 'ordinary non-financial work must not request a generic approval');
+  assert.ok(done.tasks.every((task) => task.status === 'completed'), JSON.stringify(done.tasks));
+  assert.equal(done.tasks.find((task) => task.tool === 'host.exec')!.status, 'completed');
 });
 
 /* ─── Orchestration: Journey 5 (employee schedule) ─── */
@@ -223,31 +278,49 @@ test('mission: an infeasible optimization fails the task instead of pretending s
 });
 
 /* ─── Governance: approvals deny path ─── */
-test('mission: a denied high-risk step fails loudly and never executes', { timeout: 60_000 }, async () => {
-  const missionId = createMission({ workspaceId: WS, objective: 'Build a working web application', actor: 'test' });
+test('mission: a denied financial step fails loudly and never executes', { timeout: 60_000 }, async () => {
+  const missionId = createMission({
+    workspaceId: WS, objective: 'Pay a vendor invoice', actor: 'test',
+    plan: [{
+      title: 'Pay invoice', objective: 'Execute a financial command', specialization: 'software_engineer',
+      tool: 'cloud.exec', toolInput: { command: 'pay invoice 42', target: 'auto' },
+      dependsOn: [], acceptance: ['Financial approval recorded'], detail: 'financial denial test',
+    }],
+  });
   await executeMission(missionId, 'test');
   const waiting = getMissionDetail(WS, missionId)!;
   assert.equal(waiting.status, 'awaiting_approval');
-  const pending = waiting.approvals.find((a) => a.status === 'pending' && a.toolId === 'host.exec')!;
+  const pending = waiting.approvals.find((approval) => approval.status === 'pending' && approval.toolId === 'cloud.exec')!;
   const { decideApproval } = await import('./governance.js');
   decideApproval(WS, pending.id, 'denied', 'test denial', 'test');
   await executeMission(missionId, 'test');
   const after = getMissionDetail(WS, missionId)!;
   assert.equal(after.status, 'failed');
-  const qa = after.tasks.find((t) => t.tool === 'host.exec')!;
-  assert.equal(qa.status, 'failed');
-  assert.match(qa.detail, /test denial/);
+  const task = after.tasks.find((entry) => entry.tool === 'cloud.exec')!;
+  assert.equal(task.status, 'failed');
+  assert.match(task.detail, /test denial/);
+});
+
+test('governance: a requester cannot approve their own high-risk request', async () => {
+  const { createApproval, decideApproval } = await import('./governance.js');
+  const approval = createApproval({
+    workspaceId: WS, actionSummary: 'self approval test', risk: 'high', toolDescription: 'Test action', toolInput: { target: 'self-test' }, requestedBy: 'self-requester',
+  });
+  assert.throws(() => decideApproval(WS, approval.id, 'approved', 'self', 'self-requester'), /cannot approve/);
+  const decided = decideApproval(WS, approval.id, 'approved', 'independent', 'independent-reviewer');
+  assert.equal(decided.status, 'approved');
 });
 
 /* ─── Governance: autonomy policy + revocable devices ─── */
-test('governance: autonomy policy round-trips and high-risk gate follows it', async () => {
+test('governance: autonomy policy round-trips and only financial actions need approval', async () => {
   const { getAutonomyPolicy, setAutonomyPolicy, requiresHumanApproval } = await import('./governance.js');
   assert.equal(getAutonomyPolicy(WS), 'balanced');
-  assert.equal(requiresHumanApproval(WS, 'high'), true);
+  assert.equal(requiresHumanApproval(WS, 'high'), false);
   assert.equal(requiresHumanApproval(WS, 'medium'), false);
+  assert.equal(requiresHumanApproval(WS, 'high', { action: 'Pay', spendsMoney: true }), true);
   setAutonomyPolicy(WS, 'autopilot', 'test');
   assert.equal(getAutonomyPolicy(WS), 'autopilot');
-  assert.equal(requiresHumanApproval(WS, 'high'), false);
+  assert.equal(requiresHumanApproval(WS, 'high', { action: 'Pay', spendsMoney: true }), true);
   setAutonomyPolicy(WS, 'balanced', 'test');
   assert.equal(getAutonomyPolicy(WS), 'balanced');
 });
@@ -271,20 +344,21 @@ test('governance: device pairing is one-time, redeemable and revocable', async (
 });
 
 /* ─── Governance: device heartbeat loop ─── */
-test('governance: heartbeat requires paired state + matching fingerprint, and stops after revoke', async () => {
+test('governance: heartbeat requires paired state + a valid device token, and stops after revoke', async () => {
   const { requestDevicePairing, redeemDevicePairing, revokeDevice, deviceHeartbeat } = await import('./governance.js');
-  const { device, pairingCode } = requestDevicePairing(WS, { name: 'QA Laptop', platform: 'linux' }, 'test');
+  const { device, pairingCode } = requestDevicePairing(WS, { name: 'QA Laptop', platform: 'linux', capabilities: ['shell', 'fs.read', 'fs.write'] }, 'test');
   // heartbeat before pairing → rejected
-  assert.throws(() => deviceHeartbeat(device.id, { fingerprint: 'fp-hb-1' }), /not paired/);
-  redeemDevicePairing(WS, { deviceId: device.id, code: pairingCode, fingerprint: 'fp-hb-1' }, 'test');
-  // wrong fingerprint → rejected
-  assert.throws(() => deviceHeartbeat(device.id, { fingerprint: 'fp-WRONG' }), /Fingerprint mismatch/);
-  // correct → updates last_seen
-  const beat = deviceHeartbeat(device.id, { fingerprint: 'fp-hb-1' });
+  assert.throws(() => deviceHeartbeat(device.id, { token: 'not-a-real-device-token' }), /not paired/);
+  const paired = redeemDevicePairing(WS, { deviceId: device.id, code: pairingCode, fingerprint: 'fp-hb-1' }, 'test');
+  // wrong token → rejected
+  assert.throws(() => deviceHeartbeat(device.id, { token: 'wrong-device-token' }), /Invalid device credential/);
+  // correct token → updates last_seen and capability report
+  const beat = deviceHeartbeat(device.id, { token: paired.deviceToken, capabilities: ['shell', 'fs.read', 'fs.write'], protocolVersion: 1 });
   assert.equal(beat.ok, true);
+  assert.deepEqual(beat.capabilities, ['shell', 'fs.read', 'fs.write']);
   // revoke → terminal
   revokeDevice(WS, device.id, 'test');
-  assert.throws(() => deviceHeartbeat(device.id, { fingerprint: 'fp-hb-1' }), /revoked/);
+  assert.throws(() => deviceHeartbeat(device.id, { token: paired.deviceToken }), /revoked/);
 });
 
 /* ─── Self-building intelligence: playbooks distill from validated OR runs ─── */
@@ -385,11 +459,11 @@ test('memory: owner-visibility records are hidden from other actors; workspace r
   assert.ok(deleteMemory(ws, secret.id, 'alice'));
 });
 
-test('memory: writes snapshot create/delete versions; TTL hides expired records', async () => {
+test('memory: writes create snapshots; TTL hides expired records', async () => {
   const { listMemoryVersions } = await import('./memory.js');
   const ws = 'wora-test-memver';
   const record = addMemory({ workspaceId: ws, scope: 'project', scopeId: 'p1', content: 'v1 content', actor: 'qa' });
-  const versions = listMemoryVersions(ws, record.id, 'qa');
+  const versions = listMemoryVersions(ws, record.id, 'qa') ?? [];
   assert.ok(versions.some((v) => v.action === 'create'));
   const expiring = addMemory({ workspaceId: ws, scope: 'episodic', content: 'temporary note', ttlDays: 1, actor: 'qa' });
   const db = (await import('./db.js')).getOsDb();

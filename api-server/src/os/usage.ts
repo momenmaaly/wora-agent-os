@@ -45,13 +45,13 @@ export function estimateCostUsd(provider: string, model: string, inputTokens: nu
 }
 
 export function recordAiUsage(entry: {
-  provider: string; model: string; agentId?: string; auditId?: string;
+  workspaceId?: string; provider: string; model: string; agentId?: string; auditId?: string;
   inputTokens: number; outputTokens: number;
 }): void {
   try {
     const db = getOsDb();
-    db.prepare('INSERT INTO os_ai_usage (id, actor, agent_id, provider, model, input_tokens_est, output_tokens_est, cost_usd, audit_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(newId('usage'), 'brain', entry.agentId ?? '', entry.provider, entry.model,
+    db.prepare('INSERT INTO os_ai_usage (id, workspace_id, actor, agent_id, provider, model, input_tokens_est, output_tokens_est, cost_usd, audit_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(newId('usage'), entry.workspaceId ?? '', 'brain', entry.agentId ?? '', entry.provider, entry.model,
         Math.max(0, Math.round(entry.inputTokens)), Math.max(0, Math.round(entry.outputTokens)),
         estimateCostUsd(entry.provider, entry.model, entry.inputTokens, entry.outputTokens),
         entry.auditId ?? '', nowIso());
@@ -60,20 +60,27 @@ export function recordAiUsage(entry: {
   }
 }
 
-export function getAiUsageSummary(days = 30) {
+export function getAiUsageSummary(days = 30, workspaceId?: string) {
   const db = getOsDb();
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const scope = workspaceId ? ' AND workspace_id = ?' : '';
+  const params = workspaceId ? [since, workspaceId] : [since];
   const totals = db.prepare(`SELECT COUNT(*) AS calls,
       COALESCE(SUM(input_tokens_est),0) AS inputTokens,
       COALESCE(SUM(output_tokens_est),0) AS outputTokens,
       COALESCE(SUM(cost_usd),0) AS costUsd
-    FROM os_ai_usage WHERE created_at >= ?`).get(since) as { calls: number; inputTokens: number; outputTokens: number; costUsd: number };
+    FROM os_ai_usage WHERE created_at >= ?${scope}`).get(...params) as { calls: number; inputTokens: number; outputTokens: number; costUsd: number };
   const byProvider = db.prepare(`SELECT provider, model, COUNT(*) AS calls,
       COALESCE(SUM(input_tokens_est),0) AS inputTokens, COALESCE(SUM(output_tokens_est),0) AS outputTokens, COALESCE(SUM(cost_usd),0) AS costUsd
-    FROM os_ai_usage WHERE created_at >= ? GROUP BY provider, model ORDER BY calls DESC LIMIT 20`).all(since) as unknown as Array<Record<string, unknown>>;
+    FROM os_ai_usage WHERE created_at >= ?${scope} GROUP BY provider, model ORDER BY calls DESC LIMIT 20`).all(...params) as unknown as Array<Record<string, unknown>>;
+  const verified = workspaceId
+    ? Number((db.prepare("SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ? AND outcome_status = 'verified' AND created_at >= ?").get(workspaceId, since) as { n?: number } | undefined)?.n ?? 0)
+    : Number((db.prepare("SELECT COUNT(*) AS n FROM os_missions WHERE outcome_status = 'verified' AND created_at >= ?").get(since) as { n?: number } | undefined)?.n ?? 0);
+  const costUsd = Number(Number(totals.costUsd).toFixed(6));
   return {
     since, days, pricingNote: 'Token figures are char/4 estimates; cost uses an approximate built-in catalog overridable via WORA_PRICE_JSON. Not billing-grade.',
-    totals: { ...totals, inputTokens: Number(totals.inputTokens), outputTokens: Number(totals.outputTokens), costUsd: Number(Number(totals.costUsd).toFixed(6)) },
+    totals: { ...totals, inputTokens: Number(totals.inputTokens), outputTokens: Number(totals.outputTokens), costUsd },
+    effectiveness: { verifiedMissions: verified, costPerVerifiedMissionUsd: verified ? Number((costUsd / verified).toFixed(6)) : null, note: 'Cost per verified mission uses the same estimated cost ledger; unverified missions are excluded.' },
     byProvider,
   };
 }

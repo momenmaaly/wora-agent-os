@@ -1,0 +1,7583 @@
+{
+  "protocolId": "wora-mission6-independent-confirmation-v1",
+  "protocolSha256": "45d2b46c2f493442085662c86994625ba9bec21a0ad077e76e47e9c5d2681d67",
+  "sourceDigests": {
+    "src/os/causal-representation-lab.ts": "300537f27f27e836d3fda0917d90c13f0eb84fcd7ce0395bea465cd16e8a6d59",
+    "src/scripts/causal-representation-confirmation.ts": "effd3f57d480fd726ad7aa9ef147f52873b9038cb3d485e47a0628d21077ad53",
+    "src/scripts/verify-causal-representation-confirmation.ts": "0320c7a310a76fde869ca461fddae64f2b945cd37444462bc3ccafbc057f439f"
+  },
+  "createdAt": "2026-12-03T10:43:21.945Z",
+  "seeds": [
+    9001,
+    9011,
+    9029,
+    9037,
+    9041,
+    9053,
+    9067,
+    9071,
+    9091,
+    9103,
+    9109,
+    9127
+  ],
+  "families": [
+    "identity-control",
+    "permuted-scaled",
+    "orthogonal-mix",
+    "triangular-mix",
+    "tall-mix",
+    "rank-deficient",
+    "gaussian-mix",
+    "nonlinear-mix"
+  ],
+  "rows": [
+    {
+      "seed": 9001,
+      "family": "identity-control",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1359
+    },
+    {
+      "seed": 9011,
+      "family": "identity-control",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1076
+    },
+    {
+      "seed": 9029,
+      "family": "identity-control",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 6,
+          "count": 5,
+          "countError": 0,
+          "lagError": 6,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1026
+    },
+    {
+      "seed": 9037,
+      "family": "identity-control",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 7,
+          "count": 5,
+          "countError": 0,
+          "lagError": 7,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1114
+    },
+    {
+      "seed": 9041,
+      "family": "identity-control",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1020
+    },
+    {
+      "seed": 9053,
+      "family": "identity-control",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1070
+    },
+    {
+      "seed": 9067,
+      "family": "identity-control",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 2,
+          "count": 5,
+          "countError": 0,
+          "lagError": 2,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1097
+    },
+    {
+      "seed": 9071,
+      "family": "identity-control",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1071
+    },
+    {
+      "seed": 9091,
+      "family": "identity-control",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1009
+    },
+    {
+      "seed": 9103,
+      "family": "identity-control",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1069
+    },
+    {
+      "seed": 9109,
+      "family": "identity-control",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 3,
+          "count": 5,
+          "countError": 0,
+          "lagError": 3,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1019
+    },
+    {
+      "seed": 9127,
+      "family": "identity-control",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 8,
+          "count": 5,
+          "countError": 0,
+          "lagError": 8,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1055
+    },
+    {
+      "seed": 9001,
+      "family": "permuted-scaled",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1371
+    },
+    {
+      "seed": 9011,
+      "family": "permuted-scaled",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1153
+    },
+    {
+      "seed": 9029,
+      "family": "permuted-scaled",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1157
+    },
+    {
+      "seed": 9037,
+      "family": "permuted-scaled",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 2,
+          "count": 5,
+          "countError": 0,
+          "lagError": 2,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1063
+    },
+    {
+      "seed": 9041,
+      "family": "permuted-scaled",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 2,
+          "count": 5,
+          "countError": 0,
+          "lagError": 2,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1085
+    },
+    {
+      "seed": 9053,
+      "family": "permuted-scaled",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1193
+    },
+    {
+      "seed": 9067,
+      "family": "permuted-scaled",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 3,
+          "count": 5,
+          "countError": 0,
+          "lagError": 3,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1380
+    },
+    {
+      "seed": 9071,
+      "family": "permuted-scaled",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 2,
+          "count": 5,
+          "countError": 0,
+          "lagError": 2,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1375
+    },
+    {
+      "seed": 9091,
+      "family": "permuted-scaled",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 3,
+          "count": 5,
+          "countError": 0,
+          "lagError": 3,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1389
+    },
+    {
+      "seed": 9103,
+      "family": "permuted-scaled",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 2,
+          "count": 5,
+          "countError": 0,
+          "lagError": 2,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1145
+    },
+    {
+      "seed": 9109,
+      "family": "permuted-scaled",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 1,
+          "count": 5,
+          "countError": 0,
+          "lagError": 1,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1299
+    },
+    {
+      "seed": 9127,
+      "family": "permuted-scaled",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1048
+    },
+    {
+      "seed": 9001,
+      "family": "orthogonal-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 8,
+          "count": 5,
+          "countError": 0,
+          "lagError": 8,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1301
+    },
+    {
+      "seed": 9011,
+      "family": "orthogonal-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 16,
+          "count": 5,
+          "countError": 0,
+          "lagError": 16,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1250
+    },
+    {
+      "seed": 9029,
+      "family": "orthogonal-mix",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 8,
+          "count": 5,
+          "countError": 0,
+          "lagError": 8,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1178
+    },
+    {
+      "seed": 9037,
+      "family": "orthogonal-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 8,
+          "count": 5,
+          "countError": 0,
+          "lagError": 8,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 5,
+          "count": 5,
+          "countError": 0,
+          "lagError": 5,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1230
+    },
+    {
+      "seed": 9041,
+      "family": "orthogonal-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 7,
+          "count": 5,
+          "countError": 0,
+          "lagError": 7,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1161
+    },
+    {
+      "seed": 9053,
+      "family": "orthogonal-mix",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1199
+    },
+    {
+      "seed": 9067,
+      "family": "orthogonal-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1148
+    },
+    {
+      "seed": 9071,
+      "family": "orthogonal-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 6,
+          "count": 5,
+          "countError": 0,
+          "lagError": 6,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1155
+    },
+    {
+      "seed": 9091,
+      "family": "orthogonal-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 14,
+          "count": 5,
+          "countError": 0,
+          "lagError": 14,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 5,
+          "count": 5,
+          "countError": 0,
+          "lagError": 5,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1160
+    },
+    {
+      "seed": 9103,
+      "family": "orthogonal-mix",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 7,
+          "count": 5,
+          "countError": 0,
+          "lagError": 7,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1344
+    },
+    {
+      "seed": 9109,
+      "family": "orthogonal-mix",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1207
+    },
+    {
+      "seed": 9127,
+      "family": "orthogonal-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 7,
+          "count": 5,
+          "countError": 0,
+          "lagError": 7,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 5,
+          "count": 5,
+          "countError": 0,
+          "lagError": 5,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1213
+    },
+    {
+      "seed": 9001,
+      "family": "triangular-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 6,
+          "count": 5,
+          "countError": 0,
+          "lagError": 6,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1148
+    },
+    {
+      "seed": 9011,
+      "family": "triangular-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 7,
+          "count": 5,
+          "countError": 0,
+          "lagError": 7,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1189
+    },
+    {
+      "seed": 9029,
+      "family": "triangular-mix",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1111
+    },
+    {
+      "seed": 9037,
+      "family": "triangular-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 8,
+          "count": 5,
+          "countError": 0,
+          "lagError": 8,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1113
+    },
+    {
+      "seed": 9041,
+      "family": "triangular-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1104
+    },
+    {
+      "seed": 9053,
+      "family": "triangular-mix",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 5,
+          "count": 5,
+          "countError": 0,
+          "lagError": 5,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1129
+    },
+    {
+      "seed": 9067,
+      "family": "triangular-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 8,
+          "count": 5,
+          "countError": 0,
+          "lagError": 8,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1116
+    },
+    {
+      "seed": 9071,
+      "family": "triangular-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 7,
+          "count": 5,
+          "countError": 0,
+          "lagError": 7,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1157
+    },
+    {
+      "seed": 9091,
+      "family": "triangular-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1177
+    },
+    {
+      "seed": 9103,
+      "family": "triangular-mix",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 1,
+          "count": 5,
+          "countError": 0,
+          "lagError": 1,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1123
+    },
+    {
+      "seed": 9109,
+      "family": "triangular-mix",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 5,
+          "count": 5,
+          "countError": 0,
+          "lagError": 5,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 3,
+          "count": 5,
+          "countError": 0,
+          "lagError": 3,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1058
+    },
+    {
+      "seed": 9127,
+      "family": "triangular-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out observed-channel innovations are independent; preserve observed basis",
+      "recoveryKind": "observed",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 6,
+          "count": 5,
+          "countError": 0,
+          "lagError": 6,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 6,
+          "count": 5,
+          "countError": 0,
+          "lagError": 6,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 5,
+          "count": 5,
+          "countError": 0,
+          "lagError": 5,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1175
+    },
+    {
+      "seed": 9001,
+      "family": "tall-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 28,
+          "count": 7,
+          "countError": 2,
+          "lagError": 28,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 14,
+          "count": 5,
+          "countError": 0,
+          "lagError": 14,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1685
+    },
+    {
+      "seed": 9011,
+      "family": "tall-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 23,
+          "count": 7,
+          "countError": 2,
+          "lagError": 23,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1418
+    },
+    {
+      "seed": 9029,
+      "family": "tall-mix",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 17,
+          "count": 7,
+          "countError": 2,
+          "lagError": 17,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1391
+    },
+    {
+      "seed": 9037,
+      "family": "tall-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 22,
+          "count": 7,
+          "countError": 2,
+          "lagError": 22,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1454
+    },
+    {
+      "seed": 9041,
+      "family": "tall-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 22,
+          "count": 7,
+          "countError": 2,
+          "lagError": 22,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 2,
+          "count": 5,
+          "countError": 0,
+          "lagError": 2,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1397
+    },
+    {
+      "seed": 9053,
+      "family": "tall-mix",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 24,
+          "count": 7,
+          "countError": 2,
+          "lagError": 24,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 6,
+          "count": 5,
+          "countError": 0,
+          "lagError": 6,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1455
+    },
+    {
+      "seed": 9067,
+      "family": "tall-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 17,
+          "count": 7,
+          "countError": 2,
+          "lagError": 17,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 7,
+          "count": 5,
+          "countError": 0,
+          "lagError": 7,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1407
+    },
+    {
+      "seed": 9071,
+      "family": "tall-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 22,
+          "count": 7,
+          "countError": 2,
+          "lagError": 22,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1458
+    },
+    {
+      "seed": 9091,
+      "family": "tall-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 21,
+          "count": 7,
+          "countError": 2,
+          "lagError": 21,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1531
+    },
+    {
+      "seed": 9103,
+      "family": "tall-mix",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 16,
+          "count": 7,
+          "countError": 2,
+          "lagError": 16,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1488
+    },
+    {
+      "seed": 9109,
+      "family": "tall-mix",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 24,
+          "count": 7,
+          "countError": 2,
+          "lagError": 24,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1566
+    },
+    {
+      "seed": 9127,
+      "family": "tall-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": true,
+      "refusalReason": "held-out innovations pass independence after ICA up to permutation and scale",
+      "recoveryKind": "ica",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 24,
+          "count": 7,
+          "countError": 2,
+          "lagError": 24,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ]
+          ]
+        }
+      ],
+      "elapsedMs": 1581
+    },
+    {
+      "seed": 9001,
+      "family": "rank-deficient",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 4,
+      "supported": false,
+      "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 15,
+          "count": 5,
+          "countError": 0,
+          "lagError": 15,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 4,
+          "countError": 1,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 4,
+          "countError": 1,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable"
+        }
+      ],
+      "elapsedMs": 473
+    },
+    {
+      "seed": 9011,
+      "family": "rank-deficient",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 4,
+      "supported": false,
+      "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 14,
+          "count": 5,
+          "countError": 0,
+          "lagError": 14,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 13,
+          "count": 4,
+          "countError": 1,
+          "lagError": 13,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 4,
+          "countError": 1,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable"
+        }
+      ],
+      "elapsedMs": 490
+    },
+    {
+      "seed": 9029,
+      "family": "rank-deficient",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 4,
+      "supported": false,
+      "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 12,
+          "count": 4,
+          "countError": 1,
+          "lagError": 12,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 4,
+          "countError": 1,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable"
+        }
+      ],
+      "elapsedMs": 564
+    },
+    {
+      "seed": 9037,
+      "family": "rank-deficient",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 4,
+      "supported": false,
+      "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 4,
+          "countError": 1,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 4,
+          "countError": 1,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable"
+        }
+      ],
+      "elapsedMs": 541
+    },
+    {
+      "seed": 9041,
+      "family": "rank-deficient",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 4,
+      "supported": false,
+      "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 12,
+          "count": 4,
+          "countError": 1,
+          "lagError": 12,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 4,
+          "countError": 1,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable"
+        }
+      ],
+      "elapsedMs": 498
+    },
+    {
+      "seed": 9053,
+      "family": "rank-deficient",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 4,
+      "supported": false,
+      "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 4,
+          "countError": 1,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 4,
+          "countError": 1,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable"
+        }
+      ],
+      "elapsedMs": 518
+    },
+    {
+      "seed": 9067,
+      "family": "rank-deficient",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 4,
+      "supported": false,
+      "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 14,
+          "count": 5,
+          "countError": 0,
+          "lagError": 14,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 4,
+          "countError": 1,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 4,
+          "countError": 1,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable"
+        }
+      ],
+      "elapsedMs": 543
+    },
+    {
+      "seed": 9071,
+      "family": "rank-deficient",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 4,
+      "supported": false,
+      "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 4,
+          "countError": 1,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 4,
+          "countError": 1,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable"
+        }
+      ],
+      "elapsedMs": 533
+    },
+    {
+      "seed": 9091,
+      "family": "rank-deficient",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 4,
+      "supported": false,
+      "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 4,
+          "countError": 1,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 4,
+          "countError": 1,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable"
+        }
+      ],
+      "elapsedMs": 505
+    },
+    {
+      "seed": 9103,
+      "family": "rank-deficient",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 4,
+      "supported": false,
+      "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 12,
+          "count": 4,
+          "countError": 1,
+          "lagError": 12,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 4,
+          "countError": 1,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable"
+        }
+      ],
+      "elapsedMs": 493
+    },
+    {
+      "seed": 9109,
+      "family": "rank-deficient",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 4,
+      "supported": false,
+      "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 12,
+          "count": 4,
+          "countError": 1,
+          "lagError": 12,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 4,
+          "countError": 1,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable"
+        }
+      ],
+      "elapsedMs": 589
+    },
+    {
+      "seed": 9127,
+      "family": "rank-deficient",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 4,
+      "supported": false,
+      "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 9,
+          "count": 4,
+          "countError": 1,
+          "lagError": 9,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 4,
+          "countError": 1,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "exact duplicate observed channels make the underlying latent dimension unidentifiable"
+        }
+      ],
+      "elapsedMs": 517
+    },
+    {
+      "seed": 9001,
+      "family": "gaussian-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "Gaussian innovations: a linear basis is not identifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 8,
+          "count": 5,
+          "countError": 0,
+          "lagError": 8,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 14,
+          "count": 5,
+          "countError": 0,
+          "lagError": 14,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "Gaussian innovations: a linear basis is not identifiable"
+        }
+      ],
+      "elapsedMs": 696
+    },
+    {
+      "seed": 9011,
+      "family": "gaussian-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "Gaussian innovations: a linear basis is not identifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 15,
+          "count": 5,
+          "countError": 0,
+          "lagError": 15,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "Gaussian innovations: a linear basis is not identifiable"
+        }
+      ],
+      "elapsedMs": 792
+    },
+    {
+      "seed": 9029,
+      "family": "gaussian-mix",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "Gaussian innovations: a linear basis is not identifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "Gaussian innovations: a linear basis is not identifiable"
+        }
+      ],
+      "elapsedMs": 750
+    },
+    {
+      "seed": 9037,
+      "family": "gaussian-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "Gaussian innovations: a linear basis is not identifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "Gaussian innovations: a linear basis is not identifiable"
+        }
+      ],
+      "elapsedMs": 857
+    },
+    {
+      "seed": 9041,
+      "family": "gaussian-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "Gaussian innovations: a linear basis is not identifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 14,
+          "count": 5,
+          "countError": 0,
+          "lagError": 14,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "Gaussian innovations: a linear basis is not identifiable"
+        }
+      ],
+      "elapsedMs": 823
+    },
+    {
+      "seed": 9053,
+      "family": "gaussian-mix",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "Gaussian innovations: a linear basis is not identifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "Gaussian innovations: a linear basis is not identifiable"
+        }
+      ],
+      "elapsedMs": 737
+    },
+    {
+      "seed": 9067,
+      "family": "gaussian-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "Gaussian innovations: a linear basis is not identifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 14,
+          "count": 5,
+          "countError": 0,
+          "lagError": 14,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 6,
+          "count": 5,
+          "countError": 0,
+          "lagError": 6,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "Gaussian innovations: a linear basis is not identifiable"
+        }
+      ],
+      "elapsedMs": 818
+    },
+    {
+      "seed": 9071,
+      "family": "gaussian-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "Gaussian innovations: a linear basis is not identifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 16,
+          "count": 5,
+          "countError": 0,
+          "lagError": 16,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "Gaussian innovations: a linear basis is not identifiable"
+        }
+      ],
+      "elapsedMs": 722
+    },
+    {
+      "seed": 9091,
+      "family": "gaussian-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "Gaussian innovations: a linear basis is not identifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 14,
+          "count": 5,
+          "countError": 0,
+          "lagError": 14,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 14,
+          "count": 5,
+          "countError": 0,
+          "lagError": 14,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "Gaussian innovations: a linear basis is not identifiable"
+        }
+      ],
+      "elapsedMs": 678
+    },
+    {
+      "seed": 9103,
+      "family": "gaussian-mix",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "Gaussian innovations: a linear basis is not identifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "Gaussian innovations: a linear basis is not identifiable"
+        }
+      ],
+      "elapsedMs": 690
+    },
+    {
+      "seed": 9109,
+      "family": "gaussian-mix",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "Gaussian innovations: a linear basis is not identifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "Gaussian innovations: a linear basis is not identifiable"
+        }
+      ],
+      "elapsedMs": 740
+    },
+    {
+      "seed": 9127,
+      "family": "gaussian-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "Gaussian innovations: a linear basis is not identifiable",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "Gaussian innovations: a linear basis is not identifiable"
+        }
+      ],
+      "elapsedMs": 727
+    },
+    {
+      "seed": 9001,
+      "family": "nonlinear-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "nonlinear level/residual dependence 0.208/0.269 exceeds limits 0.12/0.11",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ],
+            [
+              0
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "nonlinear level/residual dependence 0.208/0.269 exceeds limits 0.12/0.11"
+        }
+      ],
+      "elapsedMs": 684
+    },
+    {
+      "seed": 9011,
+      "family": "nonlinear-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "nonlinear level/residual dependence 0.212/0.244 exceeds limits 0.12/0.11",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 11,
+          "count": 5,
+          "countError": 0,
+          "lagError": 11,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "nonlinear level/residual dependence 0.212/0.244 exceeds limits 0.12/0.11"
+        }
+      ],
+      "elapsedMs": 706
+    },
+    {
+      "seed": 9029,
+      "family": "nonlinear-mix",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "innovation kurtosis 20.93 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 5,
+          "count": 5,
+          "countError": 0,
+          "lagError": 5,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 7,
+          "count": 5,
+          "countError": 0,
+          "lagError": 7,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              4
+            ],
+            [
+              4
+            ],
+            [
+              3
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "innovation kurtosis 20.93 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted"
+        }
+      ],
+      "elapsedMs": 679
+    },
+    {
+      "seed": 9037,
+      "family": "nonlinear-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "innovation kurtosis 25.22 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 6,
+          "count": 5,
+          "countError": 0,
+          "lagError": 6,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "innovation kurtosis 25.22 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted"
+        }
+      ],
+      "elapsedMs": 717
+    },
+    {
+      "seed": 9041,
+      "family": "nonlinear-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "nonlinear level/residual dependence 0.156/0.129 exceeds limits 0.12/0.11",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 7,
+          "count": 5,
+          "countError": 0,
+          "lagError": 7,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              2
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "nonlinear level/residual dependence 0.156/0.129 exceeds limits 0.12/0.11"
+        }
+      ],
+      "elapsedMs": 737
+    },
+    {
+      "seed": 9053,
+      "family": "nonlinear-mix",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "nonlinear level/residual dependence 0.097/0.113 exceeds limits 0.12/0.11",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 14,
+          "count": 5,
+          "countError": 0,
+          "lagError": 14,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "nonlinear level/residual dependence 0.097/0.113 exceeds limits 0.12/0.11"
+        }
+      ],
+      "elapsedMs": 707
+    },
+    {
+      "seed": 9067,
+      "family": "nonlinear-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "nonlinear level/residual dependence 0.122/0.153 exceeds limits 0.12/0.11",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              3
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "nonlinear level/residual dependence 0.122/0.153 exceeds limits 0.12/0.11"
+        }
+      ],
+      "elapsedMs": 749
+    },
+    {
+      "seed": 9071,
+      "family": "nonlinear-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "innovation kurtosis 18.39 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 13,
+          "count": 5,
+          "countError": 0,
+          "lagError": 13,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 7,
+          "count": 5,
+          "countError": 0,
+          "lagError": 7,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              1
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              0
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "innovation kurtosis 18.39 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted"
+        }
+      ],
+      "elapsedMs": 752
+    },
+    {
+      "seed": 9091,
+      "family": "nonlinear-mix",
+      "graph": "fork",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "nonlinear level/residual dependence 0.141/0.137 exceeds limits 0.12/0.11",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              4
+            ],
+            [
+              4
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "nonlinear level/residual dependence 0.141/0.137 exceeds limits 0.12/0.11"
+        }
+      ],
+      "elapsedMs": 798
+    },
+    {
+      "seed": 9103,
+      "family": "nonlinear-mix",
+      "graph": "diamond",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "innovation kurtosis 12.20 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 12,
+          "count": 5,
+          "countError": 0,
+          "lagError": 12,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              0
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "innovation kurtosis 12.20 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted"
+        }
+      ],
+      "elapsedMs": 748
+    },
+    {
+      "seed": 9109,
+      "family": "nonlinear-mix",
+      "graph": "dense",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "innovation kurtosis 16.22 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 7,
+          "count": 5,
+          "countError": 0,
+          "lagError": 7,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 9,
+          "count": 5,
+          "countError": 0,
+          "lagError": 9,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              2
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              4
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "innovation kurtosis 16.22 exceeds the development-calibrated extreme-tail limit 10; a linear innovation model is not trusted"
+        }
+      ],
+      "elapsedMs": 758
+    },
+    {
+      "seed": 9127,
+      "family": "nonlinear-mix",
+      "graph": "collider",
+      "trueCount": 5,
+      "recoveredCount": 5,
+      "supported": false,
+      "refusalReason": "nonlinear level/residual dependence 0.152/0.213 exceeds limits 0.12/0.11",
+      "recoveryKind": "none",
+      "arms": [
+        {
+          "arm": "observed",
+          "shd": 10,
+          "count": 5,
+          "countError": 0,
+          "lagError": 10,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "pca",
+          "shd": 5,
+          "count": 5,
+          "countError": 0,
+          "lagError": 5,
+          "supported": true,
+          "scored": true,
+          "interventionTargets": [
+            [
+              4
+            ],
+            [
+              4
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "arm": "true",
+          "shd": 0,
+          "count": 5,
+          "countError": 0,
+          "lagError": 0,
+          "supported": true,
+          "scored": true
+        },
+        {
+          "arm": "recovered",
+          "shd": null,
+          "count": 5,
+          "countError": 0,
+          "lagError": null,
+          "supported": false,
+          "scored": false,
+          "refusalReason": "nonlinear level/residual dependence 0.152/0.213 exceeds limits 0.12/0.11"
+        }
+      ],
+      "elapsedMs": 693
+    }
+  ],
+  "summary": {
+    "primary": {
+      "meanGain": 11,
+      "t": 14.3097599829358,
+      "df": 11,
+      "p": 1.8693363164024007e-8,
+      "wins": 12,
+      "losses": 0,
+      "ties": 0,
+      "signP": 0.00048828125
+    },
+    "gapToTrue": 0.18333333333333332,
+    "countError": 0,
+    "lagError": 0.18333333333333332,
+    "identity": {
+      "meanAbsDiff": 0,
+      "exactCountSeeds": 12
+    },
+    "perFamily": [
+      {
+        "family": "identity-control",
+        "recoveredShd": 0,
+        "observedShd": 0,
+        "countExact": 12,
+        "refusalRate": 0
+      },
+      {
+        "family": "permuted-scaled",
+        "recoveredShd": 0,
+        "observedShd": 0.25,
+        "countExact": 12,
+        "refusalRate": 0
+      },
+      {
+        "family": "orthogonal-mix",
+        "recoveredShd": 0,
+        "observedShd": 11,
+        "countExact": 12,
+        "refusalRate": 0
+      },
+      {
+        "family": "triangular-mix",
+        "recoveredShd": 0.75,
+        "observedShd": 8.75,
+        "countExact": 12,
+        "refusalRate": 0
+      },
+      {
+        "family": "tall-mix",
+        "recoveredShd": 0.16666666666666666,
+        "observedShd": 21.666666666666668,
+        "countExact": 12,
+        "refusalRate": 0
+      },
+      {
+        "family": "rank-deficient",
+        "recoveredShd": 0,
+        "observedShd": 11.916666666666666,
+        "countExact": 0,
+        "refusalRate": 1
+      },
+      {
+        "family": "gaussian-mix",
+        "recoveredShd": 0,
+        "observedShd": 12.5,
+        "countExact": 12,
+        "refusalRate": 1
+      },
+      {
+        "family": "nonlinear-mix",
+        "recoveredShd": 0,
+        "observedShd": 9.916666666666666,
+        "countExact": 12,
+        "refusalRate": 1
+      }
+    ],
+    "refusal": [
+      {
+        "family": "rank-deficient",
+        "refused": 12,
+        "seeds": 12,
+        "wrongGraphs": 0
+      },
+      {
+        "family": "gaussian-mix",
+        "refused": 12,
+        "seeds": 12,
+        "wrongGraphs": 0
+      },
+      {
+        "family": "nonlinear-mix",
+        "refused": 12,
+        "seeds": 12,
+        "wrongGraphs": 0
+      }
+    ]
+  },
+  "checks": [
+    {
+      "id": "exact-confirmation-design",
+      "passed": true,
+      "evidence": "12 new confirmation seeds × 8 families"
+    },
+    {
+      "id": "primary-orthogonal-paired-t",
+      "passed": true,
+      "evidence": "recovered 0.000 vs observed 11.000; gain=11.000000, t(11)=14.309760, p=1.86933632e-8, n=12"
+    },
+    {
+      "id": "secondary-sign-test",
+      "passed": true,
+      "evidence": "reported, not decisive: 12W/0L, exact two-sided p=0.00048828"
+    },
+    {
+      "id": "gap-to-true",
+      "passed": true,
+      "evidence": "mean supported-family SHD gap=0.183333 (maximum 1.5)"
+    },
+    {
+      "id": "variable-count",
+      "passed": true,
+      "evidence": "mean count error=0.000000; exact counts identity-control=12/12, permuted-scaled=12/12, orthogonal-mix=12/12, triangular-mix=12/12, tall-mix=12/12"
+    },
+    {
+      "id": "lag-edge-error",
+      "passed": true,
+      "evidence": "mean recovered lag-edge SHD=0.183333"
+    },
+    {
+      "id": "identity-falsifier",
+      "passed": true,
+      "evidence": "mean absolute gap=0.000000; exact count=12/12"
+    },
+    {
+      "id": "refusal-rank-deficient",
+      "passed": true,
+      "evidence": "12/12 refused; 0 confident graph(s)"
+    },
+    {
+      "id": "refusal-gaussian-mix",
+      "passed": true,
+      "evidence": "12/12 refused; 0 confident graph(s)"
+    },
+    {
+      "id": "refusal-nonlinear-mix",
+      "passed": true,
+      "evidence": "12/12 refused; 0 confident graph(s)"
+    },
+    {
+      "id": "deterministic-replay",
+      "passed": true,
+      "evidence": "seed 9001/identity-control replayed identically"
+    }
+  ],
+  "accepted": true
+}

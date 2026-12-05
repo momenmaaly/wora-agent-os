@@ -1,0 +1,246 @@
+{
+  "protocolId": "wora-mission8-reusable-mechanism-discovery-v1",
+  "status": "development-and-same-family-validation-only",
+  "interpretation": "Finite-grammar evidence-derived mechanism selection and transfer demonstration. This is not open-ended discovery, a physical mechanism claim, or sealed confirmation.",
+  "developmentFamily": "four source environments and a new target environment with shared sin(x squared) shape and environment-specific affine effects/amplitude",
+  "validationFamily": "four source environments and a new target environment with the distinct shared cos(x squared) composition and independently varied affine effects/amplitude; not merely new seeds from the development function family",
+  "baselineDefinitions": {
+    "nearestNeighborMemorization": "Nearest observed calibration x in target; stores examples, no mechanism.",
+    "taskSpecificLinearRegression": "Fit intercept and slope on target calibration only.",
+    "taskSpecificCubicRegression": "OLS cubic polynomial fit on target calibration only.",
+    "fixedPredefinedSquareMechanism": "Target fit constrained to the predefined square feature; does not select a shape from cross-environment evidence."
+  },
+  "development": {
+    "seed": 83017,
+    "discovery": {
+      "status": "discovered-bounded",
+      "mechanism": "sine-of-square",
+      "description": "sine composed with square: sin(x squared)",
+      "composed": true,
+      "support": 4,
+      "validationNormalizedRmse": 0.01080668415094077,
+      "linearBaselineNormalizedRmse": 0.6789609924896867,
+      "marginToNext": 0.6185969283583294,
+      "reason": "finite-grammar mechanism selected from source-environment training evidence and independently supported on held-out source observations",
+      "scores": [
+        {
+          "id": "linear-only",
+          "normalizedRmse": 0.6789609924896867,
+          "environments": 4,
+          "perEnvironment": [
+            0.9541859869463964,
+            0.5768331396799993,
+            0.4402295275761429,
+            0.7445953157562079
+          ]
+        },
+        {
+          "id": "sine-of-square",
+          "normalizedRmse": 0.01080668415094077,
+          "environments": 4,
+          "perEnvironment": [
+            0.01020751086952257,
+            0.01639004860310107,
+            0.003209670848101513,
+            0.01341950628303793
+          ]
+        },
+        {
+          "id": "sine-of-absolute",
+          "normalizedRmse": 0.6294036125092701,
+          "environments": 4,
+          "perEnvironment": [
+            0.9748553088663406,
+            0.5311228986260956,
+            0.38468626782217497,
+            0.6269499747224692
+          ]
+        },
+        {
+          "id": "square",
+          "normalizedRmse": 0.65276127555345,
+          "environments": 4,
+          "perEnvironment": [
+            0.8651909924402816,
+            0.5655819264213995,
+            0.43992698451691165,
+            0.7403451988352072
+          ]
+        },
+        {
+          "id": "cosine-of-square",
+          "normalizedRmse": 0.6657920241077027,
+          "environments": 4,
+          "perEnvironment": [
+            0.9047625610123646,
+            0.5736366858212184,
+            0.43928840520678797,
+            0.7454804443904399
+          ]
+        },
+        {
+          "id": "absolute",
+          "normalizedRmse": 0.6721554452840701,
+          "environments": 4,
+          "perEnvironment": [
+            0.9448618665245181,
+            0.5766835109778932,
+            0.4329275778904878,
+            0.7341488257433813
+          ]
+        },
+        {
+          "id": "sine",
+          "normalizedRmse": 0.687401409395948,
+          "environments": 4,
+          "perEnvironment": [
+            0.9528528135305196,
+            0.56690750064078,
+            0.43344111530329055,
+            0.7964042081092019
+          ]
+        },
+        {
+          "id": "cube",
+          "normalizedRmse": 0.6888867115470781,
+          "environments": 4,
+          "perEnvironment": [
+            0.9555510584680085,
+            0.5660591253321023,
+            0.4321782274716273,
+            0.8017584349165745
+          ]
+        }
+      ]
+    },
+    "targetStatus": "applicable",
+    "targetMae": 0.006483678900395018,
+    "baselines": {
+      "nearestNeighborMemorization": 0.11974094297285864,
+      "taskSpecificLinearRegression": 0.4034835033516928,
+      "taskSpecificCubicRegression": 0.3967013932707202,
+      "fixedPredefinedSquareMechanism": 0.40331509618533296
+    },
+    "sourceEnvironmentCount": 4,
+    "targetCalibrationN": 48,
+    "targetAuditN": 40
+  },
+  "validation": {
+    "seed": 83023,
+    "discovery": {
+      "status": "discovered-bounded",
+      "mechanism": "cosine-of-square",
+      "description": "cosine composed with square: cos(x squared)",
+      "composed": true,
+      "support": 4,
+      "validationNormalizedRmse": 0.005191103991886593,
+      "linearBaselineNormalizedRmse": 1.0024999427290002,
+      "marginToNext": 0.2533704638640051,
+      "reason": "finite-grammar mechanism selected from source-environment training evidence and independently supported on held-out source observations",
+      "scores": [
+        {
+          "id": "linear-only",
+          "normalizedRmse": 1.0024999427290002,
+          "environments": 4,
+          "perEnvironment": [
+            0.7819837753420735,
+            1.1709803052948684,
+            0.987615681874473,
+            1.0694200084045862
+          ]
+        },
+        {
+          "id": "cosine-of-square",
+          "normalizedRmse": 0.005191103991886593,
+          "environments": 4,
+          "perEnvironment": [
+            0.0032080267936692667,
+            0.004728950354051717,
+            0.006292899873502504,
+            0.006534538946322883
+          ]
+        },
+        {
+          "id": "square",
+          "normalizedRmse": 0.2585615678558917,
+          "environments": 4,
+          "perEnvironment": [
+            0.18607264580680558,
+            0.25019492348163547,
+            0.28428596038043724,
+            0.3136927417546884
+          ]
+        },
+        {
+          "id": "absolute",
+          "normalizedRmse": 0.31631854796237674,
+          "environments": 4,
+          "perEnvironment": [
+            0.25432830512592425,
+            0.3432060216570172,
+            0.35165705386281854,
+            0.316082811203747
+          ]
+        },
+        {
+          "id": "sine-of-absolute",
+          "normalizedRmse": 0.6109983218956602,
+          "environments": 4,
+          "perEnvironment": [
+            0.48665382445594435,
+            0.6709455312992318,
+            0.6453261023660951,
+            0.6410678294613694
+          ]
+        },
+        {
+          "id": "sine-of-square",
+          "normalizedRmse": 1.0089780260255365,
+          "environments": 4,
+          "perEnvironment": [
+            0.771016894888655,
+            1.1667119814594862,
+            0.9916688901908435,
+            1.1065143375631614
+          ]
+        },
+        {
+          "id": "sine",
+          "normalizedRmse": 1.0465538164049635,
+          "environments": 4,
+          "perEnvironment": [
+            0.7779817920467984,
+            1.2160274699873583,
+            0.9974763611922128,
+            1.1947296423934843
+          ]
+        },
+        {
+          "id": "cube",
+          "normalizedRmse": 1.0480183269452095,
+          "environments": 4,
+          "perEnvironment": [
+            0.7785173357582094,
+            1.2136480961195806,
+            0.9983003261783644,
+            1.2016075497246832
+          ]
+        }
+      ]
+    },
+    "targetStatus": "applicable",
+    "targetMae": 0.006225756399982516,
+    "baselines": {
+      "nearestNeighborMemorization": 0.06708764272071366,
+      "taskSpecificLinearRegression": 0.682973872741893,
+      "taskSpecificCubicRegression": 0.14215370837395364,
+      "fixedPredefinedSquareMechanism": 0.14834215736609851
+    },
+    "sourceEnvironmentCount": 4,
+    "targetCalibrationN": 48,
+    "targetAuditN": 40
+  },
+  "developmentSeed": 83017,
+  "validationSeed": 83023,
+  "artifactSha256": "9317104987e9fe1c96d2577cda976b02fab6dcdf3dc12e38ba0596bf15f75f68"
+}

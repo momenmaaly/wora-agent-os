@@ -1,0 +1,573 @@
+{
+  "id": "cae_e127e7d998e64c4f",
+  "workspaceId": "causal-proof",
+  "schemaVersion": "1.0",
+  "commit": "fedf941",
+  "seeds": [
+    11,
+    29,
+    47,
+    71,
+    101,
+    131,
+    151,
+    173,
+    197,
+    223,
+    251,
+    277
+  ],
+  "budgets": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "architectures": [
+    "majority",
+    "observational-pc",
+    "observational-ges",
+    "random-intervention",
+    "active-intervention",
+    "active-blind"
+  ],
+  "chanceShd": 2.625,
+  "contrasts": [
+    {
+      "budget": 1,
+      "candidateArchitecture": "active-intervention",
+      "baselineArchitecture": "random-intervention",
+      "candidateShd": 0.625,
+      "baselineShd": 1.375,
+      "meanGain": 0.75,
+      "wins": 8,
+      "losses": 2,
+      "ties": 2,
+      "signTestP": 0.109375,
+      "pairedT": 3.4127787539671264,
+      "pairedP": 0.0006431425564450421,
+      "perSeed": [
+        {
+          "seed": 11,
+          "candidate": 0.5,
+          "baseline": 0.25
+        },
+        {
+          "seed": 29,
+          "candidate": 0.75,
+          "baseline": 2
+        },
+        {
+          "seed": 47,
+          "candidate": 0.5,
+          "baseline": 2.25
+        },
+        {
+          "seed": 71,
+          "candidate": 0,
+          "baseline": 2
+        },
+        {
+          "seed": 101,
+          "candidate": 0.75,
+          "baseline": 0.75
+        },
+        {
+          "seed": 131,
+          "candidate": 0.75,
+          "baseline": 1.75
+        },
+        {
+          "seed": 151,
+          "candidate": 1,
+          "baseline": 1
+        },
+        {
+          "seed": 173,
+          "candidate": 0.5,
+          "baseline": 1.5
+        },
+        {
+          "seed": 197,
+          "candidate": 0.75,
+          "baseline": 1.5
+        },
+        {
+          "seed": 223,
+          "candidate": 0.75,
+          "baseline": 2
+        },
+        {
+          "seed": 251,
+          "candidate": 0.25,
+          "baseline": 0.75
+        },
+        {
+          "seed": 277,
+          "candidate": 1,
+          "baseline": 0.75
+        }
+      ]
+    },
+    {
+      "budget": 1,
+      "candidateArchitecture": "active-intervention",
+      "baselineArchitecture": "observational-ges",
+      "candidateShd": 0.625,
+      "baselineShd": 2.5,
+      "meanGain": 1.875,
+      "wins": 12,
+      "losses": 0,
+      "ties": 0,
+      "signTestP": 0.00048828125,
+      "pairedT": 6.66791405495837,
+      "pairedP": 2.6087354498827153e-11,
+      "perSeed": [
+        {
+          "seed": 11,
+          "candidate": 0.5,
+          "baseline": 2.75
+        },
+        {
+          "seed": 29,
+          "candidate": 0.75,
+          "baseline": 2.75
+        },
+        {
+          "seed": 47,
+          "candidate": 0.5,
+          "baseline": 2
+        },
+        {
+          "seed": 71,
+          "candidate": 0,
+          "baseline": 3.75
+        },
+        {
+          "seed": 101,
+          "candidate": 0.75,
+          "baseline": 2.75
+        },
+        {
+          "seed": 131,
+          "candidate": 0.75,
+          "baseline": 3.25
+        },
+        {
+          "seed": 151,
+          "candidate": 1,
+          "baseline": 2.25
+        },
+        {
+          "seed": 173,
+          "candidate": 0.5,
+          "baseline": 3.25
+        },
+        {
+          "seed": 197,
+          "candidate": 0.75,
+          "baseline": 3.25
+        },
+        {
+          "seed": 223,
+          "candidate": 0.75,
+          "baseline": 1.75
+        },
+        {
+          "seed": 251,
+          "candidate": 0.25,
+          "baseline": 1
+        },
+        {
+          "seed": 277,
+          "candidate": 1,
+          "baseline": 1.25
+        }
+      ]
+    },
+    {
+      "budget": 1,
+      "candidateArchitecture": "active-intervention",
+      "baselineArchitecture": "active-blind",
+      "candidateShd": 0.625,
+      "baselineShd": 2.5,
+      "meanGain": 1.875,
+      "wins": 12,
+      "losses": 0,
+      "ties": 0,
+      "signTestP": 0.00048828125,
+      "pairedT": 6.66791405495837,
+      "pairedP": 2.6087354498827153e-11,
+      "perSeed": [
+        {
+          "seed": 11,
+          "candidate": 0.5,
+          "baseline": 2.75
+        },
+        {
+          "seed": 29,
+          "candidate": 0.75,
+          "baseline": 2.75
+        },
+        {
+          "seed": 47,
+          "candidate": 0.5,
+          "baseline": 2
+        },
+        {
+          "seed": 71,
+          "candidate": 0,
+          "baseline": 3.75
+        },
+        {
+          "seed": 101,
+          "candidate": 0.75,
+          "baseline": 2.75
+        },
+        {
+          "seed": 131,
+          "candidate": 0.75,
+          "baseline": 3.25
+        },
+        {
+          "seed": 151,
+          "candidate": 1,
+          "baseline": 2.25
+        },
+        {
+          "seed": 173,
+          "candidate": 0.5,
+          "baseline": 3.25
+        },
+        {
+          "seed": 197,
+          "candidate": 0.75,
+          "baseline": 3.25
+        },
+        {
+          "seed": 223,
+          "candidate": 0.75,
+          "baseline": 1.75
+        },
+        {
+          "seed": 251,
+          "candidate": 0.25,
+          "baseline": 1
+        },
+        {
+          "seed": 277,
+          "candidate": 1,
+          "baseline": 1.25
+        }
+      ]
+    }
+  ],
+  "table": [
+    {
+      "architecture": "majority",
+      "budget": 0,
+      "shd": 7.5,
+      "effectMae": 0.6995307554579265,
+      "exactRecovery": 0,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 1
+    },
+    {
+      "architecture": "observational-pc",
+      "budget": 0,
+      "shd": 3.6041666666666665,
+      "effectMae": 0.6622184150114172,
+      "exactRecovery": 0,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.6144593253968252
+    },
+    {
+      "architecture": "observational-ges",
+      "budget": 0,
+      "shd": 2.5,
+      "effectMae": 0.38205587613956643,
+      "exactRecovery": 16,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.6618303571428572
+    },
+    {
+      "architecture": "random-intervention",
+      "budget": 0,
+      "shd": 2.5,
+      "effectMae": 0.38205587613956643,
+      "exactRecovery": 16,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.6618303571428572
+    },
+    {
+      "architecture": "random-intervention",
+      "budget": 1,
+      "shd": 1.375,
+      "effectMae": 0.2417671493682569,
+      "exactRecovery": 24,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.8190724206349206
+    },
+    {
+      "architecture": "random-intervention",
+      "budget": 2,
+      "shd": 0.6666666666666666,
+      "effectMae": 0.11615546768809469,
+      "exactRecovery": 30,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.9094742063492064
+    },
+    {
+      "architecture": "random-intervention",
+      "budget": 3,
+      "shd": 0.3541666666666667,
+      "effectMae": 0.08217373090098587,
+      "exactRecovery": 37,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.9521329365079366
+    },
+    {
+      "architecture": "active-intervention",
+      "budget": 0,
+      "shd": 2.5,
+      "effectMae": 0.38205587613956643,
+      "exactRecovery": 16,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.6618303571428572
+    },
+    {
+      "architecture": "active-intervention",
+      "budget": 1,
+      "shd": 0.625,
+      "effectMae": 0.10379594251219441,
+      "exactRecovery": 30,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.9241071428571428
+    },
+    {
+      "architecture": "active-intervention",
+      "budget": 2,
+      "shd": 0.20833333333333334,
+      "effectMae": 0.03341408169604681,
+      "exactRecovery": 41,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.9758184523809524
+    },
+    {
+      "architecture": "active-intervention",
+      "budget": 3,
+      "shd": 0.041666666666666664,
+      "effectMae": 0.013345855764208207,
+      "exactRecovery": 46,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.9973958333333334
+    },
+    {
+      "architecture": "active-blind",
+      "budget": 0,
+      "shd": 2.5,
+      "effectMae": 0.38205587613956643,
+      "exactRecovery": 16,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.6618303571428572
+    },
+    {
+      "architecture": "active-blind",
+      "budget": 1,
+      "shd": 2.5,
+      "effectMae": 0.37744140456627484,
+      "exactRecovery": 16,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.6618303571428572
+    },
+    {
+      "architecture": "active-blind",
+      "budget": 2,
+      "shd": 2.5,
+      "effectMae": 0.3777570350119864,
+      "exactRecovery": 16,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.6618303571428572
+    },
+    {
+      "architecture": "active-blind",
+      "budget": 3,
+      "shd": 2.5,
+      "effectMae": 0.375699560042748,
+      "exactRecovery": 16,
+      "ambiguity": 5.25,
+      "orientationAccuracy": 0.6618303571428572
+    }
+  ],
+  "perFamily": [
+    {
+      "family": "chain",
+      "architecture": "observational-ges",
+      "budget": 0,
+      "shd": 4.583333333333333
+    },
+    {
+      "family": "collider",
+      "architecture": "observational-ges",
+      "budget": 0,
+      "shd": 0
+    },
+    {
+      "family": "confounder",
+      "architecture": "observational-ges",
+      "budget": 0,
+      "shd": 2.5
+    },
+    {
+      "family": "bow",
+      "architecture": "observational-ges",
+      "budget": 0,
+      "shd": 3.25
+    },
+    {
+      "family": "chain",
+      "architecture": "random-intervention",
+      "budget": 1,
+      "shd": 1.25
+    },
+    {
+      "family": "collider",
+      "architecture": "random-intervention",
+      "budget": 1,
+      "shd": 0
+    },
+    {
+      "family": "confounder",
+      "architecture": "random-intervention",
+      "budget": 1,
+      "shd": 1
+    },
+    {
+      "family": "bow",
+      "architecture": "random-intervention",
+      "budget": 1,
+      "shd": 1.5833333333333333
+    },
+    {
+      "family": "chain",
+      "architecture": "active-intervention",
+      "budget": 1,
+      "shd": 0.6666666666666666
+    },
+    {
+      "family": "collider",
+      "architecture": "active-intervention",
+      "budget": 1,
+      "shd": 0
+    },
+    {
+      "family": "confounder",
+      "architecture": "active-intervention",
+      "budget": 1,
+      "shd": 0
+    },
+    {
+      "family": "bow",
+      "architecture": "active-intervention",
+      "budget": 1,
+      "shd": 1.5
+    }
+  ],
+  "noiseControl": [
+    {
+      "architecture": "observational-ges",
+      "shd": 4,
+      "effectMae": 0.6709446617277876
+    },
+    {
+      "architecture": "random-intervention",
+      "shd": 0.6666666666666666,
+      "effectMae": 0.15755267249582527
+    },
+    {
+      "architecture": "active-intervention",
+      "shd": 0.16666666666666666,
+      "effectMae": 0.0414556309845327
+    }
+  ],
+  "checks": [
+    {
+      "id": "seeds",
+      "status": "passed",
+      "evidence": "12 seeds (pre-registered minimum 12)"
+    },
+    {
+      "id": "holdout-families-unseen",
+      "status": "passed",
+      "evidence": "dev=diamond holdout=chain,collider,confounder,bow"
+    },
+    {
+      "id": "candidate-beats-majority",
+      "status": "passed",
+      "evidence": "candidate SHD 0.63 vs empty graph 7.50"
+    },
+    {
+      "id": "candidate-beats-chance-level",
+      "status": "passed",
+      "evidence": "candidate 0.63 vs analytic equivalence-class chance level 2.63 (need gain >= 0.5)"
+    },
+    {
+      "id": "candidate-beats-observational",
+      "status": "passed",
+      "evidence": "paired gain 1.88 at budget 1 (need >= 0.5); 12W/0L/0T, sign p=0.000"
+    },
+    {
+      "id": "candidate-beats-random-targeting",
+      "status": "failed",
+      "evidence": "paired gain 0.75 at equal budget 1 (need >= 0.25); 8W/2L/2T, sign p=0.109, t=3.41, p=0.0006"
+    },
+    {
+      "id": "candidate-beats-active-blind",
+      "status": "passed",
+      "evidence": "paired gain 1.88 vs a policy that targets actively but ignores interventional rows"
+    },
+    {
+      "id": "targeting-mechanism",
+      "status": "passed",
+      "evidence": "chosen-target MEC disagreement candidate 4.3909 vs random 1.2643"
+    },
+    {
+      "id": "effect-prediction-improves",
+      "status": "passed",
+      "evidence": "candidate MAE 0.104 vs observational 0.382"
+    },
+    {
+      "id": "no-regression-at-saturation",
+      "status": "passed",
+      "evidence": "at budget 3 candidate 0.04 vs random 0.35 (allowed regression 0.25)"
+    },
+    {
+      "id": "high-noise-still-identifiable",
+      "status": "passed",
+      "evidence": "at sigma=2.5: observational-ges=4.0, random-intervention=0.7, active-intervention=0.2"
+    },
+    {
+      "id": "native",
+      "status": "passed",
+      "evidence": "closed-form algebra; no provider, GPU, network or paid call"
+    },
+    {
+      "id": "reproducible",
+      "status": "passed",
+      "evidence": "seed 11 recomputed from scratch SHD 2.000 vs memoised 2.000"
+    },
+    {
+      "id": "falsification-control",
+      "status": "passed",
+      "evidence": "family collider has zero orientation ambiguity, so gain must be ~0; observed 0.00"
+    }
+  ],
+  "accepted": false,
+  "native": true,
+  "externalModelRequired": false,
+  "recordedKnowledge": [
+    "knw_a4498aedf6194556"
+  ],
+  "createdAt": "2026-12-02T02:28:34.302Z",
+  "elapsedMs": 70566
+}

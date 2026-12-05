@@ -36,3 +36,6 @@ Thumbs.db
 
 # WORA OS runtime data (SQLite, generated workspaces, mission reports)
 data/
+
+# Private external backups (contain .env secrets and runtime data)
+backups/

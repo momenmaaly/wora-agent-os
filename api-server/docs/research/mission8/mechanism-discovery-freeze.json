@@ -1,0 +1,13 @@
+{
+  "protocolId": "wora-mission8-reusable-mechanism-discovery-v1",
+  "protocolSha256": "c452a6a9796f73171b99db3414bac68a8b8c8f4ea30a479406a4a76baca25070",
+  "codeSha256": {
+    "api-server/src/os/reusable-mechanism-discovery.ts": "ced93cf9a09a91843d8951b0a004ebf7ce76dc9268a80e133e01a97611f7b87d",
+    "api-server/src/os/reusable-mechanism-discovery.test.ts": "a3b89740448e1c5f9042642cd332273a8f71b691d94e2460cb04f6539a8bf55e",
+    "api-server/src/os/mechanism-discovery-data.ts": "11be715621bfc30a26d4733b0ce031131ea5f2a5a94b2db6c1c2a344a3eb9b49",
+    "api-server/src/scripts/develop-m8-mechanism-discovery.ts": "ffc5e3a75be74bc864067ef21233433e26743642a24ae2045176b89c3b73b34f",
+    "api-server/src/scripts/run-m8-mechanism-discovery.ts": "68f66403f65db2b0ab0e0fd9ed52d5b3bb399b74fd02d49a0f4e63681f5ccf44",
+    "api-server/src/scripts/verify-m8-mechanism-discovery.ts": "0152bf635b82caadc0cb705e0d422d41006face357d671081acaf455f9601e2b",
+    "api-server/package.json": "731b17b4732b4ef85e2df5e72bde0dc92f572f034b3269478ba714cdc974bd86"
+  }
+}

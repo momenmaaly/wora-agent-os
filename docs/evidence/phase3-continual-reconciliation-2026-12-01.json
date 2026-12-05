@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "phase3-evidence-reconciliation",
+  "generatedAt": "2026-12-01T22:36:03.162Z",
+  "source": {
+    "path": "/workspace/project/wora-cloud-computer-browser/docs/evidence/continual-adaptation-proof-2026-12-01.json",
+    "sha256": "d71a1cbd638dae20510a373f89db58e09695b2ad9cf3d04ea66b93694d56b086",
+    "commit": "355b9adf168044ac6429595ac3d4f034eff51cb8"
+  },
+  "preserved": true,
+  "conclusion": "The 175 and 150 figures use different denominator windows. The +2 and -1 adaptation figures use different aggregation windows. Both are correct for their stated metrics; the Phase 3 report did not label the windows clearly enough.",
+  "calculations": {
+    "allStages": {
+      "seeds": 5,
+      "stagesPerSeed": 5,
+      "stageRows": 25,
+      "totalHiddenTasks": 175,
+      "postSolved": 109,
+      "adaptationGainSum": 2,
+      "includesStableStage": true
+    },
+    "shiftedStages": {
+      "stageKinds": [
+        "sudden",
+        "gradual",
+        "reversal",
+        "new-family"
+      ],
+      "stageRows": 20,
+      "totalHiddenTasks": 150,
+      "postSolved": 92,
+      "adaptationGainSum": -1,
+      "includesStableStage": false
+    },
+    "stableStage": {
+      "stageRows": 5,
+      "totalHiddenTasks": 25,
+      "postSolved": 17,
+      "adaptationGainSum": 3
+    },
+    "perStage": [
+      {
+        "stage": 0,
+        "kind": "stable",
+        "seeds": 5,
+        "preSolved": 14,
+        "postSolved": 17,
+        "total": 25,
+        "adaptationGain": 3
+      },
+      {
+        "stage": 1,
+        "kind": "sudden",
+        "seeds": 5,
+        "preSolved": 19,
+        "postSolved": 18,
+        "total": 25,
+        "adaptationGain": -1
+      },
+      {
+        "stage": 2,
+        "kind": "gradual",
+        "seeds": 5,
+        "preSolved": 22,
+        "postSolved": 22,
+        "total": 30,
+        "adaptationGain": 0
+      },
+      {
+        "stage": 3,
+        "kind": "reversal",
+        "seeds": 5,
+        "preSolved": 16,
+        "postSolved": 16,
+        "total": 25,
+        "adaptationGain": 0
+      },
+      {
+        "stage": 4,
+        "kind": "new-family",
+        "seeds": 5,
+        "preSolved": 36,
+        "postSolved": 36,
+        "total": 70,
+        "adaptationGain": 0
+      }
+    ]
+  },
+  "checks": {
+    "artifactShiftedDenominator": true,
+    "artifactShiftedSolved": true,
+    "artifactShiftedGain": true,
+    "baselineDenominator": true
+  },
+  "allChecksPassed": true,
+  "limitations": [
+    "This is a reconciliation of the preserved artifact, not a new experiment.",
+    "The original evidence file is unchanged; its SHA-256 is recorded above.",
+    "The 175 total includes the stable stage; the architecture comparison intentionally excludes it.",
+    "The +2 sum includes the stable stage gain; the aggregate -1 is the shifted-stage-only gain."
+  ]
+}

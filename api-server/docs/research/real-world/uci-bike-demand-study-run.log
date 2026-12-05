@@ -1,0 +1,18 @@
+Frozen runner command (executed once after the pre-outcome GitHub timestamp receipt was committed):
+
+```sh
+WORA_BIKE_DATA_PATH=/tmp/UCI_BikeSharing_day.csv python3 src/scripts/run-uci-bike-demand-study.py
+```
+
+Output:
+
+```text
+[FAIL] relative-weather-mae: relative MAE reduction=-0.001279; required >=0.05
+[FAIL] paired-block-bootstrap: 14-day block bootstrap 95% CI for MAE reduction=[-59.359246,49.466385]
+[FAIL] beats-lag7: weather MAE=2081.650567; lag7 MAE=1110.396175
+[PASS] beats-month-weekday-climatology: weather MAE=2081.650567; climatology MAE=2341.996721
+[PASS] complete-2012-and-no-lookahead: 366 consecutive target days; only prior-day weather and t-7 demand used
+2012 weather MAE 2081.651 vs calendar+lag7 2078.992; relative reduction -0.13%; ACCEPTED=False; wrote /home/user/wora-agent-os/api-server/docs/research/real-world/uci-bike-demand-results.json and /home/user/wora-agent-os/api-server/docs/research/real-world/uci-bike-demand-predictions.csv
+```
+
+Result: **NOT ACCEPTED** under the frozen protocol. The public source file matched the pinned 56,837-byte Git blob before parsing; SHA-256 and split details are preserved in the JSON. No criterion, model, feature, alpha, or holdout was modified after this result. The raw CSV remains outside the repository because the public mirror provides no license metadata. The predictions CSV was normalized from the Python CSV writer's CRLF to LF line endings only for repository whitespace policy; prediction cells were unchanged, and the independent verifier was run again and passed with identical metrics.

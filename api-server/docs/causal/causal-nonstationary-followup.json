@@ -1,0 +1,147 @@
+{
+  "criteria": {
+    "maxSuddenAdaptationWindows": 3,
+    "materiality": 0.25,
+    "minAbstentionPrecision": 0.6,
+    "minCoverage": 0.6,
+    "sourceWindows": 10,
+    "targetWindows": 2,
+    "minTransferHazard": 0.05,
+    "maxGatedNegativeTransfer": 0.05,
+    "minRetentionGain": 0.2
+  },
+  "calibration": {
+    "abstentionPrecision": 0.625,
+    "coverage": 0.9682539682539683,
+    "predictionMae": 0.009270526136309251
+  },
+  "adaptationByType": [
+    {
+      "type": "permanent",
+      "windows": 2.8333333333333335,
+      "streams": 8
+    },
+    {
+      "type": "gradual",
+      "windows": 5.75,
+      "streams": 8
+    },
+    {
+      "type": "temporary",
+      "windows": 4.75,
+      "streams": 8
+    },
+    {
+      "type": "recurring",
+      "windows": 3.25,
+      "streams": 8
+    },
+    {
+      "type": "upstream-shift",
+      "windows": 0,
+      "streams": 8
+    },
+    {
+      "type": "invariant",
+      "windows": null,
+      "streams": 0
+    },
+    {
+      "type": "latent-change",
+      "windows": 4,
+      "streams": 8
+    }
+  ],
+  "adaptationToAchievableFloor": [
+    {
+      "type": "permanent",
+      "windows": 1.7142857142857142,
+      "streams": 8
+    },
+    {
+      "type": "gradual",
+      "windows": 3.125,
+      "streams": 8
+    },
+    {
+      "type": "temporary",
+      "windows": 2.125,
+      "streams": 8
+    },
+    {
+      "type": "recurring",
+      "windows": 1.75,
+      "streams": 8
+    },
+    {
+      "type": "upstream-shift",
+      "windows": 0,
+      "streams": 8
+    },
+    {
+      "type": "invariant",
+      "windows": null,
+      "streams": 0
+    },
+    {
+      "type": "latent-change",
+      "windows": 4.625,
+      "streams": 8
+    }
+  ],
+  "transfer": [
+    {
+      "strategy": "scratch",
+      "changed": 0.03111920769088901,
+      "invariant": 0.02920589162505045,
+      "predictionMae": 0.0042702428234849855,
+      "negativeTransfer": 0,
+      "retentionGain": 0
+    },
+    {
+      "strategy": "full-transfer",
+      "changed": 1.325415584955899,
+      "invariant": 0.015245578099255565,
+      "predictionMae": 0.09243968816830006,
+      "negativeTransfer": 1.29429637726501,
+      "retentionGain": 0.47799648457987354
+    },
+    {
+      "strategy": "invariance-gated",
+      "changed": 0.03111920769088901,
+      "invariant": 0.015245578099255565,
+      "predictionMae": 0.0010249614850614147,
+      "negativeTransfer": 0,
+      "retentionGain": 0.47799648457987354
+    }
+  ],
+  "checks": [
+    {
+      "id": "sudden-adaptation",
+      "status": "passed",
+      "evidence": "sudden (permanent) changes recover in 2.83 windows (max 3); gradual 5.8 and temporary 4.8 are reported per type rather than averaged in, because neither has a recovery point"
+    },
+    {
+      "id": "calibration",
+      "status": "passed",
+      "evidence": "withholding is now conditional on materiality: when it abstained the stale answer was materially wrong 63% of the time (need 60%), predicting 97% of windows (need 60%)"
+    },
+    {
+      "id": "transfer-hazard",
+      "status": "passed",
+      "evidence": "copying the source wholesale costs 1.294 on changed mechanisms (need >= 0.05)"
+    },
+    {
+      "id": "transfer-retention",
+      "status": "passed",
+      "evidence": "gating keeps 48% of the invariant-mechanism error it would otherwise pay (need 20%), with negative transfer 0.000 on changed mechanisms (max 0.05); source 10 windows vs target 2"
+    },
+    {
+      "id": "reproducible",
+      "status": "passed",
+      "evidence": "same streams, same seeds, same code path as mission 4; only the three declared defects differ"
+    }
+  ],
+  "accepted": true,
+  "elapsedMs": 4849
+}
