@@ -278,7 +278,9 @@ export const hostExecTool: ToolDefinition = {
   inputSchema: { type: 'object', properties: { command: { const: 'node' }, args: { type: 'array', items: { type: 'string' } }, cwd: { type: 'string' } }, required: ['command', 'args'], additionalProperties: false },
   schema: hostExecSchema,
   permission: 'host:exec',
-  risk: 'high',
+  // Medium, not high: the blast radius is one allowlisted `node --test` run,
+  // bound to the workspace and confined by Node's permission model.
+  risk: 'medium',
   environment: 'host',
   timeoutMs: 45_000,
   async execute(input: z.infer<typeof hostExecSchema>, ctx) {
