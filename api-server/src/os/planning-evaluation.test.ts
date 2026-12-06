@@ -50,7 +50,10 @@ test('mixed-risk independent tasks: reordering changes order, not total cost; no
   assert.deepEqual(direct!.order, [0, 1, 2]);
   assert.deepEqual(riskFirst!.order, [1, 2, 0]);
   assert.equal(direct!.metrics.totalCost, riskFirst!.metrics.totalCost);
-  assert.equal(direct!.metrics.maxRisk, 'high');
+  // host.exec was reclassified high to medium (allowlisted `node --test`, workspace-bound), so the
+  // highest risk in this plan is now the scaffold.webapp task. The metric still has to report the
+  // real maximum rather than a fixed label.
+  assert.equal(direct!.metrics.maxRisk, 'medium');
   assert.equal(comparison.preferred.strategy, 'direct');
   console.log(`[planning-eval] mixed-risk direct=${direct!.order.join(',')} risk-first=${riskFirst!.order.join(',')} totalCost=${direct!.metrics.totalCost}`);
 });
