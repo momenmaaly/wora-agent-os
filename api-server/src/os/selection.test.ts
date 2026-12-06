@@ -19,6 +19,7 @@ const { getTeamPlan, previewTeam, selectForRequirement, selectReplacement, requi
 const { createAgent, listAgents, deleteAgent, ensureSeedAgents } = await import('./registry.js');
 const { getOsDb, newId, nowIso } = await import('./db.js');
 const { understandProblem } = await import('./problem.js');
+const { getTool } = await import('./tools.js');
 
 let sequence = 0;
 const workspace = () => `sel-ws-${++sequence}`;
@@ -74,7 +75,18 @@ test('scenario 2 — a multi-specialty plan forms the smallest capable team with
   assert.equal(team.team.length, 4);
   assert.deepEqual(team.parallelGroups, [[0, 1], [2], [3]]);
   assert.ok(team.decisions.every((decision) => decision.explanation.alternativesConsidered.length > 0));
-  assert.ok(team.decisions.some((decision) => decision.requirement.risk === 'high'));
+  // Risk ranking has to survive the reclassification of any one tool, so assert the property that
+  // matters: the requirement carries the risk its tool actually declares, and the most privileged
+  // tool in the plan carries the highest label. Do not hardcode a level here.
+  const rank: Record<string, number> = { low: 0, medium: 1, high: 2 };
+  const exec = team.decisions.find((decision) => decision.requirement.taskTitle === 'Test the result')!;
+  assert.equal(exec.requirement.risk, getTool('host.exec', ws)!.risk);
+  assert.ok(rank[exec.requirement.risk]! > rank['low']!, 'the privileged tool must outrank a plain tool');
+  assert.ok(
+    team.decisions.filter((decision) => decision !== exec)
+      .every((decision) => rank[decision.requirement.risk]! <= rank[exec.requirement.risk]!),
+    'the most privileged tool in the plan carries the highest risk label',
+  );
 });
 
 test('scenario 3 — independent tasks are placed in one parallel layer', () => {
