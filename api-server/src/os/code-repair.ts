@@ -59,7 +59,8 @@ function branchOf(repo: string): string | null {
   } catch { return null; }
 }
 
-function validatePatch(patch: string): string[] {
+/** The patch rules `code.repair` enforces, exported so any patch author uses the identical rules. */
+export function validatePatch(patch: string): string[] {
   const issues: string[] = [];
   if (Buffer.byteLength(patch, 'utf8') > MAX_PATCH_BYTES) issues.push('patch is too large');
   const lines = patch.split(/\r?\n/u);
