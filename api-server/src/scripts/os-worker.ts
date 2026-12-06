@@ -16,6 +16,28 @@ if (process.env['WORA_OS_DB'] === ':memory:') {
   console.error('The worker needs a file-backed WORA_OS_DB; :memory: cannot be shared with the API process');
   process.exit(2);
 }
+/**
+ * A workspace id the API never writes to is the quiet failure mode: missions are
+ * queued as `wora-<userId>` (os/router.ts) while the worker polls whatever
+ * WORA_OS_WORKSPACE_ID says, nothing errors, and the queue never drains. Check
+ * the database before the loops start so a mismatch stops the process instead of
+ * leaving it healthy and idle. An empty database is a first boot, not a fault.
+ */
+const { inspectWorkerWorkspace } = await import('../os/worker-workspace.js');
+const workspaceCheck = inspectWorkerWorkspace({
+  workspaceId,
+  allowForeign: process.env['WORA_OS_ALLOW_FOREIGN_WORKSPACE'] === '1',
+});
+if (workspaceCheck.fatal) {
+  console.error(JSON.stringify({ event: 'worker.workspace_mismatch', ...workspaceCheck }));
+  console.error(`WORA_OS_WORKSPACE_ID="${workspaceId}" is not one of this database's workspaces. Point it at one of [${workspaceCheck.knownWorkspaces.join(', ')}], or set WORA_OS_ALLOW_FOREIGN_WORKSPACE=1 if the API will create it later.`);
+  process.exit(2);
+}
+if (workspaceCheck.exists) {
+  console.log(JSON.stringify({ event: 'worker.workspace_ok', workspaceId }));
+} else {
+  console.warn(JSON.stringify({ event: 'worker.workspace_unclaimed', workspaceId, reason: workspaceCheck.reason }));
+}
 const { startWorker, workerStatus } = await import('../os/worker.js');
 const { startResearchWorker } = await import('../os/research-worker.js');
 const intervalMs = Number(process.env['WORA_OS_WORKER_INTERVAL_MS'] ?? 15_000);

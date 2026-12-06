@@ -1,0 +1,54 @@
+name: WORA protected evaluators
+
+# Five test files are held out of the default suite on purpose:
+#   src/os/causal-lab.test.ts
+#   src/os/causal-integration.test.ts
+#   src/os/causal-representation-lab.test.ts
+#   src/os/causal-lag-order-lab.test.ts
+#   src/os/self-improvement.test.ts
+#
+# src/scripts/test-safe-os.mjs leaves them out of `npm test` because they run
+# held-out evaluations rather than ordinary unit checks, and its own comment says
+# not to run them during a mission. They are still discoverable through
+# `npm run test:protected-causal-evaluators`, which this workflow calls.
+#
+# Manual only. Nothing here runs on a push or a pull request, because a held-out
+# evaluation that runs on every commit stops being held out.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to evaluate. Empty means the branch the workflow runs from.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wora-protected-evaluators-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  protected-evaluators:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: api-server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+      - run: npm ci
+      # Fails if any of the five files has gone missing or the selection drifted.
+      - name: Check the protected set is intact
+        run: node src/scripts/test-safe-os.mjs --list
+      - name: Run the five protected evaluators
+        run: npm run test:protected-causal-evaluators

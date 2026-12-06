@@ -51,6 +51,7 @@ export interface SchedulerTickWork {
   resourceStopped?: string[];
   autonomyActed?: boolean;
   briefingActed?: boolean;
+  approvalAttentionActed?: boolean;
   experimentActed?: boolean;
   asiExperimentActed?: boolean;
   researchActed?: boolean;
