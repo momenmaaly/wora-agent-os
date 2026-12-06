@@ -54,7 +54,9 @@ test('a run executes every item, keeps the raw output and records the verdict', 
   assert.equal(run.summary.verdict, 'fail');
   assert.equal(run.summary.commit, 'deadbeef');
   assert.match(run.suiteVersion, /^unit-suite@[0-9a-f]{16}$/u);
-  assert.equal(run.results.find((row: { id: string }) => row.id === 'fails-unexpectedly').status, 'failed');
+  const unexpected = run.results.find((row: { id: string }) => row.id === 'fails-unexpectedly');
+  assert.ok(unexpected, 'the failing item must be present in the run results');
+  assert.equal(unexpected.status, 'failed');
   const stored = getOsDb().prepare('SELECT COUNT(*) AS n FROM os_benchmark_runs WHERE id = ?').get(run.id) as { n: number };
   assert.equal(Number(stored.n), 1);
   const card = evalScorecard(run);
