@@ -39,6 +39,7 @@ import { filterProblemForActor, modelProblem, saveProblemModel, getProblemModel 
 import { inferProblemStructure } from './problem-structure.js';
 import { evaluateSemanticCompatibility } from './semantic-contracts.js';
 import { verifyMissionOutcome, getMissionOutcome } from './outcome-verification.js';
+import { recordTerminalEvidence } from './mission-evidence.js';
 import { buildDeterministicReasoning, filterReasoningForActor, summarizeReasoning, updateReasoningWithEvidence } from './reasoning-engine.js';
 import { saveReasoningModel, getReasoningModel, recordOutcomeReasoningEvidence } from './reasoning-store.js';
 import type { ClarificationAnswer } from './clarification.js';
@@ -1989,6 +1990,9 @@ export function markInterruptedMissions(workspaceId?: string): number {
     db.prepare("UPDATE os_missions SET status = 'failed', summary = 'Interrupted by a process restart — resume the mission to continue from completed tasks.', updated_at = ? WHERE id = ?")
       .run(nowIso(), mission.id);
     audit(db, { workspaceId: mission.workspace_id, actor: 'system', action: 'mission.interrupted', subject: mission.id, detail: { reason: 'process restart' } });
+    // The mission will never reach finalizeMission, so without this it would be
+    // the one kind of mission that leaves no artifact and no outcome evidence.
+    recordTerminalEvidence({ workspaceId: mission.workspace_id, missionId: mission.id, reason: 'interrupted_by_process_restart', actor: 'system' });
   }
   return stale.length;
 }
@@ -2020,6 +2024,9 @@ export function cancelMission(workspaceId: string, missionId: string, actor: str
     clearMissionLeases(workspaceId, missionId);
     db.prepare("UPDATE os_tasks SET status = 'cancelled', updated_at = ? WHERE mission_id = ? AND status NOT IN ('completed', 'cancelled')").run(nowIso(), missionId);
     audit(db, { workspaceId, actor, action: 'mission.cancel', subject: missionId, detail: {} });
+    // A cancelled mission keeps whatever it produced, and gets a closing record
+    // when it produced nothing.
+    recordTerminalEvidence({ workspaceId, missionId, reason: 'cancelled_by_owner', actor });
   }
   return Number(result.changes) > 0;
 }

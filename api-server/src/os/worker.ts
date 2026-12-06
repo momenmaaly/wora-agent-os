@@ -7,12 +7,13 @@
  * usable without it. Task leases still prevent duplicate side effects when more
  * than one worker is started against the same database.
  */
-import { getOsDb } from './db.js';
+import { audit, getOsDb, nowIso } from './db.js';
 import { executeMission } from './orchestrator.js';
 import { getExecutionLimits, listTaskLeases, claimMissionLease, releaseMissionLease, listMissionLeases } from './task-queue.js';
 import { recoveryReport } from './recovery.js';
 import { autonomyTick, getAutonomyState } from './autonomy.js';
 import { briefingTick } from './briefing.js';
+import { approvalAttentionTick } from './approval-attention.js';
 import { continuousTestStatus, heartbeatContinuousTest, touchContinuousTest } from './operations.js';
 import { experimentTick } from './experiment.js';
 import { asiExperimentTick } from './asi-experiments.js';
@@ -22,6 +23,7 @@ import { missionRuntimeTick } from './mission-runtime.js';
 import { selfImprovementTick, seedGeneralizationResearch, seedContinualResearch, seedCrossDomainResearch, seedCausalResearch, seedCausalLatentResearch, seedCausalNonStationaryResearch, seedCausalFeedbackResearch, seedCausalRepresentationResearch, seedCausalLagOrderResearch } from './self-improvement.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { normalizeWorkerIntervalMs } from './worker-health.js';
+import { ownerRetryDecision, ownerRetryPolicy } from './retry-policy.js';
 import {
   beginSchedulerTick, finishSchedulerTick, newWorkerBootId, resourceObservability, resourcePressure,
   schedulerTickStatus, type SchedulerTickWork,
@@ -47,6 +49,10 @@ export interface WorkerRunResult {
   skipped: string[];
   budgetStopped: string[];
   resourceStopped: string[];
+  /** Owner missions skipped because their backoff window has not elapsed. */
+  retryDeferred: string[];
+  /** Owner missions paused because they reached the failed-run cap. */
+  retryExhausted: string[];
   work: SchedulerTickWork;
 }
 
@@ -69,6 +75,13 @@ export function workerStatus(): WorkerStatus {
       'No paid queue or external service is required or configured.',
     ],
   };
+}
+
+/** Failed-run count and the most recent finish time for one mission. */
+function ownerRetryState(db: ReturnType<typeof getOsDb>, missionId: string): { failedRuns: number; lastFinishedAt: string | null } {
+  const failed = db.prepare("SELECT COUNT(*) AS n FROM os_runs WHERE mission_id = ? AND status IN ('failed', 'interrupted')").get(missionId) as { n?: number } | undefined;
+  const last = db.prepare('SELECT finished_at FROM os_runs WHERE mission_id = ? AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1').get(missionId) as { finished_at?: string } | undefined;
+  return { failedRuns: Number(failed?.n ?? 0), lastFinishedAt: last?.finished_at ?? null };
 }
 
 function runnableMissions(workspaceId: string | null): Array<{ id: string; workspace_id: string; status: string; requested_by: string }> {
@@ -106,7 +119,7 @@ export async function runWorkerOnce(options: { workspaceId?: string | null; acto
 async function runWorkerCycle(options: { workspaceId?: string | null; actor?: string; maxMissions?: number }, work: SchedulerTickWork): Promise<WorkerRunResult> {
   const workspaceId = options.workspaceId ?? null;
   const maxMissions = Math.min(Math.max(options.maxMissions ?? 1, 1), 10);
-  const result: WorkerRunResult = { workspaceId, attempted: [], completed: [], failed: [], skipped: [], budgetStopped: [], resourceStopped: [], work };
+  const result: WorkerRunResult = { workspaceId, attempted: [], completed: [], failed: [], skipped: [], budgetStopped: [], resourceStopped: [], retryDeferred: [], retryExhausted: [], work };
   if (workspaceId) heartbeatContinuousTest(workspaceId);
   const pressure = workspaceId ? resourcePressure(workspaceId) : null;
   const resourceHeld = pressure?.blocked === true;
@@ -137,6 +150,12 @@ async function runWorkerCycle(options: { workspaceId?: string | null; actor?: st
       const briefing = await withProgressHeartbeat(workspaceId, () => briefingTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
       work.briefingActed = briefing.acted;
     } catch { /* briefing generation/delivery must not stop recovery work */ }
+    // An approval nobody hears about is a blocked mission that looks like an
+    // idle one. Retire the expired requests, then say so once.
+    try {
+      const approvals = await withProgressHeartbeat(workspaceId, () => approvalAttentionTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
+      work.approvalAttentionActed = approvals.acted;
+    } catch { /* approval notification must not stop recovery work */ }
     try {
       const experiment = await withProgressHeartbeat(workspaceId, () => experimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
       work.experimentActed = experiment.acted;
@@ -203,6 +222,28 @@ async function runWorkerCycle(options: { workspaceId?: string | null; actor?: st
     if (autonomousMission && runCount >= missionBudget.limits.maxTaskRunsPerMission) {
       result.budgetStopped.push(mission.id);
       continue;
+    }
+    /* Owner missions are never budget-gated — they must stay available when the
+       autonomous loop is stopped — but they are capped and backed off so a
+       deterministic failure cannot be retried on every interval forever. */
+    if (!autonomousMission) {
+      const retry = ownerRetryDecision({
+        ...ownerRetryState(db, mission.id),
+        policy: ownerRetryPolicy(process.env),
+      });
+      if (retry.exhausted) {
+        result.retryExhausted.push(mission.id);
+        const paused = db.prepare("UPDATE os_missions SET status = 'paused', summary = ?, updated_at = ? WHERE id = ? AND status IN ('failed', 'running', 'planning')")
+          .run(`Automatic retries stopped after ${retry.failedRuns} failed runs. Fix the cause and resume the mission, or raise WORA_OWNER_MISSION_MAX_FAILED_RUNS.`, nowIso(), mission.id);
+        if (Number(paused.changes) > 0) {
+          audit(db, { workspaceId: mission.workspace_id, actor: 'os-worker', action: 'mission.retry_exhausted', subject: mission.id, detail: { failedRuns: retry.failedRuns, reason: retry.reason } });
+        }
+        continue;
+      }
+      if (!retry.allowed) {
+        result.retryDeferred.push(mission.id);
+        continue;
+      }
     }
     const tasks = db.prepare('SELECT status, detail FROM os_tasks WHERE mission_id = ?').all(mission.id) as Array<{ status: string; detail: string }>;
     const resumable = tasks.some((task) => ['created', 'planned', 'assigned', 'running'].includes(task.status))

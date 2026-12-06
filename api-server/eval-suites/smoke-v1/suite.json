@@ -1,0 +1,10 @@
+{
+  "name": "smoke",
+  "version": 1,
+  "items": [
+    { "id": "os-suite", "command": "cd api-server && node src/scripts/test-safe-os.mjs", "timeoutSeconds": 900 },
+    { "id": "new-module-tests", "command": "cd api-server && npx tsx --test src/os/retry-policy.test.ts src/os/worker-workspace.test.ts src/os/mission-evidence.test.ts src/os/approval-attention.test.ts src/os/notify.test.ts src/os/briefing-digest.test.ts", "timeoutSeconds": 300 },
+    { "id": "eval-harness-tests", "command": "cd api-server && npx tsx --test src/os/eval-harness.test.ts", "timeoutSeconds": 300 },
+    { "id": "gate-and-contract-present", "command": "test -s docs/GATE.md && test -s docs/SANDBOX_CONTRACT.md && test -x scripts/alpha-evidence-check.sh", "timeoutSeconds": 30 }
+  ]
+}

@@ -7,6 +7,7 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
+import { notificationStatus, sendOwnerMessage, type NotifyResult } from './notify.js';
 
 export const BRIEFING_TIMEZONE = 'Africa/Cairo';
 export const BRIEFING_HOUR = 22;
@@ -349,26 +350,90 @@ export async function placeBriefingCall(input: { workspaceId: string; briefing: 
   }
 }
 
+/* ─── Message delivery over the owner's chat channel ─── */
+const DIGEST_ITEMS = 4;
+
+/** The digest as one plain-text message: readable on a phone, no markup. */
+export function briefingMessage(briefing: BriefingRecord): string {
+  const sections = briefing.sections;
+  const list = (items: string[], max = DIGEST_ITEMS) => items.slice(0, max).map((item) => `- ${item}`).join('\n');
+  const absent = (first: string | undefined, pattern: RegExp) => !first || pattern.test(first);
+  const parts = [`WORA daily briefing — ${briefing.scheduledFor.slice(0, 16).replace('T', ' ')} UTC`];
+  if (sections.accomplishments.length) parts.push(list(sections.accomplishments));
+  if (sections.priorities.length) parts.push(`Next:\n${list(sections.priorities, 3)}`);
+  if (sections.research.length && !absent(sections.research[0], /^No research dossier/u)) parts.push(`Research:\n${list(sections.research, 2)}`);
+  if (sections.missions.length && !absent(sections.missions[0], /^No mission activity/u)) parts.push(`Missions:\n${list(sections.missions, 3)}`);
+  if (sections.failures.length && !absent(sections.failures[0], /^No recorded failure/u)) parts.push(`Needs a look:\n${list(sections.failures, 2)}`);
+  if (sections.ownerActions.length) parts.push(`Your move:\n${list(sections.ownerActions, 3)}`);
+  return parts.join('\n\n').slice(0, 3_800);
+}
+
+export interface BriefingMessageResult { status: 'delivered' | 'failed' | 'blocked'; error: string | null; messageId: string | null }
+
+/**
+ * Send the briefing as a message and record what actually happened. A briefing
+ * row is only ever 'delivered' because the channel accepted the message; a
+ * missing token leaves it visibly blocked.
+ */
+export async function placeBriefingMessage(input: {
+  workspaceId: string; briefing: BriefingRecord; env?: NodeJS.ProcessEnv;
+  notify?: (text: string) => Promise<NotifyResult>;
+}): Promise<BriefingMessageResult> {
+  const db = getOsDb();
+  const stamp = nowIso();
+  const notify = input.notify ?? ((text: string) => sendOwnerMessage(text, { env: input.env }));
+  const result = await notify(briefingMessage(input.briefing));
+  if (result.delivered) {
+    db.prepare(`UPDATE os_briefings SET status = 'delivered', delivery_status = 'delivered', delivered_at = ?, delivery_error = NULL, attempts = attempts + 1, updated_at = ? WHERE id = ?`)
+      .run(stamp, stamp, input.briefing.id);
+    audit(db, { workspaceId: input.workspaceId, actor: 'briefing-scheduler', action: 'briefing.delivered', subject: input.briefing.id, detail: { channel: result.provider, messageId: result.messageId } });
+    return { status: 'delivered', error: null, messageId: result.messageId };
+  }
+  const blocked = result.skipped;
+  db.prepare(`UPDATE os_briefings SET status = ?, delivery_status = ?, delivery_error = ?, attempts = attempts + 1, updated_at = ? WHERE id = ?`)
+    .run(blocked ? 'delivery_blocked' : 'failed', blocked ? 'blocked' : 'failed', (result.error ?? 'unknown delivery error').slice(0, 300), stamp, input.briefing.id);
+  audit(db, { workspaceId: input.workspaceId, actor: 'briefing-scheduler', action: blocked ? 'briefing.delivery_blocked' : 'briefing.delivery_failed', subject: input.briefing.id, detail: { channel: result.provider, error: result.error } });
+  return { status: blocked ? 'blocked' : 'failed', error: result.error, messageId: null };
+}
+
 /** Worker-safe boilerplate: create today's due briefing once and attempt delivery only when configured. */
-export async function briefingTick(input: { workspaceId: string; actor?: string; now?: Date; env?: NodeJS.ProcessEnv }): Promise<{ acted: boolean; briefing: BriefingRecord | null; reason: string }> {
+export async function briefingTick(input: {
+  workspaceId: string; actor?: string; now?: Date; env?: NodeJS.ProcessEnv;
+  notify?: (text: string) => Promise<NotifyResult>;
+}): Promise<{ acted: boolean; briefing: BriefingRecord | null; reason: string }> {
   const now = input.now ?? new Date();
+  const env = input.env ?? process.env;
   const slot = dueBriefingSlot(now);
   if (!slot) return { acted: false, briefing: null, reason: `next briefing ${nextBriefingAt(now).local}` };
   const db = getOsDb();
   const existing = db.prepare('SELECT * FROM os_briefings WHERE workspace_id = ? AND scheduled_for = ?').get(input.workspaceId, slot) as Record<string, unknown> | undefined;
-  if (existing && ['delivered', 'delivery_blocked', 'failed'].includes(String(existing['status']))) {
-    return { acted: false, briefing: viewBriefing(existing), reason: `briefing already ${String(existing['status'])}` };
+  // A spoken briefing is preferred when telephony is configured; a message is the
+  // path that needs no public webhook, so it is what an unattended instance gets.
+  const channel: 'voice' | 'message' | null = voiceStatus(env).configured ? 'voice' : notificationStatus(env).configured ? 'message' : null;
+  if (existing) {
+    const status = String(existing['status']);
+    const attempts = Number(existing['attempts'] ?? 0);
+    // Delivered is final. A blocked or failed briefing is retried only once a
+    // channel exists and it has not already used up its attempts, so a bad token
+    // cannot turn into a message every fifteen seconds.
+    if (status === 'delivered' || attempts >= 3 || ((status === 'delivery_blocked' || status === 'failed') && !channel)) {
+      return { acted: false, briefing: viewBriefing(existing), reason: `briefing already ${status}` };
+    }
   }
   const briefing = existing ? viewBriefing(existing) : generateBriefing({ workspaceId: input.workspaceId, actor: input.actor ?? 'briefing-scheduler', scheduledFor: slot, now });
-  const env = input.env ?? process.env;
-  if (!voiceStatus(env).configured) {
-    db.prepare(`UPDATE os_briefings SET status = 'delivery_blocked', delivery_status = 'blocked', delivery_error = ?, updated_at = ? WHERE id = ?`)
-      .run(`Missing ${voiceStatus(env).missing.join(', ')}`, nowIso(), briefing.id);
-    const updated = getBriefing(input.workspaceId, briefing.id)!;
-    return { acted: true, briefing: updated, reason: `briefing generated; voice delivery blocked: missing ${voiceStatus(env).missing.join(', ')}` };
+  if (channel === 'voice') {
+    const result = await placeBriefingCall({ workspaceId: input.workspaceId, briefing, env });
+    return { acted: true, briefing: getBriefing(input.workspaceId, briefing.id), reason: result.status === 'initiated' ? 'call initiated; delivery awaits the provider status callback' : result.status === 'delivered' ? 'briefing delivered' : `delivery ${result.status}: ${result.error ?? ''}` };
   }
-  const result = await placeBriefingCall({ workspaceId: input.workspaceId, briefing, env });
-  return { acted: true, briefing: getBriefing(input.workspaceId, briefing.id), reason: result.status === 'initiated' ? 'call initiated; delivery awaits the provider status callback' : result.status === 'delivered' ? 'briefing delivered' : `delivery ${result.status}: ${result.error ?? ''}` };
+  if (channel === 'message') {
+    const result = await placeBriefingMessage({ workspaceId: input.workspaceId, briefing, env, notify: input.notify });
+    return { acted: true, briefing: getBriefing(input.workspaceId, briefing.id), reason: result.status === 'delivered' ? 'briefing delivered as a message' : `delivery ${result.status}: ${result.error ?? ''}` };
+  }
+  // No channel at all: record why, and leave the attempt count alone so the
+  // digest can still go out today once the owner configures one.
+  db.prepare(`UPDATE os_briefings SET status = 'delivery_blocked', delivery_status = 'blocked', delivery_error = ?, updated_at = ? WHERE id = ?`)
+    .run(`No delivery channel configured. Set TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID for a message digest, or ${voiceStatus(env).missing.join(', ')} for a spoken one.`, nowIso(), briefing.id);
+  return { acted: true, briefing: getBriefing(input.workspaceId, briefing.id)!, reason: 'briefing generated; delivery blocked: no channel configured' };
 }
 
 /** Apply the provider's real call status callback. Only the provider can promote a briefing to delivered. */

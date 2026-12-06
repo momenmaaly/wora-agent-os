@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, type Server } from 'node:http';
+import { browserAvailability } from '../runtime/browser.js';
 
 const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-local-process-'));
 const LOCAL_ROOT = path.join(TMP, 'local');
@@ -131,7 +132,15 @@ test('the actual local-worker process executes a routed job and returns a persis
   assert.equal(artifact.body['content'], 'process-worker-ok');
 });
 
-test('the actual local worker executes real browser actions and stores a screenshot artifact', { timeout: 90_000 }, async () => {
+test('the actual local worker executes real browser actions and stores a screenshot artifact', { timeout: 90_000 }, async (t) => {
+  // This test drives a real Chromium. A machine without one is an environment
+  // fact, not a defect in the worker, so it reports a skip with the reason
+  // browser.ts already computed instead of a failure.
+  const availability = await browserAvailability();
+  if (!availability.available) {
+    t.skip(`no browser binary available: ${availability.reason}`);
+    return;
+  }
   const ctx = {
     workspaceId: WS, actor: 'test', requestedBy: 'test',
     permissions: new Set(['browser:read', 'browser:interact']),
