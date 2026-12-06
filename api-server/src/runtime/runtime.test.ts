@@ -17,7 +17,7 @@ process.env['WORA_WORKSPACE'] = path.join(TMP, 'workspace');
 process.env['WORA_RUNTIME_ROOT'] = path.join(TMP, 'runtime');
 process.env['WORA_CLOUD_PROVIDER'] = 'process';
 process.env['WORA_CLOUD_ALLOW_PROCESS_PROVIDER'] = '1';
-process.env['WORA_BROWSER_EXECUTABLE_PATH'] = '/usr/bin/chromium';
+process.env['WORA_BROWSER_EXECUTABLE_PATH'] ??= '/usr/bin/chromium';
 process.env['WORA_BROWSER_PROVIDER'] = 'process';
 process.env['WORA_ALLOW_PRIVATE_OUTBOUND_FOR_TESTS'] = '1';
 process.env['AUTH_SECRET'] = 'test-secret-0123456789abcdef0123456789abcdef';
@@ -34,6 +34,12 @@ const { getWorkspaceRole, setWorkspaceRole } = await import('../os/roles.js');
 const { runTool } = await import('../os/tools.js');
 const { createOsRouter } = await import('../os/router.js');
 const express = (await import('express')).default;
+
+// A machine without Chromium still runs the computer-provider tests; only the browser tests skip,
+// each with its own timeout so a hung child fails the run instead of stalling it.
+const { browserAvailability } = await import('./browser.js');
+const BROWSER = await browserAvailability();
+const browserSkip = BROWSER.available ? false : `no Chromium executable: ${BROWSER.reason}`;
 
 const WS = 'wora-runtime-test';
 let docPort = 0;
@@ -160,7 +166,7 @@ test('browser unavailability fails closed instead of simulating a session', asyn
   }
 });
 
-test('browser runs in a real Chromium child, navigates, inspects, types, selects and screenshots', async () => {
+test('browser runs in a real Chromium child, navigates, inspects, types, selects and screenshots', { skip: browserSkip, timeout: 120_000 }, async () => {
   const session = await createBrowserSession({ workspaceId: WS, actor: 'test', missionId: 'msn-browser-test' });
   assert.equal(session.status, 'running');
   const opened = await browserOpen(WS, session.id, docUrl, 'test');
@@ -186,7 +192,7 @@ test('browser runs in a real Chromium child, navigates, inspects, types, selects
   assert.equal(getBrowserSession(WS, session.id)?.status, 'stopped');
 });
 
-test('browser action timeout releases the child and never leaves the session claimed as running', { timeout: 30_000 }, async () => {
+test('browser action timeout releases the child and never leaves the session claimed as running', { skip: browserSkip, timeout: 30_000 }, async () => {
   const hang = createServer((_req, _res) => { /* intentionally never respond */ });
   await new Promise<void>((resolve) => hang.listen(0, '127.0.0.1', () => resolve()));
   const address = hang.address();
@@ -214,7 +220,7 @@ test('browser action timeout releases the child and never leaves the session cla
   }
 });
 
-test('browser research writes a Markdown document and records both artifacts', async () => {
+test('browser research writes a Markdown document and records both artifacts', { skip: browserSkip, timeout: 120_000 }, async () => {
   const session = await createBrowserSession({ workspaceId: WS, actor: 'test' });
   const result = await browserResearch(WS, session.id, { url: docUrl, filename: 'research.md' }, 'test');
   assert.ok(String(result['markdown']).length > 40);
@@ -235,7 +241,7 @@ test('agent tool execution cannot enable network access for a cloud computer', a
   assert.match(String(result.error), /restricted to an explicit admin API request/u);
 });
 
-test('expired sessions are released and marked expired, not left running', async () => {
+test('expired sessions are released and marked expired, not left running', { skip: browserSkip, timeout: 120_000 }, async () => {
   const browser = await createBrowserSession({ workspaceId: WS, actor: 'test' });
   const computer = await createComputerSession({ workspaceId: WS, actor: 'test' });
   getOsDb().prepare('UPDATE os_runtime_sessions SET expires_at = ? WHERE id IN (?, ?)').run(Date.now() - 1, browser.id, computer.id);
@@ -244,7 +250,7 @@ test('expired sessions are released and marked expired, not left running', async
   assert.equal(getComputerSession(WS, computer.id)?.status, 'expired');
 });
 
-test('mission lifecycle resolves the browser agent, executes real tools and stops sessions', async () => {
+test('mission lifecycle resolves the browser agent, executes real tools and stops sessions', { skip: browserSkip, timeout: 120_000 }, async () => {
   const missionId = createMission({ workspaceId: WS, objective: `Open ${docUrl} in a browser, inspect its documentation content, write a Markdown summary and capture a screenshot.`, actor: 'test' });
   await executeMission(missionId, 'test');
   const detail = getMissionDetail(WS, missionId);
@@ -265,7 +271,7 @@ test('mission lifecycle resolves the browser agent, executes real tools and stop
   assert.equal(getComputerSession(WS, sessions[0]!.id), null, 'computer lookup rejects a browser session');
 });
 
-test('financial browser actions are blocked until a payload-bound class C approval is consumed', async () => {
+test('financial browser actions are blocked until a payload-bound class C approval is consumed', { skip: browserSkip, timeout: 120_000 }, async () => {
   ensureSeedAgents(WS);
   const session = await createBrowserSession({ workspaceId: WS, actor: 'test' });
   await browserOpen(WS, session.id, docUrl, 'test');
@@ -300,7 +306,7 @@ test('financial browser actions are blocked until a payload-bound class C approv
   assert.ok(consumed?.consumedAt, 'the approval must be consumed exactly at execution');
   await closeBrowserSession({ workspaceId: WS, sessionId: session.id, actor: 'test' });
 });
-test('runtime ownership rejects another user across computer, browser, files and artifacts', { timeout: 60_000 }, async () => {
+test('runtime ownership rejects another user across computer, browser, files and artifacts', { skip: browserSkip, timeout: 60_000 }, async () => {
   const ownershipWs = 'wora-runtime-ownership';
   getWorkspaceRole(ownershipWs, 'alice');
   setWorkspaceRole(ownershipWs, 'bob', 'member', 'alice');
@@ -370,7 +376,7 @@ test('runtime ownership rejects another user across computer, browser, files and
   await stopComputerSession({ workspaceId: ownershipWs, sessionId: computer.id, actor: 'alice' });
 });
 
-test('runtime API enforces workspace session authorization', async () => {
+test('runtime API enforces workspace session authorization', { skip: browserSkip, timeout: 120_000 }, async () => {
   const app = express();
   app.use('/api/os', createOsRouter({ production: true }));
   const server = app.listen(0, '127.0.0.1');
