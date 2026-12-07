@@ -80,3 +80,41 @@ test('the compact catalog keeps every tool and the fields it takes', async () =>
   assert.ok(exec, 'cloud.exec survives compaction');
   assert.ok(exec!.fields.includes('cwd') && exec!.fields.includes('expect'), 'and still shows the fields it takes');
 });
+
+test('a rejected repair plan goes back to the model once, and the corrected plan is used', async () => {
+  const { runModelPlanner } = await import('./planner.js');
+  const badPlan = JSON.stringify({
+    tasks: [{
+      title: 'Patch add.mjs', objective: 'Write the fixed function.', specialization: 'software_engineer',
+      tool: 'cloud.write_file', toolInput: { path: 'fixture-add/src/add.mjs', content: 'export function add(a, b) { return a + b; }' },
+      dependsOn: [], acceptance: ['file written'], detail: 'Hand-written fix.',
+    }],
+    assumptions: [], risks: [],
+  });
+  const goodPlan = JSON.stringify({
+    tasks: [{
+      title: 'Repair add()', objective: 'Make add(2,3) return 5.', specialization: 'software_engineer',
+      tool: 'code.repair',
+      toolInput: { repoPath: 'fixture-add', defect: 'add subtracts instead of adding', patch: '--- a/src/add.mjs\n+++ b/src/add.mjs\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n-  return a - b;\n+  return a + b;\n }\n', testPath: 'test/add.test.mjs' },
+      dependsOn: [], acceptance: ['test/add.test.mjs passes'], detail: 'Bounded diff.',
+    }],
+    assumptions: [], risks: [],
+  });
+  const seen: string[] = [];
+  const outcome = await runModelPlanner({
+    objective: 'Repair the defect in fixture-add/src/add.mjs: add(2, 3) returns -1. The failing test is test/add.test.mjs.',
+    workspaceId: 'window',
+    env: { ...ENV, WORA_PLANNER_PROVIDER: 'google' } as NodeJS.ProcessEnv,
+    deterministic: () => [],
+    invoke: async (_cfg, _system, user) => {
+      seen.push(user);
+      return { text: user.includes('REJECTED') ? goodPlan : badPlan, inputTokens: 100, outputTokens: 50 };
+    },
+  });
+  assert.equal(seen.length, 2, 'the model was asked twice');
+  assert.ok(seen[1]?.includes('REJECTED'), 'the second ask carries the rejection');
+  assert.match(seen[1] ?? '', /code\.repair/u, 'and names the tool to use');
+  assert.equal(outcome.source, 'model', 'the corrected plan is accepted');
+  assert.equal(outcome.tasks[0]?.tool, 'code.repair');
+  assert.equal(outcome.fallbackReason, null);
+});

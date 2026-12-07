@@ -248,7 +248,7 @@ function plannerCatalog(workspaceId: string, compact = false) {
   };
 }
 
-export function buildPlannerMessages(objective: string, workspaceId = 'wora-preview', opts: { compact?: boolean } = {}): { system: string; user: string } {
+export function buildPlannerMessages(objective: string, workspaceId = 'wora-preview', opts: { compact?: boolean; feedback?: string } = {}): { system: string; user: string } {
   const system = [
     'You are the WORA mission planner. Decompose one owner objective into a small, executable task graph.',
     'Return exactly one JSON object: {"tasks": [...], "assumptions": [...], "risks": [...]}. No prose, no markdown fences.',
@@ -284,6 +284,9 @@ export function buildPlannerMessages(objective: string, workspaceId = 'wora-prev
     '<<<OBJECTIVE',
     objective.slice(0, 4000),
     'OBJECTIVE>>>',
+    // A rejected plan is sent back once with the reasons, so the model can fix
+    // the plan instead of the mission falling straight to the deterministic one.
+    ...(opts.feedback ? ['', 'YOUR PREVIOUS PLAN WAS REJECTED. Fix these and return the corrected plan:', opts.feedback.slice(0, 2000)] : []),
   ].join('\n');
 
   return { system, user };
@@ -564,7 +567,11 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
   let lastFailure: { cfg: PlannerConfig; detail: string; timedOut: boolean } | null = null;
 
   for (const attempt of attempts) {
-    const { system, user } = buildPlannerMessages(input.objective, input.workspaceId, { compact: attempt.compact });
+    let feedback = '';
+    // Two plan attempts per provider: a rejected plan goes back once with the
+    // reasons, so enforcement does not simply trade a wrong patch for a zero.
+    for (let planTry = 1; planTry <= 2; planTry += 1) {
+    const { system, user } = buildPlannerMessages(input.objective, input.workspaceId, { compact: attempt.compact, feedback });
     const promptHash = createHash('sha256').update(`${system}\n${user}`).digest('hex').slice(0, 16);
     try {
       const reply = await invoke(attempt.cfg, system, user);
@@ -599,7 +606,10 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
       // defect. This is enforced here, not only in the prompt.
       const guard = repairPlanViolations(input.objective, validated.tasks.map((task) => ({ tool: task.tool ?? null, toolInput: (task.toolInput ?? null) as Record<string, unknown> | null })));
       const planErrors = [...validated.errors, ...guard.map((violation) => violation.message)];
-      if (planErrors.length) return fallback('unsafe_plan_rejected', planErrors.slice(0, 12), base);
+      if (planErrors.length) {
+        if (planTry === 1) { feedback = planErrors.join('\n'); continue; }
+        return fallback('unsafe_plan_rejected', planErrors.slice(0, 12), base);
+      }
       return {
         source: 'model',
         tasks: validated.tasks,
@@ -620,6 +630,8 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
       const detail = err instanceof PlannerHttpError ? `HTTP ${err.status}${err.detail ? `: ${err.detail}` : ''}` : err instanceof Error ? err.message.slice(0, 300) : String(err);
       chain.push({ provider: attempt.cfg.provider, model: attempt.cfg.model, error: detail });
       lastFailure = { cfg: attempt.cfg, detail, timedOut };
+      break;
+    }
     }
   }
 
