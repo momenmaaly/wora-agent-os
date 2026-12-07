@@ -63,6 +63,7 @@ function outcomeStatusLabel(t: Translate, status: string): string {
   if (status === 'verified') return t('execution.outcomeVerified');
   if (status === 'failed') return t('execution.outcomeFailed');
   if (status === 'unverified') return t('execution.outcomeUnverified');
+  if (status === 'degraded') return t('execution.outcomeDegraded');
   if (status === 'requires_human_review') return t('execution.outcomeRequiresReview');
   if (status === 'pending') return t('execution.outcomePending');
   if (status === 'blocked') return t('execution.outcomeBlocked');
@@ -77,8 +78,17 @@ function missionTone(status: MissionSummary['status']) {
   return 'neutral' as const;
 }
 
-function StatusPill({ status }: { status: MissionSummary['status'] }) {
+function StatusPill({ status, outcome }: { status: MissionSummary['status']; outcome?: string }) {
   const { t } = useI18n();
+  // A degraded mission finished on a plan no model chose. In a list it must not
+  // read as a clean completion, so the pill says both facts.
+  if (outcome === 'degraded') {
+    return (
+      <StatusBadge tone="warning" dot>
+        {t(`execution.${STATUS_KEY[status]}`)} · {t('execution.outcomeDegraded')}
+      </StatusBadge>
+    );
+  }
   return <StatusBadge tone={missionTone(status)} dot>{t(`execution.${STATUS_KEY[status]}`)}</StatusBadge>;
 }
 
@@ -496,7 +506,7 @@ export function ExecutionCenter() {
           {missions?.map((mission) => (
             <button key={mission.id} type="button" className={`os-mission-item${mission.id === selectedId ? ' is-active' : ''}`} onClick={() => setSelectedId(mission.id)} aria-pressed={mission.id === selectedId}>
               <span className="os-mission-objective" dir="auto">{mission.objective}</span>
-              <span className="os-mission-meta"><StatusPill status={mission.status} /><small className="subtle">{relTime(mission.updatedAt, t)}</small></span>
+              <span className="os-mission-meta"><StatusPill status={mission.status} outcome={mission.outcomeStatus} /><small className="subtle">{relTime(mission.updatedAt, t)}</small></span>
             </button>
           ))}
         </aside>
@@ -508,7 +518,7 @@ export function ExecutionCenter() {
               <div className="os-detail-head">
                 <h2 dir="auto">{detail.objective}</h2>
                 <div className="os-detail-meta">
-                  <StatusPill status={detail.status} />
+                  <StatusPill status={detail.status} outcome={detail.outcomeStatus} />
                   {(detail.status === 'failed' || detail.status === 'awaiting_approval' || detail.status === 'planning' || detail.status === 'paused') && (
                     <Button variant="ghost" size="small" icon={Play} onClick={() => void resumeMission()} disabled={busy}>{t('execution.resume')}</Button>
                   )}

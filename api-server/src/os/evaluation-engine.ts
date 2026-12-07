@@ -164,6 +164,10 @@ export function evaluateSystem(workspaceId: string, actor = 'evaluation'): Syste
   const missionTotal = missionRows.reduce((sum, row) => sum + Number(row.n), 0);
   const missionCompleted = missionRows.filter((row) => row.status === 'completed').reduce((sum, row) => sum + Number(row.n), 0);
   const missionVerified = missionRows.filter((row) => row.outcome_status === 'verified').reduce((sum, row) => sum + Number(row.n), 0);
+  // A degraded mission finished on a plan no model chose. It is not a clean
+  // completion and must never be counted as one in a summary.
+  const missionDegraded = missionRows.filter((row) => row.outcome_status === 'degraded').reduce((sum, row) => sum + Number(row.n), 0);
+  const missionCleanCompleted = missionRows.filter((row) => row.status === 'completed' && row.outcome_status !== 'degraded').reduce((sum, row) => sum + Number(row.n), 0);
   const dossiers = listResearchDossiers(workspaceId, 100);
   const dossierDetails = dossiers.slice(0, 20).map((dossier) => getResearchDossier(workspaceId, dossier.id)).filter((dossier): dossier is NonNullable<typeof dossier> => Boolean(dossier));
   const sourceScores = dossierDetails.flatMap((dossier) => dossier.sources.map((source) => source.credibility.score / 100));
@@ -186,7 +190,7 @@ export function evaluateSystem(workspaceId: string, actor = 'evaluation'): Syste
   const dimensions: SystemEvaluation['dimensions'] = {
     research: { score: researchScore, evidence: `${dossiers.length} dossiers; ${experiments.length} experiments; ${dossierDetails.filter((dossier) => dossier.analysis?.source === 'model').length}/${dossierDetails.length} recent dossiers with accepted model analysis` },
     engineering: { score: engineeringScore, evidence: `${cycles.length} cycles; ${cycles.filter((cycle) => cycle.status === 'verified-candidate' || cycle.status === 'pr-opened').length} verified; ${cycles.filter((cycle) => cycle.benchmark?.comparison?.passed).length} benchmarked pass` },
-    missions: { score: average([missionTotal ? missionCompleted / missionTotal : 0, missionTotal ? missionVerified / missionTotal : 0]), evidence: `${missionCompleted}/${missionTotal} completed; ${missionVerified}/${missionTotal} verified` },
+    missions: { score: average([missionTotal ? missionCleanCompleted / missionTotal : 0, missionTotal ? missionVerified / missionTotal : 0]), evidence: `${missionCleanCompleted}/${missionTotal} completed cleanly; ${missionDegraded} degraded (fallback plan); ${missionVerified}/${missionTotal} verified` },
     knowledge: { score: bounded(Math.min(1, (Object.values(knowledge.counts).reduce((sum, count) => sum + count, 0)) / 50)), evidence: JSON.stringify(knowledge.counts) },
     benchmarks: { score: latestBenchmark ? (latestBenchmark.summary.failed === 0 ? 1 : bounded(latestBenchmark.summary.passed / Math.max(1, latestBenchmark.summary.total))) : 0, evidence: latestBenchmark ? `${latestBenchmark.summary.passed}/${latestBenchmark.summary.total} fixtures; suite ${latestBenchmark.suiteVersion}` : 'no benchmark run recorded' },
   };

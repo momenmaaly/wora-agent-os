@@ -26,10 +26,21 @@ export function outcomeStatusLabel(t: Translate, status: OutcomeStatus | string)
   if (status === 'partially_verified') return t('execution.outcomePartiallyVerified');
   if (status === 'failed') return t('execution.outcomeFailed');
   if (status === 'unverified') return t('execution.outcomeUnverified');
+  if (status === 'degraded') return t('execution.outcomeDegraded');
   if (status === 'requires_human_review') return t('execution.outcomeRequiresReview');
   if (status === 'pending') return t('execution.outcomePending');
   if (status === 'blocked') return t('execution.outcomeBlocked');
   return status || t('execution.outcomeUnknown');
+}
+
+/** A degraded outcome means the work finished on a plan no model chose. It must
+ *  never read like a clean success in a list or a badge. */
+export function outcomeTone(status: OutcomeStatus | string | null | undefined): Tone {
+  if (status === 'verified') return 'success';
+  if (status === 'degraded') return 'warning';
+  if (status === 'failed') return 'danger';
+  if (status === 'partially_verified' || status === 'unverified' || status === 'requires_human_review') return 'warning';
+  return 'neutral';
 }
 
 export function verificationStatusLabel(t: Translate, result: string): string {
