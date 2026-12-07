@@ -103,7 +103,13 @@ jobs:
           WORA_BLOCK_COMMIT: ${{ github.sha }}
           WORA_BLOCK_RESTORED_FROM: ${{ steps.restore.outputs.RESTORED_FROM }}
           WORA_BLOCK_SUMMARY: ${{ runner.temp }}/wora-block/block-summary.json
-          WORA_BLOCK_CHECKPOINT_CMD: 'node src/scripts/checkpoint-store.mjs upload "$WORA_BLOCK_DB" "$WORA_BLOCK_STATE_FILE"'
+          # The state store is not sealed yet, and this repository is public: a
+          # release asset or an artifact is downloadable by anyone with the URL.
+          # Until the encrypted store lands, a block may run and count its
+          # checkpoints but must publish nothing. Flip WORA_CHECKPOINT_UPLOAD to
+          # 'enabled' only after the sealed path is in and tested.
+          WORA_CHECKPOINT_UPLOAD: ${{ vars.WORA_CHECKPOINT_UPLOAD }}
+          WORA_BLOCK_CHECKPOINT_CMD: 'if [ "${WORA_CHECKPOINT_UPLOAD:-}" = "enabled" ]; then node src/scripts/checkpoint-store.mjs upload "$WORA_BLOCK_DB" "$WORA_BLOCK_STATE_FILE"; else echo "checkpoint upload disabled: the state store is not sealed"; fi'
           WORA_PLANNER_PROVIDER: google
           WORA_PLANNER_MODEL: gemini-2.5-flash
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -152,9 +158,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wora-block-${{ github.run_id }}-${{ steps.block.outputs.MODE || 'unknown' }}
+          # The summary only. The database and the block state are operational
+          # data and never leave the runner as an artifact on a public repo.
           path: |
             ${{ runner.temp }}/wora-block/block-summary.json
-            ${{ runner.temp }}/wora-block/block-state.json
-            ${{ runner.temp }}/wora-block/wora-os.db
           if-no-files-found: warn
           retention-days: 14
