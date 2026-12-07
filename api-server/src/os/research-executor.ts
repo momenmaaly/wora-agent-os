@@ -153,7 +153,8 @@ export async function runResearchJobInChild(job: ResearchJob, input: {
   timer.unref?.();
 
   const exitCode = await new Promise<number | null>((resolve) => {
-    child.once('exit', (code) => resolve(code));
+    // 'close' so the captured stdout is complete before the row is written.
+    child.once('close', (code) => resolve(code));
     child.once('error', () => resolve(null));
   });
   clearTimeout(timer);
