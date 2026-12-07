@@ -1,0 +1,112 @@
+# One real mission, on a GitHub-hosted runner, with the evidence kept.
+#
+# This is not the product's queue loop. It is the smallest thing that proves a
+# runner can execute a mission end to end and that the verdict comes from stored
+# evidence rather than from a status field: it runs src/scripts/window-run.ts,
+# which builds a repository with a real defect, has the mission repair it, and
+# reads the result through verifyMissionOutcome + assessConvergence.
+#
+# Dispatch it by hand (Actions -> Mission window -> Run workflow). There is no
+# schedule yet on purpose: a schedule belongs with the first checkpointed block,
+# where the state handoff is designed rather than assumed.
+#
+# The planner key is a repository secret and is only ever passed as an
+# environment variable. It is never written to a file, echoed, or committed.
+name: Mission window
+
+on:
+  workflow_dispatch:
+    inputs:
+      missions:
+        description: How many missions to run (1-5)
+        required: false
+        default: '1'
+      mode:
+        description: auto runs a real model-planned mission when the key exists, self-test otherwise
+        required: false
+        type: choice
+        options: [auto, self-test, real]
+        default: auto
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wora-mission-window
+  cancel-in-progress: false
+
+jobs:
+  window:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+
+      - name: Install api-server dependencies
+        working-directory: api-server
+        run: npm ci
+
+      - name: Run the window
+        id: window
+        working-directory: api-server
+        env:
+          WORA_WINDOW_MISSIONS: ${{ inputs.missions }}
+          WORA_WINDOW_DB: ${{ runner.temp }}/wora-window/wora-os.db
+          WORA_WINDOW_SUMMARY: ${{ runner.temp }}/wora-window/summary.json
+          WORA_PLANNER_PROVIDER: google
+          WORA_PLANNER_MODEL: gemini-2.5-flash
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -u
+          mkdir -p "${RUNNER_TEMP}/wora-window"
+          mode='${{ inputs.mode }}'
+          if [ "$mode" = 'auto' ]; then
+            if [ -n "${GEMINI_API_KEY:-}" ]; then mode=real; else mode=self-test; fi
+          fi
+          echo "MODE=$mode" >> "$GITHUB_OUTPUT"
+          if [ "$mode" = 'real' ] && [ -z "${GEMINI_API_KEY:-}" ]; then
+            echo "::error::mode=real was requested but no GEMINI_API_KEY repository secret is set."
+            exit 1
+          fi
+          if [ "$mode" = 'real' ]; then
+            npx tsx src/scripts/window-run.ts
+          else
+            echo "No planner key used: this run proves the mission path with an injected plan."
+            npx tsx src/scripts/window-run.ts --self-test
+          fi
+
+      - name: Record the result
+        if: always()
+        run: |
+          summary="${RUNNER_TEMP}/wora-window/summary.json"
+          {
+            echo "## Mission window"
+            echo ""
+            echo "- mode: \`${{ steps.window.outputs.mode }}\`"
+            echo "- commit: \`${GITHUB_SHA::7}\`"
+            echo "- tree reported by the harness: \`$(jq -r '.tree // "unknown"' "$summary" 2>/dev/null || echo unavailable)\`"
+            echo "- passed: $(jq -r '.passed // "?"' "$summary" 2>/dev/null || echo '?')"
+            echo "- stalled: $(jq -r '.stalled // "?"' "$summary" 2>/dev/null || echo '?')"
+            echo "- degraded: $(jq -r '.degraded // "?"' "$summary" 2>/dev/null || echo '?')"
+            echo ""
+            echo '```json'
+            cat "$summary" 2>/dev/null || echo '{"error":"no summary file"}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mission-window-${{ github.run_id }}-${{ steps.window.outputs.mode || 'unknown' }}
+          path: |
+            ${{ runner.temp }}/wora-window/summary.json
+            ${{ runner.temp }}/wora-window/wora-os.db
+          if-no-files-found: warn
+          retention-days: 14

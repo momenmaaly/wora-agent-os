@@ -195,7 +195,7 @@ async function main(): Promise<void> {
   const passed = results.filter((row) => row.status === 'verified' && row.proof);
   const stalled = results.filter((row) => row.status !== 'verified' && !/failed|blocked/u.test(row.status));
   const degraded = results.filter((row) => /failed|blocked/u.test(row.status));
-  console.log(JSON.stringify({
+  const summary = {
     tree: headCommit(),
     selfTest,
     missions: results.length,
@@ -203,7 +203,14 @@ async function main(): Promise<void> {
     stalled: stalled.length,
     degraded: degraded.length,
     rows: results,
-  }, null, 2));
+  };
+  const text = JSON.stringify(summary, null, 2);
+  console.log(text);
+  // A CI job needs the summary as a file it can upload, not only on stdout where
+  // warnings and progress lines sit next to it.
+  if (process.env['WORA_WINDOW_SUMMARY']) {
+    writeFileSync(process.env['WORA_WINDOW_SUMMARY'], `${text}\n`);
+  }
   if (process.env['WORA_WINDOW_KEEP'] === '1') console.log(`workspace ${WS}`);
 }
 
