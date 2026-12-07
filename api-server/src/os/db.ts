@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS os_missions (
   artifact_id TEXT,
   outcome_status TEXT NOT NULL DEFAULT 'unverified',
   outcome_evidence TEXT NOT NULL DEFAULT '{}',
+  chain_id TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -848,6 +849,10 @@ function migrate(db: OsDatabase): void {
   if (!has('os_memory', 'expires_at')) db.exec('ALTER TABLE os_memory ADD COLUMN expires_at TEXT');
   if (!has('os_agents', 'version')) db.exec('ALTER TABLE os_agents ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
   if (!has('os_approvals', 'action_class')) db.exec("ALTER TABLE os_approvals ADD COLUMN action_class TEXT NOT NULL DEFAULT 'C'");
+  // Chain identity exists so the execution budget can cap a chain that spawns
+  // without producing an artifact. Additive and idempotent, like every column above.
+  if (!has('os_missions', 'chain_id')) db.exec('ALTER TABLE os_missions ADD COLUMN chain_id TEXT');
+  if (!has('os_discoveries', 'chain_id')) db.exec('ALTER TABLE os_discoveries ADD COLUMN chain_id TEXT');
   if (!has('os_approvals', 'scope')) db.exec("ALTER TABLE os_approvals ADD COLUMN scope TEXT NOT NULL DEFAULT ''");
   if (!has('os_approvals', 'payload_digest')) db.exec("ALTER TABLE os_approvals ADD COLUMN payload_digest TEXT NOT NULL DEFAULT ''");
   if (!has('os_approvals', 'expires_at')) db.exec('ALTER TABLE os_approvals ADD COLUMN expires_at TEXT');

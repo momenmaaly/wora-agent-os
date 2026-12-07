@@ -9,7 +9,7 @@
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { createMission, executeMission, getMissionDetail, pauseMission, resumeMission, cancelMission } from './orchestrator.js';
 import { claimMissionLease, releaseMissionLease, recoverExpiredTaskLeases, recoverExpiredMissionLeases, getExecutionLimits } from './task-queue.js';
-import { executionBudgetSnapshot, type ExecutionBudgetSnapshot } from './execution-budget.js';
+import { executionBudgetSnapshot, type ExecutionBudgetSnapshot, chainBudgetStatus } from './execution-budget.js';
 import { resourcePressure } from './scheduler-ticks.js';
 import { modelRegistrySnapshot } from './model-registry.js';
 import { classifyFailure } from './evaluation-engine.js';
@@ -602,10 +602,24 @@ function createMissionForItem(item: BacklogItem, actor: string): string | null {
       return null;
     }
   }
+  // The chain is the line of work the item serves: every mission that answers
+  // the same objective belongs to one chain, and a chain that keeps producing
+  // missions without an artifact is capped by the execution budget.
+  const chainId = item.objectiveId ?? item.milestoneId ?? null;
+  if (chainId) {
+    const chain = chainBudgetStatus(item.workspaceId, chainId);
+    if (!chain.allowed) {
+      recordMasterEvent(item.masterId, item.workspaceId, 'runtime.chain_blocked', { reason: chain.stopReason, backlogId: item.id, chainId }, item.id);
+      getOsDb().prepare("UPDATE os_master_mission_backlog SET status = 'ready', blocker_reason = ?, updated_at = ? WHERE id = ?")
+        .run(`chain: ${chain.stopReason}`.slice(0, 500), nowIso(), item.id);
+      return null;
+    }
+  }
   const missionId = createMission({
     workspaceId: item.workspaceId, objective: item.objective, actor,
     requestedBy: 'mission-runtime', track: item.track ?? undefined,
     correlationId: `mission-runtime:${item.masterId}:${item.id}`,
+    chainId,
   });
   getOsDb().prepare('UPDATE os_master_mission_backlog SET mission_id = ?, status = ?, evidence = ?, updated_at = ? WHERE id = ?')
     .run(missionId, 'running', JSON.stringify({ missionId, createdAt: nowIso() }), nowIso(), item.id);

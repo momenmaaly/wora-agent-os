@@ -28,6 +28,7 @@ import { understandProblem, saveProblemProfile, getProblemProfile } from './prob
 import { verifyIndependently } from './independent-verification.js';
 import { redactSecrets } from './secrets.js';
 import { assessConvergence, applyConvergenceRequirement } from './convergence.js';
+import { chainBudgetStatus } from './execution-budget.js';
 import { openTaskToolInput, sealTaskToolInput } from '../security/task-fields.js';
 import { collectCandidateLessons } from './lessons.js';
 import { comparePlans, savePlanVersion, listPlanVersions, verifyPlanExecution, replanMission, type PlanProvenance } from './planning.js';
@@ -766,6 +767,8 @@ export function buildPlan(objective: string, track?: string, workspaceId = 'wora
 /* ─── Mission lifecycle ─────────────────────────────────── */
 export function createMission(input: {
   workspaceId: string; objective: string; actor?: string; track?: string; requestedBy?: string; correlationId?: string;
+  /** The chain of work this mission belongs to, for the chain cap in the execution budget. */
+  chainId?: string | null;
   memoryScopes?: MemoryScope[]; memoryScopeIds?: Partial<Record<MemoryScope, string[]>>;
   clarifications?: ClarificationAnswer[];
   /** A pre-validated model plan; omission keeps the release-native deterministic plan. */
@@ -827,14 +830,21 @@ export function createMission(input: {
   // BEGIN IMMEDIATE makes the autonomy budget check and the mission insert one
   // serialized write, so concurrent workers cannot both cross the same limit.
   const autonomousRequest = requestedBy === 'autonomy' || requestedBy === 'mission-runtime';
+  // A chain that keeps spawning missions without producing an artifact stops
+  // here, on the same maxConsecutiveFailures value the workspace counter uses.
+  const chainId = typeof input.chainId === 'string' && input.chainId.length > 0 ? input.chainId : null;
+  if (autonomousRequest && chainId) {
+    const chain = chainBudgetStatus(input.workspaceId, chainId);
+    if (!chain.allowed) throw new Error(chain.stopReason ?? `chain limit reached for ${chainId}`);
+  }
   db.exec(autonomousRequest ? 'BEGIN IMMEDIATE' : 'BEGIN');
   try {
     if (autonomousRequest) {
       const budget = executionBudgetSnapshot(input.workspaceId);
       if (!budget.allowed) throw new Error(`execution budget stop: ${budget.stopReason}`);
     }
-    db.prepare('INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, correlation_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(missionId, input.workspaceId, objective, 'planning', requestedBy, input.correlationId ?? null, ts, ts);
+    db.prepare('INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, correlation_id, chain_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(missionId, input.workspaceId, objective, 'planning', requestedBy, input.correlationId ?? null, chainId, ts, ts);
     const taskIds: string[] = [];
     const insertTask = db.prepare(
       `INSERT INTO os_tasks (id, mission_id, workspace_id, order_index, title, objective, specialization, agent_id, status, depends_on, acceptance, tool, tool_input, fallback_tools, input_bindings, detail, created_at, updated_at)
