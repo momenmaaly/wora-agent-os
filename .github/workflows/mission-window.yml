@@ -62,6 +62,9 @@ jobs:
           WORA_PLANNER_PROVIDER: google
           WORA_PLANNER_MODEL: gemini-2.5-flash
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # The planner falls over to Groq when Google fails, so the runner needs
+          # that key too; without it a Google outage is still a zero.
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -u
           mkdir -p "${RUNNER_TEMP}/wora-window"
