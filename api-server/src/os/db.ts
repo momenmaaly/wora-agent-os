@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS os_missions (
   outcome_status TEXT NOT NULL DEFAULT 'unverified',
   outcome_evidence TEXT NOT NULL DEFAULT '{}',
   chain_id TEXT,
+  convergence_missing TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -853,6 +854,9 @@ function migrate(db: OsDatabase): void {
   // without producing an artifact. Additive and idempotent, like every column above.
   if (!has('os_missions', 'chain_id')) db.exec('ALTER TABLE os_missions ADD COLUMN chain_id TEXT');
   if (!has('os_discoveries', 'chain_id')) db.exec('ALTER TABLE os_discoveries ADD COLUMN chain_id TEXT');
+  // Which convergence components a mission was missing, written once at finalize
+  // so ranking a chain is a query rather than JSON parsing inside a sort.
+  if (!has('os_missions', 'convergence_missing')) db.exec('ALTER TABLE os_missions ADD COLUMN convergence_missing TEXT');
   if (!has('os_approvals', 'scope')) db.exec("ALTER TABLE os_approvals ADD COLUMN scope TEXT NOT NULL DEFAULT ''");
   if (!has('os_approvals', 'payload_digest')) db.exec("ALTER TABLE os_approvals ADD COLUMN payload_digest TEXT NOT NULL DEFAULT ''");
   if (!has('os_approvals', 'expires_at')) db.exec('ALTER TABLE os_approvals ADD COLUMN expires_at TEXT');
