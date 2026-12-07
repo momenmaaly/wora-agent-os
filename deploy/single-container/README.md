@@ -1,4 +1,4 @@
-# Altare single-container build for the WORA personal version
+# Single-container build for the WORA personal version
 
 Files in this folder:
 
@@ -11,9 +11,17 @@ Files in this folder:
 The build context is the repository root, because the image needs `shared/` and `api-server/`.
 
 ```bash
-docker build -f deploy/altare/Dockerfile -t ghcr.io/momenmaaly/wora-personal:dev .
+docker build -f deploy/single-container/Dockerfile -t ghcr.io/momenmaaly/wora-personal:dev .
 echo "$GHCR_TOKEN" | docker login ghcr.io -u momenmaaly --password-stdin
 docker push ghcr.io/momenmaaly/wora-personal:dev
+```
+
+On a small build host (2 GiB, the target VM's size) the typecheck step is the one that dies
+first. Keep the type gate where you can; when you cannot, run the build alone and let CI own the
+types:
+
+```bash
+docker build --build-arg SKIP_TYPECHECK=1 -f deploy/single-container/Dockerfile -t ghcr.io/momenmaaly/wora-personal:dev .
 ```
 
 The build has to happen on a machine with Docker. The repository's CI runs no steps on any
@@ -77,9 +85,9 @@ that is not `wora-<owner>`); with stubbed `redis-server`/`redis-cli`/`socat`/`no
 entrypoint runs the whole order through to the worker, `SIGTERM` stops all four processes and
 exits 0, and a worker that dies makes it exit 1 so the panel restarts the container.
 
-Not verified: an actual `docker build`, a real boot of the API against a real Redis, and the
-root-to-`node` drop (no root here). Those need a Docker host, which was not available. Treat the
-first build as the first test.
+Not verified: an actual `docker build`, a real boot of the API against a real Redis, the
+`SKIP_TYPECHECK=1` branch of the builder's RUN, and the root-to-`node` drop (no root here). Those
+need a Docker host, which was not available. Treat the first build as the first test.
 
 If the panel runs the container as a non-root user and mounts `/data` root-owned, the first write
 to SQLite will fail. Either let it start as root so the entrypoint can chown `/data` and drop to

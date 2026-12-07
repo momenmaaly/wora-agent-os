@@ -1,9 +1,9 @@
-# WORA personal version, single-container image for the Altare app.
+# WORA personal version, single-container image for the personal build (Azure VM).
 #
 # Build context: repository root (the same context api-server/Dockerfile uses),
 # so `shared/` and `api-server/` are both available.
 #
-#   docker build -f deploy/altare/Dockerfile -t wora-personal:dev .
+#   docker build -f deploy/single-container/Dockerfile -t wora-personal:dev .
 #
 # What is inside: redis-server (loopback only), a socat forwarder that publishes
 # the API, the API itself, and the OS worker. See entrypoint.sh for the order.
@@ -21,7 +21,16 @@ WORKDIR /workspace/api-server
 RUN npm ci
 
 COPY api-server/ ./
-RUN npm run typecheck && npm run build && npm prune --omit=dev
+# Typecheck is the memory-heavy step (tsc over src + shared wants roughly 2-3 GB
+# and aborts the default V8 heap on a small host). A 2 GiB build host passes
+# --build-arg SKIP_TYPECHECK=1 and runs the build alone; CI owns the type gate.
+ARG SKIP_TYPECHECK=0
+RUN if [ "$SKIP_TYPECHECK" = "1" ]; then \
+      npm run build; \
+    else \
+      npm run typecheck && npm run build; \
+    fi \
+ && npm prune --omit=dev
 
 FROM node:24-alpine AS runner
 WORKDIR /app
@@ -39,7 +48,7 @@ RUN apk add --no-cache redis socat git patch ca-certificates tini su-exec \
 COPY --from=builder --chown=node:node /workspace/api-server/dist ./dist
 COPY --from=builder --chown=node:node /workspace/api-server/node_modules ./node_modules
 COPY --from=builder --chown=node:node /workspace/api-server/package.json ./
-COPY --chown=node:node deploy/altare/entrypoint.sh ./entrypoint.sh
+COPY --chown=node:node deploy/single-container/entrypoint.sh ./entrypoint.sh
 RUN chmod 0755 /app/entrypoint.sh
 
 # The entrypoint drops from root to node when the panel starts it as root, so a
