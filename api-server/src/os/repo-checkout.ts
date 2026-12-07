@@ -355,3 +355,21 @@ export function checkoutFootprint(workspaceId: string): { checkouts: number; byt
     bytes: records.reduce((total, record) => total + (existsSync(record.path) ? checkoutSize(record.path) : 0), 0),
   };
 }
+
+/**
+ * Acquire a checkout, hand it to `fn`, and always release it.
+ *
+ * The release is in a finally block on purpose: a mission that throws mid-task
+ * must not leave a busy checkout behind for the reaper to find hours later.
+ */
+export async function withCheckout<T>(
+  input: AcquireInput,
+  fn: (checkout: CheckoutRecord) => Promise<T> | T,
+): Promise<T> {
+  const checkout = acquireCheckout(input);
+  try {
+    return await fn(checkout);
+  } finally {
+    releaseCheckout(input.workspaceId, checkout.id);
+  }
+}
