@@ -137,7 +137,12 @@ async function runWorkerCycle(options: { workspaceId?: string | null; actor?: st
       work.missionRuntimeReason = runtime.reason;
     } catch { /* master-mission failure must not stop recovery work */ }
   }
-  const candidates = runnableMissions(workspaceId).slice(0, maxMissions);
+  /* Every runnable mission is a candidate; the cap counts missions this cycle
+     actually executes. Slicing first let one deferred or skipped mission at the
+     head of the queue starve everything behind it: with the default cap of one,
+     a mission waiting out its retry backoff consumed the only slot every cycle
+     and later missions were never attempted at all. */
+  const candidates = runnableMissions(workspaceId);
   // Autonomous discovery is a separate opt-in state; this is a no-op until the
   // owner enables it. It creates a cited research mission, then the normal
   // worker path owns execution on the next cycle.
@@ -206,7 +211,9 @@ async function runWorkerCycle(options: { workspaceId?: string | null; actor?: st
     } catch { /* self-improvement failure must not stop recovery work */ }
   }
   const budget = workspaceId ? executionBudgetSnapshot(workspaceId) : null;
+  let executedThisCycle = 0;
   for (const mission of candidates) {
+    if (executedThisCycle >= maxMissions) break;
     const db = getOsDb();
     const missionBudget = budget ?? executionBudgetSnapshot(mission.workspace_id);
     const autonomousMission = mission.requested_by === 'autonomy' || mission.requested_by === 'mission-runtime';
@@ -257,6 +264,7 @@ async function runWorkerCycle(options: { workspaceId?: string | null; actor?: st
     const lease = claimMissionLease({ workspaceId: mission.workspace_id, missionId: mission.id, ownerId: owner, ttlMs: getExecutionLimits(mission.workspace_id).leaseTtlMs });
     if (!lease) { result.skipped.push(mission.id); continue; }
     result.attempted.push(mission.id);
+    executedThisCycle += 1;
     try {
       await withProgressHeartbeat(mission.workspace_id, () => executeMission(mission.id, options.actor ?? 'os-worker', {
         missionLeaseOwner: owner, skipMissionLease: true,

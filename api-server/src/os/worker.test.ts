@@ -17,6 +17,7 @@ mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true });
 const { createMission, getMissionDetail, markInterruptedMissions } = await import('./orchestrator.js');
 const { setExecutionBudget } = await import('./execution-budget.js');
 const { runWorkerOnce, workerStatus, startWorker, workerSnapshot } = await import('./worker.js');
+const { getOsDb } = await import('./db.js');
 const { createOsRouter } = await import('./router.js');
 const express = (await import('express')).default;
 
@@ -95,4 +96,24 @@ test('worker task-run budget stops only autonomous missions and leaves owner rec
   const result = await runWorkerOnce({ workspaceId: WS, maxMissions: 2 });
   assert.ok(result.budgetStopped.includes(autonomous), JSON.stringify(result));
   assert.ok(result.attempted.includes(owner), JSON.stringify(result));
+});
+
+test('one mission waiting out its retry backoff does not starve the mission behind it', async () => {
+  const db = getOsDb();
+  // A failed mission at the head of the queue: one failed run means the owner
+  // retry policy defers it until its backoff expires.
+  const deferredId = createMission({ workspaceId: WS, objective: 'Deferred mission that already failed once', actor: 'test' });
+  db.prepare("UPDATE os_tasks SET status = 'failed' WHERE mission_id = ?").run(deferredId);
+  db.prepare("UPDATE os_missions SET status = 'failed', updated_at = ? WHERE id = ?").run('2026-01-01T00:00:00.000Z', deferredId);
+  const taskId = (db.prepare('SELECT id FROM os_tasks WHERE mission_id = ? LIMIT 1').get(deferredId) as { id: string }).id;
+  db.prepare("INSERT INTO os_runs (id, task_id, mission_id, workspace_id, status, started_at, finished_at) VALUES (?, ?, ?, ?, 'failed', ?, ?)")
+    .run('run_deferred_1', taskId, deferredId, WS, new Date().toISOString(), new Date().toISOString());
+  // The mission behind it is freshly planned and has never run.
+  const waitingId = createMission({ workspaceId: WS, objective: 'Waiting mission with a plan that has never executed', actor: 'test' });
+  assert.equal(getMissionDetail(WS, waitingId)!.status, 'planning');
+
+  const result = await runWorkerOnce({ workspaceId: WS, actor: 'test-worker', maxMissions: 1 });
+
+  assert.ok(result.retryDeferred.includes(deferredId), 'the failed mission should be deferred by its retry backoff');
+  assert.ok(result.attempted.includes(waitingId), 'the waiting mission must be attempted even though the deferred mission sorts first');
 });
