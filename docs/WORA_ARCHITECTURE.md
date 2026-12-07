@@ -65,6 +65,37 @@ Everything else in this file is subordinate to that sentence. A passing test on 
 fixture that was written while building the feature proves the feature does what
 its author intended. It does not prove a new capability.
 
+## The acceptance table
+
+The acceptance rule is measured through seven capabilities, each with its own
+test, plus a meta-test. This table governs the rule; it does not replace it.
+
+| Capability | Test | What counts |
+| --- | --- | --- |
+| Generalization | Solves problems from families never used in development | Solved count on held-back families, against the frozen baseline |
+| Transfer | Moves knowledge between different domains | Gain on a second domain after developing only on the first, with no domain-specific code change |
+| Discovery | Finds new representations or rules | Passes the five representation criteria fixed in advance, verified independently |
+| Causal reasoning | Predicts the outcome of interventions | Prediction recorded before the intervention, scored on deterministic environments |
+| Continual learning | Learns without losing prior knowledge | Retention on previously solved families after learning new ones |
+| Self-improvement | Improves measurably against a fixed version | Delta against the frozen baseline on held-back problems |
+| Scientific reasoning | Produces new results that reproduce | Reproduction in an independent rerun, not the first run's own verdict |
+| Meta-test | Detects that its method for a problem is unsuitable and invents another | Detection from the shape of the failure, then a switch that scores better |
+
+Three constraints on how this table may be used:
+
+1. The held-back set is organised by family and by domain, not by count. Four of
+   the seven capabilities become measurable only when held-back problems from
+   different families and at least two domains exist, and a frozen baseline
+   version of Wora exists to compare against. Both are built before any
+   capability is claimed.
+2. The meta-test counts only if nothing tells the system its approach is wrong.
+   The trigger has to come from the shape of the failure: the same kind of error
+   repeating across different inputs, or a fix that verifies and then breaks
+   something else. It never counts when it comes from a message saying so, and
+   never from a counter of failed attempts.
+3. The seven names are not a checklist. A capability counts only when the number
+   moves against the frozen baseline on problems development never saw.
+
 ## The two mechanisms this document requires
 
 ### 1. Every block report states which track it served
