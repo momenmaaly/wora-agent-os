@@ -8,6 +8,7 @@
  * errors are normalized; every execution is auditable.
  */
 import { repairRepository } from './code-repair.js';
+import { authorPatch } from './patch-author.js';
 import { z } from 'zod';
 import os from 'node:os';
 import path from 'node:path';
@@ -1740,6 +1741,37 @@ const codeRepairTool: ToolDefinition = {
   },
 };
 
+/* ─── code.author_patch ────────────────────────────────── */
+const codeAuthorPatchSchema = z.object({
+  repoPath: z.string().min(1).max(500),
+  defect: z.string().min(1).max(4_000),
+  testPath: z.string().min(1).max(500),
+  failingOutput: z.string().max(20_000).optional(),
+  maxFiles: z.number().int().min(1).max(12).optional(),
+}).strict();
+
+const codeAuthorPatchTool: ToolDefinition = {
+  id: 'code.author_patch',
+  name: 'Author Repository Patch',
+  description: 'Asks the configured model for a unified diff that repairs a described defect, validates it against the same rules code.repair enforces, and returns the diff as text. Never touches a repository; code.repair applies and verifies it.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      repoPath: { type: 'string' }, defect: { type: 'string' }, testPath: { type: 'string' },
+      failingOutput: { type: 'string' }, maxFiles: { type: 'number' },
+    },
+    required: ['repoPath', 'defect', 'testPath'], additionalProperties: false,
+  },
+  schema: codeAuthorPatchSchema,
+  permission: 'workspace:write',
+  risk: 'medium',
+  environment: 'host',
+  timeoutMs: 180_000,
+  execute(input: z.infer<typeof codeAuthorPatchSchema>, ctx) {
+    return authorPatch({ workspaceId: ctx.workspaceId, ...input });
+  },
+};
+
 /* ─── Registry ─────────────────────────────────────────── */
 import { scaffoldWebappTool, hostExecTool } from './scaffold.js';
 import { RUNTIME_TOOLS } from '../runtime/tools.js';
@@ -1830,6 +1862,7 @@ const ALL_TOOLS: ToolDefinition[] = [
   scaffoldWebappTool,
   hostExecTool,
   codeRepairTool,
+  codeAuthorPatchTool,
   orgBuildTool,
   agentsCreateTool,
   algorithmSelectTool,
