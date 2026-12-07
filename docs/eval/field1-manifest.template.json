@@ -1,0 +1,11 @@
+{
+  "field": "field1",
+  "store": "private repository, read only by the evaluation harness through a token scoped to it",
+  "created_at": "2026-12-08T00:00:00Z",
+  "matrix": { "domain": "software-engineering", "families": ["family-a", "family-b", "family-c"] },
+  "problems": [
+    { "id": "field1/family-a/defect-1", "sha256": "sha256 of the defect record" }
+  ],
+  "canaries": ["canary-...", "canary-..."],
+  "note": "The manifest hash is what a preregistration pins. A canary appearing in any mission input, output, ledger record or commit fails the run as a leakage event."
+}

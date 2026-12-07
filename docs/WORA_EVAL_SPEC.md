@@ -42,6 +42,14 @@ Four families to build first, each with its own checker:
 | 2.3 Combinatorics | Exact count of a structured set | Brute force on small n, formula on large n | Two independent methods must agree |
 | 2.4 Constraint satisfaction | Produce an assignment satisfying stated constraints | Substitute the assignment | Deterministic |
 
+Field 2 problems are not stored anywhere. They are generated at evaluation time
+from a secret seed, so they do not exist until the run and cannot have been seen
+in training. The generator and the checker are separate files, written
+independently of each other where possible, because a checker that shares the
+generator's assumptions will agree with it about a wrong answer. The seed is
+committed as a hash before the run and revealed after it, so the exact set is
+reproducible without having been known in advance.
+
 Field 2 is not code in disguise only if the problems are posed in their own
 notation and the mission's tools are not the repair loop. The first version may
 reuse the mission runtime for orchestration; it may not reuse the patch/verify
@@ -84,20 +92,45 @@ Rules:
   problems in a family used for development are a leakage risk.
 - `held_back` is true for every problem the development loop may not read.
 
-## 3. The held-back set, organised by family and domain
+## 3. Where the problems come from
 
-The set is a matrix, not a pile. Minimums before any capability is claimed:
+The two fields have different problems, so they get different mechanisms. A
+single "held-back corpus" does not work for either: the repository is public, so
+anything stored as a release asset or a committed file is downloadable, which
+means the problems are in the world and a model may have seen them in training.
 
-- at least two domains (software engineering and at least one of mathematics,
-  logic, combinatorics, constraint satisfaction);
-- at least three families per domain;
-- at least three problems per family, each with its own seed;
-- no problem reused across families, and no problem present anywhere in the
-  development tree or in the attempt ledger.
+### Field 2: generated at evaluation time, never stored
 
-Storage: outside the repository working tree, in a store the development loop
-cannot read, with a manifest containing the sha256 of every problem record. The
-manifest hash is what a preregistration file pins.
+- Problems are produced by a generator from a secret seed at run time.
+- The seed is committed as a hash before the run and revealed after it, so the
+  set is reproducible and was unknown when the run started.
+- The generator and the checker are separate files. Where possible they are
+  written independently, and the checker never imports the generator.
+- Scale is a parameter, not a limit: twenty problems per family per run is the
+  default, and the same generator can produce thousands. A family of three
+  hand-written problems would be a probe; a generator is not.
+- No problem file, and no answer, is ever written into the repository.
+
+### Field 1: a separate private repository
+
+- Code-defect families live in a private repository that is not this one.
+- The evaluation harness reads it through a token scoped to that repository
+  alone. The mission environment does not have that token, and does not have
+  network access to the repository.
+- The separation is proved, not asserted: a test fails if the evaluation
+  environment can resolve the held-back repository, and a test fails if a mission
+  environment can. Both run before any confirmatory evaluation.
+- The set is organised as a matrix, not a pile: at least three families, at least
+  three defects per family, no defect reused across families, and no defect
+  present anywhere in the development tree or the attempt ledger.
+
+### Canaries that alarm
+
+A canary only catches leakage if something detects that it fired. Each field
+carries canary problems whose appearance anywhere in a development run is itself
+the alarm: the harness scans mission inputs, outputs, ledger records and commits
+for the canary identifiers, and a hit fails the run and is recorded as a leakage
+event. A canary that nobody checks is a marker, not a control.
 
 ## 4. The frozen baseline
 
@@ -133,7 +166,9 @@ not the other is reported as contested, not as solved.
 
 Before any confirmatory run, a preregistration file is committed containing:
 
-- the manifest hash of the held-back set;
+- for field 2, the hash of the seed (revealed after the run) and the generator
+  and checker versions;
+- for field 1, the manifest hash of the private set;
 - the baseline commit;
 - the hypothesis for each capability being tested;
 - the thresholds from section 9, unchanged or with every revision recorded;
@@ -152,7 +187,7 @@ Each control exists to make a specific false success visible.
 | Control | How it is run | What it exposes |
 | --- | --- | --- |
 | Memorisation | Answer-preserving transform of each problem (renumber, rename, reorder) | A solver that learned answers loses score on the transformed copy |
-| Leakage | Manifest hash check plus a canary family whose answers appear nowhere in the tree; grep of tree and ledger for problem ids and answers | Development seeing held-back data |
+| Leakage | Field 2: seed committed before, revealed after. Field 1: manifest hash plus a test that the mission environment cannot resolve the private repo. Both: canary problems whose appearance in any mission input, output, ledger record or commit fails the run and is recorded as a leakage event | Development seeing held-back data |
 | Single-metric dependence | Score every family under two checkers where possible | A result that depends on one evaluation method |
 | Overconfidence | Confidence reported per answer; calibration computed | Answers that are confidently wrong |
 | Post-hoc test editing | Checker and problem hashes compared to the preregistration; git history of the checker | Improvement caused by editing the tests |
@@ -185,7 +220,7 @@ First pass, preregistered before the first confirmatory run. A capability is
 
 | Capability | Threshold |
 | --- | --- |
-| Generalization | Solves at least 2 of 3 problems in a held-back family, on at least 2 families, while the baseline solves 0 of 3 in those families |
+| Generalization | On 20 problems generated from a fresh seed per family: candidate solves at least 16 (80%) while the baseline solves at most 2 (10%), on at least 2 families |
 | Transfer | At least +1 solved problem on a second domain, with a diff touching no file of that domain, and no loss on field 1 |
 | Continual learning | Retention at least 90% of previously solved families after learning a new one, with every regression named |
 | Self-improvement | Candidate beats baseline by at least +1 solved problem on held-back families and loses nothing on field 1 |
@@ -202,6 +237,9 @@ summary line, only in the detail.
 - That any of these capabilities exists in Wora today. None has been measured.
 - That field 2 is general intelligence. Mathematics and logic are chosen because
   answers are checkable, not because they are the target.
+- That generated problems are automatically unfamiliar. A generator with one
+  template produces one problem twenty times; the report states how many distinct
+  templates a family used.
 - That a passing number here is evidence of general intelligence. It is evidence
   that a specific capability moved on problems development never saw, which is
   the strongest thing this spec can establish.

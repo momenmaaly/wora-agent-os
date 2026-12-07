@@ -30,8 +30,8 @@ Working code, all of it in the Execution OS layer:
 ## 2. What does not exist
 
 - Any evaluation outside software engineering.
-- Any held-back problem set. Every test today was written while building the
-  feature it tests.
+- Any evaluation problem that development has not seen. Every test today was
+  written while building the feature it tests.
 - A frozen baseline. Nothing has been compared to anything.
 - Any measure of a new representation.
 - A deterministic simulator for scientific reasoning.
@@ -54,11 +54,13 @@ Test: a run with a mismatched manifest hash is refused; a run with a checker who
 version moved after preregistration is refused; a run that matches proceeds and
 writes the hashes it used into its result.
 
-### P1. Field 1 held-back families and the baseline delta harness
+### P1. Field 1 private families and the baseline delta harness
 
-Build: new code-defect families that the development loop has never seen (each
-family a small repository with a real failing test), a baseline pin (one commit,
-one rebuild command), and a harness that runs baseline and candidate over the same
+Build: new code-defect families in a separate private repository that the
+development loop has never seen (each family a small repository with a real
+failing test), the separation test that fails if a mission environment can
+resolve that repository, a baseline pin (one commit, one rebuild command), and a
+harness that runs baseline and candidate over the same
 seeds and prints `solved`, `abstained`, `confidently_wrong` and
 `delta_vs_baseline` per family.
 
@@ -69,11 +71,14 @@ not 2.
 
 ### P2. Field 2, mathematics and logic
 
-Build: the four families from the eval spec, each with a versioned checker, and a
-proof kernel of about two hundred lines. Problems are generated from templates
-with recorded seeds, and posed in the family's own notation.
+Build: the four families from the eval spec, each with a versioned checker and a
+generator, the generator and the checker in separate files, a proof kernel of
+about two hundred lines, and the seed commitment (hash before the run, reveal
+after). Problems are generated at evaluation time and posed in the family's own
+notation.
 
-Test: each checker accepts a known-good answer and rejects a subtly wrong one
+Test: the seed commitment refuses a run whose seed does not match its committed
+hash; each checker accepts a known-good answer and rejects a subtly wrong one
 (off by one, a proof step that does not follow, an assignment that violates one
 constraint); a lookup-table solver scores high on the original problems and drops
 on the answer-preserving transform, which is the memorisation control working.
@@ -133,8 +138,10 @@ seeds.
 1. An evaluation harness module, separate from the mission runtime, that owns
    seeds, checker versions, manifests and results. The mission runtime must not be
    able to write into it.
-2. A held-back store outside the repository working tree, with the manifest.
-   Development, including every mission, runs with no read access to it.
+2. Problem supply: field 2 generates at evaluation time from a secret seed, with
+   the generator and checker in separate files; field 1 lives in a separate
+   private repository read through a token scoped to it, which the mission
+   environment does not have, with a test that proves the separation.
 3. A baseline pin: commit, rebuild command, and the record of which of code or
    model moved.
 4. Abstention in the mission output: an explicit "I do not know" that flows into
@@ -176,6 +183,9 @@ The mechanism, not the intention:
   will say so.
 - Scientific reasoning needs a domain whose results can be checked. Until P7
   exists, the capability cannot be measured at all.
+- The repository is public. Any problem stored as a file or a release asset is
+  downloadable, so field 2 is generated at run time and field 1 is a private
+  repository; neither is ever committed here.
 - Every test in the repo today is about code. A system that generalises across
   families of code defects is a good code-repair agent, not general intelligence,
   and field 2 is the first thing that can change that.
@@ -197,7 +207,7 @@ The mechanism, not the intention:
 | # | Deliverable | State as of this plan |
 | --- | --- | --- |
 | 1 | Technical plan | This document |
-| 2 | Specs for the new domain tests | `docs/WORA_EVAL_SPEC.md` section 1 (field 2 families and checkers), plus the problem record format in section 2. Spec only: no problem exists yet |
+| 2 | Specs for the new domain tests | `docs/WORA_EVAL_SPEC.md` section 1 (field 2 families, checkers, generation at evaluation time), section 2 (problem record format), section 3 (where problems come from, per field). Spec only: no generator and no checker exists yet |
 | 3 | Measurement criteria and scoring | `docs/WORA_EVAL_SPEC.md` sections 5 and 9, thresholds fixed before any confirmatory run |
 | 4 | Architecture changes needed | Section 4 above |
 | 5 | Independent verification mechanism | Section 5 above and `docs/WORA_EVAL_SPEC.md` sections 6 and 7. Design only: nothing built |
