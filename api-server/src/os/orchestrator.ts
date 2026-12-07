@@ -36,7 +36,7 @@ import { collectCandidateLessons } from './lessons.js';
 import { comparePlans, savePlanVersion, listPlanVersions, verifyPlanExecution, replanMission, type PlanProvenance } from './planning.js';
 import { compareSolutionStrategies, saveDecisionRecord, listDecisionRecords, assessReplan } from './decision.js';
 import { applyAdaptiveReplan, alternativeForTask, planAdaptation, assignmentToLp, employeeScheduleToLp } from './adaptive-replan.js';
-import { activeTaskReplanner } from './task-replan.js';
+import { replanTaskInput } from './task-replan.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
 import { cleanupMissionSessions } from '../runtime/cloud.js';
 import { closeBrowserSession, listBrowserSessions } from '../runtime/browser.js';
@@ -1549,7 +1549,7 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
         const failedInput = { ...(taskInput as Record<string, unknown>) };
         let replan: { applied: boolean; input?: Record<string, unknown>; rationale?: string; provider?: string | null; model?: string | null; gap?: string | null };
         try {
-          replan = await activeTaskReplanner()({
+          replan = await replanTaskInput({
             workspaceId: mission.workspace_id, missionId, taskId: task.id,
             tool: task.tool ?? 'none', objective: task.objective,
             previousInput: failedInput, failure: lastIssues,
