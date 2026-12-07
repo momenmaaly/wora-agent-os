@@ -148,7 +148,13 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     const applied = await run('patch', ['-p1', '--batch', '--forward'], { cwd: temp, timeout: 20_000, input: input.patch });
     evidence['apply'] = { code: applied.code, stdout: applied.stdout.slice(0, 2_000), stderr: applied.stderr.slice(0, 2_000) };
     checks.push({ id: 'patch-applied', status: applied.code === 0 ? 'passed' : 'failed', evidence: applied.code === 0 ? 'patch applied cleanly' : applied.stderr.slice(0, 500) });
-    if (applied.code !== 0) throw new Error('Patch did not apply cleanly');
+    if (applied.code !== 0) {
+      // patch(1) says which file it could not find or which hunk it could not
+      // place; the generic message left the re-planner guessing at the format,
+      // and its guesses made the patch worse.
+      const complaint = applied.stderr.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 2).join('; ');
+      throw new Error(`Patch did not apply cleanly${complaint ? `: ${complaint}` : ''}. code.repair applies the diff with patch -p1 in the repository copy, so paths must be relative to the repository root and carry the a/ and b/ prefixes.`);
+    }
 
     stage = 'test';
     const after = await runNodeTests(temp, input.testPath);
