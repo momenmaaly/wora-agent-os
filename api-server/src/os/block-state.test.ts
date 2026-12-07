@@ -84,3 +84,25 @@ test('a block starts with a clean checkpoint-failure count, not yesterday\'s', (
   assert.equal(state.checkpointFailures, 0, 'yesterday\'s failed checkpoint must not make today report itself broken');
   assert.equal(state.blocks.length, 1);
 });
+
+test('a degraded defect is retried once every defect has run, a proven one is not', () => {
+  const defects = ['add', 'clamp'];
+  let state = openBlock(emptyBlockState(), 1, 'now', 'abc1234');
+  state = recordMission(state, 'add', row());
+  state = recordMission(state, 'clamp', row({ verdict: 'degraded' }));
+  assert.equal(nextDefect(state, defects), 'clamp', 'a soak with six failures must still have work to do');
+  // The retry happens in the next block and is counted there.
+  state = openBlock(state, 2, 'later', 'abc1234');
+  state = recordMission(state, 'clamp', row({ missionId: 'm2' }));
+  assert.equal(state.blocks[1]!.passed, 1);
+  assert.equal(state.done['clamp']!.verdict, 'passed');
+  assert.equal(nextDefect(state, defects), null, 'once every defect has passed there is nothing left');
+});
+
+test('a proven defect is never recorded a second time', () => {
+  let state = openBlock(emptyBlockState(), 1, 'now', 'abc1234');
+  state = recordMission(state, 'add', row());
+  const after = recordMission(state, 'add', row({ verdict: 'degraded' }));
+  assert.equal(after.done['add']!.verdict, 'passed', 'a pass is not overwritten by a later failure');
+  assert.equal(after.blocks[0]!.missions.length, 1);
+});

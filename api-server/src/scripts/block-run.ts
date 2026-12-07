@@ -126,13 +126,17 @@ async function main(): Promise<void> {
   timer.unref?.();
 
   const ran: BlockMissionRow[] = [];
+  const attempted = new Set<string>();
   let stopReason = 'budget';
   try {
     for (;;) {
       if (ran.length >= MAX_MISSIONS) { stopReason = 'mission cap reached'; break; }
       if (blockTimeExhausted(startedAtMs, BUDGET_MINUTES, Date.now())) { stopReason = 'budget spent'; break; }
-      const defect = nextDefect(state, DEFECTS);
-      if (!defect) { stopReason = 'every defect has run'; break; }
+      // A defect that failed inside this block is left for the next block, not
+      // retried immediately: one block should not spend itself on one fixture.
+      const defect = nextDefect(state, DEFECTS.filter((id) => !attempted.has(id)));
+      if (!defect) { stopReason = 'every defect has run or passed'; break; }
+      attempted.add(defect);
 
       console.log(`--- block ${BLOCK_INDEX}: mission for defect "${defect}" (${ran.length + 1}/${MAX_MISSIONS})`);
       let result = runOne(defect);

@@ -80,17 +80,27 @@ export function normaliseVerdict(verdict: unknown): BlockVerdict {
   return verdict === 'passed' || verdict === 'degraded' ? verdict : 'stalled';
 }
 
-/** The first defect the state has not run yet, or null when every defect is spent. */
+/**
+ * The defect the next mission should take: one that has never run, and once all
+ * of them have run, one whose last run did not pass. A proven defect is spent;
+ * a degraded or stalled one is worth another attempt, otherwise a soak that
+ * hits six failures would have nothing left to do and would sit idle.
+ */
 export function nextDefect(state: BlockState, defectIds: readonly string[]): string | null {
   for (const id of defectIds) {
     if (!Object.prototype.hasOwnProperty.call(state.done, id)) return id;
+  }
+  for (const id of defectIds) {
+    if (state.done[id]?.verdict !== 'passed') return id;
   }
   return null;
 }
 
 /** Records a mission against its defect. A defect is never counted twice. */
 export function recordMission(state: BlockState, defect: string, row: Omit<BlockMissionRow, 'defect'>): BlockState {
-  if (Object.prototype.hasOwnProperty.call(state.done, defect)) return state;
+  // A proven defect is never run again; a degraded or stalled one is retried in
+  // a later block, and that retry is counted where it happened.
+  if (state.done[defect]?.verdict === 'passed') return state;
   const full: BlockMissionRow = { defect, ...row, verdict: normaliseVerdict(row.verdict) };
   const blocks = [...state.blocks];
   const current = blocks[blocks.length - 1];
