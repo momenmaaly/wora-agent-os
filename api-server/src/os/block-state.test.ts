@@ -43,7 +43,7 @@ test('the three counts stay three numbers, and degraded is never a pass', () => 
     { defect: 'a', ...row() },
     { defect: 'b', ...row({ verdict: 'stalled', status: 'failed' }) },
     { defect: 'c', ...row({ verdict: 'degraded', status: 'verified' }) },
-    { defect: 'd', ...row({ verdict: 'something-new', status: 'verified' }) } as BlockMissionRow,
+    { defect: 'd', ...row({ verdict: 'something-new' as unknown as BlockMissionRow['verdict'], status: 'verified' }) },
   ];
   assert.deepEqual(countVerdicts(rows), { passed: 1, stalled: 2, degraded: 1 });
   assert.equal(normaliseVerdict('something-new'), 'stalled');
