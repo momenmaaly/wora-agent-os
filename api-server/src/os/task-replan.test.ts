@@ -48,9 +48,11 @@ test('a failed task is retried with the re-planned input, not the identical one'
   const ws = 'wora-task-replan-a';
   ensureSeedAgents(ws);
   setExecutionLimits(ws, { maxAttempts: 2, maxConcurrentTasks: 1 }, 'test');
-  let asked: { tool: string; failure: string[]; previousInput: Record<string, unknown> } | null = null;
+  // A holder, because an assignment inside the replanner closure does not
+  // narrow `let asked` for the type checker.
+  const seen: { value: { tool: string; failure: string[]; previousInput: Record<string, unknown> } | null } = { value: null };
   setTaskReplanner(async (request) => {
-    asked = { tool: request.tool, failure: request.failure, previousInput: request.previousInput };
+    seen.value = { tool: request.tool, failure: request.failure, previousInput: request.previousInput };
     return { applied: true, input: { series: [1, 2, 3] }, rationale: 'the failed input had no series', provider: 'test', model: 'test' };
   });
 
@@ -58,9 +60,9 @@ test('a failed task is retried with the re-planned input, not the identical one'
   forceTask(ws, missionId, 'stats.describe', {});
   await executeMission(missionId, 'test', { concurrency: 1 });
 
-  assert.ok(asked, 'the failed attempt must have been offered to the re-planner');
-  assert.deepEqual(asked!.previousInput, {}, 'the re-planner sees the input that failed');
-  assert.ok(asked!.failure.length > 0, 'the re-planner sees why it failed');
+  assert.ok(seen.value, 'the failed attempt must have been offered to the re-planner');
+  assert.deepEqual(seen.value.previousInput, {}, 'the re-planner sees the input that failed');
+  assert.ok(seen.value.failure.length > 0, 'the re-planner sees why it failed');
 
   const detail = getMissionDetail(ws, missionId)!;
   assert.equal(detail.status, 'completed', 'the second attempt must be able to succeed');
