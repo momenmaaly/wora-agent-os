@@ -13,6 +13,7 @@ import { promisify } from 'node:util';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { getOsDb } from '../os/db.js';
+import { workspacePath } from '../os/workspace.js';
 import { runtimeRoot, sessionDir } from './paths.js';
 
 const execFileAsync = promisify(execFile);
@@ -117,11 +118,15 @@ export const processProvider: RuntimeProvider = {
     };
   },
   async create(input) {
-    const dir = sessionDir(input.workspaceId, input.sessionId);
-    return { workspaceDir: dir, container: null, isolated: false, network: 'host' };
+    // The session is the mission workspace, not an empty scratch directory.
+    // A repair mission's whole job is to run commands against the code that
+    // lives in its workspace; a session rooted anywhere else made every
+    // command run against nothing, which is how a reproduce step reported
+    // "Could not find test/add.test.mjs" for a fixture that existed.
+    return { workspaceDir: workspacePath(input.workspaceId), container: null, isolated: false, network: 'host' };
   },
   async exec(input) {
-    const dir = sessionDir(input.workspaceId, input.sessionId);
+    const dir = workspacePath(input.workspaceId);
     const cwd = input.cwd ? path.resolve(dir, input.cwd) : dir;
     if (cwd !== dir && !cwd.startsWith(dir + path.sep)) throw new Error('Command cwd escapes the runtime session');
     const timeoutMs = Math.min(Math.max(input.timeoutMs ?? 30_000, 1_000), 120_000);

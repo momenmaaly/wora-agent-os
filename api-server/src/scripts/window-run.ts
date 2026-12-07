@@ -50,13 +50,15 @@ interface Defect {
   fixed: string;
   testName: string;
   testBody: string;
+  /** Printed by the fixture's own test, so the reproduce step can assert on it. */
+  marker: string;
   objective: string;
   defect: string;
 }
 
 const DEFECTS: Defect[] = [
   {
-    id: 'add', module: 'add',
+    id: 'add', module: 'add', marker: 'WINDOW-DEFECT-add',
     buggy: 'export function add(a, b) {\n  return a - b;\n}\n',
     fixed: 'export function add(a, b) {\n  return a + b;\n}\n',
     testName: 'adds two numbers',
@@ -65,7 +67,7 @@ const DEFECTS: Defect[] = [
     defect: 'add() subtracts instead of adding',
   },
   {
-    id: 'clamp', module: 'clamp',
+    id: 'clamp', module: 'clamp', marker: 'WINDOW-DEFECT-clamp',
     buggy: 'export function clamp(value, low, high) {\n  return Math.min(value, high);\n}\n',
     fixed: 'export function clamp(value, low, high) {\n  return Math.min(Math.max(value, low), high);\n}\n',
     testName: 'clamps below the low bound',
@@ -74,7 +76,7 @@ const DEFECTS: Defect[] = [
     defect: 'clamp() never applies the lower bound',
   },
   {
-    id: 'slug', module: 'slug',
+    id: 'slug', module: 'slug', marker: 'WINDOW-DEFECT-slug',
     buggy: "export function slug(text) {\n  return text.toLowerCase().replace(/ /g, '-');\n}\n",
     fixed: "export function slug(text) {\n  return text.toLowerCase().trim().replace(/\\s+/g, '-');\n}\n",
     testName: 'collapses repeated whitespace',
@@ -83,7 +85,7 @@ const DEFECTS: Defect[] = [
     defect: 'slug() turns every space into a dash instead of collapsing runs',
   },
   {
-    id: 'unique', module: 'unique',
+    id: 'unique', module: 'unique', marker: 'WINDOW-DEFECT-unique',
     buggy: 'export function unique(values) {\n  return values;\n}\n',
     fixed: 'export function unique(values) {\n  return [...new Set(values)];\n}\n',
     testName: 'removes duplicates',
@@ -92,7 +94,7 @@ const DEFECTS: Defect[] = [
     defect: 'unique() returns its input unchanged',
   },
   {
-    id: 'parse', module: 'parse',
+    id: 'parse', module: 'parse', marker: 'WINDOW-DEFECT-parse',
     buggy: 'export function parseCount(text) {\n  return Number(text);\n}\n',
     fixed: 'export function parseCount(text) {\n  const value = Number.parseInt(String(text).trim(), 10);\n  return Number.isNaN(value) ? 0 : value;\n}\n',
     testName: 'parses a padded integer and defaults garbage to zero',
@@ -124,7 +126,11 @@ function writeFixture(defect: Defect): string {
   writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: repoName, type: 'module', private: true }, null, 2));
   writeFileSync(path.join(repo, 'src', `${defect.module}.mjs`), defect.buggy);
   writeFileSync(path.join(repo, 'test', `${defect.module}.test.mjs`),
-    `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { ${defect.module} } from '../src/${defect.module}.mjs';\ntest('${defect.testName}', () => {\n  ${defect.testBody}\n});\n`);
+    // The marker is what the reproduce step asserts on. Asserting on the
+    // reporter's own wording ("not ok") tied the window to whichever node test
+    // reporter the runner happened to pick, and node 24 on a runner does not
+    // print what node 22 here prints.
+    `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { ${defect.module} } from '../src/${defect.module}.mjs';\ntest('${defect.testName}', () => {\n  console.log('${defect.marker}');\n  ${defect.testBody}\n});\n`);
   execFileSync('git', ['init', '-q', '-b', 'fix/window'], { cwd: repo });
   execFileSync('git', ['add', '-A'], { cwd: repo });
   execFileSync('git', ['-c', 'user.email=window@wora', '-c', 'user.name=window', 'commit', '-qm', `fixture with the ${defect.id} defect`], { cwd: repo });
@@ -163,7 +169,10 @@ async function main(): Promise<void> {
 
   for (const defect of chosen) {
     const repoName = writeFixture(defect);
-    const objective = defect.objective.replaceAll('fixture/', `${repoName}/`);
+    // The planner used to guess the working directory and ran the test from the
+    // workspace root, where the fixture is one level down. The objective now
+    // names the directory, so the guess is not needed.
+    const objective = `${defect.objective.replaceAll('fixture/', `${repoName}/`)} The repository root is ${repoName}/ inside the mission workspace; pass cwd "${repoName}" to cloud.exec. Reproducing the defect exits non-zero, so declare it with expect.`;
     let missionId: string;
     if (selfTest) {
       missionId = createMission({
@@ -171,10 +180,20 @@ async function main(): Promise<void> {
         objective,
         actor: WORKSPACE_ID,
         plan: [{
+          // Reproduce first: the same command the repair is judged by, run
+          // against the defect, with the failure declared as expected. This is
+          // the step every repair mission needs and the step that used to be
+          // impossible to pass.
+          title: `Reproduce the ${defect.module}() defect`, objective: `Run test/${defect.module}.test.mjs and record the failure it produces.`,
+          specialization: 'software_engineer',
+          tool: 'cloud.exec',
+          toolInput: { command: `node --test test/${defect.module}.test.mjs`, cwd: repoName, expect: { exitCode: 1, outputIncludes: defect.marker } },
+          dependsOn: [], acceptance: [`test/${defect.module}.test.mjs fails before the patch`], detail: 'Expected failure: the defect reproduces.',
+        }, {
           title: `Repair ${defect.module}()`, objective, specialization: 'software_engineer',
           tool: 'code.repair',
           toolInput: { repoPath: repoName, defect: defect.defect, patch: diffFor(defect), testPath: `test/${defect.module}.test.mjs` },
-          dependsOn: [], acceptance: [`test/${defect.module}.test.mjs passes after the patch`], detail: 'Bounded diff from the window fixture.',
+          dependsOn: [0], acceptance: [`test/${defect.module}.test.mjs passes after the patch`], detail: 'Bounded diff from the window fixture.',
         }] as never,
         planProvenance: { source: 'model', provider: 'self-test', model: 'self-test' } as never,
       });
