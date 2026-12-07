@@ -1032,6 +1032,14 @@ function reviewRun(task: TaskRow, input: Record<string, unknown> | null, toolOk:
     case 'cloud.write_file':
       if (toolOk && Number(out['bytes'] ?? 0) <= 0) issues.push('Cloud file write produced an empty file');
       break;
+    case 'code.repair':
+      // code.repair reports its own failure in the output, not by throwing: a
+      // repair that never got past validation still returns a result object.
+      // Without this the task completed and the mission only noticed later.
+      if (toolOk && out['ok'] !== true) {
+        issues.push(`Repair did not complete${typeof out['stage'] === 'string' ? ` (stage: ${out['stage']})` : ''}${typeof out['error'] === 'string' ? `: ${out['error'].slice(0, 200)}` : ''}`);
+      }
+      break;
     case 'cloud.exec': {
       // A task that reproduces a defect declares the failure it expects; that
       // declaration is checked against the observed exit code and output, so an

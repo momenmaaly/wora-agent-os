@@ -14,7 +14,7 @@ import { authorPatch } from './patch-author.js';
 import { z } from 'zod';
 import os from 'node:os';
 import path from 'node:path';
-import { closeSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { getOsDb, audit, newId, nowIso } from './db.js';
@@ -1742,6 +1742,38 @@ const codeRepairSchema = z.object({
   regressionPath: z.string().min(1).max(500).optional(),
 }).strict();
 
+/**
+ * The one repository a workspace holds, if it holds exactly one.
+ *
+ * A model given a repository name it does not understand invents one
+ * ("fixture-add-repo" for a workspace whose only repo is "fixture-add"), and a
+ * mission should not fail over a name it can resolve itself. When the workspace
+ * holds exactly one repository and the requested one does not exist, the request
+ * is resolved to it. Two candidates means the request is genuinely ambiguous and
+ * the original error stands.
+ */
+function singleWorkspaceRepo(workspaceId: string): string | null {
+  try {
+    const root = workspacePath(workspaceId);
+    const repos = readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .map((entry) => entry.name)
+      .filter((name) => existsSync(path.join(root, name, '.git')));
+    return repos.length === 1 ? repos[0]! : null;
+  } catch {
+    return null;
+  }
+}
+
+function resolveRequestedRepo(workspaceId: string, requested: string): string | null {
+  if (!requested) return null;
+  try {
+    const candidate = path.resolve(workspacePath(workspaceId), requested);
+    if (existsSync(candidate) && statSync(candidate).isDirectory()) return requested;
+  } catch { /* fall through to the single-repo case */ }
+  return singleWorkspaceRepo(workspaceId);
+}
+
 const codeRepairTool: ToolDefinition = {
   id: 'code.repair',
   name: 'Repair Repository Defect',
@@ -1761,7 +1793,10 @@ const codeRepairTool: ToolDefinition = {
   environment: 'host',
   timeoutMs: 120_000,
   async execute(input: z.infer<typeof codeRepairSchema>, ctx) {
-    const result = input.repo
+    // A bare name in `repo` is not an owner/repo checkout request; resolve it in
+    // the workspace instead of sending it to the mirror.
+    const bareRepo = input.repo && !/^[^/]+\/[^/]+$/u.test(input.repo) ? resolveRequestedRepo(ctx.workspaceId, input.repo) : null;
+    const result = input.repo && !bareRepo
       // The checkout is the repoPath: the mission edits a copy, and the tool
       // releases it even when repair throws.
       ? await withCheckout(
@@ -1777,8 +1812,11 @@ const codeRepairTool: ToolDefinition = {
         }),
       )
       : await (async () => {
+        if (bareRepo) return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...input, repoPath: bareRepo });
         if (!input.repoPath) throw new Error('code.repair needs either repo or repoPath');
-        return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...input, repoPath: input.repoPath });
+        // A name the workspace can resolve itself is not a failure.
+        const resolved = resolveRequestedRepo(ctx.workspaceId, input.repoPath);
+        return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...input, repoPath: resolved ?? input.repoPath });
       })();
     recordRepairArtifact(ctx, result);
     return result;
