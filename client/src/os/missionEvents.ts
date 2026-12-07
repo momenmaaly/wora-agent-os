@@ -23,6 +23,7 @@ function statusLabel(t: Translate, status: string): string {
   if (status === 'partially_verified') return t('execution.outcomePartiallyVerified');
   if (status === 'failed') return t('execution.outcomeFailed');
   if (status === 'unverified') return t('execution.outcomeUnverified');
+  if (status === 'degraded') return t('execution.outcomeDegraded');
   if (status === 'requires_human_review') return t('execution.outcomeRequiresReview');
   if (status === 'pending') return t('execution.outcomePending');
   if (status === 'blocked') return t('execution.outcomeBlocked');

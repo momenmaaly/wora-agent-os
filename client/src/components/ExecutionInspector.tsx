@@ -1,7 +1,7 @@
 import { Activity, Bot, CheckCircle2, ListTree, LoaderCircle, Package, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext.js';
 import type { MissionDetail, TaskLease, VerificationRecord } from '../os/api.js';
-import { missionStatusLabel, missionTone, outcomeStatusLabel, riskLabel, taskStatusLabel, taskTone, verificationStatusLabel } from '../os/labels.js';
+import { missionStatusLabel, missionTone, outcomeStatusLabel, outcomeTone, riskLabel, taskStatusLabel, taskTone, verificationStatusLabel } from '../os/labels.js';
 import { StatusBadge } from './ui.js';
 
 export function ExecutionInspector({ detail, leases, verifications, onOpenApprovals, onOpenArtifacts }: {
@@ -67,7 +67,7 @@ export function ExecutionInspector({ detail, leases, verifications, onOpenApprov
           <StatusBadge tone={verification.result === 'passed' ? 'success' : 'danger'} dot>{verificationStatusLabel(t, verification.result)}</StatusBadge>
           <small>{verification.verifier} · {verification.independence}</small>
         </div> : detail.outcomeVerification ? <div className="tech-verification">
-          <StatusBadge tone={detail.outcomeVerification.status === 'verified' ? 'success' : detail.outcomeVerification.status === 'failed' ? 'danger' : 'warning'} dot>{outcomeStatusLabel(t, detail.outcomeStatus ?? detail.outcomeVerification.status)}</StatusBadge>
+          <StatusBadge tone={outcomeTone(detail.outcomeStatus ?? detail.outcomeVerification.status)} dot>{outcomeStatusLabel(t, detail.outcomeStatus ?? detail.outcomeVerification.status)}</StatusBadge>
           <small>{detail.outcomeVerification.reasons[0] ?? t('workspace.inspectorNoVerification')}</small>
         </div> : <p className="tech-muted">{t('workspace.inspectorNoVerification')}</p>}
       </section>

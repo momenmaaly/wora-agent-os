@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ar, en } from '../src/i18n/dictionaries.ts';
 import { buildMissionEvents } from '../src/os/missionEvents.ts';
-import { missionStatusLabel, missionTone, outcomeStatusLabel, taskStatusLabel, taskTone, verificationStatusLabel } from '../src/os/labels.ts';
+import { missionStatusLabel, missionTone, outcomeStatusLabel, outcomeTone, taskStatusLabel, taskTone, verificationStatusLabel } from '../src/os/labels.ts';
 
 const read = (relative) => readFileSync(fileURLToPath(new URL(`../src/${relative}`, import.meta.url)), 'utf8');
 const arabic = /[\u0600-\u06FF]/;
@@ -118,4 +118,14 @@ test('execution log keeps a dark terminal surface in both themes', () => {
   ok(block.includes('background: var(--terminal-bg)'), 'log uses the dedicated terminal background token');
   ok(block.includes('border: 1px solid var(--terminal-border)'), 'log uses the dedicated terminal border token');
   ok(!block.includes('var(--ink)'), 'log contrast must not invert with the active theme');
+});
+
+test('a degraded outcome never reads like a clean verified one', () => {
+  const tEn = (path) => path.split('.').reduce((node, key) => node?.[key], en) ?? path;
+  equal(outcomeStatusLabel(tEn, 'degraded'), en.execution.outcomeDegraded);
+  equal(outcomeStatusLabel(t, 'degraded'), ar.execution.outcomeDegraded);
+  equal(outcomeTone('degraded'), 'warning');
+  equal(outcomeTone('verified'), 'success');
+  equal(outcomeTone('failed'), 'danger');
+  if (en.execution.outcomeDegraded === en.execution.outcomeVerified) throw new Error('degraded must not share the verified label');
 });
