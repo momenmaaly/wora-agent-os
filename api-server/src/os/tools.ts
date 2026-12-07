@@ -1767,7 +1767,9 @@ const codeRepairTool: ToolDefinition = {
 
 /* ─── code.author_patch ────────────────────────────────── */
 const codeAuthorPatchSchema = z.object({
-  repoPath: z.string().min(1).max(500),
+  repo: z.string().min(3).max(200).optional(),
+  missionId: z.string().min(3).max(200).optional(),
+  repoPath: z.string().min(1).max(500).optional(),
   defect: z.string().min(1).max(4_000),
   testPath: z.string().min(1).max(500),
   failingOutput: z.string().max(20_000).optional(),
@@ -1781,18 +1783,37 @@ const codeAuthorPatchTool: ToolDefinition = {
   inputSchema: {
     type: 'object',
     properties: {
+      repo: { type: 'string' }, missionId: { type: 'string' },
       repoPath: { type: 'string' }, defect: { type: 'string' }, testPath: { type: 'string' },
       failingOutput: { type: 'string' }, maxFiles: { type: 'number' },
     },
-    required: ['repoPath', 'defect', 'testPath'], additionalProperties: false,
+    required: ['defect', 'testPath'], additionalProperties: false,
   },
   schema: codeAuthorPatchSchema,
   permission: 'workspace:write',
   risk: 'medium',
   environment: 'host',
   timeoutMs: 180_000,
-  execute(input: z.infer<typeof codeAuthorPatchSchema>, ctx) {
-    return authorPatch({ workspaceId: ctx.workspaceId, ...input });
+  async execute(input: z.infer<typeof codeAuthorPatchSchema>, ctx) {
+    const base = {
+      defect: input.defect, testPath: input.testPath,
+      ...(input.failingOutput ? { failingOutput: input.failingOutput } : {}),
+      ...(input.maxFiles ? { maxFiles: input.maxFiles } : {}),
+    };
+    if (input.repo) {
+      const repo = input.repo;
+      const missionId = input.missionId ?? `tool-${ctx.actor}`;
+      return withCheckout(
+        { workspaceId: ctx.workspaceId, repo, missionId, syncMirror: (name) => { syncMirror(ctx.workspaceId, name); } },
+        (checkout) => authorPatch({
+          workspaceId: ctx.workspaceId,
+          repoPath: path.relative(workspacePath(ctx.workspaceId), checkout.path),
+          ...base,
+        }),
+      );
+    }
+    if (!input.repoPath) throw new Error('code.author_patch needs either repo or repoPath');
+    return authorPatch({ workspaceId: ctx.workspaceId, repoPath: input.repoPath, ...base });
   },
 };
 
