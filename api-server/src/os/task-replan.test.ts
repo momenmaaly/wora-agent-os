@@ -28,15 +28,15 @@ const { listDecisionRecords } = await import('./decision.js');
 
 after(() => { setTaskReplanner(null); });
 
-function forceTask(workspaceId: string, missionId: string, tool: string, input: unknown): string {
+function forceTask(workspaceId: string, missionId: string, tool: string, input: unknown, specialization = 'data_analyst'): string {
   const db = getOsDb();
   db.prepare('DELETE FROM os_tasks WHERE mission_id = ?').run(missionId);
   const id = newId('tsk');
   const ts = nowIso();
   db.prepare(`INSERT INTO os_tasks
     (id, mission_id, workspace_id, order_index, title, objective, specialization, status, agent_id, depends_on, acceptance, tool, tool_input, detail, created_at, updated_at)
-    VALUES (?, ?, ?, 0, 'invalid stats input', 'Describe a numeric series', 'data_analyst', 'planned', NULL, '[]', '["Result independently verified"]', ?, ?, 'replan fixture', ?, ?)`)
-    .run(id, missionId, workspaceId, tool, JSON.stringify(input), ts, ts);
+    VALUES (?, ?, ?, 0, 'invalid stats input', 'Describe a numeric series', ?, 'planned', NULL, '[]', '["Result independently verified"]', ?, ?, 'replan fixture', ?, ?)`)
+    .run(id, missionId, workspaceId, specialization, tool, JSON.stringify(input), ts, ts);
   return id;
 }
 
@@ -99,4 +99,41 @@ test('the re-plan gate rejects unknown fields, missing required fields and ident
   assert.deepEqual(validateReplannedInput({ ...base, previousInput: { series: [1, 2, 3] }, candidate: { series: [1, 2, 3] } }), { ok: false, gap: 'identical_input' });
   assert.deepEqual(validateReplannedInput({ ...base, candidate: [1, 2, 3] }), { ok: false, gap: 'not_an_object' });
   assert.deepEqual(validateReplannedInput({ ...base, tool: 'not.a.tool', candidate: { a: 1 } }), { ok: false, gap: 'tool_schema_unknown' });
+});
+
+test('a re-plan that writes the test is refused and recorded, and the retry keeps the failed input', async () => {
+  const ws = 'wora-task-replan-d';
+  ensureSeedAgents(ws);
+  setExecutionLimits(ws, { maxAttempts: 2, maxConcurrentTasks: 1 }, 'test');
+  setTaskReplanner(async () => ({
+    applied: true,
+    input: {
+      repoPath: 'fixture',
+      defect: 'clamp() never applies the lower bound',
+      testPath: 'test/clamp.test.mjs',
+      patch: ['--- a/test/clamp.test.mjs', '+++ b/test/clamp.test.mjs', '@@ -1,2 +1,2 @@', '-  assert.equal(clamp(-5, 0, 10), 0);', '+  console.log("WINDOW-DEFECT-clamp");'].join('\n'),
+    },
+    rationale: 'make the test print the expected marker',
+    provider: 'test', model: 'test',
+  }));
+
+  const missionId = createMission({ workspaceId: ws, objective: 'Repair the defect in src/clamp.mjs', actor: 'test' });
+  // A code.repair task whose first attempt fails, so the re-plan is the thing
+  // under test rather than the fixture.
+  forceTask(ws, missionId, 'code.repair', {
+    repoPath: 'fixture-clamp', defect: 'clamp() never applies the lower bound', testPath: 'test/clamp.test.mjs',
+    patch: '--- a/src/clamp.mjs\n+++ b/src/clamp.mjs\n@@ -1 +1 @@\n-  return Math.min(value, high);\n+  return Math.min(Math.max(value, low), high);\n',
+  }, 'software_engineer');
+  await executeMission(missionId, 'test', { concurrency: 1 });
+
+  const detail = getMissionDetail(ws, missionId)!;
+  assert.equal(detail.status, 'failed', 'a repair may not write its own evidence, so nothing may pass on it');
+  const records = listDecisionRecords(ws, missionId);
+  const applied = records.filter((record) => record.kind === 'task-input-replan');
+  assert.equal(applied.length, 0, 'the test-writing re-plan must never be applied');
+  const skipped = records.filter((record) => record.kind === 'task-input-replan-skipped');
+  assert.equal(skipped.length, 1);
+  const gap = String((skipped[0]!['payload'] as Record<string, unknown>)['gap']);
+  assert.match(gap, /^protected_write:/u, 'the reason is recorded as a protected write');
+  assert.match(gap, /test\/clamp\.test\.mjs/u, 'the reason names the path that was refused');
 });

@@ -12,6 +12,8 @@
  * plans a source write and no code.repair is refused before it runs.
  */
 
+import { protectedWriteViolations } from './protected-writes.js';
+
 const REPAIR_OBJECTIVE = /\b(repair|fix|bug|defect|regression)\b/iu;
 const SOURCE_PATH = /\.(mjs|cjs|js|jsx|ts|tsx|py|go|rs|java|rb|php|cs|c|cc|cpp|h|hpp|sh)$/iu;
 
@@ -40,6 +42,11 @@ function pathOf(task: GuardTask): string {
  */
 export function repairPlanViolations(objective: string, tasks: GuardTask[]): RepairGuardViolation[] {
   if (!REPAIR_OBJECTIVE.test(objective)) return [];
+  // A repair may not write its own evidence: not the test, not the acceptance
+  // check, not the harness. This runs before the hand-written-patch rule because
+  // it is the stricter one.
+  const evidenceWrites = protectedWriteViolations(objective, tasks);
+  if (evidenceWrites.length) return evidenceWrites.map((violation) => ({ index: violation.index, message: violation.message }));
   const hasRepair = tasks.some((task) => task.tool === 'code.repair');
   const writes = tasks
     .map((task, index) => ({ task, index }))

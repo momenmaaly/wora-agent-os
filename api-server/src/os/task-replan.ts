@@ -9,6 +9,7 @@
  * that changes nothing must not read as progress.
  */
 import { getTool } from './tools.js';
+import { protectedWriteGap } from './protected-writes.js';
 import { invokeProvider, resolvePlannerConfig, type PlannerConfig } from './planner.js';
 
 export interface TaskReplanRequest {
@@ -59,7 +60,7 @@ function stable(value: unknown): string {
  * required fields, and an unchanged input are all rejections.
  */
 export function validateReplannedInput(input: {
-  workspaceId: string; tool: string; previousInput: Record<string, unknown>; candidate: unknown;
+  workspaceId: string; tool: string; previousInput: Record<string, unknown>; candidate: unknown; objective?: string;
 }): { ok: true; input: Record<string, unknown> } | { ok: false; gap: string } {
   if (!input.candidate || typeof input.candidate !== 'object' || Array.isArray(input.candidate)) {
     return { ok: false, gap: 'not_an_object' };
@@ -72,6 +73,10 @@ export function validateReplannedInput(input: {
   const missing = schema.required.filter((key) => !(key in candidate));
   if (missing.length) return { ok: false, gap: `missing_required:${missing.join(',')}` };
   if (stable(candidate) === stable(input.previousInput)) return { ok: false, gap: 'identical_input' };
+  // A re-plan may not write the evidence either. Refused here, not warned about,
+  // so a model that decides to print the expected marker cannot get that far.
+  const protectedGap = protectedWriteGap(input.objective ?? '', input.tool, candidate);
+  if (protectedGap) return { ok: false, gap: protectedGap };
   return { ok: true, input: candidate };
 }
 
@@ -98,7 +103,7 @@ async function defaultReplanner(request: TaskReplanRequest): Promise<TaskReplanR
     const reply = await invokeProvider(cfg as PlannerConfig, system, user);
     const text = reply.text.trim().replace(/^```(?:json)?/u, '').replace(/```$/u, '').trim();
     const parsed = JSON.parse(text) as { input?: unknown; rationale?: unknown };
-    const checked = validateReplannedInput({ workspaceId: request.workspaceId, tool: request.tool, previousInput: request.previousInput, candidate: parsed.input });
+    const checked = validateReplannedInput({ workspaceId: request.workspaceId, tool: request.tool, previousInput: request.previousInput, candidate: parsed.input, objective: request.objective });
     if (!checked.ok) return { applied: false, gap: checked.gap, provider: cfg.provider, model: cfg.model };
     return {
       applied: true, input: checked.input, provider: cfg.provider, model: cfg.model,
@@ -118,4 +123,20 @@ export function setTaskReplanner(next: TaskReplanner | null): void {
 
 export function activeTaskReplanner(): TaskReplanner {
   return replanner;
+}
+
+/**
+ * The only way the orchestrator asks for a re-plan. The gate runs here, on
+ * whatever replanner is installed, so a rule that lives in the default
+ * implementation cannot be bypassed by a different one.
+ */
+export async function replanTaskInput(request: TaskReplanRequest): Promise<TaskReplanResult> {
+  const result = await replanner(request);
+  if (!result.applied || !result.input) return result;
+  const checked = validateReplannedInput({
+    workspaceId: request.workspaceId, tool: request.tool,
+    previousInput: request.previousInput, candidate: result.input, objective: request.objective,
+  });
+  if (!checked.ok) return { applied: false, gap: checked.gap, provider: result.provider ?? null, model: result.model ?? null };
+  return { ...result, input: checked.input };
 }
