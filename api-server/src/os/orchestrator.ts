@@ -12,7 +12,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { runTool, getTool, isIdempotentTool, effectiveToolRisk, type ToolContext } from './tools.js';
-import { requiresHumanApproval, createApproval, getTaskApproval, listMissionApprovals, actionScope, extractAmount, isApprovalExpired } from './governance.js';
+import { requiresHumanApproval, createApproval, getTaskApproval, listMissionApprovals, actionScope, extractAmount, isApprovalExpired, payloadDigest } from './governance.js';
 import { classifyAction } from './actions.js';
 import { maybeDistillPlaybook, findPlaybookFor, recordPlaybookReuse } from './playbooks.js';
 import { listAgents, getAgent, ensureSeedAgents, type AgentRecord } from './registry.js';
@@ -59,6 +59,7 @@ import { recordMethodEvidence } from './method-evidence.js';
 import { researchUnresolvedMethod } from './method-research.js';
 import { runModelPlanner, plannerRecord, type PlannerOutcome, type PlannerRecord } from './planner.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
+import { patchFingerprint } from './repo-sync.js';
 
 export type MissionStatus = 'planning' | 'running' | 'awaiting_approval' | 'paused' | 'cancelled' | 'completed' | 'failed';
 export type TaskStatus = 'created' | 'planned' | 'assigned' | 'running' | 'reviewing' | 'completed' | 'failed' | 'blocked' | 'cancelled';
@@ -1228,6 +1229,20 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
       continue;
     }
     taskInput = bound.input;
+    if (task.tool === 'code.push' && typeof taskInput['checkoutId'] === 'string' && typeof taskInput['patchDigest'] !== 'string') {
+      // Bind the approval to the patch content, not just to the mission. The
+      // fingerprint becomes part of the payload the approval digests, and the
+      // tool recomputes it at execution, so an approval for one patch cannot
+      // push a different one.
+      try {
+        taskInput = { ...taskInput, patchDigest: patchFingerprint(mission.workspace_id, String(taskInput['checkoutId'])).patchDigest };
+      } catch (error) {
+        db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?')
+          .run('failed', `checkout_unavailable: ${error instanceof Error ? error.message : String(error)}`.slice(0, 500), nowIso(), task.id);
+        failed = true;
+        continue;
+      }
+    }
     const scope = toolDef ? actionScope(missionId, task.id, toolDef.id) : actionScope(missionId, task.id, null);
     const amountUsd = extractAmount(taskInput);
     const riskRefinement = toolDef ? effectiveToolRisk(toolDef, taskInput) : null;
@@ -1243,7 +1258,17 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
     ));
     let approvedAction: ToolContext['approvedAction'] | undefined;
     if (approvalRequired && toolDef && effectiveRisk) {
-      const existing = getTaskApproval(mission.workspace_id, task.id);
+      const previous = getTaskApproval(mission.workspace_id, task.id);
+      const currentDigest = payloadDigest(taskInput);
+      // An approval covers one exact payload. If the action changed since it was
+      // requested (a different patch, a different command), it can no longer
+      // authorize what the task would do now, so a fresh one is requested
+      // instead of blocking behind an approval that can never match.
+      const staleApproval = Boolean(previous && previous.payloadDigest !== currentDigest && previous.status !== 'denied' && !previous.consumedAt);
+      if (staleApproval && previous) {
+        audit(db, { workspaceId: mission.workspace_id, actor: agent.name, action: 'approval.superseded', subject: previous.id, detail: { missionId, taskId: task.id, previousDigest: previous.payloadDigest, currentDigest } });
+      }
+      const existing = staleApproval ? null : previous;
       if (existing && isApprovalExpired(existing.expiresAt)) {
         db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?')
           .run('failed', 'Approval expired before execution — request a new approval', nowIso(), task.id);
