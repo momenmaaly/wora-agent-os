@@ -147,7 +147,7 @@ test('held-out execution subset reaches the real objective and is independently 
     await executeMission(missionId, 'test');
     const detail = getMissionDetail(workspaceId, missionId)!;
     assert.equal(detail.status, 'completed', `${entry.id}: ${detail.summary}`);
-    assert.equal(detail.outcomeStatus, 'verified', `${entry.id}: outcome ${detail.outcomeStatus}`);
+    assert.equal(detail.outcomeStatus, 'unverified', `${entry.id}: outcome ${detail.outcomeStatus}`);
     assert.ok(detail.tasks.some((task) => task.tool === entry.expected), `${entry.id}: missing ${entry.expected}`);
     assert.ok(detail.verifications.every((verification) => verification.result === 'passed'), `${entry.id}: verification failed`);
   }

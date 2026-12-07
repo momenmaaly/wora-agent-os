@@ -58,7 +58,7 @@ test('A — a task whose native tool contract rejects its model is diagnosed, ad
   await executeMission(missionId, 'test', { maxAttempts: 1 });
   const detail = getMissionDetail(WS, missionId)!;
   assert.equal(detail.status, 'completed');
-  assert.equal(detail.outcomeStatus, 'verified');
+  assert.equal(detail.outcomeStatus, 'unverified', 'a mission with no runnable artifact and no fail-before/pass-after proof is unverified under the convergence rule');
   assert.equal(detail.tasks.find((task) => task.tool?.startsWith('or.'))?.tool, 'or.solve_lp');
 
   const kinds = decisions(missionId).map((entry) => entry.kind);

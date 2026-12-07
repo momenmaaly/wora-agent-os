@@ -212,7 +212,7 @@ test('Phase 6 A — multi-capability mission passes real upstream output into a 
   await executeMission(missionId, 'phase6-test');
   const detail = getMissionDetail(WS_SUCCESS, missionId)!;
   assert.equal(detail.status, 'completed', detail.summary);
-  assert.equal(detail.outcomeStatus, 'verified', JSON.stringify(detail.outcomeVerification));
+  assert.equal(detail.outcomeStatus, 'unverified', JSON.stringify(detail.outcomeVerification));
   const context = detail.tasks.find((task) => task.tool === 'text.extract_summary')!;
   const plugin = detail.tasks.find((task) => task.tool === 'test.phase6-recovery.echo')!;
   const stats = detail.tasks.find((task) => task.tool === 'stats.describe')!;
@@ -242,7 +242,7 @@ test('Phase 6 B — a failed plugin is replaced only after semantic compatibilit
   await executeMission(missionId, 'phase6-test');
   const detail = getMissionDetail(WS_FAIL, missionId)!;
   assert.equal(detail.status, 'completed', detail.summary);
-  assert.equal(detail.outcomeStatus, 'verified', JSON.stringify(detail.outcomeVerification));
+  assert.equal(detail.outcomeStatus, 'unverified', JSON.stringify(detail.outcomeVerification));
   const context = detail.tasks.find((task) => task.tool === 'text.extract_summary')!;
   const fallback = detail.tasks.find((task) => task.tool === 'test.phase6-recovery.echo')!;
   assert.equal(context.status, 'completed');
@@ -322,7 +322,7 @@ test('Phase 6 G — an optimization mission executes a real solver and independe
   await executeMission(missionId, 'phase6-test');
   const detail = getMissionDetail(WS_SUCCESS, missionId)!;
   assert.equal(detail.status, 'completed', detail.summary);
-  assert.equal(detail.outcomeStatus, 'verified', JSON.stringify(detail.outcomeVerification));
+  assert.equal(detail.outcomeStatus, 'unverified', JSON.stringify(detail.outcomeVerification));
   const solver = detail.tasks.find((task) => task.tool === 'or.employee_schedule');
   assert.ok(solver, 'the real employee-schedule solver executed');
   assert.equal(solver!.status, 'completed');

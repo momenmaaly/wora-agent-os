@@ -209,7 +209,7 @@ test('outcome record — mission creation persists candidates, selection and a m
   await executeMission(missionId, 'test');
   const executed = getMissionDetail(WS, missionId)!;
   assert.equal(executed.status, 'completed');
-  assert.equal(executed.outcomeStatus, 'verified');
+  assert.equal(executed.outcomeStatus, 'unverified', 'a mission with no runnable artifact and no fail-before/pass-after proof is unverified under the convergence rule');
   assert.ok(executed.decisions.some((decision) => decision.kind === 'method-outcome' && (decision.payload as { tool?: string }).tool === 'routing.vrp'));
   const evidence = listMethodEvidence(WS, { toolId: 'routing.vrp', status: 'active' });
   const recorded = evidence.find((entry) => entry.missionId === missionId);
