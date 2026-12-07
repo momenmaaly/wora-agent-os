@@ -10,6 +10,7 @@ import { getOsDb, nowIso, parseJson, audit } from './db.js';
 import { listVerifications, type VerificationRecord } from './verification.js';
 import { openTaskToolInput } from '../security/task-fields.js';
 import { redactSecrets } from './secrets.js';
+import { readExpectedFailure, assessExpectedFailure } from './expected-failure.js';
 
 export type OutcomeStatus = 'verified' | 'partially_verified' | 'unverified' | 'failed' | 'blocked' | 'requires_human_review';
 
@@ -246,6 +247,19 @@ function toolOutcome(tool: string | null, output: unknown, input: unknown): { st
       return { status: bytes > 0 ? 'passed' : 'failed', description: 'The cloud workspace file contains bytes written by the tool', evidence: `bytes=${bytes}` };
     }
     case 'cloud.exec': {
+      // A task that reproduces a defect declares the failure it expects. The
+      // mission-level outcome check reads the same declaration, so an expected
+      // failure is neither promoted to a pass nor recorded as a mission failure
+      // after the task review already accepted it.
+      const expected = readExpectedFailure(inp);
+      if (expected) {
+        const check = assessExpectedFailure(expected, out);
+        return {
+          status: check.passed ? 'passed' : 'failed',
+          description: `The cloud command reproduced the declared failure (exit code ${expected.exitCode}${expected.outputIncludes ? ' and matching output' : ''})`,
+          evidence: check.evidence,
+        };
+      }
       const exitCode = out['exitCode'];
       return { status: exitCode === 0 && out['timedOut'] !== true ? 'passed' : 'failed', description: 'The cloud command completed with exit code 0 and did not time out', evidence: `exitCode=${String(exitCode)}; timedOut=${String(out['timedOut'])}` };
     }

@@ -163,7 +163,10 @@ async function main(): Promise<void> {
 
   for (const defect of chosen) {
     const repoName = writeFixture(defect);
-    const objective = defect.objective.replaceAll('fixture/', `${repoName}/`);
+    // The planner used to guess the working directory and ran the test from the
+    // workspace root, where the fixture is one level down. The objective now
+    // names the directory, so the guess is not needed.
+    const objective = `${defect.objective.replaceAll('fixture/', `${repoName}/`)} The repository root is ${repoName}/ inside the mission workspace; pass cwd "${repoName}" to cloud.exec. Reproducing the defect exits non-zero, so declare it with expect.`;
     let missionId: string;
     if (selfTest) {
       missionId = createMission({
@@ -171,10 +174,20 @@ async function main(): Promise<void> {
         objective,
         actor: WORKSPACE_ID,
         plan: [{
+          // Reproduce first: the same command the repair is judged by, run
+          // against the defect, with the failure declared as expected. This is
+          // the step every repair mission needs and the step that used to be
+          // impossible to pass.
+          title: `Reproduce the ${defect.module}() defect`, objective: `Run test/${defect.module}.test.mjs and record the failure it produces.`,
+          specialization: 'software_engineer',
+          tool: 'cloud.exec',
+          toolInput: { command: `node --test test/${defect.module}.test.mjs`, cwd: repoName, expect: { exitCode: 1, outputIncludes: 'not ok' } },
+          dependsOn: [], acceptance: [`test/${defect.module}.test.mjs fails before the patch`], detail: 'Expected failure: the defect reproduces.',
+        }, {
           title: `Repair ${defect.module}()`, objective, specialization: 'software_engineer',
           tool: 'code.repair',
           toolInput: { repoPath: repoName, defect: defect.defect, patch: diffFor(defect), testPath: `test/${defect.module}.test.mjs` },
-          dependsOn: [], acceptance: [`test/${defect.module}.test.mjs passes after the patch`], detail: 'Bounded diff from the window fixture.',
+          dependsOn: [0], acceptance: [`test/${defect.module}.test.mjs passes after the patch`], detail: 'Bounded diff from the window fixture.',
         }] as never,
         planProvenance: { source: 'model', provider: 'self-test', model: 'self-test' } as never,
       });

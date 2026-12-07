@@ -28,6 +28,7 @@ import { understandProblem, saveProblemProfile, getProblemProfile } from './prob
 import { verifyIndependently } from './independent-verification.js';
 import { redactSecrets } from './secrets.js';
 import { assessConvergence, applyConvergenceRequirement } from './convergence.js';
+import { readExpectedFailure, assessExpectedFailure } from './expected-failure.js';
 import { chainBudgetStatus } from './execution-budget.js';
 import { missingComponents as convergenceMissingComponents } from './chain-distance.js';
 import { openTaskToolInput, sealTaskToolInput } from '../security/task-fields.js';
@@ -976,7 +977,7 @@ interface TaskRow {
   tool: string | null; tool_input: string; fallback_tools: string; input_bindings: string; detail: string; created_at: string; updated_at: string;
 }
 
-function reviewRun(task: TaskRow, toolOk: boolean, output: unknown, error: string | null): { passed: boolean; issues: string[] } {
+function reviewRun(task: TaskRow, input: Record<string, unknown> | null, toolOk: boolean, output: unknown, error: string | null): { passed: boolean; issues: string[] } {
   const issues: string[] = [];
   const semantics = assessToolResult(task.tool, toolOk, output, error);
   issues.push(...semantics.issues);
@@ -1031,9 +1032,20 @@ function reviewRun(task: TaskRow, toolOk: boolean, output: unknown, error: strin
     case 'cloud.write_file':
       if (toolOk && Number(out['bytes'] ?? 0) <= 0) issues.push('Cloud file write produced an empty file');
       break;
-    case 'cloud.exec':
-      if (toolOk && out['exitCode'] !== 0) issues.push(`Cloud command exited with ${String(out['exitCode'] ?? 'unknown')}`);
+    case 'cloud.exec': {
+      // A task that reproduces a defect declares the failure it expects; that
+      // declaration is checked against the observed exit code and output, so an
+      // expected failure passes and an unexpected one still fails.
+      const expected = readExpectedFailure(input);
+      if (!toolOk) break;
+      if (expected) {
+        const check = assessExpectedFailure(expected, out);
+        issues.push(...check.issues);
+      } else if (out['exitCode'] !== 0) {
+        issues.push(`Cloud command exited with ${String(out['exitCode'] ?? 'unknown')}`);
+      }
       break;
+    }
     case 'org.build':
       if (toolOk && !out['organizationId']) issues.push('Organization record was not created');
       break;
@@ -1455,7 +1467,7 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
 
       lastOutput = result.output ?? null;
       lastDuration = result.durationMs;
-      const review = reviewRun(task, result.ok, result.output, result.error ?? null);
+      const review = reviewRun(task, taskInput as Record<string, unknown> | null, result.ok, result.output, result.error ?? null);
       const resultSemantics = assessToolResult(task.tool, result.ok, result.output, result.error ?? null);
       lastSemantics = resultSemantics;
       const independent = verifyIndependently({ tool: task.tool, toolInput, toolOk: result.ok, output: result.output, error: result.error ?? null, evidence: lastEvidence });

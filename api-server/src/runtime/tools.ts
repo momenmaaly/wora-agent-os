@@ -111,7 +111,14 @@ async function runLocalTool(ctx: ToolContext, tool: string, input: Record<string
 
 const startSchema = z.object({ kind: z.enum(['computer', 'browser']).optional(), ttlMinutes: z.number().int().min(1).max(1440).optional(), allowNetwork: z.boolean().optional() }).strict();
 const targetSchema = z.object({ target: z.enum(['auto', 'cloud', 'local']).optional(), requiredCapabilities: z.array(z.string().max(40)).max(10).optional() });
-const execSchema = z.object({ command: z.string().min(1).max(4000), sessionId: z.string().max(120).optional(), cwd: z.string().max(500).optional(), timeoutMs: z.number().int().min(1000).max(120000).optional(), artifactPaths: z.array(z.string().max(500)).max(20).optional(), ...targetSchema.shape }).strict();
+// An expected-failure declaration. A mission whose first job is to reproduce a
+// defect has to be able to say "this command must fail, and it must fail like
+// this". Without it every reproduce step is a permanent task failure.
+const expectSchema = z.object({
+  exitCode: z.number().int().min(0).max(255),
+  outputIncludes: z.string().min(1).max(500).optional(),
+}).strict();
+const execSchema = z.object({ command: z.string().min(1).max(4000), sessionId: z.string().max(120).optional(), cwd: z.string().max(500).optional(), timeoutMs: z.number().int().min(1000).max(120000).optional(), artifactPaths: z.array(z.string().max(500)).max(20).optional(), expect: expectSchema.optional(), ...targetSchema.shape }).strict();
 const verifyArtifactSchema = z.object({
   path: z.string().min(1).max(500),
   command: z.string().min(1).max(2_000),
@@ -166,7 +173,7 @@ const startTool: ToolDefinition = {
 
 const execTool: ToolDefinition = {
   id: 'cloud.exec', name: 'Run Command in Cloud Computer', description: 'Runs a command in a real cloud computer by default, or on an authenticated local worker when target=local or a local-only capability is required. Cloud sessions have no network by default and only the session workspace mounted; the process provider is explicitly non-isolated development fallback. Local execution never claims cloud isolation.',
-  inputSchema: { type: 'object', properties: { command: { type: 'string' }, sessionId: { type: 'string' }, cwd: { type: 'string' }, timeoutMs: { type: 'number' }, artifactPaths: { type: 'array', items: { type: 'string' } }, target: { enum: ['auto', 'cloud', 'local'] }, requiredCapabilities: { type: 'array', items: { type: 'string' } } }, required: ['command'], additionalProperties: false },
+  inputSchema: { type: 'object', properties: { command: { type: 'string' }, sessionId: { type: 'string' }, cwd: { type: 'string' }, timeoutMs: { type: 'number' }, artifactPaths: { type: 'array', items: { type: 'string' } }, expect: { type: 'object', properties: { exitCode: { type: 'number' }, outputIncludes: { type: 'string' } }, required: ['exitCode'], additionalProperties: false }, target: { enum: ['auto', 'cloud', 'local'] }, requiredCapabilities: { type: 'array', items: { type: 'string' } } }, required: ['command'], additionalProperties: false },
   schema: execSchema, permission: 'runtime:execute', risk: 'medium', environment: 'host', timeoutMs: 125_000,
   riskForInput: (input) => {
     const command = typeof (input as Record<string, unknown> | null)?.['command'] === 'string' ? String((input as Record<string, unknown>)['command']) : '';
