@@ -151,7 +151,9 @@ export const processProvider: RuntimeProvider = {
     timer.unref?.();
     const result = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
       child.once('error', () => resolve({ code: null, signal: 'SIGTERM' }));
-      child.once('exit', (code, signal) => resolve({ code, signal }));
+      // 'close', not 'exit': exit fires while stdout may still have buffered
+      // chunks in flight, and reading the buffers then loses short output.
+      child.once('close', (code, signal) => resolve({ code, signal }));
     });
     clearTimeout(timer);
     const stdoutText = Buffer.concat(stdout).toString('utf8');

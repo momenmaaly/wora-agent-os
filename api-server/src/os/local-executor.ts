@@ -75,7 +75,9 @@ export async function executeLocalShell(root: string, input: LocalExecInput): Pr
   timer.unref?.();
   const result = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
     child.once('error', () => resolve({ code: null, signal: 'SIGTERM' }));
-    child.once('exit', (code, signal) => resolve({ code, signal }));
+    // 'close', not 'exit': exit fires before the pipes are drained, so a short
+    // output can be read as empty. See providers.ts for the same fix.
+    child.once('close', (code, signal) => resolve({ code, signal }));
   });
   clearTimeout(timer);
   return {
@@ -238,7 +240,7 @@ async function runDesktopCommand(file: string, args: string[], timeoutMs = 15_00
   timer.unref?.();
   const result = await new Promise<{ code: number | null }>((resolve) => {
     child.once('error', () => resolve({ code: null }));
-    child.once('exit', (code) => resolve({ code }));
+    child.once('close', (code) => resolve({ code }));
   });
   clearTimeout(timer);
   return { stdout: Buffer.concat(stdout).toString('utf8'), stderr: Buffer.concat(stderr).toString('utf8'), exitCode: result.code };
