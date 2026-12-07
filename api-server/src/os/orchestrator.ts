@@ -1925,6 +1925,29 @@ function summarizeDeliverables(tool: string | null, output: unknown): string[] {
   }
 }
 
+
+/** Why a mission's plan is degraded: the provider failed and the fallback planned it. */
+function planDegradation(workspaceId: string, missionId: string): string | null {
+  try {
+    const row = getOsDb().prepare('SELECT planner FROM os_plan_versions WHERE workspace_id = ? AND mission_id = ? ORDER BY version DESC LIMIT 1')
+      .get(workspaceId, missionId) as { planner?: string | null } | undefined;
+    if (!row?.planner) return null;
+    const planner = JSON.parse(row.planner) as {
+      source?: string; fallbackReason?: string | null; provider?: string | null; model?: string | null; validationErrors?: string[];
+    };
+    if (planner.source !== 'deterministic') return null;
+    if (planner.fallbackReason !== 'provider_error' && planner.fallbackReason !== 'provider_timeout') return null;
+    const detail = (planner.validationErrors ?? []).find((entry) => /^HTTP \d{3}/u.test(entry)) ?? (planner.validationErrors ?? [])[0] ?? '';
+    const http = /^HTTP (\d{3})/u.exec(detail)?.[1];
+    const parts = [
+      planner.fallbackReason,
+      [planner.provider ?? 'unknown-provider', planner.model ?? 'unknown-model'].join(' '),
+      http ? `HTTP ${http}` : 'no HTTP status',
+    ];
+    return `the plan came from the deterministic fallback after the provider failed (${parts.join('; ')})`;
+  } catch { return null; }
+}
+
 function finalizeMission(missionId: string, actor: string): void {
   const db = getOsDb();
   const mission = db.prepare('SELECT * FROM os_missions WHERE id = ?').get(missionId) as { id: string; workspace_id: string; objective: string; status: string; created_at: string };
@@ -1986,11 +2009,18 @@ function finalizeMission(missionId: string, actor: string): void {
   // that failed before the change and passed after it. It can only downgrade.
   const convergence = assessConvergence(mission.workspace_id, missionId);
   const gatedOutcome = applyConvergenceRequirement(outcome, convergence);
+  // A mission that fell back to the deterministic plan because the provider
+  // failed did not get a plan a model chose. It must never be reported as
+  // verified or converged on the strength of that plan.
+  const degradation = planDegradation(mission.workspace_id, missionId);
+  const outcomeStatus = degradation ? 'degraded' : gatedOutcome.status;
   // Completed work without retained verification is reported as an unverified
   // outcome, not silently upgraded to verified. Missing evidence does not make
   // already-completed work disappear; the outcome field carries that caveat.
-  if (allDone && !['verified', 'partially_verified', 'unverified'].includes(gatedOutcome.status)) status = 'failed';
-  const outcomeNote = gatedOutcome.status === 'verified'
+  if (allDone && !['verified', 'partially_verified', 'unverified', 'degraded'].includes(outcomeStatus)) status = 'failed';
+  const outcomeNote = outcomeStatus === 'degraded'
+    ? `Outcome degraded: ${degradation}`
+    : gatedOutcome.status === 'verified'
     ? 'Outcome independently verified.'
     : gatedOutcome.status === 'partially_verified'
       ? `Partially verified: ${gatedOutcome.reasons.join(' ') || 'some outcome evidence is not externally observable.'}`
@@ -2000,9 +2030,9 @@ function finalizeMission(missionId: string, actor: string): void {
   clearMissionLeases(mission.workspace_id, missionId);
   clearMissionLease(mission.workspace_id, missionId);
   db.prepare('UPDATE os_missions SET status = ?, summary = ?, artifact_id = ?, outcome_status = ?, outcome_evidence = ?, updated_at = ? WHERE id = ?')
-    .run(status, allDone ? `${tasks.length} task(s) completed with evidence. ${outcomeNote}` : `Finished with unresolved tasks — see failed/blocked below. ${outcomeNote}`, artifactId, gatedOutcome.status, JSON.stringify(outcome).slice(0, 120_000), nowIso(), missionId);
+    .run(status, allDone ? `${tasks.length} task(s) completed with evidence. ${outcomeNote}` : `Finished with unresolved tasks — see failed/blocked below. ${outcomeNote}`, artifactId, outcomeStatus, JSON.stringify(outcome).slice(0, 120_000), nowIso(), missionId);
     db.prepare('UPDATE os_missions SET convergence_missing = ? WHERE id = ?')
-      .run(convergenceMissingComponents(convergence).join(','), missionId);
+      .run([...convergenceMissingComponents(convergence), ...(degradation ? ['degraded'] : [])].join(','), missionId);
   try {
     recordOutcomeReasoningEvidence({ workspaceId: mission.workspace_id, missionId, status: gatedOutcome.status, taskEvidence: gatedOutcome.taskEvidence });
   } catch (err) {
