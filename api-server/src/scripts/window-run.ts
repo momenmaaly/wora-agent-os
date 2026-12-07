@@ -1,0 +1,210 @@
+/**
+ * Run a window of real repair missions and report the honest split.
+ *
+ * A "window" is N missions against a fixture repository that has real defects and
+ * real failing tests, executed through the same createMission / executeMission
+ * path the product uses. The verdict for each mission comes from
+ * verifyMissionOutcome and assessConvergence reading stored evidence, never from a
+ * status field a task set for itself. A mission counts as passed only when it
+ * reads `verified` and carries a fail-then-pass proof.
+ *
+ * Usage:
+ *   WORA_PLANNER_PROVIDER=google GEMINI_API_KEY=... \
+ *     npx tsx src/scripts/window-run.ts            # real window, model-backed plans
+ *   npx tsx src/scripts/window-run.ts --self-test  # no model, injected plan, proves the path
+ *
+ * Environment:
+ *   WORA_WINDOW_MISSIONS  how many missions to run (default 5, capped at the defects)
+ *   WORA_WINDOW_DB        keep the database here instead of a temp dir
+ *   WORA_WINDOW_KEEP=1    print the temp workspace path and leave it on disk
+ *
+ * The fixture lives in a temp directory unless WORA_WINDOW_DB points elsewhere, so
+ * two runs never share state. It never touches a real repository.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const selfTest = process.argv.includes('--self-test');
+const TMP = process.env['WORA_WINDOW_DB']
+  ? path.dirname(process.env['WORA_WINDOW_DB'])
+  : mkdtempSync(path.join(os.tmpdir(), 'wora-window-'));
+const WS = path.join(TMP, 'ws');
+const WORKSPACE_ID = 'window';
+Object.assign(process.env, {
+  NODE_ENV: 'test',
+  WORA_OS_DB: process.env['WORA_WINDOW_DB'] ?? path.join(TMP, 'wora-os.db'),
+  WORA_OS_ROLE: 'worker',
+  WORA_OS_WORKSPACE_ID: WORKSPACE_ID,
+  WORA_WORKSPACE: WS,
+  WORA_RESOURCE_MIN_FREE_DISK_MB: '0',
+  WORA_CLOUD_PROVIDER: 'process',
+  WORA_CLOUD_ALLOW_PROCESS_PROVIDER: '1',
+});
+
+interface Defect {
+  id: string;
+  module: string;
+  buggy: string;
+  fixed: string;
+  testName: string;
+  testBody: string;
+  objective: string;
+  defect: string;
+}
+
+const DEFECTS: Defect[] = [
+  {
+    id: 'add', module: 'add',
+    buggy: 'export function add(a, b) {\n  return a - b;\n}\n',
+    fixed: 'export function add(a, b) {\n  return a + b;\n}\n',
+    testName: 'adds two numbers',
+    testBody: 'assert.equal(add(2, 3), 5);',
+    objective: 'Repair the defect in fixture/src/add.mjs: add(2, 3) returns -1 because the function subtracts instead of adding. The failing test is test/add.test.mjs.',
+    defect: 'add() subtracts instead of adding',
+  },
+  {
+    id: 'clamp', module: 'clamp',
+    buggy: 'export function clamp(value, low, high) {\n  return Math.min(value, high);\n}\n',
+    fixed: 'export function clamp(value, low, high) {\n  return Math.min(Math.max(value, low), high);\n}\n',
+    testName: 'clamps below the low bound',
+    testBody: 'assert.equal(clamp(-5, 0, 10), 0);',
+    objective: 'Repair the defect in fixture/src/clamp.mjs: clamp(-5, 0, 10) returns -5 instead of 0 because the lower bound is never applied. The failing test is test/clamp.test.mjs.',
+    defect: 'clamp() never applies the lower bound',
+  },
+  {
+    id: 'slug', module: 'slug',
+    buggy: "export function slug(text) {\n  return text.toLowerCase().replace(/ /g, '-');\n}\n",
+    fixed: "export function slug(text) {\n  return text.toLowerCase().trim().replace(/\\s+/g, '-');\n}\n",
+    testName: 'collapses repeated whitespace',
+    testBody: "assert.equal(slug('Hello   World'), 'hello-world');",
+    objective: 'Repair the defect in fixture/src/slug.mjs: slug("Hello   World") returns "hello---world" because each space becomes a dash. The failing test is test/slug.test.mjs.',
+    defect: 'slug() turns every space into a dash instead of collapsing runs',
+  },
+  {
+    id: 'unique', module: 'unique',
+    buggy: 'export function unique(values) {\n  return values;\n}\n',
+    fixed: 'export function unique(values) {\n  return [...new Set(values)];\n}\n',
+    testName: 'removes duplicates',
+    testBody: 'assert.deepEqual(unique([1, 1, 2]), [1, 2]);',
+    objective: 'Repair the defect in fixture/src/unique.mjs: unique([1, 1, 2]) returns [1, 1, 2] because the function returns its input. The failing test is test/unique.test.mjs.',
+    defect: 'unique() returns its input unchanged',
+  },
+  {
+    id: 'parse', module: 'parse',
+    buggy: 'export function parseCount(text) {\n  return Number(text);\n}\n',
+    fixed: 'export function parseCount(text) {\n  const value = Number.parseInt(String(text).trim(), 10);\n  return Number.isNaN(value) ? 0 : value;\n}\n',
+    testName: 'parses a padded integer and defaults garbage to zero',
+    testBody: "assert.equal(parseCount(' 42 '), 42);\n  assert.equal(parseCount('abc'), 0);",
+    objective: 'Repair the defect in fixture/src/parse.mjs: parseCount(" 42 ") returns NaN because Number() rejects the padding, and parseCount("abc") returns NaN instead of 0. The failing test is test/parse.test.mjs.',
+    defect: 'parseCount() returns NaN for padded integers and for garbage',
+  },
+];
+
+/** The commit the numbers came from, so a window can never be reported without its tree. */
+function headCommit(): string {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: path.resolve(import.meta.dirname, '../../..') }).toString().trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
+/**
+ * Each defect gets its own repository. code.repair runs the repository's tests as
+ * its regression step, so five defects in one repo would mean every mission fails
+ * regression on the other four; a mission has to face its own defect only.
+ */
+function writeFixture(defect: Defect): string {
+  const repoName = `fixture-${defect.id}`;
+  const repo = path.join(WS, WORKSPACE_ID, repoName);
+  mkdirSync(path.join(repo, 'src'), { recursive: true });
+  mkdirSync(path.join(repo, 'test'), { recursive: true });
+  writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: repoName, type: 'module', private: true }, null, 2));
+  writeFileSync(path.join(repo, 'src', `${defect.module}.mjs`), defect.buggy);
+  writeFileSync(path.join(repo, 'test', `${defect.module}.test.mjs`),
+    `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { ${defect.module} } from '../src/${defect.module}.mjs';\ntest('${defect.testName}', () => {\n  ${defect.testBody}\n});\n`);
+  execFileSync('git', ['init', '-q', '-b', 'fix/window'], { cwd: repo });
+  execFileSync('git', ['add', '-A'], { cwd: repo });
+  execFileSync('git', ['-c', 'user.email=window@wora', '-c', 'user.name=window', 'commit', '-qm', `fixture with the ${defect.id} defect`], { cwd: repo });
+  return repoName;
+}
+
+/** A real unified diff, produced by git rather than assembled by hand. */
+function diffFor(defect: Defect): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'wora-diff-'));
+  const before = path.join(dir, 'before.mjs');
+  const after = path.join(dir, 'after.mjs');
+  writeFileSync(before, defect.buggy);
+  writeFileSync(after, defect.fixed);
+  let raw = '';
+  try {
+    raw = execFileSync('git', ['diff', '--no-index', '--unified=3', before, after]).toString();
+  } catch (error) {
+    raw = String((error as { stdout?: unknown }).stdout ?? '');
+  }
+  return raw
+    .split('\n')
+    .map((line) => line.startsWith('--- ') ? `--- a/src/${defect.module}.mjs`
+      : line.startsWith('+++ ') ? `+++ b/src/${defect.module}.mjs`
+        : line)
+    .join('\n');
+}
+
+async function main(): Promise<void> {
+  const { createMission, createPlannedMission, executeMission } = await import('../os/orchestrator.js');
+  const { assessConvergence, applyConvergenceRequirement } = await import('../os/convergence.js');
+  const { verifyMissionOutcome } = await import('../os/outcome-verification.js');
+
+  const wanted = Math.max(1, Math.min(Number(process.env['WORA_WINDOW_MISSIONS'] ?? '5') || 5, DEFECTS.length));
+  const chosen = selfTest ? DEFECTS.slice(0, 1) : DEFECTS.slice(0, wanted);
+  const results: Array<{ id: string; status: string; outcome: string; proof: boolean; reason: string }> = [];
+
+  for (const defect of chosen) {
+    const repoName = writeFixture(defect);
+    const objective = defect.objective.replaceAll('fixture/', `${repoName}/`);
+    let missionId: string;
+    if (selfTest) {
+      missionId = createMission({
+        workspaceId: WORKSPACE_ID,
+        objective,
+        actor: WORKSPACE_ID,
+        plan: [{
+          title: `Repair ${defect.module}()`, objective, specialization: 'software_engineer',
+          tool: 'code.repair',
+          toolInput: { repoPath: repoName, defect: defect.defect, patch: diffFor(defect), testPath: `test/${defect.module}.test.mjs` },
+          dependsOn: [], acceptance: [`test/${defect.module}.test.mjs passes after the patch`], detail: 'Bounded diff from the window fixture.',
+        }] as never,
+        planProvenance: { source: 'model', provider: 'self-test', model: 'self-test' } as never,
+      });
+    } else {
+      ({ missionId } = await createPlannedMission({ workspaceId: WORKSPACE_ID, objective, actor: WORKSPACE_ID }));
+    }
+    await executeMission(missionId, WORKSPACE_ID);
+    // The verdict is the gated one: verifyMissionOutcome alone can say verified for
+    // a mission that left no runnable artifact, and that is exactly the reading the
+    // convergence rule exists to stop.
+    const outcome = applyConvergenceRequirement(verifyMissionOutcome(WORKSPACE_ID, missionId), assessConvergence(WORKSPACE_ID, missionId));
+    const assessment = assessConvergence(WORKSPACE_ID, missionId);
+    const passed = outcome.status === 'verified' && Boolean(assessment.proof);
+    const reason = passed ? 'proved' : (outcome.reasons[0] ?? assessment.reasons[0] ?? 'no reason recorded').slice(0, 200);
+    results.push({ id: missionId, status: outcome.status, outcome: outcome.status, proof: Boolean(assessment.proof), reason });
+  }
+
+  const passed = results.filter((row) => row.status === 'verified' && row.proof);
+  const stalled = results.filter((row) => row.status !== 'verified' && !/failed|blocked/u.test(row.status));
+  const degraded = results.filter((row) => /failed|blocked/u.test(row.status));
+  console.log(JSON.stringify({
+    tree: headCommit(),
+    selfTest,
+    missions: results.length,
+    passed: passed.length,
+    stalled: stalled.length,
+    degraded: degraded.length,
+    rows: results,
+  }, null, 2));
+  if (process.env['WORA_WINDOW_KEEP'] === '1') console.log(`workspace ${WS}`);
+}
+
+await main();

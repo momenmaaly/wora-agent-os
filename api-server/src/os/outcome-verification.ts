@@ -232,6 +232,15 @@ function toolOutcome(tool: string | null, output: unknown, input: unknown): { st
       const persisted = [documentId, screenshotId].filter(Boolean).filter((id) => Boolean(getOsDb().prepare('SELECT 1 FROM os_runtime_artifacts WHERE id = ?').get(id))).length;
       return { status: markdown.length > 40 && persisted === 2 ? 'passed' : 'failed', description: 'Browser research produced a substantive Markdown summary and two persisted artifacts', evidence: `markdown=${markdown.length} chars; persistedArtifacts=${persisted}` };
     }
+    case 'code.repair': {
+      const ok = out['ok'] === true;
+      const checks = Array.isArray(out['checks']) ? out['checks'] as Array<Record<string, unknown>> : [];
+      const passedIds = checks.filter((check) => check['status'] === 'passed').map((check) => String(check['id']));
+      const proofIds = ['defect-reproduced', 'targeted-tests'].filter((id) => passedIds.includes(id));
+      const untouched = out['sourceUnchanged'] === true;
+      const passed = ok && proofIds.length === 2 && untouched;
+      return { status: passed ? 'passed' : 'failed', description: 'The defect was reproduced and the targeted tests passed after the patch, with the source repository untouched', evidence: `stage=${String(out['stage'] ?? '')}; checks=${proofIds.join(',') || 'none'}; sourceUnchanged=${untouched}` };
+    }
     case 'cloud.write_file': {
       const bytes = finite(out['bytes']) ? Number(out['bytes']) : 0;
       return { status: bytes > 0 ? 'passed' : 'failed', description: 'The cloud workspace file contains bytes written by the tool', evidence: `bytes=${bytes}` };
