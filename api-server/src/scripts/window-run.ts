@@ -103,6 +103,14 @@ const DEFECTS: Defect[] = [
     defect: 'parseCount() returns NaN for padded integers and for garbage',
   },
 ];
+// The block runner asks the fixture which defects exist instead of keeping its
+// own copy of the list: a copy drifts, and a drifted copy sends the block after
+// a defect that is not there.
+if (process.argv.includes('--list-defects')) {
+  console.log(JSON.stringify(DEFECTS.map((defect) => defect.id)));
+  process.exit(0);
+}
+
 
 /** The commit the numbers came from, so a window can never be reported without its tree. */
 function headCommit(): string {
