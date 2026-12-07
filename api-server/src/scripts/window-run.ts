@@ -162,10 +162,13 @@ async function main(): Promise<void> {
   const { createMission, createPlannedMission, executeMission } = await import('../os/orchestrator.js');
   const { assessConvergence, applyConvergenceRequirement } = await import('../os/convergence.js');
   const { verifyMissionOutcome } = await import('../os/outcome-verification.js');
+  const { classifyWindowRow, readPlannerFallback } = await import('../os/window-classification.js');
+  const { getOsDb } = await import('../os/db.js');
+  const { parseJson } = await import('../os/db.js');
 
   const wanted = Math.max(1, Math.min(Number(process.env['WORA_WINDOW_MISSIONS'] ?? '5') || 5, DEFECTS.length));
   const chosen = selfTest ? DEFECTS.slice(0, 1) : DEFECTS.slice(0, wanted);
-  const results: Array<{ id: string; status: string; outcome: string; proof: boolean; reason: string }> = [];
+  const results: Array<{ id: string; status: string; outcome: string; proof: boolean; verdict: string; reason: string }> = [];
 
   for (const defect of chosen) {
     const repoName = writeFixture(defect);
@@ -206,14 +209,21 @@ async function main(): Promise<void> {
     // convergence rule exists to stop.
     const outcome = applyConvergenceRequirement(verifyMissionOutcome(WORKSPACE_ID, missionId), assessConvergence(WORKSPACE_ID, missionId));
     const assessment = assessConvergence(WORKSPACE_ID, missionId);
-    const passed = outcome.status === 'verified' && Boolean(assessment.proof);
-    const reason = passed ? 'proved' : (outcome.reasons[0] ?? assessment.reasons[0] ?? 'no reason recorded').slice(0, 200);
-    results.push({ id: missionId, status: outcome.status, outcome: outcome.status, proof: Boolean(assessment.proof), reason });
+    const reason = (outcome.reasons[0] ?? assessment.reasons[0] ?? 'no reason recorded').slice(0, 200);
+    // A mission whose plan came from the deterministic fallback because the
+    // model provider failed says nothing about Wora. It is counted, and named,
+    // as degraded rather than left to read as a mission that got stuck.
+    const plannerRow = getOsDb()
+      .prepare('SELECT planner FROM os_plan_versions WHERE mission_id = ? ORDER BY version DESC LIMIT 1')
+      .get(missionId) as { planner?: string } | undefined;
+    const plannerFallback = readPlannerFallback(parseJson<Record<string, unknown> | null>(plannerRow?.planner ?? 'null', null));
+    const verdict = classifyWindowRow({ status: outcome.status, proof: Boolean(assessment.proof), plannerFallback }, reason);
+    results.push({ id: missionId, status: outcome.status, outcome: outcome.status, proof: Boolean(assessment.proof), verdict: verdict.verdict, reason: verdict.reason });
   }
 
-  const passed = results.filter((row) => row.status === 'verified' && row.proof);
-  const stalled = results.filter((row) => row.status !== 'verified' && !/failed|blocked/u.test(row.status));
-  const degraded = results.filter((row) => /failed|blocked/u.test(row.status));
+  const passed = results.filter((row) => row.verdict === 'passed');
+  const stalled = results.filter((row) => row.verdict === 'stalled');
+  const degraded = results.filter((row) => row.verdict === 'degraded');
   const summary = {
     tree: headCommit(),
     selfTest,
