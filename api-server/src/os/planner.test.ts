@@ -379,3 +379,13 @@ test('planner: the prompt stays inside a budget a low tokens-per-minute provider
   // alone cost about 5.5k tokens; keep the budget honest so a regression shows up here.
   assert.ok(chars <= 40_000, `planner prompt is ${chars} chars (about ${Math.ceil(chars / 4)} tokens)`);
 });
+
+test('planner: groq without an explicit model fails at config time with the reason, not at request time', () => {
+  const env = { WORA_PLANNER_PROVIDER: 'groq', GROQ_API_KEY: 'x' } as NodeJS.ProcessEnv;
+  const cfg = resolvePlannerConfig(env);
+  assert.ok('error' in cfg, 'a groq planner with no explicit model must not be configured');
+  assert.match(String((cfg as { error: string }).error), /WORA_PLANNER_MODEL/u);
+  assert.match(String((cfg as { error: string }).error), /no longer on Groq's free plan/u);
+  const withModel = resolvePlannerConfig({ ...env, WORA_PLANNER_MODEL: 'openai/gpt-oss-20b' });
+  assert.ok(!('error' in withModel), JSON.stringify(withModel));
+});

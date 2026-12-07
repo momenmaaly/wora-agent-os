@@ -160,6 +160,12 @@ export function resolvePlannerConfig(env: NodeJS.ProcessEnv = process.env): Plan
     try { baseUrl = safeBaseUrl(baseOverride); } catch { return { error: 'WORA_PLANNER_BASE_URL is not a valid http(s) URL' }; }
   }
 
+  // Groq's free plan no longer carries the model this code used to default to, and
+  // its 8K tokens-per-minute ceiling cannot take the planner prompt anyway. Fail at
+  // config time with the reason instead of at request time with a 404 or a 413.
+  if (provider === 'groq' && !(env['WORA_PLANNER_MODEL'] ?? '').trim()) {
+    return { error: 'set WORA_PLANNER_MODEL for groq: the built-in default (llama-3.3-70b-versatile) is no longer on Groq\'s free plan, and its 8K tokens-per-minute ceiling cannot take the planner prompt (see docs/WORA_PLANNER_PROVIDERS.md)' };
+  }
   const apiKey = (env[PROVIDER_KEY_ENV[provider]] ?? env['WORA_PLANNER_API_KEY'] ?? '').trim() || null;
   if (provider !== 'openai-compatible' && !apiKey) {
     return { error: `${PROVIDER_KEY_ENV[provider]} is not set` };
