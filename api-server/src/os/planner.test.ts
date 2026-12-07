@@ -327,3 +327,46 @@ test('mission: a provider failure falls back to the release-native deterministic
   assert.ok(detail.tasks.length > 0);
   assert.equal(detail.planVersions?.[0]?.planner?.fallbackReason, 'provider_error');
 });
+
+/* ─── Plan-time refusal of an unrunnable local target ───── */
+test('planner: a plan that pins a write to target "local" is refused when no local worker is paired', () => {
+  const result = validateModelPlan({
+    tasks: [{
+      title: 'Write the report', objective: 'Write the report to the workspace', specialization: 'research',
+      tool: 'cloud.write_file', toolInput: { path: 'report.md', content: '# report', target: 'local' }, dependsOn: [], acceptance: ['File exists'],
+    }],
+  }, WS);
+  assert.deepEqual(result.tasks, []);
+  assert.ok(result.errors.some((error) => /target "local" but no paired, online local worker has fs\.write/.test(error)), result.errors.join('|'));
+});
+
+test('planner: the same plan is accepted once a local worker with fs.write is paired and online', async () => {
+  const { requestDevicePairing, redeemDevicePairing, deviceHeartbeat, revokeDevice } = await import('./governance.js');
+  const { device, pairingCode } = requestDevicePairing(WS, { name: 'test-laptop', platform: 'linux', capabilities: ['shell', 'fs.read', 'fs.write'] }, 'test');
+  const paired = redeemDevicePairing(WS, { deviceId: device.id, code: pairingCode, fingerprint: 'test-fingerprint' }, 'test');
+  deviceHeartbeat(paired.id, { token: paired.deviceToken, capabilities: ['shell', 'fs.read', 'fs.write'] });
+  try {
+    const plan = {
+      tasks: [{
+        title: 'Write the report', objective: 'Write the report to the workspace', specialization: 'research',
+        tool: 'cloud.write_file', toolInput: { path: 'report.md', content: '# report', target: 'local' }, dependsOn: [], acceptance: ['File exists'],
+      }],
+    };
+    const accepted = validateModelPlan(plan, WS);
+    assert.deepEqual(accepted.errors, []);
+    assert.equal(accepted.tasks.length, 1);
+    assert.equal(accepted.tasks[0]!.toolInput['target'], 'local');
+    revokeDevice(WS, paired.id, 'test');
+    const refused = validateModelPlan(plan, WS);
+    assert.deepEqual(refused.tasks, []);
+    assert.ok(refused.errors.some((error) => /no paired, online local worker/.test(error)), refused.errors.join('|'));
+  } finally {
+    revokeDevice(WS, paired.id, 'test');
+  }
+});
+
+test('planner: the prompt tells the model a cloud workspace exists and not to pin target "local"', () => {
+  const { system } = buildPlannerMessages('Write a short report', WS);
+  assert.match(system, /cloud workspace exists for every mission/i);
+  assert.match(system, /Never set toolInput\.target to "local"/);
+});
