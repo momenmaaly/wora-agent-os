@@ -6,8 +6,8 @@ falsifiable: fixed thresholds, problems held back from development, a frozen
 baseline, and negative controls that can show the number moving for the wrong
 reason.
 
-Status: specification only. No held-back problem exists yet, no baseline is
-pinned, and no confirmatory run has happened. Every threshold in section 9 is a
+Status: specification only. No evaluation problem exists yet, no generator or
+checker exists yet, no baseline is pinned, and no confirmatory run has happened. Every threshold in section 9 is a
 first pass, fixed now so it cannot be fitted later, and revisable only before the
 first confirmatory run, with the revision recorded in the preregistration file.
 
@@ -177,8 +177,9 @@ Before any confirmatory run, a preregistration file is committed containing:
 - the negative controls being run alongside.
 
 A confirmatory run without a matching preregistration hash does not count. After
-the run, the held-back set may not be edited; an edit invalidates every result
-taken after it and the invalidation is recorded, not hidden.
+the run, the field 1 set may not be edited and a field 2 seed may not be re-rolled
+once its results are seen; either invalidates every result taken after it and the
+invalidation is recorded, not hidden.
 
 ## 7. Negative controls
 
@@ -223,7 +224,7 @@ First pass, preregistered before the first confirmatory run. A capability is
 | Generalization | On 20 problems generated from a fresh seed per family: candidate solves at least 16 (80%) while the baseline solves at most 2 (10%), on at least 2 families |
 | Transfer | At least +1 solved problem on a second domain, with a diff touching no file of that domain, and no loss on field 1 |
 | Continual learning | Retention at least 90% of previously solved families after learning a new one, with every regression named |
-| Self-improvement | Candidate beats baseline by at least +1 solved problem on held-back families and loses nothing on field 1 |
+| Self-improvement | Candidate beats baseline by at least +1 solved problem on held-back field 1 families or on generated field 2 families, and loses nothing on the other field |
 | Causal reasoning | Prediction recorded before intervention is correct on at least 80% of deterministic trials, against a correlational baseline that is measured in the same run |
 | Scientific reasoning | On at least 3 of 5 problems: hypothesis stated, discriminating experiment chosen, prediction recorded before running, and revision after contradiction, with an independent rerun reproducing the result |
 | Discovery | Passes all five representation criteria (structural novelty, explanatory efficiency, predictive power, transferability, reproducibility) with the criteria fixed before the attempt, verified by an independent checker |
