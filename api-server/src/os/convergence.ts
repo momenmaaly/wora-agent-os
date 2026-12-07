@@ -32,6 +32,15 @@ export type ConvergenceStandard = 'code-change' | 'general';
 export const CONVERGENCE_CHECK_IDS = ['defect-reproduced', 'targeted-tests'] as const;
 export const SOURCE_UNTOUCHED_CHECK_ID = 'source-untouched';
 
+export interface GeneralProof {
+  checkId: 'fail-then-pass';
+  artifactPath: string;
+  command: string;
+  beforeExitCode: number;
+  afterExitCode: number;
+  runId: string | null;
+}
+
 export interface ConvergenceProof {
   checkIds: string[];
   before: 'failed';
@@ -47,7 +56,7 @@ export interface ConvergenceAssessment {
   standard: ConvergenceStandard;
   converged: boolean;
   artifact: ConvergenceArtifact | null;
-  proof: ConvergenceProof | null;
+  proof: ConvergenceProof | GeneralProof | null;
   reasons: string[];
 }
 
@@ -110,6 +119,42 @@ function repairProof(workspaceId: string, missionId: string): { proof: Convergen
   return { proof: null, reasons: [...new Set(reasons)] };
 }
 
+/**
+ * Convergence proof from any mission, not only a code change: an artifact that a
+ * command failed on when it was absent and passed on when it was present. The tool
+ * that records it is `cloud.verify_artifact`; the pair is validated here rather
+ * than trusted, and the command must name the artifact so a trivial check cannot
+ * stand in for verifying it.
+ */
+function generalProof(workspaceId: string, missionId: string): { proof: GeneralProof | null; reasons: string[] } {
+  const rows = getOsDb().prepare(
+    `SELECT r.id AS id, r.evidence AS evidence
+     FROM os_runs r JOIN os_tasks t ON t.id = r.task_id
+     WHERE r.workspace_id = ? AND r.mission_id = ? AND t.tool = 'cloud.verify_artifact' AND r.status = 'completed'
+     ORDER BY r.finished_at DESC LIMIT 5`,
+  ).all(workspaceId, missionId) as Array<{ id?: string; evidence?: string }>;
+  if (rows.length === 0) return { proof: null, reasons: ['no artifact was proven to fail before and pass after (no cloud.verify_artifact run was recorded)'] };
+  const reasons: string[] = [];
+  for (const row of rows) {
+    const evidence = parseJson<Array<Record<string, unknown>>>(String(row.evidence ?? '[]'), []);
+    const output = evidence.find((item) => item['output'] !== undefined)?.['output'] as
+      | { proof?: Partial<GeneralProof> }
+      | undefined;
+    const proof = output?.proof;
+    if (!proof) { reasons.push('a cloud.verify_artifact run recorded no proof'); continue; }
+    const artifactPath = String(proof.artifactPath ?? '');
+    const command = String(proof.command ?? '');
+    const before = Number(proof.beforeExitCode);
+    const after = Number(proof.afterExitCode);
+    if (!artifactPath || !command.includes(artifactPath)) { reasons.push('the verification command did not name the artifact'); continue; }
+    if (!Number.isFinite(before) || !Number.isFinite(after)) { reasons.push('the proof did not record both exit codes'); continue; }
+    if (before === 0) { reasons.push(`the check passed without the artifact (exit ${before}), so it proves nothing`); continue; }
+    if (after !== 0) { reasons.push(`the check failed with the artifact in place (exit ${after})`); continue; }
+    return { proof: { checkId: 'fail-then-pass', artifactPath, command, beforeExitCode: before, afterExitCode: after, runId: row.id ?? null }, reasons: [] };
+  }
+  return { proof: null, reasons: [...new Set(reasons)] };
+}
+
 /** Which code-changing tools, if any, this mission ran. */
 export function codeChangingToolsIn(workspaceId: string, missionId: string): string[] {
   const placeholders = CODE_CHANGING_TOOLS.map(() => '?').join(', ');
@@ -126,15 +171,15 @@ export function assessConvergence(workspaceId: string, missionId: string): Conve
   const reasons: string[] = [];
   if (!artifact) reasons.push(`no runnable artifact: every artifact for this mission is ${DESCRIPTIVE_ARTIFACT_KINDS.join(' or ')}`);
   const repair = repairProof(workspaceId, missionId);
-  reasons.push(...repair.reasons);
-  const converged = Boolean(artifact) && Boolean(repair.proof);
-  if (!changesCode) {
-    return {
-      standard: 'general', converged, artifact, proof: repair.proof,
-      reasons: ['assessed under the general rule: no code-changing tool ran in this mission, so convergence is not required'],
-    };
-  }
-  return { standard: 'code-change', converged, artifact, proof: repair.proof, reasons: [...new Set(reasons)] };
+  const general = generalProof(workspaceId, missionId);
+  // A code change proves out through code.repair's checks; any other mission proves
+  // out through a command that failed without its artifact and passed with it.
+  const proof = repair.proof ?? general.proof;
+  reasons.push(...(proof ? [] : [...repair.reasons, ...general.reasons]));
+  const converged = Boolean(artifact) && Boolean(proof);
+  // The standard is recorded, not used as an exemption: every mission has to show
+  // an artifact and a fail-then-pass proof, whatever kind of work it did.
+  return { standard: changesCode ? 'code-change' : 'general', converged, artifact, proof, reasons: [...new Set(reasons)] };
 }
 
 /**
