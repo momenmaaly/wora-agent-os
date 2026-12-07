@@ -95,7 +95,10 @@ export function pushPatch(input: { workspaceId: string; checkoutId: string; appr
   if (!token) throw new Error('Host push needs WORA_GIT_TOKEN');
   const patch = readPatchForPush(input.workspaceId, input.checkoutId, (repo) => { syncMirror(input.workspaceId, repo); });
   const branch = `wora/${record.missionId}`;
-  const push = run(['push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], record.path, token);
+  // Push to the configured remote explicitly: `origin` in a checkout is the
+  // local mirror, and pushing there would look successful while the real remote
+  // never saw the branch.
+  const push = run(['push', '--quiet', remoteUrl(record.repo), `HEAD:refs/heads/${branch}`], record.path, token);
   if (!push.ok) throw new Error(`Push failed for ${record.repo}: ${push.out.slice(0, 300)}`);
   const sha = run(['rev-parse', 'HEAD'], record.path, token);
   return { branch, sha: sha.ok ? sha.out : record.headSha ?? '', files: patch.files, pushed: true, artifactPath: patch.artifactPath };
@@ -111,10 +114,28 @@ export function pushPatch(input: { workspaceId: string; checkoutId: string; appr
 export function patchFingerprint(workspaceId: string, checkoutId: string): { patchDigest: string; files: number; headSha: string | null } {
   const record = listCheckouts(workspaceId).find((entry) => entry.id === checkoutId);
   if (!record) throw new Error(`Unknown checkout ${checkoutId}`);
-  const patch = readPatchForPush(workspaceId, checkoutId, null);
+  if (record.kind !== 'primary') throw new Error('Only the primary checkout can hand back a patch for push');
+  // What would be pushed is the branch, not just the working tree: a mission
+  // that commits its change leaves `git diff HEAD` empty. So the fingerprint
+  // covers the base, the head commit, the commits in between, and any
+  // uncommitted work on top.
+  const local = (args: string[]): string => {
+    const result = spawnSync('git', args, {
+      cwd: record.path,
+      encoding: 'utf8',
+      timeout: 120_000,
+      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' },
+    });
+    if (result.status !== 0) throw new Error(`git ${args[0]} failed for ${record.repo}: ${`${result.stderr ?? ''}`.trim().slice(0, 300)}`);
+    return `${result.stdout ?? ''}`;
+  };
+  const head = local(['rev-parse', 'HEAD']).trim();
+  const committed = local(['diff', record.baseSha, 'HEAD']);
+  const working = readPatchForPush(workspaceId, checkoutId, null).patch;
+  const files = new Set([...committed.split('\n'), ...working.split('\n')].filter((line) => line.startsWith('diff --git')).map((line) => line.split(' ')[2] ?? '')).size;
   return {
-    patchDigest: createHash('sha256').update(patch.patch, 'utf8').digest('hex'),
-    files: patch.files,
-    headSha: patch.headSha,
+    patchDigest: createHash('sha256').update([record.baseSha, head, committed, working].join('\n'), 'utf8').digest('hex'),
+    files,
+    headSha: head || null,
   };
 }

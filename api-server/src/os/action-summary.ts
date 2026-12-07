@@ -126,6 +126,20 @@ export function buildActionReview(input: ActionReviewInput): ActionReview {
     };
   }
 
+  if (tool === 'code.push') {
+    const repo = text(data['repo'], 300) || '(missing repository)';
+    const mission = text(data['missionId'], 200);
+    const target = mission ? `${repo}#wora/${mission}` : repo;
+    return {
+      ...base, safe: repo !== '(missing repository)',
+      target,
+      consequences: 'Pushes the checkout branch to the remote repository. The change becomes visible to everyone with access to it, and the patch it carries is exactly the one this approval covers: any later edit to the checkout is refused rather than pushed.',
+      resourceImpact: 'One git push to the remote; no deployment and no other side effect.',
+      summary: `Push ${target} to the remote.`,
+      ...(repo === '(missing repository)' ? { reason: 'missing repository' } : {}),
+    };
+  }
+
   if (tool === 'code.repair') {
     const repo = text(data['repoPath'], 300) || '(missing repository)';
     return {

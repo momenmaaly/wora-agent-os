@@ -12,7 +12,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { runTool, getTool, isIdempotentTool, effectiveToolRisk, type ToolContext } from './tools.js';
-import { requiresHumanApproval, createApproval, getTaskApproval, listMissionApprovals, actionScope, extractAmount, isApprovalExpired } from './governance.js';
+import { requiresHumanApproval, createApproval, getTaskApproval, listMissionApprovals, actionScope, extractAmount, isApprovalExpired, payloadDigest } from './governance.js';
 import { classifyAction } from './actions.js';
 import { maybeDistillPlaybook, findPlaybookFor, recordPlaybookReuse } from './playbooks.js';
 import { listAgents, getAgent, ensureSeedAgents, type AgentRecord } from './registry.js';
@@ -1258,7 +1258,17 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
     ));
     let approvedAction: ToolContext['approvedAction'] | undefined;
     if (approvalRequired && toolDef && effectiveRisk) {
-      const existing = getTaskApproval(mission.workspace_id, task.id);
+      const previous = getTaskApproval(mission.workspace_id, task.id);
+      const currentDigest = payloadDigest(taskInput);
+      // An approval covers one exact payload. If the action changed since it was
+      // requested (a different patch, a different command), it can no longer
+      // authorize what the task would do now, so a fresh one is requested
+      // instead of blocking behind an approval that can never match.
+      const staleApproval = Boolean(previous && previous.payloadDigest !== currentDigest && previous.status !== 'denied' && !previous.consumedAt);
+      if (staleApproval && previous) {
+        audit(db, { workspaceId: mission.workspace_id, actor: agent.name, action: 'approval.superseded', subject: previous.id, detail: { missionId, taskId: task.id, previousDigest: previous.payloadDigest, currentDigest } });
+      }
+      const existing = staleApproval ? null : previous;
       if (existing && isApprovalExpired(existing.expiresAt)) {
         db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?')
           .run('failed', 'Approval expired before execution — request a new approval', nowIso(), task.id);
