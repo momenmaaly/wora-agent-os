@@ -178,6 +178,22 @@ CREATE TABLE IF NOT EXISTS os_discoveries (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_os_discoveries_ws ON os_discoveries(workspace_id, status, score);
+CREATE TABLE IF NOT EXISTS os_repo_checkouts (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  path TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'primary',
+  mission_id TEXT NOT NULL DEFAULT '',
+  base_sha TEXT NOT NULL,
+  head_sha TEXT,
+  status TEXT NOT NULL DEFAULT 'idle',
+  lease_expires_at TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_repo_checkouts_ws ON os_repo_checkouts(workspace_id, repo, kind);
+
 
 CREATE TABLE IF NOT EXISTS os_autonomy_state (
   workspace_id TEXT PRIMARY KEY,
