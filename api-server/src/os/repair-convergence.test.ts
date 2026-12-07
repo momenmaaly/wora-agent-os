@@ -70,9 +70,10 @@ test('a repair mission records its diff as an artifact and reads verified', asyn
   assert.ok(artifacts.some((row) => row.kind === 'patch'), 'the repaired diff is recorded as a non-report artifact');
 
   const assessment = assessConvergence('window', missionId);
-  assert.ok(assessment.proof, 'the repair proof is present');
-  assert.equal(assessment.proof?.before, 'failed');
-  assert.equal(assessment.proof?.after, 'passed');
+  const proof = assessment.proof;
+  assert.ok(proof, 'the repair proof is present');
+  assert.ok('before' in proof && proof.before === 'failed', 'the check failed before the patch');
+  assert.ok('after' in proof && proof.after === 'passed', 'and passed after it');
 
   // Remove the diff artifact and the same mission must stop counting: that is the
   // assertion that would fail if the artifact row were dropped again.
