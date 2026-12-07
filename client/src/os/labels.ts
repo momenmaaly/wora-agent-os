@@ -72,3 +72,24 @@ export function taskTone(status: OsTask['status']): Tone {
   if (status === 'running' || status === 'reviewing') return 'brand';
   return 'neutral';
 }
+
+/**
+ * The mission-list pill. A completed mission reads clean only when its outcome is
+ * verified; a degraded, unverified or partially verified outcome must not look
+ * like a clean success at a glance.
+ */
+export function missionPillTone(status: MissionSummary['status'], outcome?: string): Tone {
+  if (status === 'completed' && outcome !== undefined && outcome !== 'verified') {
+    return outcome === 'failed' ? 'danger' : 'warning';
+  }
+  return missionTone(status);
+}
+
+/** What the pill says. A completed mission names its outcome unless it is verified. */
+export function missionPillLabel(t: Translate, status: MissionSummary['status'], outcome?: string): string {
+  const statusText = missionStatusLabel(t, status);
+  if (status === 'completed' && outcome !== undefined && outcome !== 'verified') {
+    return `${statusText} · ${outcomeStatusLabel(t, outcome)}`;
+  }
+  return statusText;
+}

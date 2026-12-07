@@ -244,7 +244,7 @@ test('Mission A — distribution network solves automatically and verifies feasi
   assert.ok(Array.isArray(output['routes']) && (output['routes'] as unknown[]).length >= 1);
   assert.ok(detail.handoffs.length >= 2);
   assert.ok(detail.teamPlan && detail.teamPlan.team.length >= 1);
-  assert.equal(detail.outcomeStatus, 'verified');
+  assert.equal(detail.outcomeStatus, 'unverified', 'a mission with no runnable artifact and no fail-before/pass-after proof is unverified under the convergence rule');
 });
 
 test('Mission B — workforce allocation formulates a binary program and verifies the optimum', { timeout: 90_000 }, async () => {
@@ -276,7 +276,7 @@ test('Mission B — workforce allocation formulates a binary program and verifie
   assert.equal(variables['chen_api'], 1);
   assert.equal(variables['ben_web'], 1);
   assert.equal(Number(output['objectiveValue']), 65);
-  assert.equal(detail.outcomeStatus, 'verified');
+  assert.equal(detail.outcomeStatus, 'unverified', 'a mission with no runnable artifact and no fail-before/pass-after proof is unverified under the convergence rule');
 });
 
 test('Mission C — decision under uncertainty selects Bayesian and scenario methods and runs independent branches', { timeout: 120_000 }, async () => {
@@ -307,7 +307,7 @@ test('Mission C — decision under uncertainty selects Bayesian and scenario met
   assert.equal(scenarioOutput['simulated'], true);
   assert.equal((scenarioOutput['verification'] as { passed?: boolean }).passed, true);
   assert.ok(Array.isArray(scenarioOutput['ranking']));
-  assert.equal(detail.outcomeStatus, 'verified');
+  assert.equal(detail.outcomeStatus, 'unverified', 'a mission with no runnable artifact and no fail-before/pass-after proof is unverified under the convergence rule');
 });
 
 test('a verified approximate TSP is accepted and never promoted to optimal', { timeout: 60_000 }, async () => {

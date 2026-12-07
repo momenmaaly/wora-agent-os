@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { OsApiError, osApi, type ApprovalRecord, type MissionDetail, type MissionSummary, type OsTask, type PlannerStatus, type TaskLease, type VerificationRecord } from '../os/api.js';
 import { useI18n } from '../i18n/I18nContext.js';
+import { missionPillLabel, missionPillTone } from '../os/labels.js';
 import { AlphaDemoPanel } from './AlphaDemoPanel.js';
 import { PersonalAutonomyPanel } from './PersonalAutonomyPanel.js';
 import { OperationsPanel } from './OperationsPanel.js';
@@ -62,6 +63,7 @@ function verificationResultLabel(t: Translate, result: string): string {
 function outcomeStatusLabel(t: Translate, status: string): string {
   if (status === 'verified') return t('execution.outcomeVerified');
   if (status === 'failed') return t('execution.outcomeFailed');
+  if (status === 'partially_verified') return t('execution.outcomePartiallyVerified');
   if (status === 'unverified') return t('execution.outcomeUnverified');
   if (status === 'degraded') return t('execution.outcomeDegraded');
   if (status === 'requires_human_review') return t('execution.outcomeRequiresReview');
@@ -70,26 +72,12 @@ function outcomeStatusLabel(t: Translate, status: string): string {
   return status || t('execution.outcomeUnknown');
 }
 
-function missionTone(status: MissionSummary['status']) {
-  if (status === 'completed') return 'success' as const;
-  if (status === 'failed' || status === 'cancelled') return 'danger' as const;
-  if (status === 'awaiting_approval') return 'warning' as const;
-  if (status === 'running' || status === 'planning') return 'brand' as const;
-  return 'neutral' as const;
-}
-
 function StatusPill({ status, outcome }: { status: MissionSummary['status']; outcome?: string }) {
   const { t } = useI18n();
-  // A degraded mission finished on a plan no model chose. In a list it must not
-  // read as a clean completion, so the pill says both facts.
-  if (outcome === 'degraded') {
-    return (
-      <StatusBadge tone="warning" dot>
-        {t(`execution.${STATUS_KEY[status]}`)} · {t('execution.outcomeDegraded')}
-      </StatusBadge>
-    );
-  }
-  return <StatusBadge tone={missionTone(status)} dot>{t(`execution.${STATUS_KEY[status]}`)}</StatusBadge>;
+  // A completed mission reads clean only when its outcome is verified. Degraded,
+  // unverified and partially verified outcomes say so in the pill and carry a
+  // warning tone, so nothing but a verified mission looks like a clean success.
+  return <StatusBadge tone={missionPillTone(status, outcome)} dot>{missionPillLabel(t, status, outcome)}</StatusBadge>;
 }
 
 function TaskRow({ task }: { task: OsTask }) {

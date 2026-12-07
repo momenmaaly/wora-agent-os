@@ -2031,8 +2031,10 @@ function finalizeMission(missionId: string, actor: string): void {
   clearMissionLease(mission.workspace_id, missionId);
   db.prepare('UPDATE os_missions SET status = ?, summary = ?, artifact_id = ?, outcome_status = ?, outcome_evidence = ?, updated_at = ? WHERE id = ?')
     .run(status, allDone ? `${tasks.length} task(s) completed with evidence. ${outcomeNote}` : `Finished with unresolved tasks — see failed/blocked below. ${outcomeNote}`, artifactId, outcomeStatus, JSON.stringify(outcome).slice(0, 120_000), nowIso(), missionId);
-    db.prepare('UPDATE os_missions SET convergence_missing = ? WHERE id = ?')
-      .run([...convergenceMissingComponents(convergence), ...(degradation ? ['degraded'] : [])].join(','), missionId);
+    // Only convergence components go in this column. Degradation is a separate
+    // fact and lives in outcome_status; mixing it in here made "missing" lie.
+    db.prepare('UPDATE os_missions SET convergence_components_missing = ? WHERE id = ?')
+      .run(convergenceMissingComponents(convergence).join(','), missionId);
   try {
     recordOutcomeReasoningEvidence({ workspaceId: mission.workspace_id, missionId, status: gatedOutcome.status, taskEvidence: gatedOutcome.taskEvidence });
   } catch (err) {

@@ -142,14 +142,20 @@ export function assessConvergence(workspaceId: string, missionId: string): Conve
  * It can only downgrade, never upgrade.
  */
 export function applyConvergenceRequirement<T extends { status: string; reasons: string[] }>(outcome: T, assessment: ConvergenceAssessment): T {
-  if (assessment.standard !== 'code-change') return outcome;
   if (outcome.status !== 'verified' || assessment.converged) return outcome;
+  // The agreed rule is not conditional on the mission changing code: a mission is
+  // verified only with a runnable artifact and a test that failed before the change
+  // and passed after it. A report-only mission that settles for a summary reads
+  // unverified, which is the honest signal rather than a regression.
+  const reasons = assessment.standard === 'code-change'
+    ? assessment.reasons.map((reason) => `convergence: ${reason}`)
+    : ['convergence: this mission left no runnable artifact and no test that failed before the change and passed after it'];
   return {
     ...outcome,
     status: 'unverified',
     reasons: [
       ...outcome.reasons,
-      ...assessment.reasons.map((reason) => `convergence: ${reason}`),
+      ...reasons,
       'convergence: a mission is verified only with a runnable artifact and a test that failed before the change and passed after it',
     ],
   };

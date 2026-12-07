@@ -379,3 +379,9 @@ test('planner: the prompt stays inside a budget a low tokens-per-minute provider
   // alone cost about 5.5k tokens; keep the budget honest so a regression shows up here.
   assert.ok(chars <= 40_000, `planner prompt is ${chars} chars (about ${Math.ceil(chars / 4)} tokens)`);
 });
+
+test('planner: the prompt tells the model a build objective needs a runnable artifact and a proof step', () => {
+  const { system } = buildPlannerMessages('Create a small script that sorts a list', WS);
+  assert.match(system, /must leave a runnable artifact and a step that proves it/i);
+  assert.match(system, /Do not plan a summary-only mission for a build objective/i);
+});

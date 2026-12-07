@@ -77,7 +77,7 @@ test('Phase 7.1 C — a valid forecast executes with exactly the supplied observ
   await executeMission(missionId, 'phase7-1');
   const done = getMissionDetail(WS, missionId)!;
   assert.equal(done.status, 'completed');
-  assert.equal(done.outcomeStatus, 'verified');
+  assert.equal(done.outcomeStatus, 'unverified', 'a mission with no runnable artifact and no fail-before/pass-after proof is unverified under the convergence rule');
   assert.equal(done.outcomeVerification?.checks.some((check) => check.status === 'failed'), false);
   const run = done.tasks[0]!.runs[0] as { evidence?: string | Array<Record<string, unknown>> } | undefined;
   assert.ok(run?.evidence);

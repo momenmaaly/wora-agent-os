@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS os_missions (
   outcome_status TEXT NOT NULL DEFAULT 'unverified',
   outcome_evidence TEXT NOT NULL DEFAULT '{}',
   chain_id TEXT,
-  convergence_missing TEXT,
+  convergence_components_missing TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -872,7 +872,13 @@ function migrate(db: OsDatabase): void {
   if (!has('os_discoveries', 'chain_id')) db.exec('ALTER TABLE os_discoveries ADD COLUMN chain_id TEXT');
   // Which convergence components a mission was missing, written once at finalize
   // so ranking a chain is a query rather than JSON parsing inside a sort.
-  if (!has('os_missions', 'convergence_missing')) db.exec('ALTER TABLE os_missions ADD COLUMN convergence_missing TEXT');
+  // Named for exactly what it holds: components that were absent. A degradation
+  // marker used to be appended to this same string, which made a true marker read
+  // as a missing component. Degradation lives in outcome_status.
+  if (has('os_missions', 'convergence_missing') && !has('os_missions', 'convergence_components_missing')) {
+    db.exec('ALTER TABLE os_missions RENAME COLUMN convergence_missing TO convergence_components_missing');
+  }
+  if (!has('os_missions', 'convergence_components_missing')) db.exec('ALTER TABLE os_missions ADD COLUMN convergence_components_missing TEXT');
   if (!has('os_approvals', 'scope')) db.exec("ALTER TABLE os_approvals ADD COLUMN scope TEXT NOT NULL DEFAULT ''");
   if (!has('os_approvals', 'payload_digest')) db.exec("ALTER TABLE os_approvals ADD COLUMN payload_digest TEXT NOT NULL DEFAULT ''");
   if (!has('os_approvals', 'expires_at')) db.exec('ALTER TABLE os_approvals ADD COLUMN expires_at TEXT');

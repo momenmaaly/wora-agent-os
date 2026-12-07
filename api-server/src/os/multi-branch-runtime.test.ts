@@ -40,7 +40,7 @@ test('independent branches overlap in real run time while dependent branches wai
   await executeMission(missionId, 'test', { concurrency: 2 });
   const detail = getMissionDetail(WS, missionId)!;
   assert.equal(detail.status, 'completed');
-  assert.equal(detail.outcomeStatus, 'verified');
+  assert.equal(detail.outcomeStatus, 'unverified', 'a mission with no runnable artifact and no fail-before/pass-after proof is unverified under the convergence rule');
   const byTask = new Map(runs(missionId).map((run) => [run.task_id, run]));
   const first = byTask.get(detail.tasks[0]!.id)!;
   const second = byTask.get(detail.tasks[2]!.id)!;

@@ -101,7 +101,7 @@ test('independent missions execute concurrently without database contention erro
   for (const missionId of missionIds) {
     const detail = getMissionDetail(WS, missionId)!;
     assert.equal(detail.status, 'completed');
-    assert.equal(detail.outcomeStatus, 'verified');
+    assert.equal(detail.outcomeStatus, 'unverified', 'a mission with no runnable artifact and no fail-before/pass-after proof is unverified under the convergence rule');
   }
   const busy = getOsDb().prepare("SELECT COUNT(*) AS c FROM os_audit WHERE workspace_id = ? AND action LIKE '%busy%'").get(WS) as { c: number };
   assert.equal(Number(busy.c), 0);

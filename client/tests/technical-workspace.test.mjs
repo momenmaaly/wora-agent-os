@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ar, en } from '../src/i18n/dictionaries.ts';
 import { buildMissionEvents } from '../src/os/missionEvents.ts';
-import { missionStatusLabel, missionTone, outcomeStatusLabel, outcomeTone, taskStatusLabel, taskTone, verificationStatusLabel } from '../src/os/labels.ts';
+import { missionStatusLabel, missionTone, missionPillLabel, missionPillTone, outcomeStatusLabel, outcomeTone, taskStatusLabel, taskTone, verificationStatusLabel } from '../src/os/labels.ts';
 
 const read = (relative) => readFileSync(fileURLToPath(new URL(`../src/${relative}`, import.meta.url)), 'utf8');
 const arabic = /[\u0600-\u06FF]/;
@@ -128,4 +128,17 @@ test('a degraded outcome never reads like a clean verified one', () => {
   equal(outcomeTone('verified'), 'success');
   equal(outcomeTone('failed'), 'danger');
   if (en.execution.outcomeDegraded === en.execution.outcomeVerified) throw new Error('degraded must not share the verified label');
+});
+
+test('only a verified mission reads as a clean completion in the list pill', () => {
+  const tEn = (path) => path.split('.').reduce((node, key) => node?.[key], en) ?? path;
+  equal(missionPillTone('completed', 'verified'), 'success');
+  equal(missionPillLabel(tEn, 'completed', 'verified'), 'Completed');
+  for (const outcome of ['degraded', 'unverified', 'partially_verified', 'requires_human_review']) {
+    equal(missionPillTone('completed', outcome), 'warning', `${outcome} must not read clean`);
+    ok(missionPillLabel(tEn, 'completed', outcome).startsWith('Completed · '), `${outcome} must be named in the pill`);
+  }
+  equal(missionPillTone('completed', 'failed'), 'danger');
+  equal(missionPillTone('failed', 'failed'), 'danger');
+  equal(missionPillTone('running', undefined), 'brand');
 });

@@ -47,10 +47,10 @@ test('a mission planned after a provider failure is degraded, not verified', asy
 
   await executeMission(missionId, 'test');
 
-  const row = getOsDb().prepare('SELECT status, outcome_status, convergence_missing, summary FROM os_missions WHERE id = ?')
-    .get(missionId) as { status?: string; outcome_status?: string; convergence_missing?: string | null; summary?: string };
+  const row = getOsDb().prepare('SELECT status, outcome_status, convergence_components_missing, summary FROM os_missions WHERE id = ?')
+    .get(missionId) as { status?: string; outcome_status?: string; convergence_components_missing?: string | null; summary?: string };
   assert.equal(row.outcome_status, 'degraded', 'a provider-failed plan must not be reported as verified');
-  assert.match(String(row.convergence_missing ?? ''), /degraded/u, 'degraded must be visible in convergence_missing');
+  assert.doesNotMatch(String(row.convergence_components_missing ?? ''), /degraded/u, 'the missing-components column must hold components only, never the degradation marker');
   assert.match(String(row.summary ?? ''), /provider_error/u, 'the record must name the fallback reason');
   assert.match(String(row.summary ?? ''), /google gemini-2\.5-flash/u, 'the record must name the provider and model');
   assert.match(String(row.summary ?? ''), /HTTP 503/u, 'the record must carry the HTTP status');

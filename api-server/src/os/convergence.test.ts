@@ -114,7 +114,7 @@ test('convergence never upgrades, and converged work stays verified', () => {
   assert.equal(applyConvergenceRequirement(verified, converged).status, 'verified');
 });
 
-test('a mission with no code-changing tool is assessed under the general rule and keeps its verified outcome', () => {
+test('a mission with no code-changing tool is still required to converge, so it reads unverified', () => {
   const db = getOsDb();
   const id = newId('msn');
   const ts = nowIso();
@@ -129,8 +129,12 @@ test('a mission with no code-changing tool is assessed under the general rule an
   assert.ok(assessment.reasons.some((reason) => /assessed under the general rule/u.test(reason)), assessment.reasons.join('; '));
   const verified = { status: 'verified', reasons: [] as string[] };
   const gated = applyConvergenceRequirement(verified, assessment);
-  assert.equal(gated.status, 'verified');
-  assert.deepEqual(gated.reasons, []);
+  // The agreed rule is not conditional on the mission changing code: no runnable
+  // artifact and no fail-before/pass-after proof means not verified.
+  assert.equal(gated.status, 'unverified');
+  assert.ok(gated.reasons.some((reason) => /no runnable artifact and no test that failed before the change/u.test(reason)), gated.reasons.join('; '));
+  // The "not required" line must not leak into the record as the reason.
+  assert.ok(gated.reasons.every((reason) => !/not required/u.test(reason)), gated.reasons.join('; '));
 });
 
 test('the repair mapping refuses a result that did not leave the source untouched', () => {
