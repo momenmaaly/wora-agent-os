@@ -1,0 +1,160 @@
+# Wora's day, cut into blocks that survive the runner.
+#
+# A GitHub-hosted runner is killed at six hours and keeps nothing afterwards, so
+# Wora runs four blocks a day (00/06/12/18 UTC) instead of one long process. Each
+# block:
+#   - restores wora-os.db and block-state.json from the last checkpoint,
+#   - runs missions until its own budget or mission cap,
+#   - snapshots both files every few minutes to the `wora-state` release, so a
+#     killed runner loses at most the checkpoint interval,
+#   - ends by printing the three counts and the commit it ran on.
+#
+# Concurrency is a single group with cancel-in-progress off: a block that is
+# still running when the next one is due keeps the lock, and the next block waits
+# instead of overlapping it.
+#
+# The checkpoint store is a release asset rather than an artifact because the
+# public artifacts API cannot be written in the middle of a job
+# (actions/upload-artifact is a step, and checkpoints happen inside one step).
+name: Wora block
+
+on:
+  schedule:
+    # 00:00, 06:00, 12:00 and 18:00 UTC.
+    - cron: '0 0,6,12,18 * * *'
+  workflow_dispatch:
+    inputs:
+      missions:
+        description: Missions this block may run (1-6)
+        required: false
+        default: '2'
+      minutes:
+        description: The block's own budget in minutes
+        required: false
+        default: '330'
+      mode:
+        description: auto uses a real model when the planner key exists, self-test otherwise
+        required: false
+        type: choice
+        options: [auto, self-test, real]
+        default: auto
+
+permissions:
+  # The state snapshot lives in a release, so the job needs to write releases.
+  contents: write
+
+concurrency:
+  group: wora-block
+  cancel-in-progress: false
+
+jobs:
+  block:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+
+      - name: Install api-server dependencies
+        working-directory: api-server
+        run: npm ci
+
+      - name: Restore the last checkpoint
+        id: restore
+        working-directory: api-server
+        run: |
+          set -u
+          mkdir -p "${RUNNER_TEMP}/wora-block"
+          set +e
+          output=$(node src/scripts/checkpoint-store.mjs download "${RUNNER_TEMP}/wora-block" 2>&1)
+          code=$?
+          set -e
+          echo "$output"
+          restored=$(printf '%s\n' "$output" | sed -n 's/^restored-from=//p' | head -1)
+          if [ "$code" -ne 0 ]; then restored=""; fi
+          echo "RESTORED_FROM=$restored" >> "$GITHUB_OUTPUT"
+          state="${RUNNER_TEMP}/wora-block/block-state.json"
+          if [ -f "$state" ]; then
+            index=$(node -e 'const s=require(process.argv[1]);process.stdout.write(String((s.blocks||[]).length+1))' "$state" 2>/dev/null || echo 1)
+            echo "already done: $(node -e 'const s=require(process.argv[1]);process.stdout.write(Object.keys(s.done||{}).join(", ")||"none")' "$state" 2>/dev/null || echo unknown)"
+          else
+            index=1
+            echo "no checkpoint yet: this is a fresh start"
+          fi
+          echo "BLOCK_INDEX=$index" >> "$GITHUB_OUTPUT"
+          echo "this is block $index" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run the block
+        id: block
+        working-directory: api-server
+        env:
+          WORA_BLOCK_DIR: ${{ runner.temp }}/wora-block
+          WORA_BLOCK_MINUTES: ${{ inputs.minutes || '330' }}
+          WORA_BLOCK_MAX_MISSIONS: ${{ inputs.missions || '2' }}
+          WORA_BLOCK_CHECKPOINT_SECONDS: '300'
+          WORA_BLOCK_INDEX: ${{ steps.restore.outputs.BLOCK_INDEX || '1' }}
+          WORA_BLOCK_COMMIT: ${{ github.sha }}
+          WORA_BLOCK_RESTORED_FROM: ${{ steps.restore.outputs.RESTORED_FROM }}
+          WORA_BLOCK_SUMMARY: ${{ runner.temp }}/wora-block/block-summary.json
+          WORA_BLOCK_CHECKPOINT_CMD: 'node src/scripts/checkpoint-store.mjs upload "$WORA_BLOCK_DB" "$WORA_BLOCK_STATE_FILE"'
+          WORA_PLANNER_PROVIDER: google
+          WORA_PLANNER_MODEL: gemini-2.5-flash
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          set -u
+          mode='${{ inputs.mode || 'auto' }}'
+          if [ "$mode" = 'auto' ]; then
+            if [ -n "${GEMINI_API_KEY:-}" ]; then mode=real; else mode=self-test; fi
+          fi
+          echo "MODE=$mode" >> "$GITHUB_OUTPUT"
+          if [ "$mode" = 'real' ] && [ -z "${GEMINI_API_KEY:-}" ]; then
+            echo "::error::mode=real was requested but no GEMINI_API_KEY repository secret is set."
+            exit 1
+          fi
+          if [ "$mode" = 'real' ]; then
+            npx tsx src/scripts/block-run.ts
+          else
+            echo "No planner key used: this block proves the mission path with an injected plan."
+            npx tsx src/scripts/block-run.ts --self-test
+          fi
+
+      - name: Record the result
+        if: always()
+        run: |
+          summary="${RUNNER_TEMP}/wora-block/block-summary.json"
+          {
+            echo "## Block ${{ steps.restore.outputs.BLOCK_INDEX || '1' }}"
+            echo ""
+            echo "- mode: \`${{ steps.block.outputs.MODE || 'unknown' }}\`"
+            echo "- commit: \`${{ github.sha }}\`"
+            echo "- restored from: \`${{ steps.restore.outputs.RESTORED_FROM || 'nothing (fresh start)' }}\`"
+            echo "- passed: $(jq -r '.passed // "?"' "$summary" 2>/dev/null || echo '?')"
+            echo "- stalled: $(jq -r '.stalled // "?"' "$summary" 2>/dev/null || echo '?')"
+            echo "- degraded: $(jq -r '.degraded // "?"' "$summary" 2>/dev/null || echo '?')"
+            echo "- checkpoints: $(jq -r '.checkpoints // "?"' "$summary" 2>/dev/null || echo '?') (failed: $(jq -r '.checkpointFailures // "?"' "$summary" 2>/dev/null || echo '?'))"
+            echo "- stopped because: $(jq -r '.stopReason // "?"' "$summary" 2>/dev/null || echo '?')"
+            echo ""
+            echo '```json'
+            cat "$summary" 2>/dev/null || echo '{"error":"no summary file"}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the block's evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wora-block-${{ github.run_id }}-${{ steps.block.outputs.MODE || 'unknown' }}
+          path: |
+            ${{ runner.temp }}/wora-block/block-summary.json
+            ${{ runner.temp }}/wora-block/block-state.json
+            ${{ runner.temp }}/wora-block/wora-os.db
+          if-no-files-found: warn
+          retention-days: 14

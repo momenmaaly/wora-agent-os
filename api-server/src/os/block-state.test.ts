@@ -1,0 +1,86 @@
+/**
+ * The block state is what survives a dead runner, so the rules that decide what
+ * it says are tested here rather than trusted: a defect runs once, the three
+ * counts stay three numbers, and an unreadable verdict never becomes a pass.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  blockTimeExhausted, closeBlock, countVerdicts, emptyBlockState, nextDefect, normaliseVerdict,
+  openBlock, parseBlockState, recordMission, type BlockMissionRow,
+} from './block-state.js';
+
+const row = (over: Partial<BlockMissionRow> = {}): Omit<BlockMissionRow, 'defect'> => ({
+  missionId: 'm1', verdict: 'passed', status: 'verified', reason: 'proof recorded', at: '2026-12-07T00:00:00.000Z', ...over,
+});
+
+test('a defect that already ran is never chosen again', () => {
+  const defects = ['add', 'clamp', 'slug'];
+  let state = openBlock(emptyBlockState(), 1, 'now', 'abc1234');
+  assert.equal(nextDefect(state, defects), 'add');
+  state = recordMission(state, 'add', row());
+  assert.equal(nextDefect(state, defects), 'clamp');
+  // A second block continues where the first stopped instead of restarting.
+  state = openBlock(state, 2, 'later', 'abc1234');
+  assert.equal(nextDefect(state, defects), 'clamp');
+  state = recordMission(state, 'clamp', row({ missionId: 'm2' }));
+  state = recordMission(state, 'slug', row({ missionId: 'm3' }));
+  assert.equal(nextDefect(state, defects), null);
+});
+
+test('recording the same defect twice does not double-count it', () => {
+  let state = openBlock(emptyBlockState(), 1, 'now', 'abc1234');
+  state = recordMission(state, 'add', row());
+  const after = recordMission(state, 'add', row({ missionId: 'again' }));
+  assert.equal(after, state, 'a repeat must be a no-op');
+  const block = after.blocks[0]!;
+  assert.deepEqual({ passed: block.passed, stalled: block.stalled, degraded: block.degraded }, { passed: 1, stalled: 0, degraded: 0 });
+  assert.equal(block.missions.length, 1);
+});
+
+test('the three counts stay three numbers, and degraded is never a pass', () => {
+  const rows: BlockMissionRow[] = [
+    { defect: 'a', ...row() },
+    { defect: 'b', ...row({ verdict: 'stalled', status: 'failed' }) },
+    { defect: 'c', ...row({ verdict: 'degraded', status: 'verified' }) },
+    { defect: 'd', ...row({ verdict: 'something-new', status: 'verified' }) } as BlockMissionRow,
+  ];
+  assert.deepEqual(countVerdicts(rows), { passed: 1, stalled: 2, degraded: 1 });
+  assert.equal(normaliseVerdict('something-new'), 'stalled');
+  assert.equal(normaliseVerdict(undefined), 'stalled');
+});
+
+test('a block record carries its own counts when it closes', () => {
+  let state = openBlock(emptyBlockState(), 3, 'start', 'deadbee');
+  state = recordMission(state, 'add', row());
+  state = recordMission(state, 'clamp', row({ verdict: 'degraded' }));
+  state = closeBlock(state, 'end');
+  const block = state.blocks[0]!;
+  assert.equal(block.finishedAt, 'end');
+  assert.deepEqual({ passed: block.passed, stalled: block.stalled, degraded: block.degraded }, { passed: 1, stalled: 0, degraded: 1 });
+});
+
+test('a corrupt or empty state file degrades to a fresh block instead of throwing', () => {
+  assert.deepEqual(parseBlockState(null), emptyBlockState());
+  assert.deepEqual(parseBlockState('{"half":'), emptyBlockState());
+  assert.deepEqual(parseBlockState('null'), emptyBlockState());
+  const parsed = parseBlockState(JSON.stringify({
+    schema: 1, done: { add: { verdict: 'weird', block: 2, missionId: 'm' } }, blocks: [], checkpoints: 4, checkpointFailures: 1,
+  }));
+  assert.equal(parsed.done['add']!.verdict, 'stalled', 'an unreadable stored verdict must not read as passed');
+  assert.equal(parsed.checkpoints, 4);
+});
+
+test('a block stops at its budget rather than at the runner job cap', () => {
+  const start = 1_000_000;
+  assert.equal(blockTimeExhausted(start, 330, start + 329 * 60_000), false);
+  assert.equal(blockTimeExhausted(start, 330, start + 330 * 60_000), true);
+  assert.equal(blockTimeExhausted(start, 0, start + 60_000), true, 'a zero budget still means one minute');
+});
+
+test('a block starts with a clean checkpoint-failure count, not yesterday\'s', () => {
+  const carried = { ...emptyBlockState(), checkpointFailures: 3 };
+  const state = openBlock(carried, 4, 'now', 'abc1234');
+  assert.equal(state.checkpointFailures, 0, 'yesterday\'s failed checkpoint must not make today report itself broken');
+  assert.equal(state.blocks.length, 1);
+});

@@ -167,8 +167,13 @@ async function main(): Promise<void> {
   const { parseJson } = await import('../os/db.js');
 
   const wanted = Math.max(1, Math.min(Number(process.env['WORA_WINDOW_MISSIONS'] ?? '5') || 5, DEFECTS.length));
-  const chosen = selfTest ? DEFECTS.slice(0, 1) : DEFECTS.slice(0, wanted);
-  const results: Array<{ id: string; status: string; outcome: string; proof: boolean; verdict: string; reason: string }> = [];
+  // A block picks one defect by id: the block state decides which defect has not
+  // run yet, so the window cannot always start at the first fixture.
+  const wantedDefect = (process.env['WORA_WINDOW_DEFECT'] ?? '').trim();
+  const pool = wantedDefect ? DEFECTS.filter((defect) => defect.id === wantedDefect) : DEFECTS;
+  if (wantedDefect && pool.length === 0) throw new Error(`WORA_WINDOW_DEFECT "${wantedDefect}" is not a fixture defect (${DEFECTS.map((defect) => defect.id).join(', ')})`);
+  const chosen = selfTest ? pool.slice(0, 1) : pool.slice(0, wanted);
+  const results: Array<{ id: string; missionId: string; defect: string; status: string; outcome: string; proof: boolean; verdict: string; reason: string }> = [];
 
   for (const defect of chosen) {
     const repoName = writeFixture(defect);
@@ -218,7 +223,7 @@ async function main(): Promise<void> {
       .get(missionId) as { planner?: string } | undefined;
     const plannerFallback = readPlannerFallback(parseJson<Record<string, unknown> | null>(plannerRow?.planner ?? 'null', null));
     const verdict = classifyWindowRow({ status: outcome.status, proof: Boolean(assessment.proof), plannerFallback }, reason);
-    results.push({ id: missionId, status: outcome.status, outcome: outcome.status, proof: Boolean(assessment.proof), verdict: verdict.verdict, reason: verdict.reason });
+    results.push({ id: missionId, missionId, defect: defect.id, status: outcome.status, outcome: outcome.status, proof: Boolean(assessment.proof), verdict: verdict.verdict, reason: verdict.reason });
   }
 
   const passed = results.filter((row) => row.verdict === 'passed');
