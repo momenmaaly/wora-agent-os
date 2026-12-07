@@ -103,6 +103,14 @@ const DEFECTS: Defect[] = [
     defect: 'parseCount() returns NaN for padded integers and for garbage',
   },
 ];
+// The block runner asks the fixture which defects exist instead of keeping its
+// own copy of the list: a copy drifts, and a drifted copy sends the block after
+// a defect that is not there.
+if (process.argv.includes('--list-defects')) {
+  console.log(JSON.stringify(DEFECTS.map((defect) => defect.id)));
+  process.exit(0);
+}
+
 
 /** The commit the numbers came from, so a window can never be reported without its tree. */
 function headCommit(): string {
@@ -180,7 +188,7 @@ async function main(): Promise<void> {
     // The planner used to guess the working directory and ran the test from the
     // workspace root, where the fixture is one level down. The objective now
     // names the directory, so the guess is not needed.
-    const objective = `${defect.objective.replaceAll('fixture/', `${repoName}/`)} The repository root is ${repoName}/ inside the mission workspace: pass cwd "${repoName}" to cloud.exec and repoPath "${repoName}" to code.repair, exactly those values. Reproducing the defect exits non-zero, so declare it with expect. code.repair proves the change itself, so do not add a cloud.verify_artifact task.`;
+    const objective = `${defect.objective.replaceAll('fixture/', `${repoName}/`)} The repository root is ${repoName}/ inside the mission workspace: pass cwd "${repoName}" to cloud.exec and repoPath "${repoName}" to code.repair, exactly those values. Reproducing the defect exits non-zero, so declare it with expect. code.repair proves the change itself, so do not add a cloud.verify_artifact task. The failing test prints the line ${defect.marker} before it fails: a reproduce step that declares expect.outputIncludes must name that line, not the test reporter's wording.`;
     let missionId: string;
     if (selfTest) {
       missionId = createMission({

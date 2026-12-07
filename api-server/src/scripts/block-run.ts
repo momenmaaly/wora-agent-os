@@ -42,7 +42,8 @@ const CHECKPOINT_MS = Math.max(30, Number(process.env['WORA_BLOCK_CHECKPOINT_SEC
 const BLOCK_INDEX = Math.max(1, Number(process.env['WORA_BLOCK_INDEX'] ?? '1') || 1);
 const COMMIT = (process.env['WORA_BLOCK_COMMIT'] ?? '').trim() || 'unknown';
 const CHECKPOINT_CMD = (process.env['WORA_BLOCK_CHECKPOINT_CMD'] ?? '').trim();
-const DEFECTS = ['add', 'clamp', 'slug', 'slice', 'median', 'title'];
+// Read from the fixture, never kept as a second copy here.
+const DEFECTS = JSON.parse(execFileSync('npx', ['tsx', 'src/scripts/window-run.ts', '--list-defects'], { encoding: 'utf8' }).trim()) as string[];
 
 mkdirSync(DIR, { recursive: true });
 
