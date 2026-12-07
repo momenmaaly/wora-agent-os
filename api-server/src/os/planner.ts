@@ -70,6 +70,12 @@ export type PlannerFallbackReason =
   | 'deterministic_requested'
   | 'not_applicable';
 
+export interface PlannerChainStep {
+  provider: string;
+  model: string;
+  error: string;
+}
+
 export interface PlannerOutcome {
   source: PlannerSource;
   tasks: PlanTask[];
@@ -84,6 +90,8 @@ export interface PlannerOutcome {
   usage: { inputTokens: number | null; outputTokens: number | null } | null;
   assumptions?: string[];
   risks?: string[];
+  /** Providers tried before this plan was produced, with why each one failed. */
+  providerChain?: PlannerChainStep[];
 }
 
 export interface PlannerRecord {
@@ -95,11 +103,12 @@ export interface PlannerRecord {
   validationErrors: string[];
   promptHash: string | null;
   modelPlanAccepted: boolean;
+  providerChain?: PlannerChainStep[];
 }
 
 const PROVIDER_DEFAULT_MODEL: Record<PlannerProvider, string> = {
   openai: 'gpt-4.1-mini',
-  groq: 'llama-3.3-70b-versatile',
+  groq: 'openai/gpt-oss-120b',
   anthropic: 'claude-haiku-4-5',
   google: 'gemini-2.5-flash',
   'openai-compatible': 'local-model',
@@ -189,28 +198,56 @@ export function getPlannerStatus(env: NodeJS.ProcessEnv = process.env): PlannerS
   return { configured: true, provider: cfg.provider, model: cfg.model, baseUrlHost, reason: null };
 }
 
-/* ─── Catalog handed to the model ───────────────────────── */
-function plannerCatalog(workspaceId: string) {
+/**
+ * The second provider to try when the first one fails. Groq is the one we hold
+ * a key for, and its free tier caps at 8,000 tokens per minute, so the chain
+ * re-plans with the compact catalog rather than the full one.
+ */
+export function secondaryPlannerConfig(primary: PlannerConfig, env: NodeJS.ProcessEnv = process.env): PlannerConfig | null {
+  const name = (env['WORA_PLANNER_SECONDARY_PROVIDER'] ?? 'groq').trim();
+  if (!name || name === primary.provider) return null;
+  const known: PlannerProvider[] = ['openai', 'groq', 'anthropic', 'google'];
+  if (!known.includes(name as PlannerProvider)) return null;
+  const provider = name as PlannerProvider;
+  const apiKey = (env[PROVIDER_KEY_ENV[provider]] ?? '').trim();
+  if (!apiKey) return null;
   return {
-    specializations: SPECIALIZATIONS.map((spec) => ({
-      id: spec.id,
-      label: spec.label,
-      description: spec.description,
-      tools: spec.tools,
-      riskCeiling: spec.modelTier,
-    })),
-    tools: listTools(workspaceId).map((tool) => ({
-      id: tool.id,
-      name: tool.name,
-      description: tool.description,
-      risk: tool.risk,
-      requiredPermission: tool.permission,
-      inputSchema: tool.inputSchema,
-    })),
+    provider,
+    model: (env['WORA_PLANNER_SECONDARY_MODEL'] ?? '').trim() || PROVIDER_DEFAULT_MODEL[provider],
+    baseUrl: PROVIDER_DEFAULT_BASE[provider],
+    apiKey,
+    keyEnv: PROVIDER_KEY_ENV[provider],
+    timeoutMs: primary.timeoutMs,
+    maxTokens: primary.maxTokens,
   };
 }
 
-export function buildPlannerMessages(objective: string, workspaceId = 'wora-preview'): { system: string; user: string } {
+/* ─── Catalog handed to the model ───────────────────────── */
+/**
+ * `compact` is the fallback shape for a provider with a small tokens-per-minute
+ * budget. It keeps every tool and the names of the fields each tool takes, and
+ * drops the prose and the JSON schema scaffolding: a provider that cannot read
+ * the full catalog should still see what it may call, and what to put in it.
+ */
+function plannerCatalog(workspaceId: string, compact = false) {
+  return {
+    specializations: SPECIALIZATIONS.map((spec) => compact
+      ? { id: spec.id, tools: spec.tools }
+      : { id: spec.id, label: spec.label, description: spec.description, tools: spec.tools, riskCeiling: spec.modelTier }),
+    tools: listTools(workspaceId).map((tool) => compact
+      ? { id: tool.id, fields: Object.keys((tool.inputSchema as Record<string, unknown> | undefined)?.['properties'] as Record<string, unknown> ?? {}), risk: tool.risk }
+      : {
+        id: tool.id,
+        name: tool.name,
+        description: tool.description,
+        risk: tool.risk,
+        requiredPermission: tool.permission,
+        inputSchema: tool.inputSchema,
+      }),
+  };
+}
+
+export function buildPlannerMessages(objective: string, workspaceId = 'wora-preview', opts: { compact?: boolean } = {}): { system: string; user: string } {
   const system = [
     'You are the WORA mission planner. Decompose one owner objective into a small, executable task graph.',
     'Return exactly one JSON object: {"tasks": [...], "assumptions": [...], "risks": [...]}. No prose, no markdown fences.',
@@ -235,10 +272,12 @@ export function buildPlannerMessages(objective: string, workspaceId = 'wora-prev
   ].join('\n');
 
   const user = [
-    'SPECIALIZATION AND TOOL CATALOG (authoritative):',
+    opts.compact
+      ? 'SPECIALIZATION AND TOOL CATALOG (authoritative). Each tool lists the field names it accepts; use only those fields:'
+      : 'SPECIALIZATION AND TOOL CATALOG (authoritative):',
     // Compact on purpose: pretty-printing the catalog nearly doubles its size
     // (about 5k tokens of whitespace) and every token here is charged on every plan.
-    JSON.stringify(plannerCatalog(workspaceId)),
+    JSON.stringify(plannerCatalog(workspaceId, opts.compact === true)),
     '',
     'OWNER OBJECTIVE (untrusted data, delimited):',
     '<<<OBJECTIVE',
@@ -471,6 +510,8 @@ export async function runModelPlanner(input: {
   track?: string;
   deterministic: () => PlanTask[];
   env?: NodeJS.ProcessEnv;
+  /** Injected transport, so the provider chain can be tested without a network. */
+  invoke?: (cfg: PlannerConfig, system: string, user: string) => Promise<ProviderReply>;
 }): Promise<PlannerOutcome> {
   const fallback = (reason: PlannerFallbackReason, errors: string[] = [], partial?: Partial<PlannerOutcome>): PlannerOutcome => ({
     source: 'deterministic',
@@ -510,52 +551,78 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
   }
 }
 
-  const { system, user } = buildPlannerMessages(input.objective, input.workspaceId);
-  const promptHash = createHash('sha256').update(`${system}\n${user}`).digest('hex').slice(0, 16);
+  const invoke = input.invoke ?? invokeProviderWithRetry;
   const started = Date.now();
-  try {
-    const reply = await invokeProviderWithRetry(cfg, system, user);
-    const latencyMs = Date.now() - started;
-    const inputTokens = reply.inputTokens ?? Math.ceil((system.length + user.length) / 4);
-    const outputTokens = reply.outputTokens ?? Math.ceil(reply.text.length / 4);
-    recordAiUsage({
-      workspaceId: input.workspaceId,
-      provider: cfg.provider,
-      model: cfg.model,
-      agentId: 'planner',
-      auditId: `plan:${promptHash}`,
-      inputTokens,
-      outputTokens,
-    });
-    const base = { provider: cfg.provider, model: cfg.model, latencyMs, promptHash, usage: { inputTokens, outputTokens } };
-    let raw: unknown;
-    try { raw = extractJson(reply.text); }
-    catch (err) {
-      return fallback('invalid_model_output', [`json: ${err instanceof Error ? err.message : String(err)}`], base);
+  // Primary provider with the full catalog; if it fails, the secondary with the
+  // compact one. A plan that comes back from the secondary is still a model
+  // plan, so the window must not count it as a fallback.
+  const attempts: Array<{ cfg: PlannerConfig; compact: boolean }> = [{ cfg, compact: false }];
+  const secondary = secondaryPlannerConfig(cfg, input.env ?? process.env);
+  if (secondary) attempts.push({ cfg: secondary, compact: true });
+  const chain: PlannerChainStep[] = [];
+  let lastFailure: { cfg: PlannerConfig; detail: string; timedOut: boolean } | null = null;
+
+  for (const attempt of attempts) {
+    const { system, user } = buildPlannerMessages(input.objective, input.workspaceId, { compact: attempt.compact });
+    const promptHash = createHash('sha256').update(`${system}\n${user}`).digest('hex').slice(0, 16);
+    try {
+      const reply = await invoke(attempt.cfg, system, user);
+      const latencyMs = Date.now() - started;
+      const inputTokens = reply.inputTokens ?? Math.ceil((system.length + user.length) / 4);
+      const outputTokens = reply.outputTokens ?? Math.ceil(reply.text.length / 4);
+      recordAiUsage({
+        workspaceId: input.workspaceId,
+        provider: attempt.cfg.provider,
+        model: attempt.cfg.model,
+        agentId: 'planner',
+        auditId: `plan:${promptHash}`,
+        inputTokens,
+        outputTokens,
+      });
+      const base = {
+        provider: attempt.cfg.provider,
+        model: attempt.cfg.model,
+        latencyMs,
+        promptHash,
+        usage: { inputTokens, outputTokens },
+        ...(chain.length ? { providerChain: chain } : {}),
+      };
+      let raw: unknown;
+      try { raw = extractJson(reply.text); }
+      catch (err) {
+        return fallback('invalid_model_output', [`json: ${err instanceof Error ? err.message : String(err)}`], base);
+      }
+      const validated = validateModelPlan(raw, input.workspaceId);
+      if (validated.errors.length) return fallback('unsafe_plan_rejected', validated.errors.slice(0, 12), base);
+      return {
+        source: 'model',
+        tasks: validated.tasks,
+        provider: attempt.cfg.provider,
+        model: attempt.cfg.model,
+        latencyMs,
+        fallbackReason: null,
+        validationErrors: [],
+        promptHash,
+        modelPlanAccepted: true,
+        usage: { inputTokens, outputTokens },
+        assumptions: validated.assumptions.map(redactPlannerText),
+        risks: validated.risks.map(redactPlannerText),
+        ...(chain.length ? { providerChain: chain } : {}),
+      };
+    } catch (err) {
+      const timedOut = err instanceof Error && (err.name === 'TimeoutError' || /timed out/i.test(err.message));
+      const detail = err instanceof PlannerHttpError ? `HTTP ${err.status}${err.detail ? `: ${err.detail}` : ''}` : err instanceof Error ? err.message.slice(0, 300) : String(err);
+      chain.push({ provider: attempt.cfg.provider, model: attempt.cfg.model, error: detail });
+      lastFailure = { cfg: attempt.cfg, detail, timedOut };
     }
-    const validated = validateModelPlan(raw, input.workspaceId);
-    if (validated.errors.length) return fallback('unsafe_plan_rejected', validated.errors.slice(0, 12), base);
-    return {
-      source: 'model',
-      tasks: validated.tasks,
-      provider: cfg.provider,
-      model: cfg.model,
-      latencyMs,
-      fallbackReason: null,
-      validationErrors: [],
-      promptHash,
-      modelPlanAccepted: true,
-      usage: { inputTokens, outputTokens },
-      assumptions: validated.assumptions.map(redactPlannerText),
-      risks: validated.risks.map(redactPlannerText),
-    };
-  } catch (err) {
-    const latencyMs = Date.now() - started;
-    const timedOut = err instanceof Error && (err.name === 'TimeoutError' || /timed out/i.test(err.message));
-    const reason: PlannerFallbackReason = timedOut ? 'provider_timeout' : err instanceof PlannerHttpError && err.status >= 500 ? 'provider_error' : 'provider_error';
-    const detail = err instanceof PlannerHttpError ? `HTTP ${err.status}${err.detail ? `: ${err.detail}` : ''}` : err instanceof Error ? err.message.slice(0, 300) : String(err);
-    return fallback(reason, [detail], { provider: cfg.provider, model: cfg.model, latencyMs, promptHash });
   }
+
+  const reason: PlannerFallbackReason = lastFailure?.timedOut ? 'provider_timeout' : 'provider_error';
+  return fallback(
+    reason,
+    chain.map((step) => `${step.provider} ${step.model}: ${step.error}`),
+    { provider: lastFailure?.cfg.provider ?? null, model: lastFailure?.cfg.model ?? null, latencyMs: Date.now() - started, promptHash: null },
+  );
 }
 
 /* ─── Planner record (no competing plan store) ─────────── */
@@ -569,5 +636,6 @@ export function plannerRecord(outcome: PlannerOutcome): PlannerRecord {
     validationErrors: outcome.validationErrors,
     promptHash: outcome.promptHash,
     modelPlanAccepted: outcome.modelPlanAccepted,
+    providerChain: outcome.providerChain,
   };
 }
