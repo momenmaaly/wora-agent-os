@@ -1712,6 +1712,25 @@ const actionClassifyTool: ToolDefinition = {
 };
 
 
+
+/**
+ * The repaired diff is the mission's runnable artifact. Convergence requires an
+ * artifact that is not the mission's own report, and a repository repair leaves
+ * its evidence in the diff, not in a file it wrote: the source is untouched by
+ * design. Without this row every code.repair mission reads "no runnable
+ * artifact" and can never converge, whatever its checks proved.
+ */
+function recordRepairArtifact(ctx: ToolContext, result: Awaited<ReturnType<typeof repairRepository>>): void {
+  const missionId = ctx.missionId;
+  if (!result.ok || !result.diff || !missionId) return;
+  try {
+    getOsDb().prepare('INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(newId('art'), missionId, ctx.workspaceId, `repair-${result.id}.diff`, 'patch', result.diff, nowIso());
+  } catch {
+    // Bookkeeping must never turn a completed repair into a failed one.
+  }
+}
+
 /* ─── code.repair ──────────────────────────────────────── */
 const codeRepairSchema = z.object({
   repo: z.string().min(3).max(200).optional(),
@@ -1742,13 +1761,11 @@ const codeRepairTool: ToolDefinition = {
   environment: 'host',
   timeoutMs: 120_000,
   async execute(input: z.infer<typeof codeRepairSchema>, ctx) {
-    if (input.repo) {
+    const result = input.repo
       // The checkout is the repoPath: the mission edits a copy, and the tool
       // releases it even when repair throws.
-      const repo = input.repo;
-      const missionId = input.missionId ?? `tool-${ctx.actor}`;
-      return withCheckout(
-        { workspaceId: ctx.workspaceId, repo, missionId, syncMirror: (name) => { syncMirror(ctx.workspaceId, name); } },
+      ? await withCheckout(
+        { workspaceId: ctx.workspaceId, repo: input.repo, missionId: input.missionId ?? `tool-${ctx.actor}`, syncMirror: (name) => { syncMirror(ctx.workspaceId, name); } },
         (checkout) => repairRepository({
           workspaceId: ctx.workspaceId,
           actor: ctx.actor,
@@ -1758,10 +1775,13 @@ const codeRepairTool: ToolDefinition = {
           testPath: input.testPath,
           ...(input.regressionPath ? { regressionPath: input.regressionPath } : {}),
         }),
-      );
-    }
-    if (!input.repoPath) throw new Error('code.repair needs either repo or repoPath');
-    return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...input, repoPath: input.repoPath });
+      )
+      : await (async () => {
+        if (!input.repoPath) throw new Error('code.repair needs either repo or repoPath');
+        return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...input, repoPath: input.repoPath });
+      })();
+    recordRepairArtifact(ctx, result);
+    return result;
   },
 };
 
