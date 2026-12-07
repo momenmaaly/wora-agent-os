@@ -170,6 +170,41 @@ function budgetStopReason(limits: ExecutionBudget, usage: ExecutionBudgetSnapsho
   return null;
 }
 
+export interface ChainBudgetStatus {
+  chainId: string;
+  allowed: boolean;
+  stopReason: string | null;
+  consecutiveFailures: number;
+  limit: number;
+}
+
+/**
+ * Consecutive missions in one chain that ended without converging, newest
+ * first, stopping at the first mission that did converge. It uses the same
+ * `maxConsecutiveFailures` value as the workspace-wide counter: one number
+ * governs both, so they cannot disagree about how many failures are too many.
+ */
+export function chainBudgetStatus(workspaceId: string, chainId: string): ChainBudgetStatus {
+  const limits = getExecutionBudget(workspaceId);
+  const rows = getOsDb().prepare(`SELECT status, outcome_evidence FROM os_missions
+    WHERE workspace_id = ? AND chain_id = ? AND requested_by IN ('autonomy','mission-runtime')
+    ORDER BY created_at DESC LIMIT 100`).all(workspaceId, chainId) as Array<{ status?: string; outcome_evidence?: string }>;
+  let consecutiveFailures = 0;
+  for (const row of rows) {
+    const terminal = row.status === 'completed' || row.status === 'failed' || row.status === 'canceled';
+    if (!terminal) continue;
+    const evidence = parseJson<Record<string, unknown>>(String(row.outcome_evidence ?? '{}'), {});
+    const convergence = evidence['convergence'] as { converged?: boolean } | undefined;
+    if (convergence?.converged === true) break;
+    consecutiveFailures += 1;
+  }
+  const limit = limits.maxConsecutiveFailures;
+  const stopReason = consecutiveFailures >= limit
+    ? `chain limit reached (${consecutiveFailures}/${limit}) for chain ${chainId}`
+    : null;
+  return { chainId, allowed: stopReason === null, stopReason, consecutiveFailures, limit };
+}
+
 export function executionBudgetSnapshot(workspaceId: string, options: { nowMs?: number } = {}): ExecutionBudgetSnapshot {
   const db = getOsDb();
   const limits = getExecutionBudget(workspaceId);
