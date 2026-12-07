@@ -31,6 +31,7 @@ import {
   blockTimeExhausted, closeBlock, countVerdicts, nextDefect, openBlock,
   parseBlockState, recordMission, type BlockMissionRow, type BlockState,
 } from '../os/block-state.js';
+import { parseDeclaredTracks, trackLine } from '../os/tracks.js';
 
 const selfTest = process.argv.includes('--self-test');
 const DIR = process.env['WORA_BLOCK_DIR'] ?? path.join(os.tmpdir(), 'wora-block');
@@ -42,6 +43,9 @@ const CHECKPOINT_MS = Math.max(30, Number(process.env['WORA_BLOCK_CHECKPOINT_SEC
 const BLOCK_INDEX = Math.max(1, Number(process.env['WORA_BLOCK_INDEX'] ?? '1') || 1);
 const COMMIT = (process.env['WORA_BLOCK_COMMIT'] ?? '').trim() || 'unknown';
 const CHECKPOINT_CMD = (process.env['WORA_BLOCK_CHECKPOINT_CMD'] ?? '').trim();
+// Which of the five R&D tracks this block's work serves, or none. Required by
+// docs/WORA_ARCHITECTURE.md: no exceptions and no rounding up.
+const DECLARED_TRACKS = parseDeclaredTracks(process.env['WORA_BLOCK_TRACK']);
 // Read from the fixture, never kept as a second copy here.
 const DEFECTS = JSON.parse(execFileSync('npx', ['tsx', 'src/scripts/window-run.ts', '--list-defects'], { encoding: 'utf8' }).trim()) as string[];
 
@@ -175,6 +179,8 @@ async function main(): Promise<void> {
   const summary = {
     block: BLOCK_INDEX,
     commit: COMMIT,
+    tracks: DECLARED_TRACKS.tracks,
+    trackLine: trackLine(DECLARED_TRACKS.tracks),
     selfTest,
     restoredFrom: state.restoredFrom,
     startedAt,
@@ -192,7 +198,13 @@ async function main(): Promise<void> {
   const text = JSON.stringify(summary, null, 2);
   console.log(text);
   if (process.env['WORA_BLOCK_SUMMARY']) writeFileSync(process.env['WORA_BLOCK_SUMMARY'], `${text}\n`);
-  console.log(`BLOCK_RESULT ${JSON.stringify({ block: BLOCK_INDEX, commit: COMMIT, passed: counts.passed, stalled: counts.stalled, degraded: counts.degraded, stopReason, checkpoints: state.checkpoints, checkpointFailures: state.checkpointFailures })}`);
+  console.log(trackLine(DECLARED_TRACKS.tracks));
+  if (DECLARED_TRACKS.unknown.length) {
+    // A track nobody recognises is a declaration error, not a name to drop.
+    console.error(`unrecognised track name(s): ${DECLARED_TRACKS.unknown.join(', ')}`);
+    process.exitCode = 1;
+  }
+  console.log(`BLOCK_RESULT ${JSON.stringify({ block: BLOCK_INDEX, commit: COMMIT, passed: counts.passed, stalled: counts.stalled, degraded: counts.degraded, stopReason, checkpoints: state.checkpoints, checkpointFailures: state.checkpointFailures, tracks: DECLARED_TRACKS.tracks })}`);
   // A block that could not checkpoint is a block whose work is not safe; say so
   // in the exit code so the workflow fails visibly instead of reporting green.
   if (state.checkpointFailures > 0) process.exitCode = 1;
