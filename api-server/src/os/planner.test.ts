@@ -370,3 +370,12 @@ test('planner: the prompt tells the model a cloud workspace exists and not to pi
   assert.match(system, /cloud workspace exists for every mission/i);
   assert.match(system, /Never set toolInput\.target to "local"/);
 });
+
+/* ─── Prompt budget ─────────────────────────────────────── */
+test('planner: the prompt stays inside a budget a low tokens-per-minute provider can accept', () => {
+  const messages = buildPlannerMessages('Create a file named artifact-one.txt containing the exact text artifact-one-ok, then prove it exists by listing it.', WS);
+  const chars = messages.system.length + messages.user.length;
+  // The catalog is sent on every plan and charged every time. Pretty-printing it
+  // alone cost about 5.5k tokens; keep the budget honest so a regression shows up here.
+  assert.ok(chars <= 40_000, `planner prompt is ${chars} chars (about ${Math.ceil(chars / 4)} tokens)`);
+});
