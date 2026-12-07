@@ -6,6 +6,7 @@
  * credential use, purchase or financial commitment is performed here.
  */
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
+import { rankDiscoveries } from './chain-distance.js';
 import { discoverSources, type DiscoveredSource, type SourceDiscovery } from './search-provider.js';
 import { createResearchDossier } from './research-engine.js';
 import { runDossierExperiment } from './experiment.js';
@@ -53,6 +54,9 @@ export interface DiscoveryRecord {
   evidence: Array<Record<string, unknown>>;
   sources: DiscoveredSource[];
   missionId: string | null;
+  chainId?: string | null;
+  /** Measured distance to a converging artifact for the chain this discovery would join. */
+  distance?: { measured: boolean; distance: number | null; missing: string[]; missions: number };
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -141,16 +145,21 @@ function viewDiscovery(row: Record<string, unknown>): DiscoveryRecord {
     evidence: parseJson<Array<Record<string, unknown>>>(String(row['evidence'] ?? '[]'), []),
     sources: parseJson<DiscoveredSource[]>(String(row['sources'] ?? '[]'), []),
     missionId: row['mission_id'] ? String(row['mission_id']) : null,
+    chainId: row['chain_id'] ? String(row['chain_id']) : null,
     createdBy: String(row['created_by'] ?? 'autonomy'), createdAt: String(row['created_at']), updatedAt: String(row['updated_at']),
   };
 }
 
 export function listDiscoveries(workspaceId: string, limit = 20, status?: DiscoveryRecord['status']): DiscoveryRecord[] {
   const bounded = Math.min(Math.max(Math.trunc(limit) || 20, 1), 100);
+  // Ranking is measured distance to a converging artifact, not novelty: the
+  // stored `score` is kept for audit and no longer orders the list. A discovery
+  // whose chain has never run is unmeasured and ranks below every measured one.
   const rows = status
-    ? getOsDb().prepare('SELECT * FROM os_discoveries WHERE workspace_id = ? AND status = ? ORDER BY score DESC, created_at DESC LIMIT ?').all(workspaceId, status, bounded)
-    : getOsDb().prepare('SELECT * FROM os_discoveries WHERE workspace_id = ? ORDER BY score DESC, created_at DESC LIMIT ?').all(workspaceId, bounded);
-  return (rows as unknown as Array<Record<string, unknown>>).map(viewDiscovery);
+    ? getOsDb().prepare('SELECT * FROM os_discoveries WHERE workspace_id = ? AND status = ? ORDER BY created_at DESC LIMIT 100').all(workspaceId, status)
+    : getOsDb().prepare('SELECT * FROM os_discoveries WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 100').all(workspaceId);
+  const ranked = rankDiscoveries(workspaceId, (rows as unknown as Array<Record<string, unknown>>).map(viewDiscovery));
+  return ranked.slice(0, bounded).map((discovery) => ({ ...discovery, distance: discovery.distance }));
 }
 
 function discoveryObjective(source: DiscoveredSource): string {
