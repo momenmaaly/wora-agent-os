@@ -1206,7 +1206,7 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
     /* Governance: classify the action, bind any approval to the exact payload,
        scope and expiry, and fail closed on uncertainty. High-risk actions
        always require approval; autopilot cannot bypass class C. */
-    const toolDef = task.tool ? getTool(task.tool) : null;
+    const toolDef = task.tool ? getTool(task.tool, mission.workspace_id) : null;
     let taskInput = openTaskToolInput<Record<string, unknown>>(mission.workspace_id, task.id, task.tool_input, {});
     const bound = resolveInputBindings(mission.workspace_id, missionId, task, taskInput);
     if (bound.error) {
@@ -1223,9 +1223,12 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
     const actionClass = toolDef && effectiveRisk
       ? classifyAction({ action: task.title, risk: effectiveRisk, reversible: effectiveRisk !== 'high', scope, amountUsd: amountUsd ?? riskRefinement?.amountUsd, spendsMoney: riskRefinement?.spendsMoney === true })
       : null;
-    const approvalRequired = Boolean(toolDef && effectiveRisk && requiresHumanApproval(mission.workspace_id, effectiveRisk, {
-      action: task.title, reversible: effectiveRisk !== 'high', scope, amountUsd: amountUsd ?? riskRefinement?.amountUsd, spendsMoney: riskRefinement?.spendsMoney === true,
-    }));
+    const approvalRequired = Boolean(toolDef && effectiveRisk && (
+      actionClass?.requiresApproval === true ||
+      requiresHumanApproval(mission.workspace_id, effectiveRisk, {
+        action: task.title, reversible: effectiveRisk !== 'high', scope, amountUsd: amountUsd ?? riskRefinement?.amountUsd, spendsMoney: riskRefinement?.spendsMoney === true,
+      })
+    ));
     let approvedAction: ToolContext['approvedAction'] | undefined;
     if (approvalRequired && toolDef && effectiveRisk) {
       const existing = getTaskApproval(mission.workspace_id, task.id);

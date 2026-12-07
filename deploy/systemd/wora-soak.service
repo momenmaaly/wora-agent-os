@@ -1,0 +1,25 @@
+[Unit]
+Description=WORA Personal Alpha soak evidence run
+Documentation=file:///opt/wora-agent-os/docs/WORA_72H_SOAK.md
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/wora-agent-os
+ExecStart=/usr/bin/env bash /opt/wora-agent-os/scripts/alpha-soak-live.sh --run-dir /var/lib/wora-soak/run-72h --hours 72 --interval-seconds 1800
+# A crash restarts the runner, which resumes the same window from its state file.
+# A clean finish exits 0 and is not restarted.
+Restart=on-failure
+RestartSec=30
+# SIGTERM leaves the run resumable; give the runner time to finish its cycle and
+# write the state file before the window is cut short.
+KillSignal=SIGTERM
+TimeoutStopSec=180
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=wora-soak
+
+[Install]
+WantedBy=multi-user.target
