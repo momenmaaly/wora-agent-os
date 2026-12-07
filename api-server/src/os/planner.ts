@@ -232,7 +232,9 @@ export function buildPlannerMessages(objective: string, workspaceId = 'wora-prev
 
   const user = [
     'SPECIALIZATION AND TOOL CATALOG (authoritative):',
-    JSON.stringify(plannerCatalog(workspaceId), null, 2),
+    // Compact on purpose: pretty-printing the catalog nearly doubles its size
+    // (about 5k tokens of whitespace) and every token here is charged on every plan.
+    JSON.stringify(plannerCatalog(workspaceId)),
     '',
     'OWNER OBJECTIVE (untrusted data, delimited):',
     '<<<OBJECTIVE',
