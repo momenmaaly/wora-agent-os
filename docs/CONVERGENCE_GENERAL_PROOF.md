@@ -1,7 +1,8 @@
 # Generalising convergence proof: any mission, not just code.repair
 
-Status: designed, NOT built (2026-12-07 16:45 EET). Needed before the rule can be
-met by anything other than a code-change mission.
+Status 2026-12-07 17:12 EET: the tool and the reader are built and proven on a real
+cloud session (see "What is built" at the end). The planner wiring and the executor's
+expected-failure handling are what remain.
 
 ## The gap
 `repairProof` in api-server/src/os/convergence.ts reads only `code.repair` runs and
@@ -50,3 +51,23 @@ distinguishes an expected failure from a real one.
 ## Cost
 New tool, executor wiring for the expected-failure case, convergence reader, planner
 guidance, tests. Estimate a focused session, not a bolt-on at the end of a day.
+
+## What is built (2026-12-07 17:12 EET)
+- `cloud.verify_artifact` (api-server/src/runtime/tools.ts): takes `path` and
+  `command`, moves the artifact aside, runs the command (must exit non-zero),
+  restores it, runs the command again (must exit zero), and returns the pair as
+  `proof`. The command must contain the artifact path, so a trivial command cannot
+  stand in. It is granted to software_engineer and system_administrator.
+- `generalProof` (api-server/src/os/convergence.ts) reads those runs, re-validates
+  the pair rather than trusting it (artifact named, both exit codes present, before
+  non-zero, after zero), and `assessConvergence` accepts it alongside code.repair's
+  checks. The standard is now recorded, not used as an exemption.
+- Proven live: a cloud session wrote artifact.txt, the tool reported
+  beforeExitCode 2 / afterExitCode 0 with the artifact present and absent, and a
+  command that did not name the artifact was refused.
+- Tests: three in convergence.test.ts (pair converges, passing without the artifact
+  proves nothing, a command that never names the artifact proves nothing) plus a
+  planner prompt test.
+- Remaining: nothing needs the executor to treat a non-zero exit as passing any
+  more, because the tool performs both runs itself; what remains is planner use in
+  practice and a mission-level end-to-end test.

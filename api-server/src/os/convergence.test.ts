@@ -71,10 +71,10 @@ test('a repair that reproduced the defect and then passed converges, and the pro
   const id = mission({ repair: 'pass' });
   const assessment = assessConvergence(WS, id);
   assert.equal(assessment.converged, true, assessment.reasons.join('; '));
-  assert.deepEqual(assessment.proof?.checkIds, ['defect-reproduced', 'targeted-tests']);
-  assert.equal(assessment.proof?.before, 'failed');
-  assert.equal(assessment.proof?.after, 'passed');
-  assert.equal(assessment.proof?.sourceUnchanged, true);
+  assert.deepEqual((assessment.proof as { checkIds?: string[] })?.checkIds, ['defect-reproduced', 'targeted-tests']);
+  assert.equal((assessment.proof as { before?: string })?.before, 'failed');
+  assert.equal((assessment.proof as { after?: string })?.after, 'passed');
+  assert.equal((assessment.proof as { sourceUnchanged?: boolean })?.sourceUnchanged, true);
   assert.ok(assessment.artifact?.id);
 });
 
@@ -126,7 +126,8 @@ test('a mission with no code-changing tool is still required to converge, so it 
     .run(taskId, id, WS, ts, ts);
   const assessment = assessConvergence(WS, id);
   assert.equal(assessment.standard, 'general');
-  assert.ok(assessment.reasons.some((reason) => /assessed under the general rule/u.test(reason)), assessment.reasons.join('; '));
+  assert.equal(assessment.converged, false);
+  assert.ok(assessment.reasons.some((reason) => /no runnable artifact/u.test(reason)), assessment.reasons.join('; '));
   const verified = { status: 'verified', reasons: [] as string[] };
   const gated = applyConvergenceRequirement(verified, assessment);
   // The agreed rule is not conditional on the mission changing code: no runnable
@@ -148,4 +149,42 @@ test('the repair mapping refuses a result that did not leave the source untouche
   });
   assert.equal(mapped.proof, null);
   assert.ok(mapped.reasons.some((reason) => /untouched/u.test(reason)), mapped.reasons.join('; '));
+});
+
+/** Record a cloud.verify_artifact run on its own task, as the executor stores it. */
+function verifyRun(missionId: string, proof: Record<string, unknown>): void {
+  const db = getOsDb();
+  const ts = nowIso();
+  const taskId = newId('tsk');
+  db.prepare(`INSERT INTO os_tasks (id, mission_id, workspace_id, order_index, title, objective, specialization, status, depends_on, acceptance, tool, tool_input, detail, created_at, updated_at)
+    VALUES (?, ?, ?, 1, 'prove', 'prove', 'software_engineer', 'completed', '[]', '[]', 'cloud.verify_artifact', '{}', '', ?, ?)`)
+    .run(taskId, missionId, WS, ts, ts);
+  const evidence = JSON.stringify([{ output: { exitCode: 0, proof } }]);
+  db.prepare("INSERT INTO os_runs (id, task_id, mission_id, workspace_id, status, started_at, finished_at, summary, evidence) VALUES (?, ?, ?, ?, 'completed', ?, ?, '', ?)")
+    .run(newId('run'), taskId, missionId, WS, ts, ts, evidence);
+}
+
+test('a mission converges on an artifact that failed without it and passed with it', () => {
+  const id = mission({ artifactKind: 'file', repair: 'none' });
+  verifyRun(id, { checkId: 'fail-then-pass', artifactPath: 'out.txt', command: 'cat out.txt', beforeExitCode: 1, afterExitCode: 0, beforeFailed: true, afterPassed: true });
+  const assessment = assessConvergence(WS, id);
+  assert.equal(assessment.converged, true, assessment.reasons.join('; '));
+  assert.equal((assessment.proof as { checkId?: string })?.checkId, 'fail-then-pass');
+  assert.equal((assessment.proof as { artifactPath?: string })?.artifactPath, 'out.txt');
+});
+
+test('a check that passes even without the artifact proves nothing', () => {
+  const id = mission({ artifactKind: 'file', repair: 'none' });
+  verifyRun(id, { checkId: 'fail-then-pass', artifactPath: 'out.txt', command: 'cat out.txt', beforeExitCode: 0, afterExitCode: 0, beforeFailed: false, afterPassed: true });
+  const assessment = assessConvergence(WS, id);
+  assert.equal(assessment.converged, false);
+  assert.ok(assessment.reasons.some((reason) => /passed without the artifact/u.test(reason)), assessment.reasons.join('; '));
+});
+
+test('a command that never names the artifact proves nothing', () => {
+  const id = mission({ artifactKind: 'file', repair: 'none' });
+  verifyRun(id, { checkId: 'fail-then-pass', artifactPath: 'out.txt', command: 'true', beforeExitCode: 1, afterExitCode: 0, beforeFailed: true, afterPassed: true });
+  const assessment = assessConvergence(WS, id);
+  assert.equal(assessment.converged, false);
+  assert.ok(assessment.reasons.some((reason) => /did not name the artifact/u.test(reason)), assessment.reasons.join('; '));
 });

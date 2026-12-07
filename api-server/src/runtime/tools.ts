@@ -4,7 +4,7 @@
  * Tools are thin wrappers around the durable runtime managers. Authorization,
  * approval, audit, redaction and timeout enforcement remain in runTool().
  */
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, renameSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { assertSafeOutboundUrl } from '../lib/safe-fetch.js';
@@ -112,6 +112,13 @@ async function runLocalTool(ctx: ToolContext, tool: string, input: Record<string
 const startSchema = z.object({ kind: z.enum(['computer', 'browser']).optional(), ttlMinutes: z.number().int().min(1).max(1440).optional(), allowNetwork: z.boolean().optional() }).strict();
 const targetSchema = z.object({ target: z.enum(['auto', 'cloud', 'local']).optional(), requiredCapabilities: z.array(z.string().max(40)).max(10).optional() });
 const execSchema = z.object({ command: z.string().min(1).max(4000), sessionId: z.string().max(120).optional(), cwd: z.string().max(500).optional(), timeoutMs: z.number().int().min(1000).max(120000).optional(), artifactPaths: z.array(z.string().max(500)).max(20).optional(), ...targetSchema.shape }).strict();
+const verifyArtifactSchema = z.object({
+  path: z.string().min(1).max(500),
+  command: z.string().min(1).max(2_000),
+  sessionId: z.string().max(120).optional(),
+  timeoutMs: z.number().int().min(1_000).max(120_000).optional(),
+}).strict();
+
 const writeSchema = z.object({ path: z.string().min(1).max(500), content: z.string().max(2_000_000), sessionId: z.string().max(120).optional(), ...targetSchema.shape }).strict();
 const readSchema = z.object({ path: z.string().min(1).max(500), sessionId: z.string().max(120).optional(), maxBytes: z.number().int().min(1).max(1_000_000).optional(), ...targetSchema.shape }).strict();
 const listSchema = z.object({ dir: z.string().max(500).optional(), sessionId: z.string().max(120).optional(), ...targetSchema.shape }).strict();
@@ -440,8 +447,46 @@ const desktopTools: ToolDefinition[] = [
   },
 ];
 
+const verifyArtifactTool: ToolDefinition = {
+  id: 'cloud.verify_artifact', name: 'Prove an Artifact Fails Before and Passes After',
+  description: 'Runs a command that inspects an artifact twice: once with the artifact moved aside, where the command must fail, and once with the artifact in place, where it must pass. Records that pair as convergence proof. The command must reference the artifact path, so a trivial command cannot stand in for verifying it.',
+  inputSchema: { type: 'object', properties: { path: { type: 'string' }, command: { type: 'string' }, sessionId: { type: 'string' }, timeoutMs: { type: 'number' } }, required: ['path', 'command'], additionalProperties: false },
+  schema: verifyArtifactSchema, permission: 'runtime:execute', risk: 'low', environment: 'host', timeoutMs: 130_000,
+  async execute(input, ctx) {
+    const session = await ensureRuntimeSession(ctx, input.sessionId);
+    const base = path.resolve(session.workspaceDir);
+    const absolute = path.resolve(base, input.path);
+    if (absolute !== base && !absolute.startsWith(base + path.sep)) throw new Error(`Artifact path escapes the runtime session: ${input.path}`);
+    if (!existsSync(absolute) || !statSync(absolute).isFile()) throw new Error(`Artifact not found in the session: ${input.path}`);
+    if (!input.command.includes(input.path)) throw new Error('the verification command must reference the artifact path, so a command that never inspects the artifact cannot count as proof');
+    const aside = `${absolute}.absent`;
+    type ExecResult = Awaited<ReturnType<typeof execComputer>>;
+    let before: ExecResult;
+    try {
+      renameSync(absolute, aside);
+      before = await execComputer({ workspaceId: ctx.workspaceId, actor: principal(ctx), sessionId: session.id, command: input.command, timeoutMs: input.timeoutMs });
+    } finally {
+      if (existsSync(aside)) renameSync(aside, absolute);
+    }
+    const after = await execComputer({ workspaceId: ctx.workspaceId, actor: principal(ctx), sessionId: session.id, command: input.command, timeoutMs: input.timeoutMs });
+    const proof = {
+      checkId: 'fail-then-pass' as const,
+      artifactPath: input.path,
+      command: input.command,
+      beforeExitCode: before.exitCode,
+      afterExitCode: after.exitCode,
+      beforeFailed: before.exitCode !== 0,
+      afterPassed: after.exitCode === 0,
+    };
+    if (!proof.beforeFailed || !proof.afterPassed) {
+      throw new Error(`the artifact did not prove out: without it the command exited ${before.exitCode} (expected non-zero), with it the command exited ${after.exitCode} (expected 0)`);
+    }
+    return { exitCode: 0, proof, sessionId: session.id, environment: 'cloud', provider: session.provider, artifactPath: input.path, stdout: redactSecrets(after.stdout).value, stderr: redactSecrets(after.stderr).value };
+  },
+};
+
 export const RUNTIME_TOOLS: ToolDefinition[] = [
-  startTool, execTool, writeTool, readTool, listTool, stopTool,
+  startTool, execTool, writeTool, readTool, listTool, stopTool, verifyArtifactTool,
   openTool, inspectTool, clickTool, typeTool, selectTool, scrollTool, waitTool, screenshotTool, researchTool, closeTool,
   ...desktopTools,
 ];

@@ -376,12 +376,19 @@ test('planner: the prompt stays inside a budget a low tokens-per-minute provider
   const messages = buildPlannerMessages('Create a file named artifact-one.txt containing the exact text artifact-one-ok, then prove it exists by listing it.', WS);
   const chars = messages.system.length + messages.user.length;
   // The catalog is sent on every plan and charged every time. Pretty-printing it
-  // alone cost about 5.5k tokens; keep the budget honest so a regression shows up here.
-  assert.ok(chars <= 40_000, `planner prompt is ${chars} chars (about ${Math.ceil(chars / 4)} tokens)`);
+  // alone cost about 5.5k tokens; keep the budget honest so a regression shows up
+  // here. It sits at ~40.3k after the convergence proof rules were added.
+  assert.ok(chars <= 41_000, `planner prompt is ${chars} chars (about ${Math.ceil(chars / 4)} tokens)`);
 });
 
 test('planner: the prompt tells the model a build objective needs a runnable artifact and a proof step', () => {
   const { system } = buildPlannerMessages('Create a small script that sorts a list', WS);
   assert.match(system, /must leave a runnable artifact and a step that proves it/i);
   assert.match(system, /Do not plan a summary-only mission for a build objective/i);
+});
+
+test('planner: the prompt tells the model how to plan a fail-then-pass proof for a written file', () => {
+  const { system } = buildPlannerMessages('Create a small report file', WS);
+  assert.match(system, /cloud\.verify_artifact/);
+  assert.match(system, /must fail without it and pass with it/i);
 });
