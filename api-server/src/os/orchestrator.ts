@@ -27,6 +27,7 @@ import { claimTask, heartbeatTask, releaseTaskLease, checkpointTask, latestTaskC
 import { understandProblem, saveProblemProfile, getProblemProfile } from './problem.js';
 import { verifyIndependently } from './independent-verification.js';
 import { redactSecrets } from './secrets.js';
+import { assessConvergence, applyConvergenceRequirement } from './convergence.js';
 import { openTaskToolInput, sealTaskToolInput } from '../security/task-fields.js';
 import { collectCandidateLessons } from './lessons.js';
 import { comparePlans, savePlanVersion, listPlanVersions, verifyPlanExecution, replanMission, type PlanProvenance } from './planning.js';
@@ -1945,23 +1946,27 @@ function finalizeMission(missionId: string, actor: string): void {
       .run(artifactId, missionId, mission.workspace_id, `mission-${mission.id}.md`, 'report', content, nowIso());
   }
   const outcome = verifyMissionOutcome(mission.workspace_id, missionId);
+  // Convergence is the stricter meaning of done: a runnable artifact plus a test
+  // that failed before the change and passed after it. It can only downgrade.
+  const convergence = assessConvergence(mission.workspace_id, missionId);
+  const gatedOutcome = applyConvergenceRequirement(outcome, convergence);
   // Completed work without retained verification is reported as an unverified
   // outcome, not silently upgraded to verified. Missing evidence does not make
   // already-completed work disappear; the outcome field carries that caveat.
-  if (allDone && !['verified', 'partially_verified', 'unverified'].includes(outcome.status)) status = 'failed';
-  const outcomeNote = outcome.status === 'verified'
+  if (allDone && !['verified', 'partially_verified', 'unverified'].includes(gatedOutcome.status)) status = 'failed';
+  const outcomeNote = gatedOutcome.status === 'verified'
     ? 'Outcome independently verified.'
-    : outcome.status === 'partially_verified'
-      ? `Partially verified: ${outcome.reasons.join(' ') || 'some outcome evidence is not externally observable.'}`
-      : `Outcome not verified: ${outcome.status}. ${outcome.reasons.join(' ')}`.trim();
+    : gatedOutcome.status === 'partially_verified'
+      ? `Partially verified: ${gatedOutcome.reasons.join(' ') || 'some outcome evidence is not externally observable.'}`
+      : `Outcome not verified: ${gatedOutcome.status}. ${gatedOutcome.reasons.join(' ')}`.trim();
   // A terminal mission must not retain a lease. Clear it before publishing the
   // terminal status so an observer cannot see `completed` with a live lease.
   clearMissionLeases(mission.workspace_id, missionId);
   clearMissionLease(mission.workspace_id, missionId);
   db.prepare('UPDATE os_missions SET status = ?, summary = ?, artifact_id = ?, outcome_status = ?, outcome_evidence = ?, updated_at = ? WHERE id = ?')
-    .run(status, allDone ? `${tasks.length} task(s) completed with evidence. ${outcomeNote}` : `Finished with unresolved tasks — see failed/blocked below. ${outcomeNote}`, artifactId, outcome.status, JSON.stringify(outcome).slice(0, 120_000), nowIso(), missionId);
+    .run(status, allDone ? `${tasks.length} task(s) completed with evidence. ${outcomeNote}` : `Finished with unresolved tasks — see failed/blocked below. ${outcomeNote}`, artifactId, gatedOutcome.status, JSON.stringify(outcome).slice(0, 120_000), nowIso(), missionId);
   try {
-    recordOutcomeReasoningEvidence({ workspaceId: mission.workspace_id, missionId, status: outcome.status, taskEvidence: outcome.taskEvidence });
+    recordOutcomeReasoningEvidence({ workspaceId: mission.workspace_id, missionId, status: gatedOutcome.status, taskEvidence: gatedOutcome.taskEvidence });
   } catch (err) {
     logger.warn({ err, missionId }, 'outcome evidence could not be attached to the reasoning model');
   }
