@@ -1,0 +1,121 @@
+/**
+ * Re-planning a failed task's input instead of retrying it blind.
+ *
+ * A task that failed review was retried with byte-identical input, so a second
+ * attempt could only fail the same way. This asks the model once, between
+ * attempts, to rewrite the tool input with the failure attached, and accepts
+ * the result only when it is valid for the tool and actually different from what
+ * already failed. Anything else keeps the old input and records why: a re-plan
+ * that changes nothing must not read as progress.
+ */
+import { getTool } from './tools.js';
+import { invokeProvider, resolvePlannerConfig, type PlannerConfig } from './planner.js';
+
+export interface TaskReplanRequest {
+  workspaceId: string;
+  missionId: string;
+  taskId: string;
+  tool: string;
+  objective: string;
+  previousInput: Record<string, unknown>;
+  /** What the failed attempt said: tool error plus review issues. */
+  failure: string[];
+}
+
+export interface TaskReplanResult {
+  applied: boolean;
+  input?: Record<string, unknown>;
+  rationale?: string;
+  provider?: string | null;
+  model?: string | null;
+  /** Why the re-plan did not apply. Never a success with a reason. */
+  gap?: string | null;
+}
+
+export type TaskReplanner = (request: TaskReplanRequest) => Promise<TaskReplanResult>;
+
+/** The input schema the tool declares, so a rewritten input can be checked. */
+function toolSchema(workspaceId: string, tool: string): { properties: string[]; required: string[] } | null {
+  const definition = getTool(tool, workspaceId);
+  const schema = (definition?.inputSchema ?? null) as { properties?: Record<string, unknown>; required?: unknown } | null;
+  if (!schema || typeof schema !== 'object') return null;
+  const properties = Object.keys(schema.properties ?? {});
+  const required = Array.isArray(schema.required) ? schema.required.filter((entry): entry is string => typeof entry === 'string') : [];
+  return { properties, required };
+}
+
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
+    return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${stable(entry)}`).join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+/**
+ * The gate every re-planned input passes before it may replace the failed one.
+ * Exported because the rule is what the tests hold: unknown fields, missing
+ * required fields, and an unchanged input are all rejections.
+ */
+export function validateReplannedInput(input: {
+  workspaceId: string; tool: string; previousInput: Record<string, unknown>; candidate: unknown;
+}): { ok: true; input: Record<string, unknown> } | { ok: false; gap: string } {
+  if (!input.candidate || typeof input.candidate !== 'object' || Array.isArray(input.candidate)) {
+    return { ok: false, gap: 'not_an_object' };
+  }
+  const candidate = input.candidate as Record<string, unknown>;
+  const schema = toolSchema(input.workspaceId, input.tool);
+  if (!schema) return { ok: false, gap: 'tool_schema_unknown' };
+  const unknown = Object.keys(candidate).filter((key) => !schema.properties.includes(key));
+  if (unknown.length) return { ok: false, gap: `unknown_fields:${unknown.join(',')}` };
+  const missing = schema.required.filter((key) => !(key in candidate));
+  if (missing.length) return { ok: false, gap: `missing_required:${missing.join(',')}` };
+  if (stable(candidate) === stable(input.previousInput)) return { ok: false, gap: 'identical_input' };
+  return { ok: true, input: candidate };
+}
+
+function replanMessages(request: TaskReplanRequest): { system: string; user: string } {
+  const schema = toolSchema(request.workspaceId, request.tool);
+  const system = 'You repair a single failed tool call. Output one JSON object with exactly two keys: "input" (the corrected tool input) and "rationale" (one sentence). No prose, no markdown, no code fences. Never invent facts the task does not supply.';
+  const user = [
+    `Task: ${request.objective.slice(0, 600)}`,
+    `Tool: ${request.tool}`,
+    `Tool input fields: ${schema ? schema.properties.join(', ') || '(none)' : 'unknown'}`,
+    `Required: ${schema ? schema.required.join(', ') || '(none)' : 'unknown'}`,
+    `Input that failed: ${JSON.stringify(request.previousInput).slice(0, 2_000)}`,
+    `Why it failed: ${request.failure.join(' | ').slice(0, 1_500)}`,
+    'Return the smallest correction that addresses that failure.',
+  ].join('\n');
+  return { system, user };
+}
+
+async function defaultReplanner(request: TaskReplanRequest): Promise<TaskReplanResult> {
+  const cfg = resolvePlannerConfig();
+  if ('error' in cfg) return { applied: false, gap: 'no_provider', provider: null, model: null };
+  const { system, user } = replanMessages(request);
+  try {
+    const reply = await invokeProvider(cfg as PlannerConfig, system, user);
+    const text = reply.text.trim().replace(/^```(?:json)?/u, '').replace(/```$/u, '').trim();
+    const parsed = JSON.parse(text) as { input?: unknown; rationale?: unknown };
+    const checked = validateReplannedInput({ workspaceId: request.workspaceId, tool: request.tool, previousInput: request.previousInput, candidate: parsed.input });
+    if (!checked.ok) return { applied: false, gap: checked.gap, provider: cfg.provider, model: cfg.model };
+    return {
+      applied: true, input: checked.input, provider: cfg.provider, model: cfg.model,
+      rationale: typeof parsed.rationale === 'string' ? parsed.rationale.slice(0, 300) : 'model supplied a corrected input',
+    };
+  } catch (error) {
+    return { applied: false, gap: `provider_failed:${error instanceof Error ? error.message.slice(0, 120) : String(error)}`, provider: cfg.provider, model: cfg.model };
+  }
+}
+
+let replanner: TaskReplanner = defaultReplanner;
+
+/** Tests inject a replanner here; production uses the model-backed default. */
+export function setTaskReplanner(next: TaskReplanner | null): void {
+  replanner = next ?? defaultReplanner;
+}
+
+export function activeTaskReplanner(): TaskReplanner {
+  return replanner;
+}
