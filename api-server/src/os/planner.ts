@@ -454,11 +454,32 @@ export async function runModelPlanner(input: {
   const cfg = resolvePlannerConfig(input.env ?? process.env);
   if ('error' in cfg) return fallback('provider_not_configured', [cfg.error]);
 
+/**
+ * A transient 503 from the provider used to turn straight into a deterministic
+ * plan, which then ran and could end "completed, verified" as if a model had
+ * planned it. Retry the transient case a bounded number of times first.
+ */
+function retryableProviderError(error: unknown): boolean {
+  return error instanceof PlannerHttpError && error.status === 503;
+}
+
+async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user: string): Promise<ProviderReply> {
+  const attempts = Math.min(Math.max(Number(process.env['WORA_PLANNER_RETRY_ATTEMPTS']) || 3, 1), 5);
+  const backoffMs = Math.min(Math.max(Number(process.env['WORA_PLANNER_RETRY_BACKOFF_MS']) || 500, 0), 10_000);
+  for (let attempt = 1; ; attempt += 1) {
+    try { return await invokeProvider(cfg, system, user); }
+    catch (error) {
+      if (!retryableProviderError(error) || attempt >= attempts) throw error;
+      await new Promise((resolve) => { setTimeout(resolve, backoffMs * 2 ** (attempt - 1)); });
+    }
+  }
+}
+
   const { system, user } = buildPlannerMessages(input.objective, input.workspaceId);
   const promptHash = createHash('sha256').update(`${system}\n${user}`).digest('hex').slice(0, 16);
   const started = Date.now();
   try {
-    const reply = await invokeProvider(cfg, system, user);
+    const reply = await invokeProviderWithRetry(cfg, system, user);
     const latencyMs = Date.now() - started;
     const inputTokens = reply.inputTokens ?? Math.ceil((system.length + user.length) / 4);
     const outputTokens = reply.outputTokens ?? Math.ceil(reply.text.length / 4);
