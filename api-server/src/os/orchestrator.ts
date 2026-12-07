@@ -1957,8 +1957,11 @@ function planDegradation(workspaceId: string, missionId: string): string | null 
     };
     if (planner.source !== 'deterministic') return null;
     if (planner.fallbackReason !== 'provider_error' && planner.fallbackReason !== 'provider_timeout') return null;
-    const detail = (planner.validationErrors ?? []).find((entry) => /^HTTP \d{3}/u.test(entry)) ?? (planner.validationErrors ?? [])[0] ?? '';
-    const http = /^HTTP (\d{3})/u.exec(detail)?.[1];
+    // A chain entry reads "google gemini-2.5-flash: HTTP 503: ...", so the
+    // status is found anywhere in the entry, not only at its start.
+    const errors = planner.validationErrors ?? [];
+    const detail = errors.find((entry) => /HTTP \d{3}/u.test(entry)) ?? errors[0] ?? '';
+    const http = /HTTP (\d{3})/u.exec(detail)?.[1];
     const parts = [
       planner.fallbackReason,
       [planner.provider ?? 'unknown-provider', planner.model ?? 'unknown-model'].join(' '),
