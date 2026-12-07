@@ -13,7 +13,8 @@
 import { getOsDb, newId, nowIso } from './db.js';
 import { logger } from '../lib/logger.js';
 
-/** Approximate public per-1K-token USD prices { in, out }. Override with WORA_PRICE_JSON env (JSON object keyed "provider:model"). Unknown models → cost null. */
+/** Approximate public per-1M-token USD prices { in, out }, the unit every provider publishes.
+ *  Override with WORA_PRICE_JSON env (JSON object keyed "provider:model"). Unknown models → cost null. */
 const DEFAULT_PRICES: Record<string, { in: number; out: number }> = {
   'google:gemini-2.5-flash': { in: 0.3, out: 2.5 },
   'google:gemini-2.5-pro': { in: 1.25, out: 10.0 },
@@ -41,7 +42,9 @@ function priceCatalog(): Record<string, { in: number; out: number }> {
 export function estimateCostUsd(provider: string, model: string, inputTokens: number, outputTokens: number): number | null {
   const price = priceCatalog()[`${provider}:${model}`.toLowerCase()];
   if (!price) return null;
-  return Number((((inputTokens * price.in) + (outputTokens * price.out)) / 1000).toFixed(6));
+  // The catalog is per million tokens. Dividing by a thousand here inflated every
+  // recorded cost by 1000x (30k Flash tokens were stored as about $11).
+  return Number((((inputTokens * price.in) + (outputTokens * price.out)) / 1_000_000).toFixed(8));
 }
 
 export function recordAiUsage(entry: {
