@@ -8,6 +8,8 @@
  * errors are normalized; every execution is auditable.
  */
 import { repairRepository } from './code-repair.js';
+import { withCheckout } from './repo-checkout.js';
+import { syncMirror } from './repo-sync.js';
 import { authorPatch } from './patch-author.js';
 import { z } from 'zod';
 import os from 'node:os';
@@ -1712,7 +1714,9 @@ const actionClassifyTool: ToolDefinition = {
 
 /* ─── code.repair ──────────────────────────────────────── */
 const codeRepairSchema = z.object({
-  repoPath: z.string().min(1).max(500),
+  repo: z.string().min(3).max(200).optional(),
+  missionId: z.string().min(3).max(200).optional(),
+  repoPath: z.string().min(1).max(500).optional(),
   defect: z.string().min(1).max(4_000),
   patch: z.string().min(1).max(256_000),
   testPath: z.string().min(1).max(500),
@@ -1726,18 +1730,38 @@ const codeRepairTool: ToolDefinition = {
   inputSchema: {
     type: 'object',
     properties: {
+      repo: { type: 'string' }, missionId: { type: 'string' },
       repoPath: { type: 'string' }, defect: { type: 'string' }, patch: { type: 'string' },
       testPath: { type: 'string' }, regressionPath: { type: 'string' },
     },
-    required: ['repoPath', 'defect', 'patch', 'testPath'], additionalProperties: false,
+    required: ['defect', 'patch', 'testPath'], additionalProperties: false,
   },
   schema: codeRepairSchema,
   permission: 'workspace:write',
   risk: 'medium',
   environment: 'host',
   timeoutMs: 120_000,
-  execute(input: z.infer<typeof codeRepairSchema>, ctx) {
-    return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...input });
+  async execute(input: z.infer<typeof codeRepairSchema>, ctx) {
+    if (input.repo) {
+      // The checkout is the repoPath: the mission edits a copy, and the tool
+      // releases it even when repair throws.
+      const repo = input.repo;
+      const missionId = input.missionId ?? `tool-${ctx.actor}`;
+      return withCheckout(
+        { workspaceId: ctx.workspaceId, repo, missionId, syncMirror: (name) => { syncMirror(ctx.workspaceId, name); } },
+        (checkout) => repairRepository({
+          workspaceId: ctx.workspaceId,
+          actor: ctx.actor,
+          repoPath: path.relative(workspacePath(ctx.workspaceId), checkout.path),
+          defect: input.defect,
+          patch: input.patch,
+          testPath: input.testPath,
+          ...(input.regressionPath ? { regressionPath: input.regressionPath } : {}),
+        }),
+      );
+    }
+    if (!input.repoPath) throw new Error('code.repair needs either repo or repoPath');
+    return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...input, repoPath: input.repoPath });
   },
 };
 
