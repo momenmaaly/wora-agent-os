@@ -18,6 +18,16 @@ import type { RepairCheck } from './code-repair.js';
 /** Artifact kinds that are descriptions of work rather than something runnable. */
 export const DESCRIPTIVE_ARTIFACT_KINDS = ['report'] as const;
 
+/**
+ * Tools that change code. Convergence applies to a mission only when one of its
+ * tasks runs one of these; every other mission is assessed under the general
+ * rule, because a solver or analysis mission was never the thing that failed to
+ * converge. Add the next code-changing tool here and nowhere else.
+ */
+export const CODE_CHANGING_TOOLS = ['code.repair'] as const;
+
+export type ConvergenceStandard = 'code-change' | 'general';
+
 /** The repair checks that together prove a fail-before/pass-after change. */
 export const CONVERGENCE_CHECK_IDS = ['defect-reproduced', 'targeted-tests'] as const;
 export const SOURCE_UNTOUCHED_CHECK_ID = 'source-untouched';
@@ -33,6 +43,8 @@ export interface ConvergenceProof {
 export interface ConvergenceArtifact { id: string; kind: string }
 
 export interface ConvergenceAssessment {
+  /** Which standard was applied, recorded so an operator never has to guess. */
+  standard: ConvergenceStandard;
   converged: boolean;
   artifact: ConvergenceArtifact | null;
   proof: ConvergenceProof | null;
@@ -98,14 +110,31 @@ function repairProof(workspaceId: string, missionId: string): { proof: Convergen
   return { proof: null, reasons: [...new Set(reasons)] };
 }
 
+/** Which code-changing tools, if any, this mission ran. */
+export function codeChangingToolsIn(workspaceId: string, missionId: string): string[] {
+  const placeholders = CODE_CHANGING_TOOLS.map(() => '?').join(', ');
+  const rows = getOsDb().prepare(
+    `SELECT DISTINCT tool FROM os_tasks WHERE workspace_id = ? AND mission_id = ? AND tool IN (${placeholders})`,
+  ).all(workspaceId, missionId, ...CODE_CHANGING_TOOLS) as Array<{ tool?: string }>;
+  return rows.map((row) => String(row.tool ?? '')).filter(Boolean);
+}
+
 /** Decide whether a mission converged. Reads stored evidence; it never trusts a status field. */
 export function assessConvergence(workspaceId: string, missionId: string): ConvergenceAssessment {
+  const changesCode = codeChangingToolsIn(workspaceId, missionId).length > 0;
   const artifact = runnableArtifact(workspaceId, missionId);
   const reasons: string[] = [];
   if (!artifact) reasons.push(`no runnable artifact: every artifact for this mission is ${DESCRIPTIVE_ARTIFACT_KINDS.join(' or ')}`);
   const repair = repairProof(workspaceId, missionId);
   reasons.push(...repair.reasons);
-  return { converged: Boolean(artifact) && Boolean(repair.proof), artifact, proof: repair.proof, reasons: [...new Set(reasons)] };
+  const converged = Boolean(artifact) && Boolean(repair.proof);
+  if (!changesCode) {
+    return {
+      standard: 'general', converged, artifact, proof: repair.proof,
+      reasons: ['assessed under the general rule: no code-changing tool ran in this mission, so convergence is not required'],
+    };
+  }
+  return { standard: 'code-change', converged, artifact, proof: repair.proof, reasons: [...new Set(reasons)] };
 }
 
 /**
@@ -113,6 +142,7 @@ export function assessConvergence(workspaceId: string, missionId: string): Conve
  * It can only downgrade, never upgrade.
  */
 export function applyConvergenceRequirement<T extends { status: string; reasons: string[] }>(outcome: T, assessment: ConvergenceAssessment): T {
+  if (assessment.standard !== 'code-change') return outcome;
   if (outcome.status !== 'verified' || assessment.converged) return outcome;
   return {
     ...outcome,

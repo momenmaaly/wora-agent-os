@@ -24,7 +24,7 @@ const { getOsDb, newId, nowIso, resetOsDbForTests } = await import('./db.js');
 const WS = 'convergence-ws';
 let sequence = 0;
 
-function mission(options: { artifactKind?: string | null; repair?: 'pass' | 'applied-only' | 'none' }): string {
+function mission(options: { artifactKind?: string | null; repair?: 'pass' | 'applied-only' | 'none'; codeTask?: boolean }): string {
   const db = getOsDb();
   const id = newId('msn');
   const ts = nowIso();
@@ -35,11 +35,12 @@ function mission(options: { artifactKind?: string | null; repair?: 'pass' | 'app
     db.prepare('INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(newId('art'), id, WS, 'out.txt', artifactKind, 'content', ts);
   }
-  if (options.repair && options.repair !== 'none') {
+  if (options.codeTask || (options.repair && options.repair !== 'none')) {
     const taskId = newId('tsk');
     db.prepare(`INSERT INTO os_tasks (id, mission_id, workspace_id, order_index, title, objective, specialization, status, depends_on, acceptance, tool, tool_input, detail, created_at, updated_at)
       VALUES (?, ?, ?, 0, 'repair', 'repair', 'backend_engineer', 'completed', '[]', '[]', 'code.repair', '{}', '', ?, ?)`)
       .run(taskId, id, WS, ts, ts);
+    if (options.repair && options.repair !== 'none') {
     const checks = options.repair === 'pass'
       ? [
         { id: 'defect-reproduced', status: 'passed', evidence: 'test failed before the patch' },
@@ -50,6 +51,7 @@ function mission(options: { artifactKind?: string | null; repair?: 'pass' | 'app
     const evidence = JSON.stringify([{ output: { ok: options.repair === 'pass', checks, sourceUnchanged: true }, artifactDigest: null }]);
     db.prepare("INSERT INTO os_runs (id, task_id, mission_id, workspace_id, status, started_at, finished_at, summary, evidence) VALUES (?, ?, ?, ?, 'completed', ?, ?, '', ?)")
       .run(newId('run'), taskId, id, WS, ts, ts, evidence);
+    }
   }
   return id;
 }
@@ -84,20 +86,24 @@ test('a patch that applied and passed without reproducing the defect has not con
 });
 
 test('a mission with no repair evidence at all has not converged', () => {
-  const id = mission({ repair: 'none' });
+  const id = mission({ repair: 'none', codeTask: true });
   const assessment = assessConvergence(WS, id);
   assert.equal(assessment.converged, false);
   assert.ok(assessment.reasons.some((reason) => /no completed code.repair run/u.test(reason)), assessment.reasons.join('; '));
 });
 
 test('verified without convergence is downgraded, and the reasons are kept', () => {
-  const id = mission({ artifactKind: 'report', repair: 'none' });
+  const id = mission({ artifactKind: 'report', repair: 'none', codeTask: true });
   const assessment = assessConvergence(WS, id);
   const outcome = { status: 'verified', reasons: [] as string[], checks: [] as unknown[] };
   const gated = applyConvergenceRequirement(outcome, assessment);
   assert.equal(gated.status, 'unverified');
   assert.ok(gated.reasons.length >= 2, gated.reasons.join('; '));
   assert.ok(gated.reasons.every((reason) => reason.startsWith('convergence:')), gated.reasons.join('; '));
+  // Both halves of the missing proof are named, not just one.
+  assert.ok(gated.reasons.some((reason) => /no runnable artifact/u.test(reason)), gated.reasons.join('; '));
+  assert.ok(gated.reasons.some((reason) => /no completed code.repair run/u.test(reason)), gated.reasons.join('; '));
+  assert.equal(assessment.standard, 'code-change');
 });
 
 test('convergence never upgrades, and converged work stays verified', () => {
@@ -106,6 +112,25 @@ test('convergence never upgrades, and converged work stays verified', () => {
   assert.equal(applyConvergenceRequirement(notVerified, converged).status, 'partially_verified');
   const verified = { status: 'verified', reasons: [] as string[] };
   assert.equal(applyConvergenceRequirement(verified, converged).status, 'verified');
+});
+
+test('a mission with no code-changing tool is assessed under the general rule and keeps its verified outcome', () => {
+  const db = getOsDb();
+  const id = newId('msn');
+  const ts = nowIso();
+  db.prepare('INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, summary, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, WS, 'solver mission', 'completed', 'test', '', ts, ts);
+  const taskId = newId('tsk');
+  db.prepare(`INSERT INTO os_tasks (id, mission_id, workspace_id, order_index, title, objective, specialization, status, depends_on, acceptance, tool, tool_input, detail, created_at, updated_at)
+    VALUES (?, ?, ?, 0, 'solve', 'solve', 'business_analyst', 'completed', '[]', '[]', 'or.solve_lp', '{}', '', ?, ?)`)
+    .run(taskId, id, WS, ts, ts);
+  const assessment = assessConvergence(WS, id);
+  assert.equal(assessment.standard, 'general');
+  assert.ok(assessment.reasons.some((reason) => /assessed under the general rule/u.test(reason)), assessment.reasons.join('; '));
+  const verified = { status: 'verified', reasons: [] as string[] };
+  const gated = applyConvergenceRequirement(verified, assessment);
+  assert.equal(gated.status, 'verified');
+  assert.deepEqual(gated.reasons, []);
 });
 
 test('the repair mapping refuses a result that did not leave the source untouched', () => {
