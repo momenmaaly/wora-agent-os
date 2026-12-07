@@ -26,8 +26,12 @@ writeFileSync(path.join(REPO, 'package.json'), JSON.stringify({ name: 'fixture',
 mkdirSync(path.join(REPO, 'src'), { recursive: true });
 mkdirSync(path.join(REPO, 'test'), { recursive: true });
 writeFileSync(path.join(REPO, 'src', 'math.mjs'), 'export function add(a, b) {\n  return a - b;\n}\n');
+// The fixture prints its own marker: asserting on the reporter's wording tied
+// this test to whichever node the runner used, and node 24 prints a cross where
+// node 22 prints "not ok".
+const MARKER = 'EXPECTED-FAILURE-MATH';
 writeFileSync(path.join(REPO, 'test', 'math.test.mjs'),
-  "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { add } from '../src/math.mjs';\ntest('add', () => { assert.equal(add(2, 3), 5); });\n");
+  `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { add } from '../src/math.mjs';\ntest('add', () => {\n  console.log('${MARKER}');\n  assert.equal(add(2, 3), 5);\n});\n`);
 execFileSync('git', ['init', '-q', '-b', 'fix/math-add'], { cwd: REPO });
 execFileSync('git', ['add', '-A'], { cwd: REPO });
 execFileSync('git', ['-c', 'user.email=a@b', '-c', 'user.name=a', 'commit', '-qm', 'fixture'], { cwd: REPO });
@@ -67,7 +71,7 @@ test('a mission can reproduce a defect, and a declaration that does not match st
 
   const good = createMission({
     workspaceId: 'window', objective: 'Reproduce then repair the add() defect.', actor: 'window',
-    plan: [reproduce({ exitCode: 1, outputIncludes: 'not ok' })] as never,
+    plan: [reproduce({ exitCode: 1, outputIncludes: MARKER })] as never,
     planProvenance: { source: 'model', provider: 'stub', model: 'stub' } as never,
   });
   await executeMission(good, 'window');
@@ -89,7 +93,7 @@ test('a mission can reproduce a defect, and a declaration that does not match st
   // the whole way: this is the mission shape every repair takes.
   const whole = createMission({
     workspaceId: 'window', objective: 'Reproduce then repair the add() defect.', actor: 'window',
-    plan: [reproduce({ exitCode: 1, outputIncludes: 'not ok' }), {
+    plan: [reproduce({ exitCode: 1, outputIncludes: MARKER }), {
       title: 'Repair add()', objective: 'Make add(2,3) return 5.', specialization: 'software_engineer',
       tool: 'code.repair', toolInput: { repoPath: 'fixture', defect: 'add() subtracts instead of adding', patch, testPath: 'test/math.test.mjs' },
       dependsOn: [0], acceptance: ['test/math.test.mjs passes after the patch'], detail: 'Bounded one-line diff.',
