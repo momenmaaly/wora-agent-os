@@ -36,6 +36,7 @@ import { collectCandidateLessons } from './lessons.js';
 import { comparePlans, savePlanVersion, listPlanVersions, verifyPlanExecution, replanMission, type PlanProvenance } from './planning.js';
 import { compareSolutionStrategies, saveDecisionRecord, listDecisionRecords, assessReplan } from './decision.js';
 import { applyAdaptiveReplan, alternativeForTask, planAdaptation, assignmentToLp, employeeScheduleToLp } from './adaptive-replan.js';
+import { activeTaskReplanner } from './task-replan.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
 import { cleanupMissionSessions } from '../runtime/cloud.js';
 import { closeBrowserSession, listBrowserSessions } from '../runtime/browser.js';
@@ -1539,6 +1540,43 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
           status: 'failed', output: lastOutput, evidence: lastEvidence,
           checkpoint: { tool: result.tool, ok: result.ok, reviewPassed, issues: review.issues },
         });
+      }
+
+      // A retry with byte-identical input can only fail the same way. Between
+      // attempts, ask once for a corrected input with the failure attached, and
+      // accept it only when it is valid for the tool and actually different.
+      if (!reviewPassed && attempt < maxAttempts) {
+        const failedInput = { ...(taskInput as Record<string, unknown>) };
+        let replan: { applied: boolean; input?: Record<string, unknown>; rationale?: string; provider?: string | null; model?: string | null; gap?: string | null };
+        try {
+          replan = await activeTaskReplanner()({
+            workspaceId: mission.workspace_id, missionId, taskId: task.id,
+            tool: task.tool ?? 'none', objective: task.objective,
+            previousInput: failedInput, failure: lastIssues,
+          });
+        } catch (error) {
+          replan = { applied: false, gap: `replanner_threw:${error instanceof Error ? error.message.slice(0, 120) : String(error)}` };
+        }
+        if (replan.applied && replan.input) {
+          taskInput = replan.input;
+          db.prepare('UPDATE os_tasks SET tool_input = ?, detail = ?, updated_at = ? WHERE id = ?')
+            .run(sealTaskToolInput(mission.workspace_id, task.id, replan.input), `input_replan: ${replan.rationale ?? 'model supplied a corrected input'}`.slice(0, 500), nowIso(), task.id);
+          saveDecisionRecord({
+            workspaceId: mission.workspace_id, missionId, kind: 'task-input-replan',
+            comparison: {
+              taskId: task.id, tool: task.tool, previousInput: failedInput, input: replan.input,
+              previousFailure: lastIssues, provider: replan.provider ?? null, model: replan.model ?? null, rationale: replan.rationale ?? null,
+            },
+            reason: (replan.rationale ?? 'the failed input was re-planned before the retry').slice(0, 500), actor: 'orchestrator',
+          });
+          audit(db, { workspaceId: mission.workspace_id, actor: 'orchestrator', action: 'task.input_replan', subject: task.id, detail: { missionId, attempt, provider: replan.provider ?? null } });
+        } else {
+          saveDecisionRecord({
+            workspaceId: mission.workspace_id, missionId, kind: 'task-input-replan-skipped',
+            comparison: { taskId: task.id, tool: task.tool, gap: replan.gap ?? 'unknown', previousFailure: lastIssues },
+            reason: `the retry keeps the failed input: ${replan.gap ?? 'the re-plan did not apply'}`.slice(0, 500), actor: 'orchestrator',
+          });
+        }
       }
 
       recordVerification({
