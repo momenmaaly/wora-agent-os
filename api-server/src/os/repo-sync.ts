@@ -8,6 +8,7 @@
  * builds the sandbox environment from a fixed key list, so a mission's shell
  * cannot read it either.
  */
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -98,4 +99,22 @@ export function pushPatch(input: { workspaceId: string; checkoutId: string; appr
   if (!push.ok) throw new Error(`Push failed for ${record.repo}: ${push.out.slice(0, 300)}`);
   const sha = run(['rev-parse', 'HEAD'], record.path, token);
   return { branch, sha: sha.ok ? sha.out : record.headSha ?? '', files: patch.files, pushed: true, artifactPath: patch.artifactPath };
+}
+
+/**
+ * Fingerprint the patch a checkout would push right now.
+ *
+ * The approval is bound to this value, so an approval granted for one patch
+ * cannot push a different one: the payload digest covers it, and the push step
+ * recomputes it and refuses on any drift.
+ */
+export function patchFingerprint(workspaceId: string, checkoutId: string): { patchDigest: string; files: number; headSha: string | null } {
+  const record = listCheckouts(workspaceId).find((entry) => entry.id === checkoutId);
+  if (!record) throw new Error(`Unknown checkout ${checkoutId}`);
+  const patch = readPatchForPush(workspaceId, checkoutId, null);
+  return {
+    patchDigest: createHash('sha256').update(patch.patch, 'utf8').digest('hex'),
+    files: patch.files,
+    headSha: patch.headSha,
+  };
 }

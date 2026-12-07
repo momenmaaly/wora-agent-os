@@ -59,6 +59,7 @@ import { recordMethodEvidence } from './method-evidence.js';
 import { researchUnresolvedMethod } from './method-research.js';
 import { runModelPlanner, plannerRecord, type PlannerOutcome, type PlannerRecord } from './planner.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
+import { patchFingerprint } from './repo-sync.js';
 
 export type MissionStatus = 'planning' | 'running' | 'awaiting_approval' | 'paused' | 'cancelled' | 'completed' | 'failed';
 export type TaskStatus = 'created' | 'planned' | 'assigned' | 'running' | 'reviewing' | 'completed' | 'failed' | 'blocked' | 'cancelled';
@@ -1228,6 +1229,20 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
       continue;
     }
     taskInput = bound.input;
+    if (task.tool === 'code.push' && typeof taskInput['checkoutId'] === 'string' && typeof taskInput['patchDigest'] !== 'string') {
+      // Bind the approval to the patch content, not just to the mission. The
+      // fingerprint becomes part of the payload the approval digests, and the
+      // tool recomputes it at execution, so an approval for one patch cannot
+      // push a different one.
+      try {
+        taskInput = { ...taskInput, patchDigest: patchFingerprint(mission.workspace_id, String(taskInput['checkoutId'])).patchDigest };
+      } catch (error) {
+        db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?')
+          .run('failed', `checkout_unavailable: ${error instanceof Error ? error.message : String(error)}`.slice(0, 500), nowIso(), task.id);
+        failed = true;
+        continue;
+      }
+    }
     const scope = toolDef ? actionScope(missionId, task.id, toolDef.id) : actionScope(missionId, task.id, null);
     const amountUsd = extractAmount(taskInput);
     const riskRefinement = toolDef ? effectiveToolRisk(toolDef, taskInput) : null;

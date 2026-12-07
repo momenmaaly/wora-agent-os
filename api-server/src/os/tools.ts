@@ -9,7 +9,7 @@
  */
 import { repairRepository } from './code-repair.js';
 import { withCheckout } from './repo-checkout.js';
-import { syncMirror } from './repo-sync.js';
+import { syncMirror, pushPatch, patchFingerprint } from './repo-sync.js';
 import { authorPatch } from './patch-author.js';
 import { z } from 'zod';
 import os from 'node:os';
@@ -1817,6 +1817,42 @@ const codeAuthorPatchTool: ToolDefinition = {
   },
 };
 
+/* ─── code.push ────────────────────────────────────────── */
+const codePushSchema = z.object({
+  repo: z.string().min(3).max(200),
+  missionId: z.string().min(3).max(200),
+  checkoutId: z.string().min(3).max(200),
+  patchDigest: z.string().min(16).max(128),
+}).strict();
+
+const codePushTool: ToolDefinition = {
+  id: 'code.push',
+  name: 'Push Checkout Branch',
+  description: 'Pushes the primary checkout branch to the remote. High risk on purpose: the approval gate stops the mission first, and the push runs only when an approved action matching this exact payload, including the patch fingerprint, reaches the tool.',
+  inputSchema: {
+    type: 'object',
+    properties: { repo: { type: 'string' }, missionId: { type: 'string' }, checkoutId: { type: 'string' }, patchDigest: { type: 'string' } },
+    required: ['repo', 'missionId', 'checkoutId', 'patchDigest'], additionalProperties: false,
+  },
+  schema: codePushSchema,
+  permission: 'workspace:write',
+  risk: 'high',
+  environment: 'host',
+  timeoutMs: 120_000,
+  execute(input: z.infer<typeof codePushSchema>, ctx) {
+    // The gate has already checked the payload digest and consumed the approval
+    // by the time execute runs. The payload carries the patch fingerprint, so a
+    // checkout that changed after the approval is refused here rather than
+    // pushed under the old approval.
+    const approved = Boolean(ctx.approvedAction?.approvalId);
+    const current = patchFingerprint(ctx.workspaceId, input.checkoutId);
+    if (current.patchDigest !== input.patchDigest) {
+      throw new Error(`Patch changed since approval: approved ${input.patchDigest.slice(0, 12)}..., checkout now ${current.patchDigest.slice(0, 12)}...`);
+    }
+    return pushPatch({ workspaceId: ctx.workspaceId, checkoutId: input.checkoutId, approved });
+  },
+};
+
 /* ─── Registry ─────────────────────────────────────────── */
 import { scaffoldWebappTool, hostExecTool } from './scaffold.js';
 import { RUNTIME_TOOLS } from '../runtime/tools.js';
@@ -1907,6 +1943,7 @@ const ALL_TOOLS: ToolDefinition[] = [
   scaffoldWebappTool,
   hostExecTool,
   codeRepairTool,
+  codePushTool,
   codeAuthorPatchTool,
   orgBuildTool,
   agentsCreateTool,
