@@ -163,14 +163,35 @@ seal and the scheduler rather than on a main that changed underneath it.
 1. **Quota.** The free Gemini tier allows 20 requests per project per day; eight
    proof runs consumed the window. The clean 7/7 run needs quota that is not
    available right now.
-2. **Phase 2's scheduled run.** The scheduler question is the 06:00 UTC fire, and
-   that fire has not yet been observed. A manual dispatch is not evidence for it,
-   and none of tonight's dispatches are being counted as scheduled evidence.
+2. **Phase 2's scheduled run.** The 06:00 UTC fire produced nothing (see NOT
+   VERIFIED 1). A manual dispatch is not evidence for it, and none of tonight's
+   dispatches are being counted as scheduled evidence.
+3. **An unattended trigger that does not depend on GitHub's scheduler.** Prepared,
+   not deployed, waiting on the owner's decision. Shape: an external cron on the
+   same 00/06/12/18 UTC slots calls the workflow-dispatch endpoint
+   (`POST /repos/momenmaaly/wora-agent-os/actions/workflows/wora-block.yml/dispatches`
+   with `{"ref":"main"}`) using a fine-grained token limited to this repository with
+   Actions: write. It needs: one token stored outside the repository, one scheduler
+   that fires on time (a free cron service, a small always-on host, or a scheduled
+   job on another platform), and a recorded HTTP status per call so a missed slot is
+   visible. It costs nothing on free tiers; the token is the only asset and it is a
+   write credential to this repository's Actions. How it must be labelled: every run
+   it produces is `workflow_dispatch` triggered from outside GitHub and has to be
+   reported as an externally triggered dispatch, never as a GitHub scheduled run. It
+   answers "does Wora run unattended", not "does GitHub's scheduler fire", and
+   Phase 2 names the event source, so the label is part of the evidence.
 
 ## NOT VERIFIED
 
-1. **A run that starts by itself.** Not observed at the time of writing. The three
-   "Wora block" runs on record are all `workflow_dispatch`.
+1. **A run that starts by itself.** No scheduled workflow in this repository has
+   ever produced a run. Checked at 2026-12-08T06:08:11Z, eight minutes after the
+   06:00 UTC slot: `event=schedule` repo-wide returns `total_count: 0`, and the Wora
+   block workflow's five runs are all `workflow_dispatch`, the newest at
+   2026-12-08T00:53:49Z. The workflow is active, its cron is `0 0,6,12,18 * * *`,
+   and the default branch is `main`. Two cron slots six hours apart and a dedicated
+   probe have produced nothing. That is the finding: this repository has never had a
+   scheduled run. It does not establish why, and it is not evidence that GitHub's
+   scheduler is broken for anyone else.
 2. **State saved and restored across a scheduled run, work continued, failure
    handled without duplication** — the restore is verified for a manual run
    (47957862563); the scheduled variant is not.
