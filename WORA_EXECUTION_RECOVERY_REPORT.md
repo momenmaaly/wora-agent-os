@@ -143,7 +143,14 @@ not yet proven by a single clean run.
    wording is not) and that tolerance recorded in the run evidence; `.orig`/`.rej`
    never reach the produced diff.
 
-None of these three branches is merged to main. The merge is deliberately held
+4. `fix/chat-model-selection` (`f1daa51`): a discovered model is only tagged
+   `general` if it can hold a conversation. A safety classifier, an embedding model
+   or a speech model can never be selected for a chat-shaped task, and the planner
+   refuses a `WORA_PLANNER_MODEL` that names one. This closes the case where the
+   cheapest row on a free plan - a prompt-injection classifier - is chosen as the
+   planner or the patch author.
+
+None of these branches is merged to main. The merge is deliberately held
 until the 06:00 UTC scheduled fire has been judged, so the run is judged on the
 seal and the scheduler rather than on a main that changed underneath it.
 
@@ -179,7 +186,14 @@ seal and the scheduler rather than on a main that changed underneath it.
    it produces is `workflow_dispatch` triggered from outside GitHub and has to be
    reported as an externally triggered dispatch, never as a GitHub scheduled run. It
    answers "does Wora run unattended", not "does GitHub's scheduler fire", and
-   Phase 2 names the event source, so the label is part of the evidence.
+   Phase 2 names the event source, so the label is part of the evidence. The call
+   itself: `POST /repos/momenmaaly/wora-agent-os/actions/workflows/wora-block.yml/dispatches`
+   with the header `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`
+   and the body `{"ref":"main"}` (the workflow declares no inputs); success is HTTP
+   204, and 404, 403 and 422 mean no access, no permission and a bad ref. The
+   smallest credential is a fine-grained personal access token scoped to that one
+   repository with the single permission Actions: write - it can start the workflow
+   and cannot read or change code.
 
 ## NOT VERIFIED
 
