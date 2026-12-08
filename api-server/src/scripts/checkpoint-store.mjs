@@ -14,8 +14,9 @@
  *
  * Environment: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, WORA_STATE_TAG.
  */
-import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { openSealed, sealBuffer, sealedName } from '../security/store-seal.mjs';
 
 const api = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/u, '');
 const uploads = api === 'https://api.github.com' ? 'https://uploads.github.com' : api.replace('://api.', '://uploads.');
@@ -23,6 +24,7 @@ const repo = process.env.GITHUB_REPOSITORY || '';
 const token = process.env.GITHUB_TOKEN || '';
 const tag = process.env.WORA_STATE_TAG || 'wora-state';
 const MANAGED = /^(wora-os\.db|block-state\.json)$/u;
+const isManaged = (name) => MANAGED.test(name) || (name.endsWith('.sealed') && MANAGED.test(name.slice(0, -'.sealed'.length)));
 
 function fail(message, code = 1) {
   console.error(`checkpoint-store: ${message}`);
@@ -67,15 +69,23 @@ async function download(dir) {
   if (!token || !repo) fail('GITHUB_TOKEN and GITHUB_REPOSITORY are required', 2);
   const rel = await release();
   if (!rel) { console.log('no state release yet; the block starts fresh'); process.exit(2); }
-  const assets = (rel.assets || []).filter((asset) => MANAGED.test(asset.name));
+  const assets = (rel.assets || []).filter((asset) => isManaged(asset.name));
   if (!assets.length) { console.log('state release holds no managed asset; the block starts fresh'); process.exit(2); }
   mkdirSync(dir, { recursive: true });
   for (const asset of assets) {
     const response = await fetch(`${api}/repos/${repo}/releases/assets/${asset.id}`, { headers: headers({ accept: 'application/octet-stream' }) });
     if (!response.ok) fail(`downloading ${asset.name} failed: HTTP ${response.status}`);
     const bytes = Buffer.from(await response.arrayBuffer());
-    writeFileSync(path.join(dir, asset.name), bytes);
-    console.log(`restored ${asset.name} (${bytes.length} bytes, updated ${asset.updated_at})`);
+    const sealed = asset.name.endsWith('.sealed');
+    const name = sealed ? asset.name.slice(0, -'.sealed'.length) : asset.name;
+    // A plaintext asset is what the store held before it was sealed. It is
+    // restored so the next checkpoint can replace it with ciphertext, and it is
+    // named as plaintext here so nobody mistakes it for a sealed store.
+    const plain = sealed ? openSealed(bytes) : bytes;
+    writeFileSync(path.join(dir, name), plain);
+    console.log(sealed
+      ? `restored ${name} (sealed ${bytes.length} bytes, updated ${asset.updated_at})`
+      : `restored ${name} (PLAINTEXT, ${bytes.length} bytes, updated ${asset.updated_at})`);
   }
   console.log(`restored-from=release:${tag}@${assets.map((a) => `${a.name}:${a.updated_at}`).join(',')}`);
 }
@@ -88,23 +98,80 @@ async function upload(files) {
     // it, so an early checkpoint legitimately has only the state file.
     if (!existsSync(file)) { console.log(`skipping ${path.basename(file)}: not written yet`); continue; }
     const name = path.basename(file);
-    for (const asset of (rel.assets || []).filter((candidate) => candidate.name === name)) {
+    // Sealed before it leaves the machine: the release is on a public
+    // repository and this file holds mission objectives, task inputs and audit
+    // rows. Sealing refuses without a configured key, so a block with no key
+    // publishes nothing rather than falling back to plaintext.
+    const sealed = sealBuffer(readFileSync(file));
+    const assetName = sealedName(name);
+    for (const asset of (rel.assets || []).filter((candidate) => candidate.name === assetName || candidate.name === name)) {
       const gone = await fetch(`${api}/repos/${repo}/releases/assets/${asset.id}`, { method: 'DELETE', headers: headers() });
-      if (!gone.ok && gone.status !== 404) fail(`replacing ${name} failed: HTTP ${gone.status}`);
+      if (!gone.ok && gone.status !== 404) fail(`replacing ${asset.name} failed: HTTP ${gone.status}`);
     }
-    const size = statSync(file).size;
-    const response = await fetch(`${uploads}/repos/${repo}/releases/${rel.id}/assets?name=${encodeURIComponent(name)}`, {
+    const response = await fetch(`${uploads}/repos/${repo}/releases/${rel.id}/assets?name=${encodeURIComponent(assetName)}`, {
       method: 'POST',
-      headers: headers({ 'content-type': 'application/octet-stream', 'content-length': String(size) }),
-      body: createReadStream(file),
+      headers: headers({ 'content-type': 'application/octet-stream', 'content-length': String(sealed.length) }),
+      body: sealed,
       duplex: 'half',
     });
-    if (!response.ok) fail(`uploading ${name} failed: HTTP ${response.status} ${(await response.text()).slice(0, 200)}`);
-    console.log(`checkpointed ${name} (${size} bytes)`);
+    if (!response.ok) fail(`uploading ${assetName} failed: HTTP ${response.status} ${(await response.text()).slice(0, 200)}`);
+    console.log(`checkpointed ${assetName} (${statSync(file).size} bytes sealed to ${sealed.length})`);
   }
+}
+
+/**
+ * Read the store back the way a fresh runner would, and prove what came back.
+ *
+ * This is the check that the seal is real: the asset bytes are fetched again,
+ * the plaintext is never taken from the local disk, the restored database passes
+ * SQLite's own integrity check, and its row counts are reported so they can be
+ * compared with the block's own summary.
+ */
+async function verify(dir) {
+  if (!token || !repo) fail('GITHUB_TOKEN and GITHUB_REPOSITORY are required', 2);
+  const rel = await release();
+  if (!rel) fail('no state release to verify');
+  const assets = (rel.assets || []).filter((asset) => isManaged(asset.name));
+  if (!assets.length) fail('the state release holds no managed asset');
+  mkdirSync(dir, { recursive: true });
+  const report = { assets: [], database: null, integrity: null, counts: null };
+  let databasePath = null;
+  for (const asset of assets) {
+    const response = await fetch(`${api}/repos/${repo}/releases/assets/${asset.id}`, { headers: headers({ accept: 'application/octet-stream' }) });
+    if (!response.ok) fail(`downloading ${asset.name} failed: HTTP ${response.status}`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const sealed = asset.name.endsWith('.sealed');
+    const name = sealed ? asset.name.slice(0, -'.sealed'.length) : asset.name;
+    const plain = sealed ? openSealed(bytes) : bytes;
+    const beginsWithSqlite = plain.subarray(0, 16).toString('latin1') === 'SQLite format 3\0';
+    if (sealed && bytes.subarray(0, 16).toString('latin1') === 'SQLite format 3\0') {
+      fail(`${asset.name} is a plaintext database under a sealed name`);
+    }
+    writeFileSync(path.join(dir, name), plain);
+    report.assets.push({ name: asset.name, id: asset.id, sealed, bytes: bytes.length, plainBytes: plain.length });
+    console.log(`verified asset ${asset.name}: ${bytes.length} sealed bytes, ${plain.length} plaintext bytes${sealed ? '' : ' (PLAINTEXT)'}`);
+    if (name === 'wora-os.db') { databasePath = path.join(dir, name); report.database = { name, sealed, beginsWithSqlite }; }
+  }
+  if (databasePath) {
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(databasePath, { readOnly: true });
+    try {
+      const row = db.prepare('PRAGMA integrity_check').get();
+      report.integrity = row ? Object.values(row)[0] : null;
+      const counts = {};
+      for (const table of ['os_missions', 'os_tasks', 'os_runs', 'os_audit', 'os_handoffs']) {
+        try { counts[table] = Number(Object.values(db.prepare(`SELECT count(*) AS n FROM ${table}`).get())[0]); } catch { counts[table] = null; }
+      }
+      report.counts = counts;
+      console.log(`integrity=${report.integrity} counts=${JSON.stringify(counts)}`);
+      if (report.integrity !== 'ok') fail(`restored database failed integrity_check: ${report.integrity}`);
+    } finally { db.close(); }
+  }
+  console.log(`VERIFY ${JSON.stringify(report)}`);
 }
 
 const [command, ...rest] = process.argv.slice(2);
 if (command === 'download' && rest[0]) await download(rest[0]);
 else if (command === 'upload' && rest.length) await upload(rest);
-else fail('usage: checkpoint-store.mjs download <dir> | upload <file>...');
+else if (command === 'verify' && rest[0]) await verify(rest[0]);
+else fail('usage: checkpoint-store.mjs download <dir> | upload <file>... | verify <dir>');

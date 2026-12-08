@@ -1,0 +1,139 @@
+/**
+ * The seal has to hold at the boundary that matters: what actually leaves the
+ * machine. These tests run the real script against a local HTTP server standing
+ * in for the GitHub API, so the bytes it uploads are the bytes asserted on, and
+ * the verify path reads them back the way a fresh runner would.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { openSealed } from '../security/store-seal.mjs';
+
+const KEY = randomBytes(32).toString('base64');
+const ENV_KEYS = JSON.stringify({ active: 'v1', keys: { v1: KEY } });
+const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-store-'));
+const SCRIPT = path.join(import.meta.dirname, 'checkpoint-store.mjs');
+
+/** A fake GitHub releases API that keeps what was uploaded. */
+function fakeApi() {
+  const state = { assets: [], uploads: [], bodies: [] };
+  const server = createServer((request, response) => {
+    const chunks = [];
+    request.on('data', (chunk) => chunks.push(chunk));
+    request.on('end', () => {
+      const body = Buffer.concat(chunks);
+      const url = new URL(request.url, 'http://localhost');
+      const json = (value, code = 200) => { response.writeHead(code, { 'content-type': 'application/json' }); response.end(JSON.stringify(value)); };
+      if (request.method === 'GET' && url.pathname === '/repos/o/r/releases/tags/wora-state') {
+        return json({ id: 7, tag_name: 'wora-state', assets: state.assets });
+      }
+      if (request.method === 'POST' && url.pathname === '/repos/o/r/releases') return json({ id: 7, assets: [] });
+      if (request.method === 'POST' && url.pathname === '/repos/o/r/releases/7/assets') {
+        const name = url.searchParams.get('name');
+        state.uploads.push(name);
+        state.bodies.push(body);
+        state.assets.push({ id: state.assets.length + 1, name, size: body.length, updated_at: '2026-12-08T00:00:00Z' });
+        return json({ id: state.assets.length, name });
+      }
+      if (request.method === 'DELETE' && url.pathname.startsWith('/repos/o/r/releases/assets/')) {
+        const id = Number(url.pathname.split('/').pop());
+        state.assets = state.assets.filter((asset) => asset.id !== id);
+        response.writeHead(204); return response.end();
+      }
+      const download = /^\/repos\/o\/r\/releases\/assets\/(\d+)$/u.exec(url.pathname);
+      if (request.method === 'GET' && download) {
+        const asset = state.assets.find((candidate) => candidate.id === Number(download[1]));
+        if (!asset) { response.writeHead(404); return response.end(); }
+        const index = state.assets.indexOf(asset);
+        response.writeHead(200, { 'content-type': 'application/octet-stream' });
+        return response.end(state.bodies[index]);
+      }
+      json({ message: 'not found' }, 404);
+    });
+  });
+  return { server, state };
+}
+
+let api;
+let base;
+before(async () => {
+  api = fakeApi();
+  await new Promise((resolve) => api.server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${api.server.address().port}`;
+});
+after(() => { api?.server.close(); rmSync(TMP, { recursive: true, force: true }); });
+
+/** Async on purpose: spawnSync would block the event loop that serves the fake API. */
+function run(args, env = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [SCRIPT, ...args], {
+      cwd: path.join(import.meta.dirname, '..', '..'),
+      env: { PATH: process.env.PATH, GITHUB_TOKEN: 'test-token', GITHUB_REPOSITORY: 'o/r', GITHUB_API_URL: base, WORA_STATE_TAG: 'wora-state', NODE_OPTIONS: process.env.NODE_OPTIONS || '', ...env },
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
+function realDatabase(file) {
+  const db = new DatabaseSync(file);
+  db.exec('CREATE TABLE os_missions (id TEXT PRIMARY KEY, objective TEXT); CREATE TABLE os_audit (id TEXT);');
+  db.prepare('INSERT INTO os_missions (id, objective) VALUES (?, ?)').run('msn_1', 'fix the clamp defect');
+  db.prepare('INSERT INTO os_audit (id) VALUES (?)').run('aud_1');
+  db.close();
+}
+
+test('the uploaded state is sealed, and what is served back verifies', async () => {
+  const dbFile = path.join(TMP, 'wora-os.db');
+  realDatabase(dbFile);
+  const stateFile = path.join(TMP, 'block-state.json');
+  writeFileSync(stateFile, JSON.stringify({ blocks: [{ index: 1 }], done: {} }));
+
+  const upload = await run(['upload', dbFile, stateFile], { WORA_SECRET_KEYS: ENV_KEYS });
+  assert.equal(upload.status, 0, upload.stderr || upload.stdout);
+  assert.deepEqual([...api.state.uploads].sort(), ['block-state.json.sealed', 'wora-os.db.sealed']);
+  for (const body of api.state.bodies) {
+    assert.equal(body.subarray(0, 5).toString(), 'WORA1', 'every uploaded body must be a sealed frame');
+    assert.equal(body.includes(Buffer.from('SQLite format 3')), false);
+  }
+  const sealedDb = api.state.bodies[api.state.uploads.indexOf('wora-os.db.sealed')];
+  assert.equal(openSealed(sealedDb, { WORA_SECRET_KEYS: ENV_KEYS }).subarray(0, 16).toString('latin1'), 'SQLite format 3\0');
+
+  const verifyDir = path.join(TMP, 'verify');
+  const verify = await run(['verify', verifyDir], { WORA_SECRET_KEYS: ENV_KEYS });
+  assert.equal(verify.status, 0, verify.stderr || verify.stdout);
+  const line = verify.stdout.split('\n').find((entry) => entry.startsWith('VERIFY '));
+  assert.ok(line, 'verify must print its report');
+  const report = JSON.parse(line.slice('VERIFY '.length));
+  assert.equal(report.integrity, 'ok');
+  assert.equal(report.counts.os_missions, 1);
+  assert.equal(report.counts.os_audit, 1);
+  assert.equal(report.assets.every((asset) => asset.sealed), true);
+});
+
+test('a run with no key publishes nothing at all', async () => {
+  const dbFile = path.join(TMP, 'second.db');
+  realDatabase(dbFile);
+  const before = api.state.uploads.length;
+  const upload = await run(['upload', dbFile], {});
+  assert.notEqual(upload.status, 0);
+  assert.match(`${upload.stdout}${upload.stderr}`, /No sealing key is configured/);
+  assert.equal(api.state.uploads.length, before, 'no asset may be uploaded without a key');
+});
+
+test('a store whose sealing key is missing here is refused, not silently skipped', async () => {
+  const verifyDir = path.join(TMP, 'verify-wrong-key');
+  const other = JSON.stringify({ active: 'v9', keys: { v9: randomBytes(32).toString('base64') } });
+  const verify = await run(['verify', verifyDir], { WORA_SECRET_KEYS: other });
+  assert.notEqual(verify.status, 0);
+  assert.match(`${verify.stdout}${verify.stderr}`, /v1 is not in this deployment's keyring/);
+});
