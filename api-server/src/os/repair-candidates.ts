@@ -138,6 +138,21 @@ export interface MissionCandidateOutcome {
   record: Record<string, unknown> | null;
 }
 
+/**
+ * Why a mission whose winning candidate never reached its own tree must not be
+ * reported as verified. A candidate proves itself in its own copy, so the copy's
+ * checks passing says nothing about the tree the mission reports on: when the
+ * landing failed, the proof is true of the copy and false of the mission.
+ */
+export function landingGap(candidates: { used: boolean; verified: boolean; record: Record<string, unknown> | null }): string | null {
+  if (!candidates.used || !candidates.record) return null;
+  if (candidates.record['winner'] == null) return null;
+  if (candidates.verified) return null;
+  const landing = (candidates.record['landing'] ?? null) as { applied?: boolean; stderr?: string } | null;
+  const reason = landing?.stderr?.trim() || 'no reason recorded';
+  return `the winning candidate's diff did not land in the mission repository: ${reason}`;
+}
+
 /** How far a `code.repair` run got, used only to choose which failure to keep. */
 const STAGE_RANK: Record<string, number> = { validation: 1, reproduce: 2, apply: 3, test: 4, regression: 5, verify: 6, complete: 7 };
 

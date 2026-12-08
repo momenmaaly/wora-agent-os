@@ -15,7 +15,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,6 +31,7 @@ const { getOsDb, newId, nowIso, resetOsDbForTests } = await import('./db.js');
 const { ensureSeedAgents } = await import('./registry.js');
 const { setExecutionLimits } = await import('./task-queue.js');
 const { attemptsForMission } = await import('./attempt-ledger.js');
+const { peakConcurrency } = await import('./parallel-candidates.js');
 const { workspacePath } = await import('./workspace.js');
 
 const WS = 'wora-parallel-repair';
@@ -157,7 +158,12 @@ test('a mission runs three candidate repairs, keeps the one that proved itself, 
   assert.equal(isolation?.kind, 'per-candidate-copy');
   assert.equal(isolation?.copies, 3);
   const measured = Number(candidates['maxConcurrency']);
-  assert.ok(measured >= 2, `measured max concurrency: ${String(candidates['maxConcurrency'])}`);
+  // Recomputed from the candidates' own start and finish times rather than read
+  // back: a stored number that no longer follows from the intervals is not a
+  // measurement, it is a constant.
+  const recomputed = peakConcurrency(candidates['candidates'] as Array<{ startedAt?: number; finishedAt?: number }>);
+  assert.equal(measured, recomputed, `the stored peak ${measured} is the peak of the recorded intervals ${recomputed}`);
+  assert.ok(recomputed >= 2, `measured max concurrency: ${recomputed}`);
   assert.equal((candidates['landing'] as { applied?: boolean } | undefined)?.applied, true,
     `the winner's diff landed in the mission repository: ${JSON.stringify(candidates['landing'])}`);
 
@@ -230,4 +236,40 @@ test('a failure the vocabulary cannot name still reaches the next mission re-pla
   const previousFailure = (JSON.parse(record.payload ?? '{}') as { previousFailure?: string[] }).previousFailure ?? [];
   assert.ok(previousFailure.some((line) => line.includes(first)),
     `the re-plan was handed the earlier mission's unrecognised failure, got ${JSON.stringify(previousFailure).slice(0, 500)}`);
+});
+
+test('a winner whose diff cannot land leaves the mission unverified', { timeout: 180_000 }, async () => {
+  withProvider();
+  draws = 0;
+  const repo = buildFixture();
+  setExecutionLimits(WS, { maxAttempts: 1 }, 'test');
+  const missionId = repairMission('Repair the add function so its test passes', NO_OP_PATCH);
+
+  // The candidates prove themselves in their own copies. Once those copies exist,
+  // the mission's own tree is changed underneath them, so the winner's proved diff
+  // can no longer be applied to it. This is the verifier's forced failure: the copy
+  // is fixed, the tree is not, and the mission must not come out verified.
+  const watch = setInterval(() => {
+    const root = path.join(workspacePath(WS), '.candidates');
+    if (!existsSync(root)) return;
+    const runs = readdirSync(root);
+    if (!runs.length) return;
+    writeFileSync(path.join(repo, 'src', 'add.js'), 'export function add(a, b) {\n  return a * b;\n}\n');
+    clearInterval(watch);
+  }, 5);
+  try {
+    await executeMission(missionId, 'test');
+  } finally {
+    clearInterval(watch);
+  }
+
+  const candidates = evidenceOf(missionId)[0]?.['candidates'] as Record<string, unknown> | undefined;
+  const landing = candidates?.['landing'] as { applied?: boolean; stderr?: string } | undefined;
+  assert.equal(landing?.applied, false, `the forced landing failure happened: ${JSON.stringify(candidates)}`);
+  assert.match(landing?.stderr ?? '', /does not apply|patch failed/u);
+
+  const mission = getOsDb().prepare('SELECT status, outcome_status FROM os_missions WHERE id = ?').get(missionId) as { status: string; outcome_status: string | null };
+  assert.notEqual(mission.outcome_status, 'verified', 'a mission whose tree was never fixed is not verified');
+  const detail = getMissionDetail(WS, missionId)!;
+  assert.notEqual(detail.tasks[0]?.status, 'completed', 'and its task is not completed');
 });

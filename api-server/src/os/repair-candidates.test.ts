@@ -10,10 +10,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { runParallelCandidates } from './parallel-candidates.js';
+import { peakConcurrency, runParallelCandidates } from './parallel-candidates.js';
 import { workspacePath } from './workspace.js';
 import { generateCandidates, type CandidateDrawer } from './candidate-generation.js';
-import { runMissionCandidates, candidateCount } from './repair-candidates.js';
+import { runMissionCandidates, candidateCount, landingGap } from './repair-candidates.js';
 
 const WS = 'wora-repair-candidates';
 
@@ -250,4 +250,53 @@ test('the mission path runs candidates at once, each in its own copy of the repo
   assert.equal(outcome.record?.['maxConcurrency'], 3, `measured concurrency: ${String(outcome.record?.['maxConcurrency'])}`);
   assert.equal(outcome.verified, true, 'the winner proved itself and its diff landed in the mission repository');
   assert.match(readFileSync(path.join(repo, 'src', 'add.js'), 'utf8'), /a \+ b/u);
+});
+
+test('a winner whose diff never reached the mission tree is a failure, not a verified mission', () => {
+  const forced = {
+    used: true,
+    verified: false,
+    record: {
+      winner: { id: 'cand2' },
+      landing: { applied: false, stderr: 'error: patch failed: src/add.js:1\nerror: src/add.js: patch does not apply' },
+    },
+  };
+  const gap = landingGap(forced);
+  assert.ok(gap, 'the gap is reported');
+  assert.match(gap ?? '', /did not land in the mission repository/u);
+  assert.match(gap ?? '', /patch does not apply/u);
+  assert.equal(landingGap({ used: false, verified: false, record: null }), null);
+  assert.equal(landingGap({ used: true, verified: false, record: { winner: null, landing: { applied: false } } }), null);
+  assert.equal(landingGap({ used: true, verified: true, record: { winner: { id: 'cand1' }, landing: { applied: true } } }), null);
+});
+
+test('the recorded peak follows the concurrency the run was given, not a constant', async () => {
+  fixtureRepo();
+  let inFlight = 0;
+  let peak = 0;
+  const outcome = await runMissionCandidates({
+    workspaceId: WS, objective: 'fix add', tool: 'code.repair', approvalRequired: false, count: 3,
+    concurrency: 2,
+    baseInput: { repoPath: 'fixture-repo', patch: 'plan', defect: 'd', testPath: 'test/add.test.js' },
+    draw: async ({ index }) => ({
+      input: { repoPath: 'fixture-repo', patch: `patch-${index}`, defect: 'd', testPath: 'test/add.test.js' },
+      rationale: `draw ${index}`,
+    }),
+    runTool: async () => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise<void>((resolve) => { setTimeout(resolve, 20); });
+      inFlight -= 1;
+      return { ok: true, tool: 'code.repair', output: { ok: true, stage: 'complete', diff: FIX_DIFF }, durationMs: 1 };
+    },
+  });
+  assert.equal(peak, 2, 'two candidates were inside the tool at once');
+  assert.equal(Number(outcome.record?.['maxConcurrency']), 2, `recorded peak: ${String(outcome.record?.['maxConcurrency'])}`);
+});
+
+test('a candidate that starts and finishes inside one millisecond still counts as in flight', () => {
+  assert.equal(peakConcurrency([{ startedAt: 100, finishedAt: 100 }]), 1, 'one candidate occupies the millisecond it ran in');
+  assert.equal(peakConcurrency([{ startedAt: 100, finishedAt: 100 }, { startedAt: 100, finishedAt: 100 }]), 2, 'two did, so two were in flight');
+  // One finishing exactly as another starts is one in flight, not two.
+  assert.equal(peakConcurrency([{ startedAt: 100, finishedAt: 200 }, { startedAt: 200, finishedAt: 300 }]), 1);
 });

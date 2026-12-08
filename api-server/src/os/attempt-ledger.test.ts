@@ -265,7 +265,9 @@ test('a separate process reads the attempts the first one wrote', () => {
     // handle on the file. Nothing about the first process survives except the row.
     const child = path.join(TMP, 'read-ledger.mts');
     writeFileSync(child, [
-      `import { getOsDb } from ${JSON.stringify(path.resolve('src/os/db.ts'))};`,
+      // Absolute, resolved from this test file rather than from the working
+      // directory, so the test runs the same from the repo root or from api-server.
+      `import { getOsDb } from ${JSON.stringify(path.join(path.dirname(new URL(import.meta.url).pathname), 'db.ts'))};`,
       'const db = getOsDb();',
       "const row = db.prepare('SELECT count(*) AS n, max(diff) AS diff, max(defect_type) AS type FROM os_attempts WHERE mission_id = ?').get(process.argv[2]) as { n: number; diff: string | null; type: string | null };",
       'console.log(JSON.stringify({ n: Number(row.n), diff: row.diff, type: row.type }));',
@@ -296,4 +298,22 @@ test('deleting the mission and its workspace leaves the attempt history in place
   db.prepare('DELETE FROM os_missions WHERE id = ?').run(mission);
   rmSync(path.join(process.env['WORA_WORKSPACE'] ?? TMP, workspace), { recursive: true, force: true });
   assert.equal(attemptsForMission(db, mission).length, 1, 'the history is not deleted with the things it describes');
+});
+
+test('two repair tasks in one mission each keep their own attempt 1', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-two-tasks`;
+  const mission = missionRow(workspace);
+  const first = recordAttempt(db, {
+    workspaceId: workspace, missionId: mission, taskId: 'tsk_a', attempt: 1, tool: 'code.repair',
+    rawFailureReason: 'Patch refused: the hunk does not match the file', diff: '--- a/A', verdict: 'stalled',
+  });
+  const second = recordAttempt(db, {
+    workspaceId: workspace, missionId: mission, taskId: 'tsk_b', attempt: 1, tool: 'code.repair',
+    rawFailureReason: 'Patch refused: the hunk does not match the file', diff: '--- a/B', verdict: 'stalled',
+  });
+  const rows = attemptsForMission(db, mission);
+  assert.equal(rows.length, 2, 'the second task is not collapsed into the first');
+  assert.equal(first.diff, '--- a/A');
+  assert.equal(second.diff, '--- a/B', 'the second write returns its own row, not the first task row');
 });
