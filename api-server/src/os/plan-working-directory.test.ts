@@ -50,7 +50,11 @@ test('a verify_artifact artifact that exists only inside the named repository ru
   const { tasks, anchored } = anchorArtifactToRepository(root, 'Fix the defect in the mri repository', plan);
   assert.equal(tasks[0]!.toolInput!['cwd'], 'mri', 'the command runs where the package.json is');
   assert.equal(tasks[0]!.toolInput!['path'], 'lib/index.js', 'and the path stays relative to that directory, so the two agree');
-  assert.equal(tasks[0]!.toolInput!['command'], 'npm test lib/index.js');
+  assert.equal(tasks[0]!.toolInput!['command'], 'npm test lib/index.js', 'a command that named the repository prefix is rewritten to the directory it now runs in');
+  const prefixed = [{ tool: 'cloud.verify_artifact', toolInput: { path: 'lib/index.js', command: 'node --test test/index.js && grep -c add mri/lib/index.js' } }];
+  assert.equal(anchorArtifactToRepository(root, 'Fix the defect in the mri repository', prefixed).tasks[0]!.toolInput!['command'], 'node --test test/index.js && grep -c add lib/index.js');
+  const elsewhere = [{ tool: 'cloud.verify_artifact', toolInput: { path: 'lib/index.js', command: 'node --test test/index.js && cat mri/lib/index.js' } }];
+  assert.equal(anchorArtifactToRepository(root, 'Fix the defect in the mri repository', elsewhere).tasks[0]!.toolInput!['command'], 'node --test test/index.js && cat lib/index.js');
   assert.deepEqual(anchored, [{ index: 0, cwd: 'mri' }]);
   rmSync(root, { recursive: true, force: true });
 });

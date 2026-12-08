@@ -70,8 +70,20 @@ export function anchorArtifactToRepository<T extends ArtifactTask>(workspaceRoot
     if (typeof current === 'string' && current.trim() !== '' && current.trim() !== '.') return task;
     if (existsSync(path.join(workspaceRoot, clean))) return task;
     if (!existsSync(path.join(workspaceRoot, repo, clean))) return task;
+    // The command runs in the repository now, so a reference to the artifact that
+    // still carries the repository prefix would point at a directory that no
+    // longer exists below the working directory. Anchor those references the same
+    // way as the path itself, and only those.
+    const command = input['command'];
     anchored.push({ index, cwd: repo });
-    return { ...task, toolInput: { ...input, cwd: repo } };
+    return {
+      ...task,
+      toolInput: {
+        ...input,
+        cwd: repo,
+        ...(typeof command === 'string' ? { command: command.split(`${repo}/${clean}`).join(clean) } : {}),
+      },
+    };
   });
   return { tasks: out, anchored };
 }
