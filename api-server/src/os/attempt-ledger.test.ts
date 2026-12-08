@@ -9,7 +9,7 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -226,4 +226,22 @@ test('a write that dies before it commits leaves no partial attempt', () => {
   // The database is still usable afterwards: the failed write did not poison it.
   recordAttempt(db, { workspaceId: workspace, missionId: mission, attempt: 2, tool: 'code.repair', rawFailureReason: 'Timed out after 60000 ms', verdict: 'failed' });
   assert.equal(attemptsForMission(db, mission).length, 1);
+});
+
+test('the ledger file is private to the account that runs the OS', () => {
+  const file = path.join(TMP, 'private', 'wora-os.db');
+  const previous = process.env['WORA_OS_DB'];
+  try {
+    resetOsDbForTests();
+    process.env['WORA_OS_DB'] = file;
+    const db = getOsDb();
+    recordAttempt(db, { workspaceId: `${WS}-private`, missionId: 'msn_private', attempt: 1, tool: 'code.repair', rawFailureReason: 'Timed out after 60000 ms', verdict: 'failed' });
+    const fileMode = statSync(file).mode & 0o777;
+    const dirMode = statSync(path.dirname(file)).mode & 0o777;
+    assert.equal(fileMode, 0o600, `database file mode: ${fileMode.toString(8)}`);
+    assert.equal(dirMode, 0o700, `database directory mode: ${dirMode.toString(8)}`);
+  } finally {
+    resetOsDbForTests();
+    if (previous === undefined) delete process.env['WORA_OS_DB']; else process.env['WORA_OS_DB'] = previous;
+  }
 });
