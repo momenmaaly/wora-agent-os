@@ -39,8 +39,12 @@ export function chainDistance(workspaceId: string, chainId: string | null): Chai
   if (missions.length === 0) return { ...UNMEASURED, chainId };
 
   const placeholders = DESCRIPTIVE_ARTIFACT_KINDS.map(() => '?').join(', ');
+  // A mission carrying a citation gap did not produce a usable artifact: it read
+  // some sources and missed others. Its artifacts earn no distance here, so a line
+  // of dead-URL missions stays as far from convergence as it started.
   const artifact = db.prepare(`SELECT 1 AS ok FROM os_artifacts a JOIN os_missions m ON m.id = a.mission_id
-    WHERE m.workspace_id = ? AND m.chain_id = ? AND a.kind NOT IN (${placeholders}) LIMIT 1`)
+    WHERE m.workspace_id = ? AND m.chain_id = ? AND a.kind NOT IN (${placeholders})
+      AND COALESCE(m.outcome_evidence, '') NOT LIKE '%"citation-gap"%' LIMIT 1`)
     .get(workspaceId, chainId, ...DESCRIPTIVE_ARTIFACT_KINDS) as { ok?: number } | undefined;
 
   const repair = db.prepare(`SELECT 1 AS ok FROM os_runs r JOIN os_tasks t ON t.id = r.task_id JOIN os_missions m ON m.id = r.mission_id

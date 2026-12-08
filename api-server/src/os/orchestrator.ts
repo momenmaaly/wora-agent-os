@@ -2085,6 +2085,14 @@ function finalizeMission(missionId: string, actor: string): void {
   // outcome, not silently upgraded to verified. Missing evidence does not make
   // already-completed work disappear; the outcome field carries that caveat.
   if (allDone && !['verified', 'partially_verified', 'unverified', 'degraded'].includes(outcomeStatus)) status = 'failed';
+  // A source that could not be read is a citation gap, not a dead mission, when at
+  // least one sibling source read: the mission keeps the work it did, the gap
+  // travels in the outcome, and the mission is not counted as a failure by the
+  // workspace backstop. It never converges on a partial dossier, so the chain
+  // counter still counts it (see chainBudgetStatus and chainDistance).
+  const citationGap = gatedOutcome.checks.some((check) => check.id === 'citation-gap' && check.status === 'not_run');
+  const onlyUnreadableSourcesFailed = tasks.every((task) => task.status === 'completed' || (task.tool === 'web.fetch_read' && task.status === 'failed'));
+  if (citationGap && onlyUnreadableSourcesFailed && status === 'failed') status = 'completed';
   const outcomeNote = outcomeStatus === 'degraded'
     ? `Outcome degraded: ${degradation}`
     : gatedOutcome.status === 'verified'
