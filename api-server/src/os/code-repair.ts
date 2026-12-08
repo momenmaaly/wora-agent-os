@@ -35,7 +35,7 @@ export interface CodeRepairResult {
   id: string;
   ok: boolean;
   stage: 'validation' | 'reproduce' | 'apply' | 'test' | 'regression' | 'verify' | 'complete';
-  sourceUnchanged: true;
+  sourceUnchanged: boolean;
   branch: string | null;
   diff: string;
   checks: RepairCheck[];
