@@ -143,6 +143,25 @@ export function closeBlock(state: BlockState, finishedAt: string): BlockState {
 }
 
 /** A block stops at its own time budget, before the runner's job cap can kill it. */
+export type BlockStopReason = 'budget spent' | 'mission cap reached' | 'every defect has run or passed';
+
+/**
+ * Why a block should stop before its next mission, or null to keep going.
+ *
+ * The time budget is checked first, because a block's job is to use the hours it
+ * was given and the mission count is only a guard against a runaway loop. Checking
+ * the count first is what made every block exit after two missions and turn a
+ * five-and-a-half-hour budget into forty-five seconds.
+ */
+export function blockStopReason(input: {
+  missionsRun: number; maxMissions: number; startedAtMs: number; budgetMinutes: number; nowMs: number; nextDefect: string | null;
+}): BlockStopReason | null {
+  if (blockTimeExhausted(input.startedAtMs, input.budgetMinutes, input.nowMs)) return 'budget spent';
+  if (input.missionsRun >= Math.max(1, input.maxMissions)) return 'mission cap reached';
+  if (!input.nextDefect) return 'every defect has run or passed';
+  return null;
+}
+
 export function blockTimeExhausted(startedAtMs: number, budgetMinutes: number, nowMs: number): boolean {
   const budget = Math.max(1, budgetMinutes);
   return nowMs - startedAtMs >= budget * 60_000;
