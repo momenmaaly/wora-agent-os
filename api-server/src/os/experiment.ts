@@ -12,6 +12,7 @@
  */
 import { createHash } from 'node:crypto';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
+import { chainForDossier } from './chain-distance.js';
 import { getResearchDossier, type ResearchDossier } from './research-engine.js';
 import { recordExperimentKnowledge } from './knowledge.js';
 import { runTool } from './tools.js';
@@ -382,6 +383,7 @@ export async function experimentTick(input: { workspaceId: string; actor?: strin
           workspaceId: input.workspaceId, question: experiment.followUp.question, rationale: experiment.followUp.rationale,
           sources: [], experimentId: experiment.id, dossierId: experiment.dossierId,
           result: experiment.result, verification: experiment.verification?.status ?? 'not-recorded', actor: input.actor ?? 'experiment-engine',
+          chainId: chainForDossier(input.workspaceId, experiment.dossierId),
         });
       }
       return { acted: true, experiment, reason: 'experiment completed' };
