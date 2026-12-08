@@ -6,15 +6,21 @@
 # which builds a repository with a real defect, has the mission repair it, and
 # reads the result through verifyMissionOutcome + assessConvergence.
 #
-# Dispatch it by hand (Actions -> Mission window -> Run workflow). There is no
-# schedule yet on purpose: a schedule belongs with the first checkpointed block,
-# where the state handoff is designed rather than assumed.
+# Dispatch it by hand (Actions -> Mission window -> Run workflow), or let the
+# daily schedule start it. The schedule was left out at first because a schedule
+# belonged with the first checkpointed block; the window keeps no state between
+# runs (each run builds its own fixtures and database), so it needs no handoff
+# and the schedule is added. Scheduled runs take the defaults: five missions,
+# mode auto.
 #
 # The planner key is a repository secret and is only ever passed as an
 # environment variable. It is never written to a file, echoed, or committed.
 name: Mission window
 
 on:
+  schedule:
+    # 10:40 UTC daily (12:40 in Cairo).
+    - cron: '40 10 * * *'
   workflow_dispatch:
     inputs:
       missions:
@@ -56,7 +62,7 @@ jobs:
         id: window
         working-directory: api-server
         env:
-          WORA_WINDOW_MISSIONS: ${{ inputs.missions }}
+          WORA_WINDOW_MISSIONS: ${{ inputs.missions || '5' }}
           WORA_WINDOW_DB: ${{ runner.temp }}/wora-window/wora-os.db
           WORA_WINDOW_SUMMARY: ${{ runner.temp }}/wora-window/summary.json
           WORA_PLANNER_PROVIDER: google
@@ -68,7 +74,7 @@ jobs:
         run: |
           set -u
           mkdir -p "${RUNNER_TEMP}/wora-window"
-          mode='${{ inputs.mode }}'
+          mode='${{ inputs.mode || 'auto' }}'
           if [ "$mode" = 'auto' ]; then
             if [ -n "${GEMINI_API_KEY:-}" ]; then mode=real; else mode=self-test; fi
           fi
@@ -108,8 +114,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mission-window-${{ github.run_id }}-${{ steps.window.outputs.mode || 'unknown' }}
-          path: |
-            ${{ runner.temp }}/wora-window/summary.json
-            ${{ runner.temp }}/wora-window/wora-os.db
+          # The summary only. The database is not uploaded: artifacts on a public
+          # repository are downloadable by any signed-in GitHub account.
+          path: ${{ runner.temp }}/wora-window/summary.json
           if-no-files-found: warn
           retention-days: 14
