@@ -14,7 +14,7 @@ import { refreshGlobalRoadmap } from './global-roadmap.js';
 import { selectObjective } from './objective-selection.js';
 import { evaluateMission } from './evaluation-engine.js';
 import { recordFollowUpDiscovery } from './research-followup.js';
-import { executionBudgetSnapshot } from './execution-budget.js';
+import { executionBudgetSnapshot, chainBudgetStatus } from './execution-budget.js';
 import { resourcePressure } from './scheduler-ticks.js';
 
 export const AUTONOMY_SCHEMA_VERSION = '1.0';
@@ -283,19 +283,40 @@ function dailyMissionCount(workspaceId: string): number {
   return Number(row.n);
 }
 
+/** Split candidates into the chains that may still run, and the first chain that may not. */
+function gateCappedChains(workspaceId: string, discoveries: DiscoveryRecord[]): { open: DiscoveryRecord[]; stopReason: string | null } {
+  const open: DiscoveryRecord[] = [];
+  let stopReason: string | null = null;
+  for (const discovery of discoveries) {
+    const chain = chainBudgetStatus(workspaceId, discovery.chainId ?? discovery.id);
+    if (chain.allowed) open.push(discovery);
+    else if (!stopReason) stopReason = chain.stopReason;
+  }
+  return { open, stopReason };
+}
+
 /** Select at most one objective and create a real cited research mission. */
 export async function autonomyTick(input: { workspaceId: string; actor?: string; env?: NodeJS.ProcessEnv; force?: boolean }): Promise<{ acted: boolean; reason: string; discovery?: DiscoveryRecord; missionId?: string; dossierStatus?: string; experimentId?: string; experimentResult?: string; missionEvaluationId?: string; followUpDiscoveryId?: string; plannerFallback?: string | null }> {
   const env = input.env ?? process.env;
   const state = getAutonomyState(input.workspaceId);
   if (!state.enabled) return { acted: false, reason: state.reason };
+  // A line of follow-ups answers to its own limit first: one bad chain dies at its
+  // own number and is named as itself, instead of the workspace backstop speaking
+  // on its behalf. The backstop still stops everything else, on its own number.
+  const seeded = listDiscoveries(input.workspaceId, 20, 'proposed').filter((item) => item.sources.length > 0 || item.createdBy === 'research-follow-up');
+  const chainGate = gateCappedChains(input.workspaceId, seeded);
   const budget = executionBudgetSnapshot(input.workspaceId);
-  if (!budget.allowed) return { acted: false, reason: `execution budget stop: ${budget.stopReason}` };
+  if (!budget.allowed) {
+    const masked = chainGate.stopReason && !chainGate.open.length && /consecutive failure/iu.test(String(budget.stopReason ?? ''));
+    return { acted: false, reason: masked ? chainGate.stopReason! : `execution budget stop: ${budget.stopReason}` };
+  }
   const pressure = resourcePressure(input.workspaceId);
   if (pressure.blocked) return { acted: false, reason: `resource pressure: ${pressure.reasons.join('; ')}` };
   if (!input.force && state.nextTickAt && Date.parse(state.nextTickAt) > Date.now()) return { acted: false, reason: `cooldown until ${state.nextTickAt}` };
   if (activeMissionCount(input.workspaceId) >= state.settings.maxActive) return { acted: false, reason: `active mission limit (${state.settings.maxActive}) reached` };
   if (dailyMissionCount(input.workspaceId) >= state.settings.maxDaily) return { acted: false, reason: `daily mission limit (${state.settings.maxDaily}) reached` };
-  let proposed = listDiscoveries(input.workspaceId, 20, 'proposed').filter((item) => item.sources.length > 0 || item.createdBy === 'research-follow-up');
+  let proposed = chainGate.open;
+  if (!proposed.length && chainGate.stopReason) return { acted: false, reason: chainGate.stopReason };
   if (!proposed.length) {
     const cycle = await runDiscoveryCycle({ workspaceId: input.workspaceId, actor: input.actor ?? 'autonomy', env });
     proposed = cycle.discoveries.filter((item) => item.sources.length > 0);

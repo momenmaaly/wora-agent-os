@@ -77,24 +77,30 @@ test('owner missions in the same chain neither count nor get blocked', () => {
   assert.ok(id);
 });
 
-test('one number governs both counters: the same limit blocks each, and raising it releases both', () => {
+test('each counter reads its own number: the chain limit and the workspace backstop move separately', () => {
   const ws = 'chain-ws-d';
-  setExecutionBudget(ws, { maxConsecutiveFailures: 2 }, 'test');
+  setExecutionBudget(ws, { maxChainFailures: 2, maxConsecutiveFailures: 3 }, 'test');
   missionRow({ workspaceId: ws, chainId: 'chain-d', status: 'failed' });
   missionRow({ workspaceId: ws, chainId: 'chain-d', status: 'failed' });
 
   const chain = chainBudgetStatus(ws, 'chain-d');
   const workspace = executionBudgetSnapshot(ws);
   assert.equal(chain.allowed, false);
-  assert.equal(workspace.allowed, false);
-  assert.equal(chain.limit, 2);
-  assert.equal(workspace.limits.maxConsecutiveFailures, 2);
-  assert.equal(chain.limit, workspace.limits.maxConsecutiveFailures, 'both counters must read the same limit');
+  assert.equal(chain.limit, 2, 'the chain reads its own limit');
   assert.match(chain.stopReason ?? '', /chain limit reached \(2\/2\)/u);
-  assert.match(workspace.stopReason ?? '', /consecutive failure limit reached \(2\/2\)/u);
+  assert.equal(workspace.allowed, true, 'two failures sit below the workspace backstop of three');
+  assert.equal(workspace.limits.maxConsecutiveFailures, 3);
+  assert.notEqual(chain.limit, workspace.limits.maxConsecutiveFailures, 'the two counters no longer share a number');
 
-  // Raising the one limit releases both, which is what "one number governs" means.
-  setExecutionBudget(ws, { maxConsecutiveFailures: 3 }, 'test');
+  // Raising the chain limit releases the chain and leaves the backstop where it was.
+  setExecutionBudget(ws, { maxChainFailures: 3 }, 'test');
   assert.equal(chainBudgetStatus(ws, 'chain-d').allowed, true);
-  assert.equal(executionBudgetSnapshot(ws).allowed, true);
+  assert.equal(executionBudgetSnapshot(ws).limits.maxConsecutiveFailures, 3);
+
+  // A third failure elsewhere reaches the backstop while the chain is inside its own limit.
+  missionRow({ workspaceId: ws, chainId: 'chain-other', status: 'failed' });
+  assert.equal(chainBudgetStatus(ws, 'chain-d').allowed, true);
+  assert.equal(executionBudgetSnapshot(ws).allowed, false);
+  assert.match(executionBudgetSnapshot(ws).stopReason ?? '', /consecutive failure limit reached \(3\/3\)/u);
 });
+
