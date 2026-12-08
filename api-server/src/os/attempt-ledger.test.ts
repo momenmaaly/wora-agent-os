@@ -66,6 +66,33 @@ test('the ledger outlives the mission row that produced it', () => {
   assert.equal(rows[0]?.defectType, 'runtime-dependency-absent');
 });
 
+test('the ledger survives a process stop and a restart from the file', () => {
+  const file = path.join(TMP, 'restart.db');
+  const previous = process.env['WORA_OS_DB'];
+  const workspace = `${WS}-restart`;
+  try {
+    resetOsDbForTests();
+    process.env['WORA_OS_DB'] = file;
+    const before = getOsDb();
+    recordAttempt(before, {
+      workspaceId: workspace, missionId: 'msn_restart_a', attempt: 1, tool: 'code.repair',
+      rawFailureReason: 'Patch refused: the file does not contain the removed line',
+      diff: '--- a/x.ts\n+++ b/x.ts', verdict: 'stalled',
+    });
+    // The process stops here: the connection is closed and the singleton dropped.
+    resetOsDbForTests();
+    const after = getOsDb();
+    assert.notEqual(after, before, 'a new connection to the same file, not the old handle');
+    const rows = attemptsForMission(after, 'msn_restart_a');
+    assert.equal(rows.length, 1, 'the attempt is still there after the restart');
+    assert.equal(rows[0]?.defectType, 'patch-does-not-apply');
+    assert.match(rows[0]?.diff ?? '', /b\/x\.ts/u);
+  } finally {
+    resetOsDbForTests();
+    if (previous === undefined) delete process.env['WORA_OS_DB']; else process.env['WORA_OS_DB'] = previous;
+  }
+});
+
 test('a rejection is a verdict, never a defect type', () => {
   const db = getOsDb();
   const mission = missionRow(WS);
