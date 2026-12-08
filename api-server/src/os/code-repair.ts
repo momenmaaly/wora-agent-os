@@ -8,7 +8,7 @@
  * verification therefore rolls back by discarding the copy.
  */
 import { execFile } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { audit, getOsDb, newId } from './db.js';
 import { resolveInWorkspace, workspacePath } from './workspace.js';
@@ -35,7 +35,7 @@ export interface CodeRepairResult {
   id: string;
   ok: boolean;
   stage: 'validation' | 'reproduce' | 'apply' | 'test' | 'regression' | 'verify' | 'complete';
-  sourceUnchanged: true;
+  sourceUnchanged: boolean;
   branch: string | null;
   diff: string;
   checks: RepairCheck[];
@@ -102,7 +102,15 @@ export function validatePatch(patch: string): string[] {
   const lines = patch.split(/\r?\n/u);
   if (lines.length > MAX_PATCH_LINES) issues.push('patch has too many lines');
   const files = new Set<string>();
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
+    // A hunk header that does not parse is not a hunk the applier can place: git
+    // says only "corrupt patch at line N", which names no cause, and a re-plan
+    // then rewrites the whole diff instead of the header. Refuse it here, with the
+    // line and the text, so the re-plan has something to read.
+    if (line.startsWith('@@') && !/^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/u.test(line)) {
+      issues.push(`malformed hunk header at line ${index + 1}: ${line.slice(0, 80)}`);
+      continue;
+    }
     if (line.startsWith('+++ ') || line.startsWith('--- ')) {
       const raw = line.slice(4).trim().split(/\s+/u)[0] ?? '';
       const normalized = raw.replace(/^[ab]\//u, '');
@@ -275,11 +283,30 @@ async function run(command: string, args: string[], options: { cwd: string; time
   });
 }
 
+/**
+ * How a repository's tests are run. A repository that declares its own `test`
+ * script is run with that script, because its tests may need a runner that is not
+ * `node --test` (tape, mocha, jest) and its dependencies; a repository without one
+ * falls back to the Node test runner on the named path. The placeholder script
+ * `npm init` writes ("no test specified") is not a test command.
+ */
+export function testCommandFor(cwd: string, relativeTestPath: string): { command: string; args: string[]; via: 'package-script' | 'node-test' } {
+  try {
+    const manifest = JSON.parse(readFileSync(path.join(cwd, 'package.json'), 'utf8')) as { scripts?: { test?: unknown } };
+    const script = manifest.scripts?.test;
+    if (typeof script === 'string' && script.trim() && !/no test specified/iu.test(script)) {
+      return { command: 'npm', args: ['test', '--silent'], via: 'package-script' };
+    }
+  } catch { /* no readable manifest: the Node runner is the fallback */ }
+  const absolute = path.join(cwd, relativeTestPath);
+  const args = existsSync(absolute) && statSync(absolute).isDirectory() ? ['--test'] : ['--test', relativeTestPath];
+  return { command: process.execPath, args, via: 'node-test' };
+}
+
 async function runNodeTests(cwd: string, testPath: string): Promise<{ code: number; output: string; timedOut: boolean }> {
   const relative = safeRelative(testPath, 'testPath');
-  const absolute = path.join(cwd, relative);
-  const args = existsSync(absolute) && statSync(absolute).isDirectory() ? ['--test'] : ['--test', relative];
-  const result = await run(process.execPath, args, { cwd, timeout: 30_000 });
+  const plan = testCommandFor(cwd, relative);
+  const result = await run(plan.command, plan.args, { cwd, timeout: 60_000 });
   return { code: result.code, output: `${result.stdout}${result.stderr}`.trim().slice(0, 8_000), timedOut: result.timedOut };
 }
 
@@ -293,8 +320,9 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
   let source = '';
   let branch: string | null = null;
   let temp = '';
+  let workspaceTouched = false;
   const finish = (ok: boolean, error?: string): CodeRepairResult => ({
-    id, ok, stage, sourceUnchanged: true, branch, diff: redactSecrets(diff).value, checks, evidence,
+    id, ok, stage, sourceUnchanged: !workspaceTouched, branch, diff: redactSecrets(diff).value, checks, evidence,
     ...(error ? { error: redactSecrets(error).value.slice(0, 1_000) } : {}), durationMs: Date.now() - started,
   });
   try {
@@ -319,6 +347,15 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
       recursive: true,
       filter: (candidate) => !/(?:^|\/)(?:\.git|node_modules|\.repairs)(?:\/|$)/u.test(candidate.slice(source.length)),
     });
+    // The copy leaves node_modules out so the patch cannot write into it and the copy
+    // stays small, but a repository whose tests need installed dependencies cannot be
+    // verified without them. They are linked in, not copied. A link is not read-only:
+    // what keeps a patch out of node_modules is the protected-path check on the diff.
+    const dependencies = path.join(source, 'node_modules');
+    if (existsSync(dependencies) && statSync(dependencies).isDirectory()) {
+      symlinkSync(dependencies, path.join(temp, 'node_modules'), 'dir');
+      evidence['dependencies'] = 'linked from the source tree';
+    }
     stage = 'reproduce';
     const before = await runNodeTests(temp, input.testPath);
     evidence['before'] = { code: before.code, timedOut: before.timedOut, output: before.output };
@@ -418,10 +455,21 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     checks.push({ id: 'diff-produced', status: diff.trim() ? 'passed' : 'failed', evidence: diff.trim() ? 'non-empty unified diff produced' : 'no diff produced' });
     checks.push({ id: 'diff-secret-scan', status: redaction.redactions.length ? 'failed' : 'passed', evidence: redaction.redactions.length ? `redacted signatures: ${redaction.redactions.join(', ')}` : 'no credential signatures in the diff' });
     if (!diff.trim() || redaction.redactions.length) throw new Error('Independent diff verification failed');
+    // The repair has proved itself in the isolated copy: the patch applied, the
+    // targeted test failed before and passed after, and the regression path
+    // passed. Only now are the same bytes applied to the repository the mission
+    // runs against, so a patch that fails or regresses never reaches it, and
+    // cloud.verify_artifact can measure the pair on the tree where the fix
+    // actually lives. git apply is atomic: a patch it cannot place is not
+    // partially applied.
+    const landed = await run('git', ['apply', '-p' + String(plan.stripLevel), '--ignore-whitespace', '--whitespace=nowarn'], { cwd: source, timeout: 20_000, input: patchText });
+    evidence['workspaceApply'] = { code: landed.code, prefix: evidence['applyPrefix'], stderr: landed.stderr.slice(0, 500) };
+    checks.push({ id: 'workspace-patched', status: landed.code === 0 ? 'passed' : 'failed', evidence: landed.code === 0 ? 'the proved diff was applied to the repository the mission runs against' : landed.stderr.slice(0, 300) });
+    if (landed.code !== 0) throw new Error('The proved patch did not apply to the repository: ' + landed.stderr.slice(0, 300));
+    workspaceTouched = true;
     evidence['sourceBranch'] = branch;
-    evidence['sourceUnchanged'] = true;
+    evidence['sourceUnchanged'] = false;
     stage = 'complete';
-    checks.push({ id: 'source-untouched', status: 'passed', evidence: 'all work occurred in a temporary copy; the source repository was not modified' });
     audit(getOsDb(), { workspaceId: input.workspaceId, actor: input.actor, action: 'code.repair.complete', subject: id, detail: { repoPath: input.repoPath, testPath: input.testPath, branch, durationMs: Date.now() - started, checks: checks.map((check) => check.id) } });
     return finish(true);
   } catch (error) {

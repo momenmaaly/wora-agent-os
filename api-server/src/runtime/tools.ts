@@ -4,7 +4,7 @@
  * Tools are thin wrappers around the durable runtime managers. Authorization,
  * approval, audit, redaction and timeout enforcement remain in runTool().
  */
-import { existsSync, renameSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { assertSafeOutboundUrl } from '../lib/safe-fetch.js';
@@ -13,7 +13,7 @@ import { redactSecrets } from '../os/secrets.js';
 import type { ToolContext, ToolDefinition } from '../os/tools.js';
 import {
   addRuntimeArtifact, createComputerSession, execComputer, getComputerSession, getRuntimeSession, listComputerSessions, listRuntimeArtifacts,
-  listSessionFiles, readSessionFile, runtimeStatus, stopComputerSession, writeSessionFile, type RuntimeSession,
+  listSessionFiles, readSessionFile, runtimeStatus, sessionWorkingDirectory, stopComputerSession, writeSessionFile, type RuntimeSession,
 } from './cloud.js';
 import {
   browserAvailability, browserClick, browserInspect, browserOpen, browserResearch, browserScroll, browserSelect, browserScreenshot,
@@ -122,6 +122,7 @@ const execSchema = z.object({ command: z.string().min(1).max(4000), sessionId: z
 const verifyArtifactSchema = z.object({
   path: z.string().min(1).max(500),
   command: z.string().min(1).max(2_000),
+  cwd: z.string().max(500).optional(),
   sessionId: z.string().max(120).optional(),
   timeoutMs: z.number().int().min(1_000).max(120_000).optional(),
 }).strict();
@@ -197,7 +198,7 @@ const execTool: ToolDefinition = {
     const session = await ensureComputer(ctx, input.sessionId);
     const result = await execComputer({ workspaceId: ctx.workspaceId, actor: principal(ctx), sessionId: session.id, command: input.command, cwd: input.cwd, timeoutMs: input.timeoutMs });
     const artifactIds: string[] = [];
-    const base = path.resolve(session.workspaceDir);
+    const base = path.resolve(sessionWorkingDirectory(session));
     for (const relative of input.artifactPaths ?? []) {
       const absolute = path.resolve(base, relative);
       if (absolute !== base && !absolute.startsWith(base + path.sep)) throw new Error(`Artifact path escapes the runtime session: ${relative}`);
@@ -454,31 +455,68 @@ const desktopTools: ToolDefinition[] = [
   },
 ];
 
+/** The `test` script a repository declares, or null when it declares no real one. */
+function declaredTestScript(cwd: string): string | null {
+  try {
+    const manifest = JSON.parse(readFileSync(path.join(cwd, 'package.json'), 'utf8')) as { scripts?: { test?: unknown } };
+    const script = manifest.scripts?.test;
+    if (typeof script === 'string' && script.trim() && !/no test specified/iu.test(script)) return script.trim();
+  } catch { /* no readable manifest: there is no declared script to accept */ }
+  return null;
+}
+
+/**
+ * Whether a command is the repository's own declared test run. A repo whose
+ * runner takes no file argument (tape, jest, mocha) cannot name the artifact in
+ * its test command at all, so requiring the path there rejects a command that is
+ * exactly right. The fail-then-pass pair below is what makes a trivial command
+ * impossible: a command that ignores the artifact exits the same way with it and
+ * without it. The path-naming rule only has to stop a command that is not the
+ * repository's test run from standing in for one.
+ */
+function runsDeclaredTestScript(cwd: string, command: string): boolean {
+  const script = declaredTestScript(cwd);
+  if (!script) return false;
+  const trimmed = command.trim();
+  if (trimmed === script) return true;
+  const npmTest = /^(?:npm|pnpm|yarn)\s+(?:run\s+)?test(?:\s+(?:--?[\w-]+|--silent))*$/u;
+  return npmTest.test(trimmed);
+}
+
 const verifyArtifactTool: ToolDefinition = {
   id: 'cloud.verify_artifact', name: 'Prove an Artifact Fails Before and Passes After',
-  description: 'Runs a command that inspects an artifact twice: once with the artifact moved aside, where the command must fail, and once with the artifact in place, where it must pass. Records that pair as convergence proof. The command must reference the artifact path, so a trivial command cannot stand in for verifying it.',
-  inputSchema: { type: 'object', properties: { path: { type: 'string' }, command: { type: 'string' }, sessionId: { type: 'string' }, timeoutMs: { type: 'number' } }, required: ['path', 'command'], additionalProperties: false },
+  description: 'Runs a command twice: with the artifact moved aside, where it must fail, and with it in place, where it must pass. That pair is the convergence proof. The command must reference the artifact path or be the repository declared test script.',
+  inputSchema: { type: 'object', properties: { path: { type: 'string' }, command: { type: 'string' }, cwd: { type: 'string' }, sessionId: { type: 'string' }, timeoutMs: { type: 'number' } }, required: ['path', 'command'], additionalProperties: false },
   schema: verifyArtifactSchema, permission: 'runtime:execute', risk: 'low', environment: 'host', timeoutMs: 130_000,
   async execute(input, ctx) {
     const session = await ensureRuntimeSession(ctx, input.sessionId);
-    const base = path.resolve(session.workspaceDir);
-    const absolute = path.resolve(base, input.path);
+    const base = path.resolve(sessionWorkingDirectory(session));
+    // The artifact path is relative to `cwd`, because the command runs there. A
+    // repository in a subdirectory has its own package.json, so a command run at
+    // the workspace root cannot run its tests at all: `npm test` there is ENOENT
+    // no matter what the artifact is. Anchoring the directory makes the path and
+    // the command agree about where the code is.
+    const runDir = input.cwd ? path.resolve(base, input.cwd) : base;
+    if (runDir !== base && !runDir.startsWith(base + path.sep)) throw new Error(`Artifact path escapes the runtime session: ${input.cwd}`);
+    const absolute = path.resolve(runDir, input.path);
     if (absolute !== base && !absolute.startsWith(base + path.sep)) throw new Error(`Artifact path escapes the runtime session: ${input.path}`);
     if (!existsSync(absolute) || !statSync(absolute).isFile()) throw new Error(`Artifact not found in the session: ${input.path}`);
-    if (!input.command.includes(input.path)) throw new Error('the verification command must reference the artifact path, so a command that never inspects the artifact cannot count as proof');
+    if (!input.command.includes(input.path) && !runsDeclaredTestScript(runDir, input.command)) {
+      throw new Error("the verification command must reference the artifact path, or run the repository's own declared test script, so a command that never inspects the artifact cannot count as proof");
+    }
     const aside = `${absolute}.absent`;
     type ExecResult = Awaited<ReturnType<typeof execComputer>>;
     let before: ExecResult;
     try {
       renameSync(absolute, aside);
-      before = await execComputer({ workspaceId: ctx.workspaceId, actor: principal(ctx), sessionId: session.id, command: input.command, timeoutMs: input.timeoutMs });
+      before = await execComputer({ workspaceId: ctx.workspaceId, actor: principal(ctx), sessionId: session.id, command: input.command, cwd: input.cwd, timeoutMs: input.timeoutMs });
     } finally {
       if (existsSync(aside)) renameSync(aside, absolute);
     }
-    const after = await execComputer({ workspaceId: ctx.workspaceId, actor: principal(ctx), sessionId: session.id, command: input.command, timeoutMs: input.timeoutMs });
+    const after = await execComputer({ workspaceId: ctx.workspaceId, actor: principal(ctx), sessionId: session.id, command: input.command, cwd: input.cwd, timeoutMs: input.timeoutMs });
     const proof = {
       checkId: 'fail-then-pass' as const,
-      artifactPath: input.path,
+      artifactPath: input.path, cwd: input.cwd ?? '.',
       command: input.command,
       beforeExitCode: before.exitCode,
       afterExitCode: after.exitCode,

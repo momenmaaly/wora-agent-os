@@ -138,7 +138,21 @@ test('a mission with no code-changing tool is still required to converge, so it 
   assert.ok(gated.reasons.every((reason) => !/not required/u.test(reason)), gated.reasons.join('; '));
 });
 
-test('the repair mapping refuses a result that did not leave the source untouched', () => {
+test('a repair that landed its proved diff in the repository converges, and the proof says so', () => {
+  const mapped = convergenceFromRepair({
+    ok: true,
+    checks: [
+      { id: 'defect-reproduced', status: 'passed', evidence: 'x' },
+      { id: 'targeted-tests', status: 'passed', evidence: 'y' },
+      { id: 'workspace-patched', status: 'passed', evidence: 'the proved diff was applied to the repository the mission runs against' },
+    ],
+    sourceUnchanged: false,
+  });
+  assert.notEqual(mapped.proof, null, mapped.reasons.join('; '));
+  assert.equal(mapped.proof?.sourceUnchanged, false, 'the fix is in the tree, so the source did change');
+});
+
+test('the repair mapping refuses a result that never landed its diff anywhere', () => {
   const mapped = convergenceFromRepair({
     ok: true,
     checks: [
@@ -148,7 +162,7 @@ test('the repair mapping refuses a result that did not leave the source untouche
     sourceUnchanged: false,
   });
   assert.equal(mapped.proof, null);
-  assert.ok(mapped.reasons.some((reason) => /untouched/u.test(reason)), mapped.reasons.join('; '));
+  assert.ok(mapped.reasons.some((reason) => /applied to the repository/u.test(reason)), mapped.reasons.join('; '));
 });
 
 /** Record a cloud.verify_artifact run on its own task, as the executor stores it. */

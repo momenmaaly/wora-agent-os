@@ -247,3 +247,17 @@ Use a unique, stable ID per workspace; reusing it reopens that workspace. The op
 - Open a signed session, send a real chat, and reload to check the reply and history. In a different workspace, confirm the first workspace's history, assignments, and skills are invisible. Confirm a Director assignment and check the draft appears for review; reaching review does not mean the work has been completed.
 - Save and reload a Studio pack in Projects, verify it doesn't duplicate the saved draft, and export it. If live Studio is configured, make one real signed request and verify the application labels it live. Confirm Projects persist in the same browser. Do not expect cross-device sync, payments, or published products.
 - Keep the previous deploy available for rollback. If updating an existing connected API, back up MongoDB and Redis and validate the new environment and expiring sessions before routing traffic. Do not wipe browser or server storage to roll back.
+
+## Local typecheck (api-server)
+
+`npx tsc --noEmit` in `api-server` runs out of the default Node heap on a full
+check and dies with an out-of-memory abort. That is a heap limit, not a type
+error, and reading it as "typecheck impossible locally" wastes an afternoon
+waiting for CI. Give it room instead:
+
+```
+cd api-server && node --max-old-space-size=6144 ./node_modules/typescript/bin/tsc --noEmit -p tsconfig.json
+```
+
+Exit 0 with no output means the tree typechecks. CI still runs the same check,
+so a local pass is not a substitute for it.

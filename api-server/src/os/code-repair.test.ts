@@ -9,7 +9,7 @@ const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-repair-'));
 process.env['WORA_OS_DB'] = ':memory:';
 process.env['WORA_WORKSPACE'] = path.join(TMP, 'workspace');
 process.env['NODE_ENV'] = 'test';
-const { repairRepository, inspectRepository } = await import('./code-repair.js');
+const { repairRepository, inspectRepository, validatePatch } = await import('./code-repair.js');
 const { workspacePath } = await import('./workspace.js');
 const { resetOsDbForTests } = await import('./db.js');
 const WS = 'repair-workspace';
@@ -50,14 +50,16 @@ test('reproduces a seeded defect, applies a minimal patch, verifies tests and pr
   });
   assert.equal(result.ok, true, result.error);
   assert.equal(result.stage, 'complete');
-  assert.equal(result.sourceUnchanged, true);
-  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG, 'source repository must remain untouched');
+  assert.equal(result.sourceUnchanged, false, 'a completed repair lands in the tree the mission runs against');
+  const landed = readFileSync(path.join(root, 'calc.js'), 'utf8');
+  assert.notEqual(landed, BUG, 'the proved diff is in the workspace, which is what verify_artifact measures');
+  assert.match(landed, /a \+ b/);
   assert.match(result.diff, /a\/calc\.js/);
   assert.match(result.diff, /\+export function add/);
   assert.ok(result.checks.some((check) => check.id === 'defect-reproduced' && check.status === 'passed'));
   assert.ok(result.checks.some((check) => check.id === 'targeted-tests' && check.status === 'passed'));
   assert.ok(result.checks.some((check) => check.id === 'regression-tests' && check.status === 'passed'));
-  assert.ok(result.checks.some((check) => check.id === 'source-untouched' && check.status === 'passed'));
+  assert.ok(result.checks.some((check) => check.id === 'workspace-patched' && check.status === 'passed'), 'and it is recorded as applied only after the copy proved it');
 });
 
 test('a patch that does not fix the test fails verification and leaves the source untouched', async () => {
@@ -69,7 +71,8 @@ test('a patch that does not fix the test fails verification and leaves the sourc
   });
   assert.equal(result.ok, false);
   assert.match(result.error ?? '', /Targeted tests failed/);
-  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG);
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG, 'a patch that fails in the isolated copy must never reach the workspace');
+  assert.ok(!result.checks.some((check) => check.id === 'workspace-patched'), 'and no workspace apply is even attempted');
   assert.ok(result.checks.some((check) => check.id === 'targeted-tests' && check.status === 'failed'));
 });
 
@@ -209,9 +212,9 @@ test('a context line that differs only in whitespace applies in place, and a dif
     testPath: 'test/calc.test.mjs', regressionPath: 'test', actor: 'repair-test',
   });
   assert.equal(result.ok, true, `a correct change with a whitespace-only context difference must land: ${result.error}`);
-  // code.repair never edits the source: the change lives in the diff it produced.
+  // The proved change is in the diff and, because it proved, in the tree as well.
   assert.match(result.diff, /\+  return a \+ b;/u, 'the fix is in the produced diff');
-  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), multi, 'and the source repository is untouched');
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), 'export function add(a, b) {\n  return a + b;\n}\n', 'and applied to the repository once the copy proved it');
 
   const wrong = path.join(workspacePath(WS), 'wrongline');
   mkdirSync(path.join(wrong, 'test'), { recursive: true });
@@ -223,4 +226,69 @@ test('a context line that differs only in whitespace applies in place, and a dif
     testPath: 'test/calc.test.mjs', regressionPath: 'test', actor: 'repair-test',
   });
   assert.equal(refused.ok, false, 'a context line with different content must still be refused');
+});
+
+// A repository whose tests need an installed dependency and run through its own
+// test script. The old verifier copied the tree without node_modules and ran
+// `node --test` on the named path, so a repository like this could never be
+// verified whatever the patch was: the dependency was missing in the copy.
+function dependencyRepo(name: string): string {
+  const root = path.join(workspacePath(WS), name);
+  mkdirSync(path.join(root, 'test'), { recursive: true });
+  mkdirSync(path.join(root, 'node_modules', 'mini-runner'), { recursive: true });
+  mkdirSync(path.join(root, '.git'), { recursive: true });
+  writeFileSync(path.join(root, '.git', 'HEAD'), 'ref: refs/heads/feature/repair\n');
+  writeFileSync(path.join(root, 'node_modules', 'mini-runner', 'index.js'), "exports.check = (ok, message) => { if (!ok) { console.error('FAIL ' + message); process.exit(1); } console.log('ok ' + message); };\n");
+  writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name, scripts: { test: 'node test/calc.js' } }));
+  writeFileSync(path.join(root, 'calc.js'), 'exports.add = (a, b) => a - b;\n');
+  writeFileSync(path.join(root, 'test', 'calc.js'), "const { check } = require('mini-runner');\nconst { add } = require('../calc');\ncheck(add(1, 2) === 3, 'adds');\n");
+  return root;
+}
+
+test('a repository that needs its dependencies and its own test script can be verified', async () => {
+  const root = dependencyRepo('dependency-repo');
+  const result = await repairRepository({
+    workspaceId: WS, repoPath: 'dependency-repo', defect: 'add() subtracts instead of adding',
+    patch: '--- a/calc.js\n+++ b/calc.js\n@@ -1 +1 @@\n-exports.add = (a, b) => a - b;\n+exports.add = (a, b) => a + b;\n',
+    testPath: 'test/calc.js', actor: 'repair-test',
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.evidence['dependencies'], 'linked from the source tree');
+  assert.match(String((result.evidence['before'] as { output: string }).output), /FAIL adds/, 'the defect was reproduced by the real runner, not by a missing module');
+  assert.equal((result.evidence['after'] as { code: number }).code, 0);
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), 'exports.add = (a, b) => a + b;\n', 'the proved fix is in the repository');
+  assert.ok(existsSync(path.join(root, 'node_modules', 'mini-runner', 'index.js')), 'removing the temporary copy must not remove the source dependencies');
+  assert.match(result.diff, /a\/calc\.js/);
+  assert.doesNotMatch(result.diff, /node_modules/);
+});
+
+test('the repository test script is used when it exists, and the Node runner otherwise', async () => {
+  const { testCommandFor } = await import('./code-repair.js');
+  const withScript = dependencyRepo('command-with-script');
+  assert.deepEqual(testCommandFor(withScript, 'test/calc.js').via, 'package-script');
+  const withoutScript = repo('command-without-script');
+  assert.equal(testCommandFor(withoutScript, 'test/calc.test.mjs').via, 'node-test');
+  writeFileSync(path.join(withoutScript, 'package.json'), JSON.stringify({ scripts: { test: 'echo "Error: no test specified" && exit 1' } }));
+  assert.equal(testCommandFor(withoutScript, 'test/calc.test.mjs').via, 'node-test', 'the npm init placeholder is not a test command');
+});
+
+test('a diff with a broken hunk header is refused with the line, before anything is applied', () => {
+  const issues = validatePatch([
+    '--- a/lib/index.js',
+    '+++ b/lib/index.js',
+    '@@ -1,3 +1,3 @@', // valid
+    '-const a = 1;',
+    '+const a = 2;',
+    '@@ -9,2 9,2 @@', // missing the + on the new side
+    '-const b = 1;',
+    '+const b = 2;',
+    '',
+  ].join('\n'));
+  assert.equal(issues.length, 1, issues.join('; '));
+  assert.match(issues[0]!, /malformed hunk header at line 6/u);
+  assert.match(issues[0]!, /@@ -9,2 9,2 @@/u);
+});
+
+test('a well-formed diff passes the header check', () => {
+  assert.deepEqual(validatePatch('--- a/lib/index.js\n+++ b/lib/index.js\n@@ -1,1 +1,1 @@\n-const a = 1;\n+const a = 2;\n'), []);
 });

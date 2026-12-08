@@ -30,7 +30,10 @@ export type ConvergenceStandard = 'code-change' | 'general';
 
 /** The repair checks that together prove a fail-before/pass-after change. */
 export const CONVERGENCE_CHECK_IDS = ['defect-reproduced', 'targeted-tests'] as const;
+/** Recorded by a repair that proved the diff in an isolated copy and left the repository alone (historical). */
 export const SOURCE_UNTOUCHED_CHECK_ID = 'source-untouched';
+/** Recorded by a repair that proved the diff in a copy and then applied it to the repository the mission runs in. */
+export const SOURCE_LANDED_CHECK_ID = 'workspace-patched';
 
 export interface GeneralProof {
   checkId: 'fail-then-pass';
@@ -45,7 +48,8 @@ export interface ConvergenceProof {
   checkIds: string[];
   before: 'failed';
   after: 'passed';
-  sourceUnchanged: true;
+  /** True only for a historical repair that never edited the repository; a completed repair lands its diff. */
+  sourceUnchanged: boolean;
   runId: string | null;
 }
 
@@ -77,10 +81,16 @@ export function convergenceFromRepair(
     if (passed(checks.get(id))) carried.push(id);
     else reasons.push(`code.repair check ${id} did not pass (${checks.get(id)?.status ?? 'missing'})`);
   }
-  const untouched = result.sourceUnchanged === true || passed(checks.get(SOURCE_UNTOUCHED_CHECK_ID));
-  if (!untouched) reasons.push('code.repair did not record the source repository as untouched');
+  // The proof requires the proved diff to be in the repository the mission runs
+  // in. It used to require the opposite - that the repository was never edited -
+  // and that is why a repair and its verification could never meet: the fix only
+  // ever existed in an isolated copy the verifier could not see. A historical
+  // result that recorded the source as untouched is still accepted as evidence
+  // for the run it came from.
+  const landed = passed(checks.get(SOURCE_LANDED_CHECK_ID)) || passed(checks.get(SOURCE_UNTOUCHED_CHECK_ID));
+  if (!landed) reasons.push('code.repair did not record the proved diff as applied to the repository');
   if (reasons.length > 0 || carried.length !== CONVERGENCE_CHECK_IDS.length) return { proof: null, reasons };
-  return { proof: { checkIds: carried, before: 'failed', after: 'passed', sourceUnchanged: true, runId }, reasons: [] };
+  return { proof: { checkIds: carried, before: 'failed', after: 'passed', sourceUnchanged: result.sourceUnchanged === true, runId }, reasons: [] };
 }
 
 function runnableArtifact(workspaceId: string, missionId: string): ConvergenceArtifact | null {
