@@ -926,6 +926,31 @@ export function createMission(input: {
  * mission builder unchanged. A rejected/unavailable model never replaces the
  * deterministic plan with a partial model artifact.
  */
+/**
+ * Open a task's stored tool input, or fail the task and say why.
+ *
+ * A task whose input was sealed with a key this deployment does not have cannot
+ * run: nobody can read the input. The honest outcome is a failed task with the
+ * reason recorded, because the alternative - an exception thrown out of the
+ * claim loop - ends the block, and a database restored from a checkpoint written
+ * under an earlier keyring is exactly where this happens.
+ */
+export function openTaskInputForRun(
+  db: ReturnType<typeof getOsDb>,
+  workspaceId: string,
+  missionId: string,
+  task: { id: string; tool_input: string | null },
+): Record<string, unknown> | null {
+  try {
+    return openTaskToolInput<Record<string, unknown>>(workspaceId, task.id, task.tool_input, {});
+  } catch (error) {
+    db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?')
+      .run('failed', `sealed_input_unreadable: ${error instanceof Error ? error.message : String(error)}`.slice(0, 500), nowIso(), task.id);
+    audit(db, { workspaceId, actor: 'orchestrator', action: 'task.sealed_input_unreadable', subject: task.id, detail: { missionId } });
+    return null;
+  }
+}
+
 export async function createPlannedMission(input: {
   workspaceId: string; objective: string; actor?: string; track?: string; requestedBy?: string; correlationId?: string;
   memoryScopes?: MemoryScope[]; memoryScopeIds?: Partial<Record<MemoryScope, string[]>>;
@@ -1241,7 +1266,9 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
        scope and expiry, and fail closed on uncertainty. High-risk actions
        always require approval; autopilot cannot bypass class C. */
     const toolDef = task.tool ? getTool(task.tool, mission.workspace_id) : null;
-    let taskInput = openTaskToolInput<Record<string, unknown>>(mission.workspace_id, task.id, task.tool_input, {});
+    const openedInput = openTaskInputForRun(db, mission.workspace_id, missionId, task);
+    if (!openedInput) { failed = true; continue; }
+    let taskInput = openedInput;
     const bound = resolveInputBindings(mission.workspace_id, missionId, task, taskInput);
     if (bound.error) {
       db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?')
