@@ -50,14 +50,16 @@ test('reproduces a seeded defect, applies a minimal patch, verifies tests and pr
   });
   assert.equal(result.ok, true, result.error);
   assert.equal(result.stage, 'complete');
-  assert.equal(result.sourceUnchanged, true);
-  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG, 'source repository must remain untouched');
+  assert.equal(result.sourceUnchanged, false, 'a completed repair lands in the tree the mission runs against');
+  const landed = readFileSync(path.join(root, 'calc.js'), 'utf8');
+  assert.notEqual(landed, BUG, 'the proved diff is in the workspace, which is what verify_artifact measures');
+  assert.match(landed, /a \+ b/);
   assert.match(result.diff, /a\/calc\.js/);
   assert.match(result.diff, /\+export function add/);
   assert.ok(result.checks.some((check) => check.id === 'defect-reproduced' && check.status === 'passed'));
   assert.ok(result.checks.some((check) => check.id === 'targeted-tests' && check.status === 'passed'));
   assert.ok(result.checks.some((check) => check.id === 'regression-tests' && check.status === 'passed'));
-  assert.ok(result.checks.some((check) => check.id === 'source-untouched' && check.status === 'passed'));
+  assert.ok(result.checks.some((check) => check.id === 'workspace-patched' && check.status === 'passed'), 'and it is recorded as applied only after the copy proved it');
 });
 
 test('a patch that does not fix the test fails verification and leaves the source untouched', async () => {
@@ -69,7 +71,8 @@ test('a patch that does not fix the test fails verification and leaves the sourc
   });
   assert.equal(result.ok, false);
   assert.match(result.error ?? '', /Targeted tests failed/);
-  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG);
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG, 'a patch that fails in the isolated copy must never reach the workspace');
+  assert.ok(!result.checks.some((check) => check.id === 'workspace-patched'), 'and no workspace apply is even attempted');
   assert.ok(result.checks.some((check) => check.id === 'targeted-tests' && check.status === 'failed'));
 });
 
@@ -209,9 +212,9 @@ test('a context line that differs only in whitespace applies in place, and a dif
     testPath: 'test/calc.test.mjs', regressionPath: 'test', actor: 'repair-test',
   });
   assert.equal(result.ok, true, `a correct change with a whitespace-only context difference must land: ${result.error}`);
-  // code.repair never edits the source: the change lives in the diff it produced.
+  // The proved change is in the diff and, because it proved, in the tree as well.
   assert.match(result.diff, /\+  return a \+ b;/u, 'the fix is in the produced diff');
-  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), multi, 'and the source repository is untouched');
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), 'export function add(a, b) {\n  return a + b;\n}\n', 'and applied to the repository once the copy proved it');
 
   const wrong = path.join(workspacePath(WS), 'wrongline');
   mkdirSync(path.join(wrong, 'test'), { recursive: true });
@@ -253,7 +256,7 @@ test('a repository that needs its dependencies and its own test script can be ve
   assert.equal(result.evidence['dependencies'], 'linked from the source tree');
   assert.match(String((result.evidence['before'] as { output: string }).output), /FAIL adds/, 'the defect was reproduced by the real runner, not by a missing module');
   assert.equal((result.evidence['after'] as { code: number }).code, 0);
-  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), 'exports.add = (a, b) => a - b;\n', 'source stays untouched');
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), 'exports.add = (a, b) => a + b;\n', 'the proved fix is in the repository');
   assert.ok(existsSync(path.join(root, 'node_modules', 'mini-runner', 'index.js')), 'removing the temporary copy must not remove the source dependencies');
   assert.match(result.diff, /a\/calc\.js/);
   assert.doesNotMatch(result.diff, /node_modules/);

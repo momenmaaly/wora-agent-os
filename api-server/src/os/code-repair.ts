@@ -320,8 +320,9 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
   let source = '';
   let branch: string | null = null;
   let temp = '';
+  let workspaceTouched = false;
   const finish = (ok: boolean, error?: string): CodeRepairResult => ({
-    id, ok, stage, sourceUnchanged: true, branch, diff: redactSecrets(diff).value, checks, evidence,
+    id, ok, stage, sourceUnchanged: !workspaceTouched, branch, diff: redactSecrets(diff).value, checks, evidence,
     ...(error ? { error: redactSecrets(error).value.slice(0, 1_000) } : {}), durationMs: Date.now() - started,
   });
   try {
@@ -454,10 +455,21 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     checks.push({ id: 'diff-produced', status: diff.trim() ? 'passed' : 'failed', evidence: diff.trim() ? 'non-empty unified diff produced' : 'no diff produced' });
     checks.push({ id: 'diff-secret-scan', status: redaction.redactions.length ? 'failed' : 'passed', evidence: redaction.redactions.length ? `redacted signatures: ${redaction.redactions.join(', ')}` : 'no credential signatures in the diff' });
     if (!diff.trim() || redaction.redactions.length) throw new Error('Independent diff verification failed');
+    // The repair has proved itself in the isolated copy: the patch applied, the
+    // targeted test failed before and passed after, and the regression path
+    // passed. Only now are the same bytes applied to the repository the mission
+    // runs against, so a patch that fails or regresses never reaches it, and
+    // cloud.verify_artifact can measure the pair on the tree where the fix
+    // actually lives. git apply is atomic: a patch it cannot place is not
+    // partially applied.
+    const landed = await run('git', ['apply', '-p' + String(plan.stripLevel), '--ignore-whitespace', '--whitespace=nowarn'], { cwd: source, timeout: 20_000, input: patchText });
+    evidence['workspaceApply'] = { code: landed.code, prefix: evidence['applyPrefix'], stderr: landed.stderr.slice(0, 500) };
+    checks.push({ id: 'workspace-patched', status: landed.code === 0 ? 'passed' : 'failed', evidence: landed.code === 0 ? 'the proved diff was applied to the repository the mission runs against' : landed.stderr.slice(0, 300) });
+    if (landed.code !== 0) throw new Error('The proved patch did not apply to the repository: ' + landed.stderr.slice(0, 300));
+    workspaceTouched = true;
     evidence['sourceBranch'] = branch;
-    evidence['sourceUnchanged'] = true;
+    evidence['sourceUnchanged'] = false;
     stage = 'complete';
-    checks.push({ id: 'source-untouched', status: 'passed', evidence: 'all work occurred in a temporary copy; the source repository was not modified' });
     audit(getOsDb(), { workspaceId: input.workspaceId, actor: input.actor, action: 'code.repair.complete', subject: id, detail: { repoPath: input.repoPath, testPath: input.testPath, branch, durationMs: Date.now() - started, checks: checks.map((check) => check.id) } });
     return finish(true);
   } catch (error) {
