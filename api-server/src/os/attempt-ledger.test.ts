@@ -265,7 +265,9 @@ test('a separate process reads the attempts the first one wrote', () => {
     // handle on the file. Nothing about the first process survives except the row.
     const child = path.join(TMP, 'read-ledger.mts');
     writeFileSync(child, [
-      `import { getOsDb } from ${JSON.stringify(path.resolve('src/os/db.ts'))};`,
+      // Absolute, resolved from this test file rather than from the working
+      // directory, so the test runs the same from the repo root or from api-server.
+      `import { getOsDb } from ${JSON.stringify(path.join(path.dirname(new URL(import.meta.url).pathname), 'db.ts'))};`,
       'const db = getOsDb();',
       "const row = db.prepare('SELECT count(*) AS n, max(diff) AS diff, max(defect_type) AS type FROM os_attempts WHERE mission_id = ?').get(process.argv[2]) as { n: number; diff: string | null; type: string | null };",
       'console.log(JSON.stringify({ n: Number(row.n), diff: row.diff, type: row.type }));',
