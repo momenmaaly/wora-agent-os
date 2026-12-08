@@ -8,11 +8,25 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { runParallelCandidates } from './parallel-candidates.js';
+import { workspacePath } from './workspace.js';
 import { generateCandidates, type CandidateDrawer } from './candidate-generation.js';
 import { runMissionCandidates, candidateCount } from './repair-candidates.js';
 
 const WS = 'wora-repair-candidates';
+
+/** A real repository for the mission path to copy: the copy is the isolation. */
+function fixtureRepo(): string {
+  const repo = path.join(workspacePath(WS), 'fixture-repo');
+  rmSync(repo, { recursive: true, force: true });
+  mkdirSync(path.join(repo, 'src'), { recursive: true });
+  writeFileSync(path.join(repo, 'src', 'add.js'), 'export const add = (a, b) => a - b;\n');
+  return repo;
+}
+
+const FIX_DIFF = '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,1 +1,1 @@\n-export const add = (a, b) => a - b;\n+export const add = (a, b) => a + b;\n';
 
 function spec(id: string, patch: string, repoPath = 'fixture-repo') {
   return { id, toolInput: { repoPath, patch, defect: 'add returns the difference', testPath: 'test/add.test.js' } };
@@ -147,6 +161,7 @@ test('the mission fan-out stays out of the way when it does not apply', async ()
 });
 
 test('when nothing verifies the mission keeps the attempt that got furthest, still as a failure', async () => {
+  fixtureRepo();
   const stages = ['apply', 'reproduce', 'test'];
   let index = 0;
   const outcome = await runMissionCandidates({
@@ -190,4 +205,45 @@ test('the candidate count is bounded and readable from the environment', () => {
   assert.equal(candidateCount({ WORA_REPAIR_CANDIDATES: '1' }), 1);
   assert.equal(candidateCount({ WORA_REPAIR_CANDIDATES: '99' }), 5);
   assert.equal(candidateCount({ WORA_REPAIR_CANDIDATES: 'nonsense' }), 3);
+});
+
+test('the mission path runs candidates at once, each in its own copy of the repository', async () => {
+  const repo = fixtureRepo();
+  const seen = new Set<string>();
+  let arrived = 0;
+  let release: () => void = () => {};
+  const together = new Promise<void>((resolve) => { release = resolve; });
+
+  const outcome = await runMissionCandidates({
+    workspaceId: WS, objective: 'fix add', tool: 'code.repair', approvalRequired: false, count: 3,
+    baseInput: { repoPath: 'fixture-repo', patch: 'plan', defect: 'd', testPath: 'test/add.test.js' },
+    draw: async ({ index }) => ({
+      input: { repoPath: 'fixture-repo', patch: `patch-${index}`, defect: 'd', testPath: 'test/add.test.js' },
+      rationale: `draw ${index}`,
+    }),
+    runTool: async (input) => {
+      seen.add(String(input['repoPath']));
+      arrived += 1;
+      if (arrived === 3) release();
+      // Every candidate waits until all three are inside the tool. A run that
+      // serialises never gets here together, and says so instead of hanging.
+      const concurrent = await Promise.race([
+        together.then(() => true),
+        new Promise<boolean>((resolve) => { setTimeout(() => resolve(false), 5_000); }),
+      ]);
+      return {
+        ok: concurrent, tool: 'code.repair',
+        output: { ok: concurrent, stage: 'complete', diff: FIX_DIFF },
+        error: concurrent ? undefined : 'not run concurrently',
+        durationMs: 1,
+      };
+    },
+  });
+
+  assert.equal(outcome.used, true);
+  assert.equal(seen.size, 3, 'each candidate was pointed at its own copy of the repository');
+  assert.ok(!seen.has('fixture-repo'), 'no candidate was pointed at the mission repository itself');
+  assert.equal(outcome.record?.['maxConcurrency'], 3, `measured concurrency: ${String(outcome.record?.['maxConcurrency'])}`);
+  assert.equal(outcome.verified, true, 'the winner proved itself and its diff landed in the mission repository');
+  assert.match(readFileSync(path.join(repo, 'src', 'add.js'), 'utf8'), /a \+ b/u);
 });

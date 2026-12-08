@@ -149,8 +149,17 @@ test('a mission runs three candidate repairs, keeps the one that proved itself, 
   const losers = rows.filter((row) => !row.ok);
   assert.equal(losers.length, 2);
   assert.ok(losers.every((row) => row.reason.trim().length > 0), 'every loser kept the reason it lost');
-  assert.match(losers[1]?.reason ?? '', /not run: an earlier candidate already proved itself/u,
-    'once a candidate has been written into the repository the rest are not run');
+  // Each candidate runs in its own copy of the repository, so nothing queues
+  // behind one shared path and the run actually reaches more than one at a time.
+  assert.ok(!losers.some((row) => /not run: an earlier candidate/u.test(row.reason)),
+    `all three candidates ran: ${JSON.stringify(losers.map((row) => row.reason)).slice(0, 400)}`);
+  const isolation = candidates['isolation'] as { kind?: string; copies?: number } | undefined;
+  assert.equal(isolation?.kind, 'per-candidate-copy');
+  assert.equal(isolation?.copies, 3);
+  const measured = Number(candidates['maxConcurrency']);
+  assert.ok(measured >= 2, `measured max concurrency: ${String(candidates['maxConcurrency'])}`);
+  assert.equal((candidates['landing'] as { applied?: boolean } | undefined)?.applied, true,
+    `the winner's diff landed in the mission repository: ${JSON.stringify(candidates['landing'])}`);
 
   const detail = getMissionDetail(WS, missionId)!;
   assert.equal(detail.tasks[0]?.status, 'completed', JSON.stringify(detail.tasks[0]));
