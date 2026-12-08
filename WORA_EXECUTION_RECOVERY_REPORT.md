@@ -229,9 +229,11 @@ run, so nothing was confounded.
    line number, the proved diff lands in the mission workspace, the proof guard
    accepts the repository's declared test script while the pair stays mandatory,
    and convergence, the repair outcome invariant and the `cloud.verify_artifact`
-   outcome case all read the evidence that now exists. Merge pending green CI on
-   both workflows at the time of writing; the run ids are recorded in the branch's
-   final report update.
+   outcome case all read the evidence that now exists. Merged to main as `cb1b7c2`
+   after WORA CI 48062624529 (attempt 2) and WORA os tests 48062624534 were both
+   green on `6192694`; attempt 1 of that CI run failed on
+   `mission-runtime-process.test.ts` and passed on a rerun with no code change, and
+   that flake is recorded here rather than smoothed over.
 
 ## Findings
 
