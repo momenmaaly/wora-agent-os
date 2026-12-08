@@ -231,6 +231,10 @@ test('the mission path runs candidates at once, each in its own copy of the repo
         together.then(() => true),
         new Promise<boolean>((resolve) => { setTimeout(() => resolve(false), 5_000); }),
       ]);
+      // Real work takes time. An instant fake tool finishes inside one millisecond,
+      // which is too fine to tell "ran together" from "ran one after another", so
+      // each candidate holds its slot long enough for the overlap to be real.
+      if (concurrent) await new Promise<void>((resolve) => { setTimeout(resolve, 25); });
       return {
         ok: concurrent, tool: 'code.repair',
         output: { ok: concurrent, stage: 'complete', diff: FIX_DIFF },
