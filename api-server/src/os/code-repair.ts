@@ -301,7 +301,13 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
       // patch(1) says which file it could not find or which hunk it could not
       // place; the generic message left the re-planner guessing at the format,
       // and its guesses made the patch worse.
-      const complaint = applied.stderr.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 2).join('; ');
+      // patch(1) prints its complaint on stdout ("Hunk #1 FAILED at 1"), not on
+      // stderr. Reading only stderr produced "Patch did not apply cleanly" with
+      // no reason at all, which is why every re-plan repeated the same mistake.
+      const complaint = `${applied.stdout}\n${applied.stderr}`.split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith('|') && !/^-+$/u.test(line))
+        .slice(0, 3).join('; ');
       const rejects = evidence['apply'] && typeof evidence['apply'] === 'object' ? (evidence['apply'] as Record<string, unknown>)['rejects'] : undefined;
       const rejected = Array.isArray(rejects) && rejects.length ? ` Rejected hunks: ${String(rejects[0]).split('\n').slice(1, 4).join(' / ').slice(0, 300)}` : '';
       throw new Error(`Patch did not apply cleanly${complaint ? `: ${complaint}` : ''}. code.repair applies the diff with ${evidence['applyPrefix'] as string} in the repository copy, so paths must be relative to the repository root.${rejected}`);

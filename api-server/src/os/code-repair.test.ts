@@ -144,4 +144,6 @@ test('a patch that passes the context check but cannot be placed keeps its rejec
   assert.ok(Array.isArray(apply.rejects) && apply.rejects.length >= 1, 'the rejected hunk must survive the discarded temporary copy');
   assert.match(apply.rejects!.join('\n'), /calc\.js\.rej/);
   assert.match(result.error ?? '', /Patch did not apply cleanly/);
+  // patch(1) reports the failed hunk on stdout; the reason has to reach the caller.
+  assert.match(result.error ?? '', /Hunk #2 FAILED|Reversed \(or previously applied\)/);
 });
