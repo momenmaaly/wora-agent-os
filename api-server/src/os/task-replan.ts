@@ -10,6 +10,8 @@
  */
 import { getTool } from './tools.js';
 import { protectedWriteGap } from './protected-writes.js';
+import { repairContextForObjective } from './repair-context.js';
+import { resolveInWorkspace, workspacePath } from './workspace.js';
 import { invokeProvider, resolvePlannerConfig, type PlannerConfig } from './planner.js';
 
 export interface TaskReplanRequest {
@@ -80,18 +82,37 @@ export function validateReplannedInput(input: {
   return { ok: true, input: candidate };
 }
 
-function replanMessages(request: TaskReplanRequest): { system: string; user: string } {
+export function replanMessages(request: TaskReplanRequest): { system: string; user: string } {
   const schema = toolSchema(request.workspaceId, request.tool);
   const system = 'You repair a single failed tool call. Output one JSON object with exactly two keys: "input" (the corrected tool input) and "rationale" (one sentence). No prose, no markdown, no code fences. Never invent facts the task does not supply.';
-  const user = [
+  const lines = [
     `Task: ${request.objective.slice(0, 600)}`,
     `Tool: ${request.tool}`,
     `Tool input fields: ${schema ? schema.properties.join(', ') || '(none)' : 'unknown'}`,
     `Required: ${schema ? schema.required.join(', ') || '(none)' : 'unknown'}`,
     `Input that failed: ${JSON.stringify(request.previousInput).slice(0, 2_000)}`,
     `Why it failed: ${request.failure.join(' | ').slice(0, 1_500)}`,
-    'Return the smallest correction that addresses that failure.',
-  ].join('\n');
+  ];
+  // A repair is re-planned against the real file, not against a memory of it.
+  // Four of five real failures wrote a hunk whose context was nowhere in the
+  // checked-out tree, and the re-plan was the second chance to do the same
+  // thing. Only added when the repository is actually readable: a path that
+  // does not exist must not turn into "the file is missing" in the prompt.
+  if (request.tool === 'code.repair') {
+    const repoPath = typeof request.previousInput['repoPath'] === 'string' ? request.previousInput['repoPath'] : '';
+    if (repoPath) {
+      // repoPath is what the plan wrote, usually relative to the mission
+      // workspace ("fixture-median"). Resolving it against the process cwd found
+      // nothing, so the re-plan went out without the file - the same blind patch
+      // that failed the first time, one attempt later.
+      let resolved = repoPath;
+      try { resolved = resolveInWorkspace(request.workspaceId, repoPath); } catch { /* an unresolvable path is reported by the context below */ }
+      const context = repairContextForObjective({ workspaceRoot: workspacePath(request.workspaceId), objective: request.objective, repoPath: resolved });
+      if (context.context.text) lines.push(context.context.text);
+    }
+  }
+  lines.push('Return the smallest correction that addresses that failure.');
+  const user = lines.join('\n');
   return { system, user };
 }
 

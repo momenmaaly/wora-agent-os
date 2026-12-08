@@ -81,6 +81,138 @@ export function validatePatch(patch: string): string[] {
   return [...new Set(issues)];
 }
 
+export interface PatchPlan {
+  /** The strip level `patch(1)` needs: 1 for `a/`+`b/` headers, 0 for bare repository paths. */
+  stripLevel: 0 | 1;
+  /** Why the patch cannot be placed against the checked-out tree, empty when it can. */
+  reasons: string[];
+}
+
+interface PatchSection { raw: string; stripped: string; oldBlocks: string[][]; }
+
+function stripPrefix(value: string): string {
+  return value.replace(/^[ab]\//u, '');
+}
+
+function parseSections(patch: string): PatchSection[] {
+  const sections: PatchSection[] = [];
+  let current: PatchSection | null = null;
+  let block: string[] | null = null;
+  for (const line of patch.split(/\r?\n/u)) {
+    if (line.startsWith('--- ')) {
+      const raw = line.slice(4).trim().split(/\s+/u)[0] ?? '';
+      current = { raw, stripped: stripPrefix(raw), oldBlocks: [] };
+      sections.push(current);
+      block = null;
+      continue;
+    }
+    if (line.startsWith('+++ ')) {
+      // A created file is named only by the +++ header; the --- side is /dev/null.
+      if (current && current.raw === '/dev/null') {
+        const raw = line.slice(4).trim().split(/\s+/u)[0] ?? '';
+        current.raw = raw;
+        current.stripped = stripPrefix(raw);
+      }
+      continue;
+    }
+    if (line.startsWith('@@')) {
+      block = [];
+      current?.oldBlocks.push(block);
+      continue;
+    }
+    if (block && (line.startsWith(' ') || line.startsWith('-')) && !line.startsWith('--- ')) {
+      block.push(line.slice(1));
+    }
+  }
+  return sections;
+}
+
+function readLines(file: string): string[] | null {
+  try {
+    const text = readFileSync(file, 'utf8');
+    if (text.length > 2_000_000) return null;
+    const lines = text.split(/\r?\n/u);
+    if (lines.length && lines[lines.length - 1] === '') lines.pop();
+    return lines;
+  } catch { return null; }
+}
+
+function containsBlock(file: string[], block: string[]): boolean {
+  if (!block.length) return true;
+  for (let start = 0; start + block.length <= file.length; start += 1) {
+    let matched = true;
+    for (let offset = 0; offset < block.length; offset += 1) {
+      if (file[start + offset] !== block[offset]) { matched = false; break; }
+    }
+    if (matched) return true;
+  }
+  return false;
+}
+
+function shorten(value: string): string {
+  const line = value.replace(/\s+$/u, '');
+  return line.length > 120 ? `${line.slice(0, 120)}…` : line;
+}
+
+/**
+ * Check a patch against the tree it will be applied to before `patch(1)` runs.
+ *
+ * The failures that mattered were not `patch(1)` bugs: a model wrote hunks
+ * against a file it remembered rather than the file that exists, and the only
+ * report was "Hunk #1 FAILED at 1", which told the re-planner nothing it could
+ * act on. This names the file and the exact line that is not there, so the next
+ * attempt can be planned against the real content. It also resolves the strip
+ * level once, so a diff written without `a/`+`b/` prefixes applies instead of
+ * failing on a path that is otherwise correct.
+ */
+export function planPatch(patch: string, repoDir: string): PatchPlan {
+  const sections = parseSections(patch).filter((section) => section.raw && section.raw !== '/dev/null');
+  if (!sections.length) return { stripLevel: 1, reasons: ['patch has no file headers'] };
+  const at = (dir: string, relative: string) => path.join(dir, relative);
+  // `patch -p1` strips one leading component, so the level is decided by the
+  // headers themselves: every section carrying the `a/`+`b/` pair needs -p1, and
+  // a diff written with plain repository paths needs -p0. Guessing from whether
+  // a file exists would misread a bare `bin/x.js` as prefixed.
+  const stripLevel: 0 | 1 = sections.every((section) => /^[ab]\//u.test(section.raw)) ? 1 : 0;
+  const reasons: string[] = [];
+  for (const section of sections) {
+    const target = stripLevel === 1 ? section.stripped : section.raw;
+    const file = readLines(at(repoDir, target));
+    for (const [index, block] of section.oldBlocks.entries()) {
+      const hunkNumber = index + 1;
+      if (!block.length) {
+        if (file) reasons.push(`${target} hunk ${hunkNumber} adds to a file that already exists`);
+        continue;
+      }
+      if (!file) { reasons.push(`${target} does not exist in the repository, so hunk ${hunkNumber} cannot be placed`); continue; }
+      if (containsBlock(file, block)) continue;
+      const missing = block.find((line) => !file.includes(line));
+      reasons.push(missing === undefined
+        ? `${target} hunk ${hunkNumber} has context lines that appear in the file but not together, so it was written against different content`
+        : `${target} does not contain "${shorten(missing)}", so hunk ${hunkNumber} was written against content the file does not have`);
+    }
+  }
+  return { stripLevel, reasons: [...new Set(reasons)].slice(0, 4) };
+}
+
+function rejectedHunks(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (current: string, depth: number): void => {
+    if (depth > 4 || out.length >= 3) return;
+    let entries;
+    try { entries = readdirSync(current, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (out.length >= 3) return;
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) { if (entry.name !== '.git' && entry.name !== 'node_modules') walk(full, depth + 1); continue; }
+      if (!entry.name.endsWith('.rej')) continue;
+      try { out.push(`${path.relative(dir, full)}:\n${readFileSync(full, 'utf8').slice(0, 1_500)}`); } catch { /* best effort */ }
+    }
+  };
+  walk(dir, 0);
+  return out;
+}
+
 async function run(command: string, args: string[], options: { cwd: string; timeout: number; input?: string }): Promise<{ code: number; stdout: string; stderr: string; timedOut: boolean }> {
   return new Promise((resolve) => {
     const child = execFile(command, args, { cwd: options.cwd, timeout: options.timeout, maxBuffer: 1_048_576, env: { PATH: process.env['PATH'] ?? '/usr/local/bin:/usr/bin:/bin', NODE_ENV: 'test' } }, (error, stdout, stderr) => {
@@ -145,15 +277,40 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     if (before.code === 0) throw new Error('Defect was not reproduced: the targeted test already passes');
 
     stage = 'apply';
-    const applied = await run('patch', ['-p1', '--batch', '--forward'], { cwd: temp, timeout: 20_000, input: input.patch });
+    // Checked against the checked-out tree before patch(1) runs: a hunk written
+    // against content the file does not have is refused here, with the reason,
+    // and the strip level is decided once from the headers rather than assumed.
+    const plan = planPatch(input.patch, temp);
+    evidence['applyPrefix'] = plan.stripLevel === 1 ? '-p1' : '-p0';
+    checks.push({
+      id: 'patch-context',
+      status: plan.reasons.length ? 'failed' : 'passed',
+      evidence: plan.reasons.length ? redactSecrets(plan.reasons.join('; ')).value : `every hunk's context exists in the checked-out tree (${evidence['applyPrefix'] as string})`,
+    });
+    if (plan.reasons.length) throw new Error(`Patch refused: ${redactSecrets(plan.reasons.join('; ')).value}`);
+    const applied = await run('patch', [plan.stripLevel === 1 ? '-p1' : '-p0', '--batch', '--forward'], { cwd: temp, timeout: 20_000, input: input.patch });
     evidence['apply'] = { code: applied.code, stdout: applied.stdout.slice(0, 2_000), stderr: applied.stderr.slice(0, 2_000) };
+    if (applied.code !== 0) {
+      // The temporary copy is discarded, so the rejected hunks are kept in the
+      // run evidence: they are what the re-plan has to read to see why it failed.
+      const rejects = rejectedHunks(temp).map((entry) => redactSecrets(entry).value);
+      if (rejects.length) evidence['apply'] = { ...(evidence['apply'] as Record<string, unknown>), rejects };
+    }
     checks.push({ id: 'patch-applied', status: applied.code === 0 ? 'passed' : 'failed', evidence: applied.code === 0 ? 'patch applied cleanly' : applied.stderr.slice(0, 500) });
     if (applied.code !== 0) {
       // patch(1) says which file it could not find or which hunk it could not
       // place; the generic message left the re-planner guessing at the format,
       // and its guesses made the patch worse.
-      const complaint = applied.stderr.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 2).join('; ');
-      throw new Error(`Patch did not apply cleanly${complaint ? `: ${complaint}` : ''}. code.repair applies the diff with patch -p1 in the repository copy, so paths must be relative to the repository root and carry the a/ and b/ prefixes.`);
+      // patch(1) prints its complaint on stdout ("Hunk #1 FAILED at 1"), not on
+      // stderr. Reading only stderr produced "Patch did not apply cleanly" with
+      // no reason at all, which is why every re-plan repeated the same mistake.
+      const complaint = `${applied.stdout}\n${applied.stderr}`.split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith('|') && !/^-+$/u.test(line))
+        .slice(0, 3).join('; ');
+      const rejects = evidence['apply'] && typeof evidence['apply'] === 'object' ? (evidence['apply'] as Record<string, unknown>)['rejects'] : undefined;
+      const rejected = Array.isArray(rejects) && rejects.length ? ` Rejected hunks: ${String(rejects[0]).split('\n').slice(1, 4).join(' / ').slice(0, 300)}` : '';
+      throw new Error(`Patch did not apply cleanly${complaint ? `: ${complaint}` : ''}. code.repair applies the diff with ${evidence['applyPrefix'] as string} in the repository copy, so paths must be relative to the repository root.${rejected}`);
     }
 
     stage = 'test';
