@@ -157,6 +157,27 @@ export function attemptsForMission(db: OsDatabase, missionId: string, limit = 50
   return rows.map(rowToRecord);
 }
 
+/**
+ * The newest attempts in a workspace, whatever kind they were. Used only when a
+ * failure matched no defect type: the vocabulary going quiet must not turn the
+ * ledger off, or the one failure nobody has seen before is the one the re-plan
+ * never hears about.
+ */
+export function recentAttempts(
+  db: OsDatabase,
+  options: { workspaceId: string; excludeMission?: string; limit?: number } = { workspaceId: '' },
+): AttemptRecord[] {
+  if (!options.workspaceId) return [];
+  const limit = Math.min(Math.max(options.limit ?? 3, 1), 50);
+  const rows = db.prepare(
+    `SELECT mission_id, attempt, defect_type, raw_failure_reason, diff, verdict, gate_code, block, workspace_id, repo, tool, stage, provider, model, at
+       FROM os_attempts
+      WHERE workspace_id = ? AND mission_id <> ? AND defect_type IS NOT NULL
+      ORDER BY at DESC LIMIT ?`,
+  ).all(options.workspaceId, options.excludeMission ?? '', limit) as unknown as AttemptRow[];
+  return rows.map(rowToRecord);
+}
+
 /** One line per record: what was tried before, and how it ended. */
 export function attemptBrief(records: AttemptRecord[]): string[] {
   return records.map((record) => {
@@ -172,15 +193,33 @@ export function attemptBrief(records: AttemptRecord[]): string[] {
  * Classifies the current failure first, so the reader looks for the same kind of
  * problem rather than the same wording.
  */
+/**
+ * Said plainly, in the brief itself, when the failure matched no type: the
+ * re-plan has to know these records were not selected for being the same kind of
+ * problem, only for being the most recent ones.
+ */
+export const UNMATCHED_FAILURE_NOTE =
+  '[no defect type matched this failure] the most recent attempts in this workspace follow, in case one of them is the same problem';
+
 export function priorAttemptBrief(
   db: OsDatabase,
   input: { workspaceId: string; failureReason: string; verdict?: string; excludeMission?: string; limit?: number },
 ): string[] {
   const defectType = classifyDefect({ failureReason: input.failureReason, verdict: input.verdict ?? 'failed' });
-  if (defectType === 'unknown') return [];
-  return attemptBrief(priorAttemptsOfType(db, defectType, {
-    workspaceId: input.workspaceId, excludeMission: input.excludeMission, limit: input.limit ?? 3,
+  const limit = input.limit ?? 3;
+  const sameType = attemptBrief(priorAttemptsOfType(db, defectType, {
+    workspaceId: input.workspaceId, excludeMission: input.excludeMission, limit,
   }));
+  if (sameType.length > 0) return sameType;
+  // A recognised type with nothing recorded under it has no history to hand over.
+  if (defectType !== 'unknown') return [];
+  // An unrecognised failure reads the newest attempts instead of nothing. The
+  // wording that matches no rule is exactly the case where a second attempt most
+  // needs to know what the first one already tried.
+  const recent = attemptBrief(recentAttempts(db, {
+    workspaceId: input.workspaceId, excludeMission: input.excludeMission, limit,
+  }));
+  return recent.length > 0 ? [UNMATCHED_FAILURE_NOTE, ...recent] : [];
 }
 
 export function ledgerSummary(records: AttemptRecord[]): { byType: Record<string, { attempts: number; passed: number; failed: number }>; rejected: number; unknown: number } {
