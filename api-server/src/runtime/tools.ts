@@ -226,7 +226,7 @@ const writeTool: ToolDefinition = {
     const session = await ensureRuntimeSession(ctx, input.sessionId);
     const written = writeSessionFile({ workspaceId: ctx.workspaceId, sessionId: session.id, path: input.path, content: input.content, actor: principal(ctx) });
     const kind = input.path.endsWith('.md') ? 'markdown' : input.path.endsWith('.json') ? 'json' : 'file';
-    const artifact = addRuntimeArtifact({ workspaceId: ctx.workspaceId, sessionId: session.id, missionId: ctx.missionId, name: path.basename(input.path), kind, mimeType: kind === 'markdown' ? 'text/markdown; charset=utf-8' : kind === 'json' ? 'application/json' : 'text/plain; charset=utf-8', storagePath: path.join(sessionWorkingDirectory(session), input.path) });
+    const artifact = addRuntimeArtifact({ workspaceId: ctx.workspaceId, sessionId: session.id, missionId: ctx.missionId, name: path.basename(input.path), kind, mimeType: kind === 'markdown' ? 'text/markdown; charset=utf-8' : kind === 'json' ? 'application/json' : 'text/plain; charset=utf-8', storagePath: path.join(session.workspaceDir, input.path) });
     return { ...written, sessionId: session.id, environment: 'cloud', artifactId: artifact.id, artifact: { id: artifact.id, name: artifact.name, kind: artifact.kind, sizeBytes: artifact.sizeBytes } };
   },
 };

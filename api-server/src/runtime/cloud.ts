@@ -239,7 +239,7 @@ export function sessionWorkingDirectory(session: RuntimeSession): string {
 export function writeSessionFile(input: { workspaceId: string; sessionId: string; path: string; content: string; actor: string; internal?: boolean }): { path: string; bytes: number } {
   const session = requireRunningSession(input.workspaceId, input.sessionId, input.actor, input.internal === true);
   if (Buffer.byteLength(input.content, 'utf8') > 2 * 1024 * 1024) throw new Error('File content exceeds the 2 MB cloud write limit');
-  const target = resolveSessionPath(sessionWorkingDirectory(session), input.path);
+  const target = resolveSessionPath(session.workspaceDir, input.path);
   mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
   const fd = openSync(target, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o600);
   try { writeFileSync(fd, input.content, 'utf8'); } finally { closeSync(fd); }
@@ -251,7 +251,7 @@ export function writeSessionFile(input: { workspaceId: string; sessionId: string
 
 export function readSessionFile(input: { workspaceId: string; sessionId: string; path: string; maxBytes?: number; actor: string; internal?: boolean }): { path: string; content: string; bytes: number; truncated: boolean } {
   const session = requireRunningSession(input.workspaceId, input.sessionId, input.actor, input.internal === true);
-  const target = resolveSessionPath(sessionWorkingDirectory(session), input.path);
+  const target = resolveSessionPath(session.workspaceDir, input.path);
   const stat = statSync(target);
   if (!stat.isFile()) throw new Error('Path is not a file');
   const cap = Math.min(input.maxBytes ?? 256_000, 1_000_000);
@@ -262,7 +262,7 @@ export function readSessionFile(input: { workspaceId: string; sessionId: string;
 
 export function listSessionFiles(workspaceId: string, sessionId: string, dir: string, actor: string, internal = false): Array<{ name: string; type: string; size: number | null }> {
   const session = requireRunningSession(workspaceId, sessionId, actor, internal);
-  const target = resolveSessionPath(sessionWorkingDirectory(session), dir);
+  const target = resolveSessionPath(session.workspaceDir, dir);
   const stat = statSync(target);
   if (!stat.isDirectory()) throw new Error('Path is not a directory');
   return readdirSync(target, { withFileTypes: true }).slice(0, 500).map((entry) => {
@@ -277,7 +277,7 @@ export function addRuntimeArtifact(input: {
 }): { id: string; name: string; kind: string; mimeType: string; sizeBytes: number; createdAt: string; path: string } {
   const session = getRuntimeSession(input.workspaceId, input.sessionId);
   if (!session) throw new Error('Cloud session not found');
-  const working = sessionWorkingDirectory(session);
+  const working = session.workspaceDir;
   const target = resolveSessionPath(working, path.relative(working, input.storagePath));
   const stat = statSync(target);
   if (!stat.isFile()) throw new Error('Artifact path is not a file');
@@ -310,7 +310,7 @@ export function getRuntimeArtifact(workspaceId: string, artifactId: string, acto
   const session = getRuntimeSession(workspaceId, String(row['session_id']));
   if (!session) return null;
   assertRuntimeSessionAccess(workspaceId, session, actor, internal);
-  const working = sessionWorkingDirectory(session);
+  const working = session.workspaceDir;
   const absolutePath = resolveSessionPath(working, path.relative(working, String(row['storage_path'])));
   return existsSync(absolutePath) ? { row, absolutePath } : null;
 }

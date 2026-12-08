@@ -219,6 +219,20 @@ The merge was held until after the 06:00 UTC slot so the scheduler could be judg
 on the seal rather than on a main that changed underneath it; the slot produced no
 run, so nothing was confounded.
 
+5. `fix/repair-dependencies-and-cwd` (`4f4dba4`, `4de989f`, `318d6c1`, `de206a3`,
+   `13c6de1`, `35173ed`, `ae661d4`, `475b784`, `d3d8a08`, `436834f`, `02f24b7`,
+   `47b3fc3`, `2fa210f`, `379b299`): the repair runs the repository's own test
+   script with its `node_modules` linked, the planner's cwd is anchored to the
+   repository the objective names, `cloud.verify_artifact` takes a `cwd` and
+   resolves the artifact against it, the artifact anchor rewrites the command's own
+   references when the directory moves, a malformed hunk header is refused with its
+   line number, the proved diff lands in the mission workspace, the proof guard
+   accepts the repository's declared test script while the pair stays mandatory,
+   and convergence, the repair outcome invariant and the `cloud.verify_artifact`
+   outcome case all read the evidence that now exists. Merge pending green CI on
+   both workflows at the time of writing; the run ids are recorded in the branch's
+   final report update.
+
 ## Findings
 
 ### 1. The workspace root was assumed to be the repository, in three places
@@ -241,7 +255,14 @@ once a mission ran against `mri`:
 Each is fixed and each is covered by a test that fails when the fix is reverted:
 planner cwd anchoring (`4f4dba4`), path and command anchoring with an explicit
 `cwd` (`318d6c1`, `35173ed`, `ae661d4`), and `sessionWorkingDirectory()`
-(`de206a3`).
+(`de206a3`, `379b299`). The last one is deliberately narrow: paths that a
+command produced resolve where commands run, while a session's own files stay
+in its own directory. Applying it to session files as well broke session
+isolation, one session reading another's file, and the runtime tests caught it.
+That leaves one known mismatch, stated here rather than hidden: a file written
+with `cloud.write_file` lives in the session directory, so a plan that writes a
+file and then verifies it with `cloud.verify_artifact` will not find it. No
+mission in the hunt used that shape.
 
 ### 2. Repair and verification measured different trees
 
