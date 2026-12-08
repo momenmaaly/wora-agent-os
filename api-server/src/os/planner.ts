@@ -28,6 +28,7 @@ import { repairPlanViolations } from './repair-plan-guard.js';
 import { extractPaths, repairContextForObjective } from './repair-context.js';
 import { workspacePath } from './workspace.js';
 import { isChatCapableModel } from './model-capability.js';
+import { anchorExecToRepository } from './plan-working-directory.js';
 
 /**
  * A cloud workspace exists for every mission. A plan that pins a tool to
@@ -631,9 +632,10 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
         if (planTry === 1) { feedback = planErrors.join('\n'); continue; }
         return fallback('unsafe_plan_rejected', planErrors.slice(0, 12), base);
       }
+      const anchoredTasks = anchorExecToRepository(workspacePath(input.workspaceId), input.objective, validated.tasks).tasks;
       return {
         source: 'model',
-        tasks: validated.tasks,
+        tasks: anchoredTasks,
         provider: attempt.cfg.provider,
         model: attempt.cfg.model,
         latencyMs,

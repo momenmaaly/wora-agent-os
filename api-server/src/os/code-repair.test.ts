@@ -224,3 +224,47 @@ test('a context line that differs only in whitespace applies in place, and a dif
   });
   assert.equal(refused.ok, false, 'a context line with different content must still be refused');
 });
+
+// A repository whose tests need an installed dependency and run through its own
+// test script. The old verifier copied the tree without node_modules and ran
+// `node --test` on the named path, so a repository like this could never be
+// verified whatever the patch was: the dependency was missing in the copy.
+function dependencyRepo(name: string): string {
+  const root = path.join(workspacePath(WS), name);
+  mkdirSync(path.join(root, 'test'), { recursive: true });
+  mkdirSync(path.join(root, 'node_modules', 'mini-runner'), { recursive: true });
+  mkdirSync(path.join(root, '.git'), { recursive: true });
+  writeFileSync(path.join(root, '.git', 'HEAD'), 'ref: refs/heads/feature/repair\n');
+  writeFileSync(path.join(root, 'node_modules', 'mini-runner', 'index.js'), "exports.check = (ok, message) => { if (!ok) { console.error('FAIL ' + message); process.exit(1); } console.log('ok ' + message); };\n");
+  writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name, scripts: { test: 'node test/calc.js' } }));
+  writeFileSync(path.join(root, 'calc.js'), 'exports.add = (a, b) => a - b;\n');
+  writeFileSync(path.join(root, 'test', 'calc.js'), "const { check } = require('mini-runner');\nconst { add } = require('../calc');\ncheck(add(1, 2) === 3, 'adds');\n");
+  return root;
+}
+
+test('a repository that needs its dependencies and its own test script can be verified', async () => {
+  const root = dependencyRepo('dependency-repo');
+  const result = await repairRepository({
+    workspaceId: WS, repoPath: 'dependency-repo', defect: 'add() subtracts instead of adding',
+    patch: '--- a/calc.js\n+++ b/calc.js\n@@ -1 +1 @@\n-exports.add = (a, b) => a - b;\n+exports.add = (a, b) => a + b;\n',
+    testPath: 'test/calc.js', actor: 'repair-test',
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.evidence['dependencies'], 'linked from the source tree');
+  assert.match(String((result.evidence['before'] as { output: string }).output), /FAIL adds/, 'the defect was reproduced by the real runner, not by a missing module');
+  assert.equal((result.evidence['after'] as { code: number }).code, 0);
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), 'exports.add = (a, b) => a - b;\n', 'source stays untouched');
+  assert.ok(existsSync(path.join(root, 'node_modules', 'mini-runner', 'index.js')), 'removing the temporary copy must not remove the source dependencies');
+  assert.match(result.diff, /a\/calc\.js/);
+  assert.doesNotMatch(result.diff, /node_modules/);
+});
+
+test('the repository test script is used when it exists, and the Node runner otherwise', async () => {
+  const { testCommandFor } = await import('./code-repair.js');
+  const withScript = dependencyRepo('command-with-script');
+  assert.deepEqual(testCommandFor(withScript, 'test/calc.js').via, 'package-script');
+  const withoutScript = repo('command-without-script');
+  assert.equal(testCommandFor(withoutScript, 'test/calc.test.mjs').via, 'node-test');
+  writeFileSync(path.join(withoutScript, 'package.json'), JSON.stringify({ scripts: { test: 'echo "Error: no test specified" && exit 1' } }));
+  assert.equal(testCommandFor(withoutScript, 'test/calc.test.mjs').via, 'node-test', 'the npm init placeholder is not a test command');
+});

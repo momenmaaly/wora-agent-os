@@ -8,7 +8,7 @@
  * verification therefore rolls back by discarding the copy.
  */
 import { execFile } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { audit, getOsDb, newId } from './db.js';
 import { resolveInWorkspace, workspacePath } from './workspace.js';
@@ -275,11 +275,30 @@ async function run(command: string, args: string[], options: { cwd: string; time
   });
 }
 
+/**
+ * How a repository's tests are run. A repository that declares its own `test`
+ * script is run with that script, because its tests may need a runner that is not
+ * `node --test` (tape, mocha, jest) and its dependencies; a repository without one
+ * falls back to the Node test runner on the named path. The placeholder script
+ * `npm init` writes ("no test specified") is not a test command.
+ */
+export function testCommandFor(cwd: string, relativeTestPath: string): { command: string; args: string[]; via: 'package-script' | 'node-test' } {
+  try {
+    const manifest = JSON.parse(readFileSync(path.join(cwd, 'package.json'), 'utf8')) as { scripts?: { test?: unknown } };
+    const script = manifest.scripts?.test;
+    if (typeof script === 'string' && script.trim() && !/no test specified/iu.test(script)) {
+      return { command: 'npm', args: ['test', '--silent'], via: 'package-script' };
+    }
+  } catch { /* no readable manifest: the Node runner is the fallback */ }
+  const absolute = path.join(cwd, relativeTestPath);
+  const args = existsSync(absolute) && statSync(absolute).isDirectory() ? ['--test'] : ['--test', relativeTestPath];
+  return { command: process.execPath, args, via: 'node-test' };
+}
+
 async function runNodeTests(cwd: string, testPath: string): Promise<{ code: number; output: string; timedOut: boolean }> {
   const relative = safeRelative(testPath, 'testPath');
-  const absolute = path.join(cwd, relative);
-  const args = existsSync(absolute) && statSync(absolute).isDirectory() ? ['--test'] : ['--test', relative];
-  const result = await run(process.execPath, args, { cwd, timeout: 30_000 });
+  const plan = testCommandFor(cwd, relative);
+  const result = await run(plan.command, plan.args, { cwd, timeout: 60_000 });
   return { code: result.code, output: `${result.stdout}${result.stderr}`.trim().slice(0, 8_000), timedOut: result.timedOut };
 }
 
@@ -319,6 +338,15 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
       recursive: true,
       filter: (candidate) => !/(?:^|\/)(?:\.git|node_modules|\.repairs)(?:\/|$)/u.test(candidate.slice(source.length)),
     });
+    // The copy leaves node_modules out so the patch cannot write into it and the copy
+    // stays small, but a repository whose tests need installed dependencies cannot be
+    // verified without them. They are linked in, not copied. A link is not read-only:
+    // what keeps a patch out of node_modules is the protected-path check on the diff.
+    const dependencies = path.join(source, 'node_modules');
+    if (existsSync(dependencies) && statSync(dependencies).isDirectory()) {
+      symlinkSync(dependencies, path.join(temp, 'node_modules'), 'dir');
+      evidence['dependencies'] = 'linked from the source tree';
+    }
     stage = 'reproduce';
     const before = await runNodeTests(temp, input.testPath);
     evidence['before'] = { code: before.code, timedOut: before.timedOut, output: before.output };
