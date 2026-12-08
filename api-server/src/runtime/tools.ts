@@ -4,7 +4,7 @@
  * Tools are thin wrappers around the durable runtime managers. Authorization,
  * approval, audit, redaction and timeout enforcement remain in runTool().
  */
-import { existsSync, renameSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { assertSafeOutboundUrl } from '../lib/safe-fetch.js';
@@ -455,9 +455,37 @@ const desktopTools: ToolDefinition[] = [
   },
 ];
 
+/** The `test` script a repository declares, or null when it declares no real one. */
+function declaredTestScript(cwd: string): string | null {
+  try {
+    const manifest = JSON.parse(readFileSync(path.join(cwd, 'package.json'), 'utf8')) as { scripts?: { test?: unknown } };
+    const script = manifest.scripts?.test;
+    if (typeof script === 'string' && script.trim() && !/no test specified/iu.test(script)) return script.trim();
+  } catch { /* no readable manifest: there is no declared script to accept */ }
+  return null;
+}
+
+/**
+ * Whether a command is the repository's own declared test run. A repo whose
+ * runner takes no file argument (tape, jest, mocha) cannot name the artifact in
+ * its test command at all, so requiring the path there rejects a command that is
+ * exactly right. The fail-then-pass pair below is what makes a trivial command
+ * impossible: a command that ignores the artifact exits the same way with it and
+ * without it. The path-naming rule only has to stop a command that is not the
+ * repository's test run from standing in for one.
+ */
+function runsDeclaredTestScript(cwd: string, command: string): boolean {
+  const script = declaredTestScript(cwd);
+  if (!script) return false;
+  const trimmed = command.trim();
+  if (trimmed === script) return true;
+  const npmTest = /^(?:npm|pnpm|yarn)\s+(?:run\s+)?test(?:\s+(?:--?[\w-]+|--silent))*$/u;
+  return npmTest.test(trimmed);
+}
+
 const verifyArtifactTool: ToolDefinition = {
   id: 'cloud.verify_artifact', name: 'Prove an Artifact Fails Before and Passes After',
-  description: 'Runs a command that inspects an artifact twice: once with the artifact moved aside, where the command must fail, and once with the artifact in place, where it must pass. Records that pair as convergence proof. The command must reference the artifact path, so a trivial command cannot stand in for verifying it.',
+  description: 'Runs a command that inspects an artifact twice: once with the artifact moved aside, where the command must fail, and once with the artifact in place, where it must pass. Records that pair as convergence proof. Moving the artifact aside must make the command fail and putting it back must make the same command pass, so a command that ignores the artifact cannot stand in for verifying it. The command must either reference the artifact path or run the declared test script from the repository package.json, because a repo whose runner takes no file argument cannot name the path in its test command.',
   inputSchema: { type: 'object', properties: { path: { type: 'string' }, command: { type: 'string' }, cwd: { type: 'string' }, sessionId: { type: 'string' }, timeoutMs: { type: 'number' } }, required: ['path', 'command'], additionalProperties: false },
   schema: verifyArtifactSchema, permission: 'runtime:execute', risk: 'low', environment: 'host', timeoutMs: 130_000,
   async execute(input, ctx) {
@@ -473,7 +501,9 @@ const verifyArtifactTool: ToolDefinition = {
     const absolute = path.resolve(runDir, input.path);
     if (absolute !== base && !absolute.startsWith(base + path.sep)) throw new Error(`Artifact path escapes the runtime session: ${input.path}`);
     if (!existsSync(absolute) || !statSync(absolute).isFile()) throw new Error(`Artifact not found in the session: ${input.path}`);
-    if (!input.command.includes(input.path)) throw new Error('the verification command must reference the artifact path, so a command that never inspects the artifact cannot count as proof');
+    if (!input.command.includes(input.path) && !runsDeclaredTestScript(runDir, input.command)) {
+      throw new Error("the verification command must reference the artifact path, or run the repository's own declared test script, so a command that never inspects the artifact cannot count as proof");
+    }
     const aside = `${absolute}.absent`;
     type ExecResult = Awaited<ReturnType<typeof execComputer>>;
     let before: ExecResult;

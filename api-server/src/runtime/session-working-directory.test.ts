@@ -72,3 +72,52 @@ test('verify_artifact runs its command in the directory it was given, and the pa
   assert.match(String(atRoot.error), /Artifact not found in the session/u);
   await stopComputerSession({ workspaceId: WS, actor: 'test', sessionId: session.id });
 });
+
+function repoWithScript(name: string, script: string): string {
+  const repo = path.join(workspacePath(WS), name);
+  mkdirSync(path.join(repo, 'lib'), { recursive: true });
+  writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name, scripts: { test: script } }));
+  writeFileSync(path.join(repo, 'lib', 'index.js'), 'module.exports = 1;\n');
+  return repo;
+}
+
+test('verify_artifact accepts the repository declared test script when the runner takes no file argument', async () => {
+  // tape, jest and mocha style: the test command selects its own files, so a
+  // command that names the artifact path cannot run at all. The pair is what
+  // proves the artifact matters, not the string.
+  const repo = repoWithScript('tape-style', 'node test/run.js');
+  mkdirSync(path.join(repo, 'test'), { recursive: true });
+  writeFileSync(path.join(repo, 'test', 'run.js'), "require('../lib/index.js');\nconsole.log('ok');\n");
+  const session = await createComputerSession({ workspaceId: WS, actor: 'test' });
+  const result = await runTool('cloud.verify_artifact', {
+    sessionId: session.id, path: 'lib/index.js', cwd: 'tape-style', command: 'npm test',
+  }, { workspaceId: WS, actor: 'test', requestedBy: 'test', permissions: new Set(['runtime:execute']) });
+  assert.equal(result.ok, true, String(result.error));
+  const proof = (result.output as { proof?: { beforeExitCode?: number; afterExitCode?: number } }).proof;
+  assert.notEqual(proof?.beforeExitCode, 0, 'without the artifact the declared test script fails');
+  assert.equal(proof?.afterExitCode, 0, 'and with it the same command passes');
+  await stopComputerSession({ workspaceId: WS, actor: 'test', sessionId: session.id });
+});
+
+test('verify_artifact still rejects a declared test script that ignores the artifact', async () => {
+  repoWithScript('ignores-artifact', "node -e \"process.exit(0)\"");
+  const session = await createComputerSession({ workspaceId: WS, actor: 'test' });
+  const result = await runTool('cloud.verify_artifact', {
+    sessionId: session.id, path: 'lib/index.js', cwd: 'ignores-artifact', command: 'npm test',
+  }, { workspaceId: WS, actor: 'test', requestedBy: 'test', permissions: new Set(['runtime:execute']) });
+  assert.equal(result.ok, false, 'a command that exits zero with and without the artifact proves nothing');
+  assert.match(String(result.error), /did not prove out/u);
+  assert.match(String(result.error), /without it the command exited 0 \(expected non-zero\)/u);
+  await stopComputerSession({ workspaceId: WS, actor: 'test', sessionId: session.id });
+});
+
+test('verify_artifact rejects a command that is neither the declared script nor names the artifact', async () => {
+  repoWithScript('plain', 'node test/run.js');
+  const session = await createComputerSession({ workspaceId: WS, actor: 'test' });
+  const result = await runTool('cloud.verify_artifact', {
+    sessionId: session.id, path: 'lib/index.js', cwd: 'plain', command: 'true',
+  }, { workspaceId: WS, actor: 'test', requestedBy: 'test', permissions: new Set(['runtime:execute']) });
+  assert.equal(result.ok, false);
+  assert.match(String(result.error), /declared test script/u);
+  await stopComputerSession({ workspaceId: WS, actor: 'test', sessionId: session.id });
+});
