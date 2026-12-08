@@ -9,7 +9,7 @@ const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-repair-'));
 process.env['WORA_OS_DB'] = ':memory:';
 process.env['WORA_WORKSPACE'] = path.join(TMP, 'workspace');
 process.env['NODE_ENV'] = 'test';
-const { repairRepository, inspectRepository } = await import('./code-repair.js');
+const { repairRepository, inspectRepository, validatePatch } = await import('./code-repair.js');
 const { workspacePath } = await import('./workspace.js');
 const { resetOsDbForTests } = await import('./db.js');
 const WS = 'repair-workspace';
@@ -267,4 +267,25 @@ test('the repository test script is used when it exists, and the Node runner oth
   assert.equal(testCommandFor(withoutScript, 'test/calc.test.mjs').via, 'node-test');
   writeFileSync(path.join(withoutScript, 'package.json'), JSON.stringify({ scripts: { test: 'echo "Error: no test specified" && exit 1' } }));
   assert.equal(testCommandFor(withoutScript, 'test/calc.test.mjs').via, 'node-test', 'the npm init placeholder is not a test command');
+});
+
+test('a diff with a broken hunk header is refused with the line, before anything is applied', () => {
+  const issues = validatePatch([
+    '--- a/lib/index.js',
+    '+++ b/lib/index.js',
+    '@@ -1,3 +1,3 @@', // valid
+    '-const a = 1;',
+    '+const a = 2;',
+    '@@ -9,2 9,2 @@', // missing the + on the new side
+    '-const b = 1;',
+    '+const b = 2;',
+    '',
+  ].join('\n'));
+  assert.equal(issues.length, 1, issues.join('; '));
+  assert.match(issues[0]!, /malformed hunk header at line 6/u);
+  assert.match(issues[0]!, /@@ -9,2 9,2 @@/u);
+});
+
+test('a well-formed diff passes the header check', () => {
+  assert.deepEqual(validatePatch('--- a/lib/index.js\n+++ b/lib/index.js\n@@ -1,1 +1,1 @@\n-const a = 1;\n+const a = 2;\n'), []);
 });

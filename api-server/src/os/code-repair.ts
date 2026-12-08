@@ -102,7 +102,15 @@ export function validatePatch(patch: string): string[] {
   const lines = patch.split(/\r?\n/u);
   if (lines.length > MAX_PATCH_LINES) issues.push('patch has too many lines');
   const files = new Set<string>();
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
+    // A hunk header that does not parse is not a hunk the applier can place: git
+    // says only "corrupt patch at line N", which names no cause, and a re-plan
+    // then rewrites the whole diff instead of the header. Refuse it here, with the
+    // line and the text, so the re-plan has something to read.
+    if (line.startsWith('@@') && !/^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/u.test(line)) {
+      issues.push(`malformed hunk header at line ${index + 1}: ${line.slice(0, 80)}`);
+      continue;
+    }
     if (line.startsWith('+++ ') || line.startsWith('--- ')) {
       const raw = line.slice(4).trim().split(/\s+/u)[0] ?? '';
       const normalized = raw.replace(/^[ab]\//u, '');
