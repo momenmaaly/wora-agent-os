@@ -19,14 +19,14 @@ const { chainDistance, rankDiscoveries } = await import('./chain-distance.js');
 const WS = 'distance-ws';
 let clock = 0;
 
-function mission(chainId: string | null, options: { converged?: boolean; artifact?: boolean; repair?: boolean } = {}): string {
+function mission(chainId: string | null, options: { converged?: boolean; artifact?: boolean; repair?: boolean; outcome?: string } = {}): string {
   const db = getOsDb();
   const id = newId('msn');
   const ts = new Date(Date.UTC(2026, 11, 7, 8, 0, clock++)).toISOString();
   const evidence = JSON.stringify({ convergence: { standard: 'code-change', converged: options.converged === true, reasons: [] } });
   db.prepare(`INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, chain_id, outcome_status, outcome_evidence, created_at, updated_at)
     VALUES (?, ?, ?, 'completed', 'mission-runtime', ?, ?, ?, ?, ?)`)
-    .run(id, WS, `mission ${id}`, chainId, options.converged ? 'verified' : 'unverified', evidence, ts, ts);
+    .run(id, WS, `mission ${id}`, chainId, options.outcome ?? (options.converged ? 'verified' : 'unverified'), evidence, ts, ts);
   if (options.artifact) {
     db.prepare('INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(newId('art'), id, WS, 'out.txt', 'file', 'content', ts);
@@ -100,8 +100,8 @@ test('an unmeasured discovery ranks below a measured chain that has nothing yet'
 
 test('distance counts exactly the components that are missing', () => {
   mission('chain-0');
-  mission('chain-1', { artifact: true });
-  mission('chain-2', { artifact: true, repair: true });
+  mission('chain-1', { artifact: true, outcome: 'verified' });
+  mission('chain-2', { artifact: true, repair: true, outcome: 'verified' });
   mission('chain-3', { artifact: true, repair: true, converged: true });
 
   assert.deepEqual(chainDistance(WS, 'chain-0'), { chainId: 'chain-0', measured: true, distance: 3, missing: ['artifact', 'proof', 'converged'], missions: 1 });
@@ -112,4 +112,12 @@ test('distance counts exactly the components that are missing', () => {
   assert.equal(chainDistance(WS, 'chain-3').distance, 0);
   assert.deepEqual(chainDistance(WS, 'chain-3').missing, []);
   assert.equal(chainDistance(WS, null).measured, false);
+});
+
+test('an artifact from a mission that was never verified earns no distance', () => {
+  mission('chain-unverified', { artifact: true, repair: true, outcome: 'unverified' });
+  const distance = chainDistance(WS, 'chain-unverified');
+  assert.deepEqual(distance.missing, ['artifact', 'proof', 'converged'], 'unverified work proves nothing, however much it produced');
+  mission('chain-verified', { artifact: true, repair: true, outcome: 'verified' });
+  assert.deepEqual(chainDistance(WS, 'chain-verified').missing, ['converged']);
 });
