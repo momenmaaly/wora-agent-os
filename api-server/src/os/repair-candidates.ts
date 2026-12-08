@@ -2,23 +2,30 @@
  * Running one repair as several candidate repairs.
  *
  * This is the composition the mission path uses: draw candidates, gate them,
- * run them one by one against isolated copies, and hand back the winner's
- * result plus the record of everyone who lost. A mission that runs this way has
+ * run them at once, each in its own copy of the repository, and hand back the
+ * winner's result plus the record of everyone who lost. A mission that runs this way has
  * one repair outcome, and that outcome is the winner's own verification — never
  * an average, and never a candidate promoted because the others failed.
  *
  * Two things make this safe to put in front of a real mission:
- *   - `code.repair` never edits the source repository: every call copies the
- *     repository to its own temporary directory and throws the copy away. The
- *     copy is the isolation, so candidates for one defect may run at once.
+ *   - `code.repair` verifies in a temporary copy but lands the proved diff in the
+ *     repository it is pointed at. So each candidate is pointed at its own copy of
+ *     the mission's repository: the copy is the isolation, candidates for one
+ *     defect run at once, and only the winner's diff is applied to the mission's
+ *     own tree afterwards, once.
  *   - An approval is bound to one payload digest. When a task needs approval,
  *     candidates are not drawn at all: a second patch could not run under an
  *     approval given for the first one, and running it anyway would be the exact
  *     self-deception this work exists to remove.
  */
+import { cpSync, existsSync, mkdirSync, rmSync, statSync, symlinkSync } from 'node:fs';
+import path from 'node:path';
 import { generateCandidates, type CandidateDrawer, type CandidateDraw } from './candidate-generation.js';
+import { run } from './code-repair.js';
 import { invokeProvider, resolvePlannerConfig, type PlannerConfig } from './planner.js';
 import { runParallelCandidates, type CandidateOutcome, type CandidateSpec } from './parallel-candidates.js';
+import { newId } from './db.js';
+import { workspacePath } from './workspace.js';
 
 /** The shape `runTool` returns, kept structural so this module needs no tool registry. */
 export interface ToolRunResult {
@@ -140,6 +147,29 @@ export function candidateCount(env: NodeJS.ProcessEnv = process.env): number {
   return Math.min(Math.max(Math.floor(raw), 1), 5);
 }
 
+/**
+ * One candidate's copy of the repository. `node_modules` is linked rather than
+ * copied, the way `code.repair` links it, so a repository whose tests need its
+ * dependencies can still be verified in the copy.
+ */
+function copyRepository(source: string, target: string): void {
+  mkdirSync(path.dirname(target), { recursive: true });
+  cpSync(source, target, {
+    recursive: true,
+    filter: (entry) => !/(?:^|\/)(?:\.git|node_modules|\.repairs|\.candidates)(?:\/|$)/u.test(entry.slice(source.length)),
+  });
+  const dependencies = path.join(source, 'node_modules');
+  if (existsSync(dependencies) && statSync(dependencies).isDirectory()) {
+    symlinkSync(dependencies, path.join(target, 'node_modules'), 'dir');
+  }
+}
+
+/** Applies the winner's proved diff to the mission's own repository, once. */
+async function landDiff(repo: string, diff: string): Promise<{ applied: boolean; stderr: string }> {
+  const landed = await run('git', ['apply', '-p1', '--ignore-whitespace', '--whitespace=nowarn'], { cwd: repo, timeout: 20_000, input: diff });
+  return landed.code === 0 ? { applied: true, stderr: '' } : { applied: false, stderr: landed.stderr.slice(0, 400) };
+}
+
 /** `code.repair` reports its own verification in the output; that verdict is the candidate's. */
 function ownVerdict(result: ToolRunResult): { ok: boolean; reason: string; stage: string | null } {
   const output = (result.output ?? null) as { ok?: unknown; stage?: unknown; error?: unknown } | null;
@@ -178,54 +208,105 @@ export async function runMissionCandidates(request: MissionCandidateRequest): Pr
     return skipped('fewer than two candidates survived the gates, so the planned repair ran instead', { considered: generated.candidates.length, dropped: generated.dropped });
   }
 
-  const run = await runParallelCandidates({
-    candidates: generated.candidates,
-    concurrency: Math.min(Math.max(request.concurrency ?? 3, 1), 5),
-    // The repository is the shared resource: a candidate that proved itself has
-    // already been written into it, so the remaining candidates are not run.
-    isolation: (spec) => String(spec.toolInput['repoPath'] ?? 'default'),
-    stopAfterWinner: true,
-    run: async (spec) => {
-      const result = await request.runTool(spec.toolInput);
-      results.set(spec.id, result);
-      inputs.set(spec.id, spec.toolInput);
-      const verdict = ownVerdict(result);
-      stages.set(spec.id, verdict.stage);
-      return { ok: verdict.ok, reason: verdict.reason };
-    },
-  });
-
-  const record: Record<string, unknown> = {
-    considered: run.considered,
-    winner: run.winner ? { id: run.winner.id, rationale: run.winner.rationale ?? null } : null,
-    dropped: generated.dropped,
-    candidates: run.outcomes.map((outcome) => ({
-      id: outcome.id,
-      ok: outcome.ok,
-      reason: outcome.reason,
-      stage: stages.get(outcome.id) ?? null,
-      rejectedBeforeRun: outcome.rejectedBeforeRun ?? null,
-    })),
-  };
-
-  if (run.winner) {
-    return { used: true, result: results.get(run.winner.id) ?? null, input: inputs.get(run.winner.id) ?? run.winner.toolInput, verified: true, record };
+  // One copy of the repository per candidate. Pointed at one shared repository,
+  // two candidates race over the same tree and the fan-out has to serialise; with
+  // a copy each, nothing is shared, the attempts run at once, and a losing
+  // candidate cannot overwrite the winner's work or replace its result.
+  const runId = newId('cand');
+  const workspace = workspacePath(request.workspaceId);
+  const missionRepo = String(request.baseInput['repoPath'] ?? '');
+  const missionRoot = path.isAbsolute(missionRepo) ? missionRepo : path.join(workspace, missionRepo);
+  const copyRoot = path.join(workspace, '.candidates', runId);
+  const copies = new Map<string, string>();
+  try {
+    for (const spec of generated.candidates) {
+      const target = path.join(copyRoot, spec.id);
+      copyRepository(missionRoot, target);
+      copies.set(spec.id, path.relative(workspace, target));
+    }
+  } catch (error) {
+    rmSync(copyRoot, { recursive: true, force: true });
+    return skipped(`a candidate copy could not be made: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}`, { considered: generated.candidates.length });
   }
-  // No candidate verified. The mission keeps the one that got furthest, because
-  // that run is the most evidence about where the defect actually stops; it is
-  // still a failure and the mission's own review is run on it as one.
-  let best: { id: string; rank: number } | null = null;
-  for (const outcome of run.outcomes) {
-    const rank = STAGE_RANK[stages.get(outcome.id) ?? ''] ?? 0;
-    if (!best || rank > best.rank) best = { id: outcome.id, rank };
+
+  try {
+    const run = await runParallelCandidates({
+      candidates: generated.candidates,
+      concurrency: Math.min(Math.max(request.concurrency ?? 3, 1), 5),
+      // The copy each candidate writes to is the isolation, so two candidates for
+      // one defect run at the same time instead of queueing behind one path.
+      isolation: (spec) => copies.get(spec.id) ?? 'default',
+      stopAfterWinner: true,
+      run: async (spec) => {
+        const candidateInput = { ...spec.toolInput, repoPath: copies.get(spec.id) ?? spec.toolInput['repoPath'] };
+        const result = await request.runTool(candidateInput);
+        results.set(spec.id, result);
+        inputs.set(spec.id, { ...candidateInput, landedInto: missionRepo });
+        const verdict = ownVerdict(result);
+        stages.set(spec.id, verdict.stage);
+        return { ok: verdict.ok, reason: verdict.reason };
+      },
+    });
+
+    let landing: { applied: boolean; stderr: string } = { applied: false, stderr: 'no candidate verified, so nothing was landed' };
+    if (run.winner) {
+      const output = (results.get(run.winner.id)?.output ?? null) as { diff?: unknown } | null;
+      const diff = typeof output?.diff === 'string' ? output.diff : '';
+      landing = diff.trim()
+        ? await landDiff(missionRoot, diff)
+        : { applied: false, stderr: 'the winning candidate produced no diff to land' };
+    }
+
+    const record: Record<string, unknown> = {
+      considered: run.considered,
+      maxConcurrency: run.maxConcurrency,
+      isolation: { kind: 'per-candidate-copy', copies: copies.size, landedInto: missionRepo },
+      winner: run.winner ? { id: run.winner.id, rationale: run.winner.rationale ?? null } : null,
+      dropped: generated.dropped,
+      candidates: run.outcomes.map((outcome) => ({
+        id: outcome.id,
+        ok: outcome.ok,
+        reason: outcome.reason,
+        stage: stages.get(outcome.id) ?? null,
+        rejectedBeforeRun: outcome.rejectedBeforeRun ?? null,
+        startedAt: outcome.startedAt ?? null,
+        finishedAt: outcome.finishedAt ?? null,
+      })),
+      landing,
+    };
+
+    if (run.winner) {
+      // A candidate proves itself in its own copy. It is the mission's result only
+      // once its diff is in the mission's own tree: a winner that cannot be landed
+      // is a conflict, and the mission must not report a fixed tree it does not have.
+      return {
+        used: true,
+        result: results.get(run.winner.id) ?? null,
+        input: inputs.get(run.winner.id) ?? run.winner.toolInput,
+        verified: landing.applied,
+        record,
+      };
+    }
+    // No candidate verified. The mission keeps the one that got furthest, because
+    // that run is the most evidence about where the defect actually stops; it is
+    // still a failure and the mission's own review is run on it as one.
+    let best: { id: string; rank: number } | null = null;
+    for (const outcome of run.outcomes) {
+      const rank = STAGE_RANK[stages.get(outcome.id) ?? ''] ?? 0;
+      if (!best || rank > best.rank) best = { id: outcome.id, rank };
+    }
+    return {
+      used: true,
+      result: best ? results.get(best.id) ?? null : null,
+      input: best ? inputs.get(best.id) ?? null : null,
+      verified: false,
+      record,
+    };
+  } finally {
+    // The copies are scratch: every candidate's reason and the winner's diff are
+    // in the record, so discarding the trees loses nothing that was reported.
+    rmSync(copyRoot, { recursive: true, force: true });
   }
-  return {
-    used: true,
-    result: best ? results.get(best.id) ?? null : null,
-    input: best ? inputs.get(best.id) ?? null : null,
-    verified: false,
-    record,
-  };
 }
 
 /**
