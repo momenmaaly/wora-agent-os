@@ -203,9 +203,15 @@ seal and the scheduler rather than on a main that changed underneath it.
    block workflow's five runs are all `workflow_dispatch`, the newest at
    2026-12-08T00:53:49Z. The workflow is active, its cron is `0 0,6,12,18 * * *`,
    and the default branch is `main`. Two cron slots six hours apart and a dedicated
-   probe have produced nothing. That is the finding: this repository has never had a
-   scheduled run. It does not establish why, and it is not evidence that GitHub's
-   scheduler is broken for anyone else.
+   probe have produced nothing. Every documented cause of a silent cron is excluded:
+   the repository is not a fork, not archived, not disabled and not private, its
+   default branch is `main`, it was created 2026-04-24 and pushed 2026-12-08T06:23:29Z,
+   all four workflows are `active`, and `wora-block.yml` on main carries `on:` at the
+   top level with `schedule:` and `- cron: '0 0,6,12,18 * * *'`. It is the only
+   workflow in the repository with a cron at all, so there is no other schedule to
+   compare against. That leaves the cause unidentified. The finding is about this
+   repository as observed - it has never produced a scheduled run, and the reason is
+   not one of the known ones - and it is not a claim about GitHub.
 2. **State saved and restored across a scheduled run, work continued, failure
    handled without duplication** — the restore is verified for a manual run
    (47957862563); the scheduled variant is not.
