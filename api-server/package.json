@@ -15,7 +15,7 @@
     "dev": "NODE_ENV=development tsx watch src/index.ts",
     "dev:preview": "tsx src/scripts/preview-server.ts",
     "seed": "tsx src/scripts/seed.ts",
-    "test": "tsx --test src/lib/*.test.ts src/security/*.test.ts src/studio/*.test.ts src/director/*.test.ts src/skills/*.test.ts && node src/scripts/test-safe-os.mjs && tsx --test src/extensions/*.test.ts src/runtime/*.test.ts",
+    "test": "tsx --test src/lib/*.test.ts src/security/*.test.ts src/studio/*.test.ts src/director/*.test.ts src/skills/*.test.ts && node src/scripts/test-safe-os.mjs && tsx --test src/extensions/*.test.ts src/runtime/*.test.ts && node --test src/security/store-seal.test.mjs src/scripts/checkpoint-store.test.mjs",
     "test:legacy-causal-evaluations": "tsx --test src/os/causal-representation-lab.test.ts src/os/causal-lag-order-lab.test.ts",
     "test:protected-causal-evaluators": "tsx --test src/os/causal-lab.test.ts src/os/causal-integration.test.ts src/os/causal-representation-lab.test.ts src/os/causal-lag-order-lab.test.ts src/os/self-improvement.test.ts",
     "test:mission8-focused": "tsx --test src/os/invariant-discovery.test.ts src/os/counterfactual-reasoning.test.ts src/os/reusable-mechanism-discovery.test.ts src/os/self-correction.test.ts",
