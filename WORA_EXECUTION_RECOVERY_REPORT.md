@@ -97,9 +97,13 @@ Each item below was observed in a run, a CI job or a live API response.
    conditions true in one run: the plan came from the model; the defect test failed
    before and printed its marker; the patch applied (`git apply`, exit 0); the tests
    ran on the patched tree and passed; the regression path `test` passed 2/2; a diff
-   was produced (319 bytes, one file, no `.orig`, no `.rej`); that diff applied on
-   its own to a clean copy of the pre-patch tree applies and the defect test then
-   passes 1/1; and the mission verified with proof.
+   was produced (319 bytes, one file, no `.orig`, no `.rej`); that diff, applied on
+   its own to a clean copy of the pre-patch tree, applies and the defect test then
+   passes 1/1; and the mission verified with proof. The defect is a fixture built
+   for the harness (an even-length `median()`), not a defect found in Wora's own
+   code, and it is one defect: see EXPERIMENTAL 1. The run was made on a local
+   trial tree that merged the branches, not on main after the merge (see NOT
+   VERIFIED 6).
 6. **GNU patch 2.7.6 cannot apply an exact patch at `--fuzz=0`.** A patch generated
    from the file's own bytes, with correct hunk counts, is refused by `patch
    --fuzz=0` and applied cleanly by `git apply -p0` on the same tree. Verified by
@@ -120,16 +124,35 @@ Each item below was observed in a run, a CI job or a live API response.
 
 ## IMPLEMENTED
 
-Code that exists, compiles, and is covered by tests, but whose end-to-end effect is
-not yet proven by a single clean run.
+Code that is on main with green CI and covered by tests. Items 1 to 3 were
+exercised together in the one clean run of VERIFIED 5, on one defect. Item 4 was
+not exercised by any model run, only by its tests.
 
-1. `api-server/src/scripts/repair-proof.ts` (branch `feat/repair-proof`, commits
-   `027bede`, `7087770`, `3217ae3`, `c0c7ed7`). One defect the loop was not
+Merge state: all four branches below and this report were merged to main on
+2026-12-08 as merge commits, branches kept, each after green CI on the previous
+one:
+
+| branch | merged as | CI run | verdict |
+| --- | --- | --- | --- |
+| `feat/repair-proof` `94e7619` | `2d434ca` | 48011434566 | green |
+| `fix/repair-file-context` `bfbc522` | `4caf378` | 48013077830 | green |
+| `fix/patch-hunk-counts` `e01301a` | `eada1ae` | 48014197144 | green |
+| `fix/chat-model-selection` `f1daa51` | `75284a1` | 48016148755 | green |
+| `docs/execution-recovery-report` `0774618` | `0a1952b` | 48018028964 | green |
+
+The `75284a1` merge had one conflict, in the import block of
+`api-server/src/os/planner.ts`, resolved by hand keeping all three imports. A local
+typecheck of that merge crashed out of memory and proved nothing; CI is its only
+verdict. Before this merge sequence `fix/patch-hunk-counts` on GitHub was at
+`5926260`; `e01301a` was pushed to it first as a fast-forward.
+
+1. `api-server/src/scripts/repair-proof.ts` (branch `feat/repair-proof`, head
+   `94e7619`). One defect the loop was not
    developed against (an even-length `median()` that never averages the two
    middles, with a correct `mean()` beside it so a patch that breaks something else
    fails regression). It runs the real planner, executes the mission, and judges
-   seven conditions rather than a status field: the plan came from the model, the
-   defect test failed before, the patch applied, the tests ran on the patched tree,
+   eight conditions rather than a status field: the plan came from the model, the
+   defect test failed before and printed its marker, the patch applied, the tests ran on the patched tree,
    regression passed, a diff came out, the mission verified with proof, and the diff
    alone re-applied to a clean copy fixes the defect. `--dry` builds the fixture and
    runs the exact command a planner reaches for (`npm test`) red-before and
@@ -150,9 +173,9 @@ not yet proven by a single clean run.
    cheapest row on a free plan - a prompt-injection classifier - is chosen as the
    planner or the patch author.
 
-None of these branches is merged to main. The merge is deliberately held
-until the 06:00 UTC scheduled fire has been judged, so the run is judged on the
-seal and the scheduler rather than on a main that changed underneath it.
+The merge was held until after the 06:00 UTC slot so the scheduler could be judged
+on the seal rather than on a main that changed underneath it; the slot produced no
+run, so nothing was confounded.
 
 ## EXPERIMENTAL
 
@@ -167,9 +190,9 @@ seal and the scheduler rather than on a main that changed underneath it.
 
 ## BLOCKED
 
-1. **Quota.** The free Gemini tier allows 20 requests per project per day; eight
-   proof runs consumed the window. The clean 7/7 run needs quota that is not
-   available right now.
+1. **Quota.** The free Gemini tier allows 20 requests per project per day. A second
+   model-driven run, such as the structurally different defect in EXPERIMENTAL 1,
+   needs quota that may not be available inside a day.
 2. **Phase 2's scheduled run.** The 06:00 UTC fire produced nothing (see NOT
    VERIFIED 1). A manual dispatch is not evidence for it, and none of tonight's
    dispatches are being counted as scheduled evidence.
@@ -225,6 +248,14 @@ seal and the scheduler rather than on a main that changed underneath it.
    the root cause and one clean end-to-end repair are verified; a run that starts by
    itself without intervention is not.
 
+6. **The merged main under a model run.** The clean repair run was made on a local
+   trial tree that combined the branches, before they were merged. Main after the
+   merges, including the hand-resolved `planner.ts` imports, has been verified by CI
+   only. No model-driven repair has been run on it.
+7. **The classifier guard under a live provider.** `fix/chat-model-selection` is
+   verified by its tests, which fail when reverted. It has not been exercised
+   against a live provider's model list.
+
 ## Evidence index
 
 - Store seal and private wiring: `de739a3`, CI 47957311444.
@@ -236,6 +267,6 @@ seal and the scheduler rather than on a main that changed underneath it.
   `msn_297a0f9772774889`, `msn_a69266ee6d0949d5`, `msn_7f96d9f9fe06462a`.
 - The clean end-to-end proof: mission `msn_066793fc1fc44fe0`, eight of eight
   conditions, diff 319 bytes, `git apply`, regression 2/2, reapply 1/1.
-- Branch heads at the time of writing: `feat/repair-proof` `c0c7ed7`,
-  `fix/repair-file-context` `bfbc522`, `fix/patch-hunk-counts` `e01301a`,
-  report `docs/execution-recovery-report`.
+- Branch heads, all merged to main (table under IMPLEMENTED): `feat/repair-proof`
+  `94e7619`, `fix/repair-file-context` `bfbc522`, `fix/patch-hunk-counts` `e01301a`,
+  `fix/chat-model-selection` `f1daa51`, `docs/execution-recovery-report` `0774618`.
