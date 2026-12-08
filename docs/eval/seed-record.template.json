@@ -1,0 +1,11 @@
+{
+  "field": "field2",
+  "family": "propositional-proof",
+  "generator": "generator-logic@1",
+  "checker": "proof-kernel@1",
+  "problems": 20,
+  "seed_commitment_sha256": "sha256 of the seed, committed before the run",
+  "seed": null,
+  "revealed_at": null,
+  "note": "Commit the hash before the run; reveal the seed after it. A run whose revealed seed does not match the commitment is void."
+}
