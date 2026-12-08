@@ -9,9 +9,10 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-attempt-ledger-'));
 process.env['WORA_OS_DB'] = ':memory:';
@@ -127,8 +128,10 @@ test('the brief a re-plan reads carries the earlier reason and the patch that lo
   assert.match(brief[0] ?? '', /block 3/u);
   assert.match(brief[0] ?? '', /is not a function/u);
   assert.match(brief[0] ?? '', /patch that failed/u);
-  // A different kind of failure reads nothing: the key is the type, not "any failure".
-  assert.deepEqual(priorAttemptBrief(db, { workspaceId: workspace, failureReason: 'the model returned no input object', excludeMission: 'x' }), []);
+  // A failure that does match a type reads only its own kind, and there is none
+  // here, so it reads nothing. That is the type key working, not the ledger
+  // going silent: an unrecognised failure is handled below.
+  assert.deepEqual(priorAttemptBrief(db, { workspaceId: workspace, failureReason: 'Timed out after 60000 ms', excludeMission: 'x' }), []);
 });
 
 test('an unreadable failure is recorded as unknown, not guessed into a type', () => {
@@ -148,4 +151,149 @@ test('classification is deterministic from what the tool said', () => {
   assert.equal(classifyDefect({ failureReason: 'expected value to be null, got 3' }), 'missing-edge-guard');
   assert.equal(classifyDefect({ failureReason: 'add is not a function' }), 'interface-mismatch');
   assert.equal(classifyDefect({ failureReason: '' }), 'unknown');
+});
+
+test('an unrecognised failure still reaches the re-plan', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-unknown`;
+  const earlier = missionRow(workspace);
+  // The wording a real mission produced: it names no cause from the six rules.
+  const reason = 'Targeted tests failed after the patch; the temporary copy was discarded';
+  const record = recordAttempt(db, {
+    workspaceId: workspace, missionId: earlier, attempt: 1, tool: 'code.repair', block: '9',
+    rawFailureReason: reason, verdict: 'stalled',
+    diff: '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,1 +1,1 @@\n-export const add = (a, b) => a + b;\n+export const add = (a, b) => a - b;',
+  });
+  assert.equal(record.defectType, 'unknown', 'this wording matches none of the six rules');
+  const brief = priorAttemptBrief(db, {
+    workspaceId: workspace, failureReason: reason, excludeMission: 'a-later-mission',
+  });
+  assert.ok(brief.length >= 1, 'a failure the vocabulary cannot name is still memory');
+  assert.match(brief.join('\n'), /temporary copy was discarded/u);
+});
+
+test('an unrecognised failure reads the most recent attempts when none of its own kind exist', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-unknown-fallback`;
+  const earlier = missionRow(workspace);
+  recordAttempt(db, {
+    workspaceId: workspace, missionId: earlier, attempt: 3, tool: 'code.repair', block: '4',
+    rawFailureReason: 'Patch refused: the hunk does not match the file', verdict: 'stalled',
+  });
+  const brief = priorAttemptBrief(db, {
+    workspaceId: workspace, failureReason: 'the verifier came back with nothing usable', excludeMission: 'a-later-mission',
+  });
+  assert.ok(brief.length >= 2, 'the recent attempt is handed over with a note that no type matched');
+  assert.match(brief[0] ?? '', /no defect type matched/u);
+  assert.match(brief.join('\n'), /hunk does not match the file/u);
+  // A failure that does match a type still reads only its own kind.
+  assert.deepEqual(priorAttemptBrief(db, { workspaceId: workspace, failureReason: 'Timed out after 60000 ms', excludeMission: 'a-later-mission' }), []);
+});
+
+test('the same attempt written twice is one row of history, not two', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-duplicate`;
+  const mission = missionRow(workspace);
+  const first = recordAttempt(db, {
+    workspaceId: workspace, missionId: mission, attempt: 1, tool: 'code.repair', block: '2',
+    rawFailureReason: 'Patch refused: the hunk does not match the file',
+    diff: '--- a/x.ts\n+++ b/x.ts', verdict: 'stalled',
+  });
+  // The same event delivered again: a retried write, or a webhook redelivered.
+  const second = recordAttempt(db, {
+    workspaceId: workspace, missionId: mission, attempt: 1, tool: 'code.repair', block: '2',
+    rawFailureReason: 'Patch refused: the hunk does not match the file',
+    diff: '--- a/x.ts\n+++ b/x.ts', verdict: 'stalled',
+  });
+  const rows = attemptsForMission(db, mission);
+  assert.equal(rows.length, 1, 'a duplicate write does not add an attempt to the history');
+  assert.equal(second.diff, first.diff, 'the stored row is what comes back, not a second one');
+  assert.equal(second.defectType, 'patch-does-not-apply');
+});
+
+test('a write that dies before it commits leaves no partial attempt', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-partial`;
+  const mission = missionRow(workspace);
+  // The process dies between the write and its commit: the row is written inside
+  // an open transaction and the transaction is rolled back, as a restart would.
+  db.exec('BEGIN IMMEDIATE');
+  recordAttempt(db, {
+    workspaceId: workspace, missionId: mission, attempt: 1, tool: 'code.repair',
+    rawFailureReason: 'Timed out after 60000 ms', verdict: 'failed',
+  });
+  db.exec('ROLLBACK');
+  assert.equal(attemptsForMission(db, mission).length, 0, 'no half-written attempt survives');
+  // The database is still usable afterwards: the failed write did not poison it.
+  recordAttempt(db, { workspaceId: workspace, missionId: mission, attempt: 2, tool: 'code.repair', rawFailureReason: 'Timed out after 60000 ms', verdict: 'failed' });
+  assert.equal(attemptsForMission(db, mission).length, 1);
+});
+
+test('the ledger file is private to the account that runs the OS', () => {
+  const file = path.join(TMP, 'private', 'wora-os.db');
+  const previous = process.env['WORA_OS_DB'];
+  try {
+    resetOsDbForTests();
+    process.env['WORA_OS_DB'] = file;
+    const db = getOsDb();
+    recordAttempt(db, { workspaceId: `${WS}-private`, missionId: 'msn_private', attempt: 1, tool: 'code.repair', rawFailureReason: 'Timed out after 60000 ms', verdict: 'failed' });
+    const fileMode = statSync(file).mode & 0o777;
+    const dirMode = statSync(path.dirname(file)).mode & 0o777;
+    assert.equal(fileMode, 0o600, `database file mode: ${fileMode.toString(8)}`);
+    assert.equal(dirMode, 0o700, `database directory mode: ${dirMode.toString(8)}`);
+  } finally {
+    resetOsDbForTests();
+    if (previous === undefined) delete process.env['WORA_OS_DB']; else process.env['WORA_OS_DB'] = previous;
+  }
+});
+
+test('a separate process reads the attempts the first one wrote', () => {
+  const file = path.join(TMP, 'separate', 'wora-os.db');
+  const previous = process.env['WORA_OS_DB'];
+  try {
+    resetOsDbForTests();
+    process.env['WORA_OS_DB'] = file;
+    const db = getOsDb();
+    recordAttempt(db, {
+      workspaceId: `${WS}-separate`, missionId: 'msn_separate', attempt: 4, tool: 'code.repair', block: '11',
+      rawFailureReason: 'Patch refused: the hunk does not match the file',
+      diff: '--- a/y.ts\n+++ b/y.ts', verdict: 'stalled',
+    });
+    resetOsDbForTests();
+
+    // A genuinely different process: its own node, its own module graph, its own
+    // handle on the file. Nothing about the first process survives except the row.
+    const child = path.join(TMP, 'read-ledger.mts');
+    writeFileSync(child, [
+      `import { getOsDb } from ${JSON.stringify(path.resolve('src/os/db.ts'))};`,
+      'const db = getOsDb();',
+      "const row = db.prepare('SELECT count(*) AS n, max(diff) AS diff, max(defect_type) AS type FROM os_attempts WHERE mission_id = ?').get(process.argv[2]) as { n: number; diff: string | null; type: string | null };",
+      'console.log(JSON.stringify({ n: Number(row.n), diff: row.diff, type: row.type }));',
+      '',
+    ].join('\n'));
+    const printed = execFileSync('npx', ['tsx', child, 'msn_separate'], {
+      encoding: 'utf8', env: { ...process.env, WORA_OS_DB: file }, cwd: process.cwd(), timeout: 60_000,
+    }).trim().split('\n').pop() ?? '{}';
+    const seen = JSON.parse(printed) as { n: number; diff: string | null; type: string | null };
+    assert.equal(seen.n, 1, 'the second process sees the attempt');
+    assert.equal(seen.type, 'patch-does-not-apply');
+    assert.match(seen.diff ?? '', /b\/y\.ts/u);
+  } finally {
+    resetOsDbForTests();
+    if (previous === undefined) delete process.env['WORA_OS_DB']; else process.env['WORA_OS_DB'] = previous;
+  }
+});
+
+test('deleting the mission and its workspace leaves the attempt history in place', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-keep`;
+  const mission = missionRow(workspace);
+  recordAttempt(db, { workspaceId: workspace, missionId: mission, attempt: 1, tool: 'code.repair', rawFailureReason: 'Timed out after 60000 ms', verdict: 'failed' });
+  // Everything the attempt describes is removed: the run record, its tasks, the
+  // mission row and the workspace directory the mission worked in.
+  db.prepare('DELETE FROM os_runs WHERE mission_id = ?').run(mission);
+  db.prepare('DELETE FROM os_tasks WHERE mission_id = ?').run(mission);
+  db.prepare('DELETE FROM os_missions WHERE id = ?').run(mission);
+  rmSync(path.join(process.env['WORA_WORKSPACE'] ?? TMP, workspace), { recursive: true, force: true });
+  assert.equal(attemptsForMission(db, mission).length, 1, 'the history is not deleted with the things it describes');
 });

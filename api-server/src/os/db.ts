@@ -14,7 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { runVersionedMigrations } from './migrations.js';
 import { randomUUID } from 'node:crypto';
 import { redactSecrets } from './secrets.js';
-import { mkdirSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { hostname } from 'node:os';
 import path from 'node:path';
 
@@ -1109,8 +1109,20 @@ export function getOsDb(): OsDatabase {
   }
   if (writerLeaseLost) throw new Error('SQLite writer lease was lost; restart the API process before writing');
   const target = process.env['WORA_OS_DB']?.trim() || path.join(process.cwd(), 'data', 'wora-os.db');
-  if (target !== ':memory:') mkdirSync(path.dirname(target), { recursive: true });
+  if (target !== ':memory:') {
+    const dir = path.dirname(target);
+    const dirExisted = existsSync(dir);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    // The ledger holds private work: what was attempted, what failed and the
+    // patches that lost. A directory we created is closed to everyone but the
+    // account running the OS, so the WAL and shared-memory files SQLite writes
+    // beside the database are covered too.
+    if (!dirExisted) { try { chmodSync(dir, 0o700); } catch { /* not ours to change */ } }
+  }
   const db = new DatabaseSync(target);
+  if (target !== ':memory:') {
+    try { chmodSync(target, 0o600); } catch { /* the file is readable only by its owner where the platform allows */ }
+  }
   try {
     db.exec('PRAGMA busy_timeout = 5000;');
     // The API takes the advisory singleton writer lease. Workers are separate

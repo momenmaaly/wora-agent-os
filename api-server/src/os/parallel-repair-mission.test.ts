@@ -149,8 +149,17 @@ test('a mission runs three candidate repairs, keeps the one that proved itself, 
   const losers = rows.filter((row) => !row.ok);
   assert.equal(losers.length, 2);
   assert.ok(losers.every((row) => row.reason.trim().length > 0), 'every loser kept the reason it lost');
-  assert.match(losers[1]?.reason ?? '', /not run: an earlier candidate already proved itself/u,
-    'once a candidate has been written into the repository the rest are not run');
+  // Each candidate runs in its own copy of the repository, so nothing queues
+  // behind one shared path and the run actually reaches more than one at a time.
+  assert.ok(!losers.some((row) => /not run: an earlier candidate/u.test(row.reason)),
+    `all three candidates ran: ${JSON.stringify(losers.map((row) => row.reason)).slice(0, 400)}`);
+  const isolation = candidates['isolation'] as { kind?: string; copies?: number } | undefined;
+  assert.equal(isolation?.kind, 'per-candidate-copy');
+  assert.equal(isolation?.copies, 3);
+  const measured = Number(candidates['maxConcurrency']);
+  assert.ok(measured >= 2, `measured max concurrency: ${String(candidates['maxConcurrency'])}`);
+  assert.equal((candidates['landing'] as { applied?: boolean } | undefined)?.applied, true,
+    `the winner's diff landed in the mission repository: ${JSON.stringify(candidates['landing'])}`);
 
   const detail = getMissionDetail(WS, missionId)!;
   assert.equal(detail.tasks[0]?.status, 'completed', JSON.stringify(detail.tasks[0]));
@@ -193,4 +202,32 @@ test('a failed repair is in the ledger afterwards, and the next mission re-plans
   const previousFailure = payload.previousFailure ?? [];
   assert.ok(previousFailure.some((line) => line.includes(first)), `the re-plan was handed the earlier mission's failure, got ${JSON.stringify(previousFailure).slice(0, 400)}`);
   assert.ok(previousFailure.some((line) => /patch that failed/u.test(line)), 'and the patch that already lost');
+});
+
+test('a failure the vocabulary cannot name still reaches the next mission re-plan', { timeout: 180_000 }, async () => {
+  withoutProvider();
+  buildFixture();
+
+  // A patch that applies cleanly and then fails its tests: the tool's reason for
+  // that matches none of the six defect rules, which is the case a real mission
+  // hit. It must still be handed to the next mission's re-plan.
+  setExecutionLimits(WS, { maxAttempts: 1 }, 'test');
+  const first = repairMission('Repair the add function so its test passes', WRONG_VALUE_PATCH);
+  await executeMission(first, 'test');
+
+  const firstLedger = attemptsForMission(getOsDb(), first);
+  assert.equal(firstLedger.length, 1);
+  assert.equal(firstLedger[0]?.defectType, 'unknown', `the wording matched no rule: ${firstLedger[0]?.rawFailureReason ?? ''}`);
+
+  setExecutionLimits(WS, { maxAttempts: 2 }, 'test');
+  const second = repairMission('Repair the add function so its test passes', WRONG_VALUE_PATCH);
+  await executeMission(second, 'test');
+
+  const record = getOsDb().prepare(
+    "SELECT payload FROM os_decision_records WHERE mission_id = ? AND kind = 'task-input-replan-skipped' ORDER BY created_at DESC LIMIT 1",
+  ).get(second) as { payload?: string } | undefined;
+  assert.ok(record, 'the second mission asked for a re-plan and recorded what it was handed');
+  const previousFailure = (JSON.parse(record.payload ?? '{}') as { previousFailure?: string[] }).previousFailure ?? [];
+  assert.ok(previousFailure.some((line) => line.includes(first)),
+    `the re-plan was handed the earlier mission's unrecognised failure, got ${JSON.stringify(previousFailure).slice(0, 500)}`);
 });

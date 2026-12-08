@@ -267,7 +267,7 @@ function rejectedHunks(dir: string): string[] {
   return out;
 }
 
-async function run(command: string, args: string[], options: { cwd: string; timeout: number; input?: string }): Promise<{ code: number; stdout: string; stderr: string; timedOut: boolean }> {
+export async function run(command: string, args: string[], options: { cwd: string; timeout: number; input?: string }): Promise<{ code: number; stdout: string; stderr: string; timedOut: boolean }> {
   return new Promise((resolve) => {
     const child = execFile(command, args, { cwd: options.cwd, timeout: options.timeout, maxBuffer: 1_048_576, env: { PATH: process.env['PATH'] ?? '/usr/local/bin:/usr/bin:/bin', NODE_ENV: 'test' } }, (error, stdout, stderr) => {
       const err = error as (NodeJS.ErrnoException & { code?: number; killed?: boolean }) | null;

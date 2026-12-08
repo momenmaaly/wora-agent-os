@@ -31,6 +31,9 @@ export interface CandidateOutcome {
   /** Why a candidate was dropped before it ran, e.g. a protected write. */
   rejectedBeforeRun?: string | null;
   evidence?: Record<string, unknown>;
+  /** When this candidate started and finished, in epoch milliseconds. */
+  startedAt?: number;
+  finishedAt?: number;
 }
 
 export interface ParallelCandidateResult {
@@ -38,6 +41,8 @@ export interface ParallelCandidateResult {
   outcomes: CandidateOutcome[];
   /** How many candidates were handed in, including ones rejected before running. */
   considered: number;
+  /** How many were in flight at the same moment, measured from the run itself. */
+  maxConcurrency: number;
 }
 
 /** The workspace key a candidate writes to. Same key means serialise. */
@@ -64,6 +69,32 @@ export interface RunParallelInput {
 function uniqueId(spec: CandidateSpec): string {
   if (spec.id && spec.id.trim()) return spec.id.trim();
   return `cand_${createHash('sha256').update(JSON.stringify(spec.toolInput)).digest('hex').slice(0, 10)}`;
+}
+
+/**
+ * How many candidates were in flight at the same moment, measured from when each
+ * one started and finished. A configured concurrency is not evidence that the run
+ * reached it, so this is computed from what happened rather than from what was
+ * asked for.
+ */
+export function peakConcurrency(outcomes: Array<{ startedAt?: number; finishedAt?: number }>): number {
+  const events: Array<{ at: number; delta: number }> = [];
+  for (const outcome of outcomes) {
+    if (typeof outcome.startedAt !== 'number' || typeof outcome.finishedAt !== 'number') continue;
+    // A candidate that started and finished inside one millisecond was still in
+    // flight; it is given the millisecond it occupied rather than counted as zero.
+    events.push({ at: outcome.startedAt, delta: 1 }, { at: Math.max(outcome.finishedAt, outcome.startedAt + 1), delta: -1 });
+  }
+  // Ends sort before starts at the same millisecond: one candidate finishing as
+  // another begins is not two in flight.
+  events.sort((a, b) => a.at - b.at || a.delta - b.delta);
+  let current = 0;
+  let peak = 0;
+  for (const event of events) {
+    current += event.delta;
+    if (current > peak) peak = current;
+  }
+  return peak;
 }
 
 /**
@@ -121,11 +152,12 @@ export async function runParallelCandidates(input: RunParallelInput): Promise<Pa
         if (stopAfterWinner && winner) {
           return { id: spec.id, ok: false, reason: 'not run: an earlier candidate already proved itself', rejectedBeforeRun: 'an earlier candidate already proved itself' };
         }
+        const startedAt = Date.now();
         try {
           const result = await input.run(spec);
-          return { id: spec.id, ok: result.ok === true, reason: result.reason ?? (result.ok ? 'verified' : 'failed its own verification'), evidence: result.evidence };
+          return { id: spec.id, ok: result.ok === true, reason: result.reason ?? (result.ok ? 'verified' : 'failed its own verification'), evidence: result.evidence, startedAt, finishedAt: Date.now() };
         } catch (error) {
-          return { id: spec.id, ok: false, reason: `the candidate threw: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}` };
+          return { id: spec.id, ok: false, reason: `the candidate threw: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}`, startedAt, finishedAt: Date.now() };
         }
       });
       outcomes.push(outcome);
@@ -147,7 +179,7 @@ export async function runParallelCandidates(input: RunParallelInput): Promise<Pa
   // see the attempt order rather than the completion order.
   const order = new Map(queue.map((spec, index) => [spec.id, index]));
   outcomes.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-  return { winner, outcomes, considered: queue.length };
+  return { winner, outcomes, considered: queue.length, maxConcurrency: peakConcurrency(outcomes) };
 }
 
 /** One line per candidate for a decision record or a step summary. */
