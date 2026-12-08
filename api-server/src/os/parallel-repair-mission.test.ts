@@ -194,3 +194,31 @@ test('a failed repair is in the ledger afterwards, and the next mission re-plans
   assert.ok(previousFailure.some((line) => line.includes(first)), `the re-plan was handed the earlier mission's failure, got ${JSON.stringify(previousFailure).slice(0, 400)}`);
   assert.ok(previousFailure.some((line) => /patch that failed/u.test(line)), 'and the patch that already lost');
 });
+
+test('a failure the vocabulary cannot name still reaches the next mission re-plan', { timeout: 180_000 }, async () => {
+  withoutProvider();
+  buildFixture();
+
+  // A patch that applies cleanly and then fails its tests: the tool's reason for
+  // that matches none of the six defect rules, which is the case a real mission
+  // hit. It must still be handed to the next mission's re-plan.
+  setExecutionLimits(WS, { maxAttempts: 1 }, 'test');
+  const first = repairMission('Repair the add function so its test passes', WRONG_VALUE_PATCH);
+  await executeMission(first, 'test');
+
+  const firstLedger = attemptsForMission(getOsDb(), first);
+  assert.equal(firstLedger.length, 1);
+  assert.equal(firstLedger[0]?.defectType, 'unknown', `the wording matched no rule: ${firstLedger[0]?.rawFailureReason ?? ''}`);
+
+  setExecutionLimits(WS, { maxAttempts: 2 }, 'test');
+  const second = repairMission('Repair the add function so its test passes', WRONG_VALUE_PATCH);
+  await executeMission(second, 'test');
+
+  const record = getOsDb().prepare(
+    "SELECT payload FROM os_decision_records WHERE mission_id = ? AND kind = 'task-input-replan-skipped' ORDER BY created_at DESC LIMIT 1",
+  ).get(second) as { payload?: string } | undefined;
+  assert.ok(record, 'the second mission asked for a re-plan and recorded what it was handed');
+  const previousFailure = (JSON.parse(record.payload ?? '{}') as { previousFailure?: string[] }).previousFailure ?? [];
+  assert.ok(previousFailure.some((line) => line.includes(first)),
+    `the re-plan was handed the earlier mission's unrecognised failure, got ${JSON.stringify(previousFailure).slice(0, 500)}`);
+});
