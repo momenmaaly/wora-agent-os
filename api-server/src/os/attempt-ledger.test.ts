@@ -188,3 +188,42 @@ test('an unrecognised failure reads the most recent attempts when none of its ow
   // A failure that does match a type still reads only its own kind.
   assert.deepEqual(priorAttemptBrief(db, { workspaceId: workspace, failureReason: 'Timed out after 60000 ms', excludeMission: 'a-later-mission' }), []);
 });
+
+test('the same attempt written twice is one row of history, not two', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-duplicate`;
+  const mission = missionRow(workspace);
+  const first = recordAttempt(db, {
+    workspaceId: workspace, missionId: mission, attempt: 1, tool: 'code.repair', block: '2',
+    rawFailureReason: 'Patch refused: the hunk does not match the file',
+    diff: '--- a/x.ts\n+++ b/x.ts', verdict: 'stalled',
+  });
+  // The same event delivered again: a retried write, or a webhook redelivered.
+  const second = recordAttempt(db, {
+    workspaceId: workspace, missionId: mission, attempt: 1, tool: 'code.repair', block: '2',
+    rawFailureReason: 'Patch refused: the hunk does not match the file',
+    diff: '--- a/x.ts\n+++ b/x.ts', verdict: 'stalled',
+  });
+  const rows = attemptsForMission(db, mission);
+  assert.equal(rows.length, 1, 'a duplicate write does not add an attempt to the history');
+  assert.equal(second.diff, first.diff, 'the stored row is what comes back, not a second one');
+  assert.equal(second.defectType, 'patch-does-not-apply');
+});
+
+test('a write that dies before it commits leaves no partial attempt', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-partial`;
+  const mission = missionRow(workspace);
+  // The process dies between the write and its commit: the row is written inside
+  // an open transaction and the transaction is rolled back, as a restart would.
+  db.exec('BEGIN IMMEDIATE');
+  recordAttempt(db, {
+    workspaceId: workspace, missionId: mission, attempt: 1, tool: 'code.repair',
+    rawFailureReason: 'Timed out after 60000 ms', verdict: 'failed',
+  });
+  db.exec('ROLLBACK');
+  assert.equal(attemptsForMission(db, mission).length, 0, 'no half-written attempt survives');
+  // The database is still usable afterwards: the failed write did not poison it.
+  recordAttempt(db, { workspaceId: workspace, missionId: mission, attempt: 2, tool: 'code.repair', rawFailureReason: 'Timed out after 60000 ms', verdict: 'failed' });
+  assert.equal(attemptsForMission(db, mission).length, 1);
+});

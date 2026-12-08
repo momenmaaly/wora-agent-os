@@ -85,19 +85,44 @@ export function recordAttempt(db: OsDatabase, input: NewAttempt): AttemptRecord 
     : input.defectType ?? classifyDefect({ failureReason: rawFailureReason, verdict: input.verdict });
   const at = input.at ?? nowIso();
   const block = (input.block ?? '').trim();
-  db.prepare(
-    `INSERT INTO os_attempts (id, workspace_id, mission_id, task_id, block, attempt, tool, defect_type, raw_failure_reason, diff, verdict, gate_code, provider, model, repo, stage, at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    newId('att'), input.workspaceId, input.missionId, input.taskId ?? null, block, input.attempt,
-    (input.tool ?? '').trim(), defectType, rawFailureReason, input.diff ?? null, input.verdict,
-    input.gateCode ?? null, input.provider ?? null, input.model ?? null, input.repo ?? null,
-    input.stage ?? null, at,
-  );
+  const tool = (input.tool ?? '').trim();
+  // One row per attempt of a task, decided inside a transaction: a redelivered
+  // event or a write retried after a timeout must not turn one attempt into two
+  // rows of history. When the row is already there it is returned as stored,
+  // rather than a second row being written beside it.
+  // Only opened when the caller is not already inside one: a write made as part
+  // of a wider transaction is committed or rolled back with it, not on its own.
+  const ownTransaction = db.isTransaction !== true;
+  if (ownTransaction) db.exec('BEGIN IMMEDIATE');
+  let stored: AttemptRow | undefined;
+  try {
+    stored = db.prepare(
+      `SELECT mission_id, attempt, defect_type, raw_failure_reason, diff, verdict, gate_code, block, workspace_id, repo, tool, stage, provider, model, at
+         FROM os_attempts WHERE workspace_id = ? AND mission_id = ? AND attempt = ? AND tool = ?`,
+    ).get(input.workspaceId, input.missionId, input.attempt, tool) as unknown as AttemptRow | undefined;
+    if (!stored) {
+      db.prepare(
+        `INSERT INTO os_attempts (id, workspace_id, mission_id, task_id, block, attempt, tool, defect_type, raw_failure_reason, diff, verdict, gate_code, provider, model, repo, stage, at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        newId('att'), input.workspaceId, input.missionId, input.taskId ?? null, block, input.attempt,
+        tool, defectType, rawFailureReason, input.diff ?? null, input.verdict,
+        input.gateCode ?? null, input.provider ?? null, input.model ?? null, input.repo ?? null,
+        input.stage ?? null, at,
+      );
+    }
+    if (ownTransaction) db.exec('COMMIT');
+  } catch (error) {
+    if (ownTransaction) {
+      try { db.exec('ROLLBACK'); } catch { /* the transaction is already gone */ }
+    }
+    throw error;
+  }
+  if (stored) return rowToRecord(stored);
   return {
     mission: input.missionId, attempt: input.attempt, defectType, rawFailureReason,
     diff: input.diff ?? null, verdict: input.verdict, gateCode: input.gateCode ?? null, block,
-    workspaceId: input.workspaceId, repo: input.repo ?? undefined, tool: (input.tool ?? '').trim() || undefined,
+    workspaceId: input.workspaceId, repo: input.repo ?? undefined, tool: tool || undefined,
     stage: input.stage ?? undefined, provider: input.provider ?? undefined, model: input.model ?? undefined, at,
   };
 }
