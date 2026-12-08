@@ -308,6 +308,22 @@ export function verifyMissionOutcome(workspaceId: string, missionId: string): Ou
   const reasons: string[] = [];
   const taskEvidence: OutcomeVerification['taskEvidence'] = [];
   let partial = false;
+  // A source that could not be read is a citation gap, not a dead mission, when at
+  // least one sibling source read. Only `web.fetch_read` softens here: a failed
+  // verification, a failed test run or a failed artifact check still fails the
+  // mission, and zero readable sources still fails it.
+  const sourceTasks = tasks.filter((task) => task.tool === 'web.fetch_read');
+  const readableSources = sourceTasks.filter((task) => task.status === 'completed');
+  const unreadableSources = sourceTasks.filter((task) => task.status === 'failed');
+  const citationGap = unreadableSources.length > 0 && readableSources.length > 0;
+  const gapEvidence = (task: TaskRow): string => {
+    const row = getOsDb().prepare('SELECT issues FROM os_runs WHERE workspace_id = ? AND task_id = ? ORDER BY COALESCE(finished_at, started_at) DESC LIMIT 1')
+      .get(workspaceId, task.id) as { issues?: string } | undefined;
+    const input = parseJson<Record<string, unknown>>(String(task.tool_input ?? '{}'), {});
+    const url = typeof input['url'] === 'string' ? input['url'] : 'unknown URL';
+    const issues = parseJson<string[]>(String(row?.issues ?? '[]'), []);
+    return `${url}: ${issues.join('; ') || 'no readable response'}`;
+  };
 
   const add = (check: OutcomeCheck) => {
     checks.push(check);
@@ -315,7 +331,8 @@ export function verifyMissionOutcome(workspaceId: string, missionId: string): Ou
   };
 
   add({
-    id: 'task-completion', kind: 'task', status: tasks.length > 0 && tasks.every((task) => task.status === 'completed') ? 'passed' : 'failed',
+    id: 'task-completion', kind: 'task',
+    status: tasks.length > 0 && tasks.every((task) => task.status === 'completed' || (citationGap && task.tool === 'web.fetch_read' && task.status === 'failed')) ? 'passed' : 'failed',
     description: 'Every planned task reached completed status', evidence: `${tasks.filter((task) => task.status === 'completed').length}/${tasks.length} completed`,
   });
 
@@ -324,14 +341,18 @@ export function verifyMissionOutcome(workspaceId: string, missionId: string): Ou
     const run = latestRunOutput(workspaceId, task.id);
     const input = resolveOutcomeInput(workspaceId, missionId, task, openTaskToolInput<Record<string, unknown>>(workspaceId, task.id, task.tool_input, {}));
     const outcome = task.status === 'completed' ? toolOutcome(task.tool, run.output, input) : { status: 'not_run' as const, description: 'Task did not complete', evidence: task.status };
+    const isGap = citationGap && task.tool === 'web.fetch_read' && task.status === 'failed';
     add({
-      id: `task-${task.id}-execution`, kind: 'task', status: task.status === 'completed' ? 'passed' : 'failed',
-      description: `Task "${task.title}" completed`, evidence: `status=${task.status}; tool=${task.tool ?? 'none'}`,
+      id: `task-${task.id}-execution`, kind: 'task',
+      status: task.status === 'completed' ? 'passed' : isGap ? 'not_run' : 'failed',
+      description: isGap ? `Source for "${task.title}" could not be read; recorded as a citation gap` : `Task "${task.title}" completed`,
+      evidence: isGap ? gapEvidence(task) : `status=${task.status}; tool=${task.tool ?? 'none'}`,
     });
     add({
       id: `task-${task.id}-verification`, kind: 'verification',
-      status: verification?.result === 'passed' ? 'passed' : verification ? 'failed' : 'not_run',
-      description: `Task "${task.title}" has an independent verification record`, evidence: verification ? `${verification.verifier}: ${verification.result}` : 'no verification record',
+      status: isGap ? 'not_run' : verification?.result === 'passed' ? 'passed' : verification ? 'failed' : 'not_run',
+      description: `Task "${task.title}" has an independent verification record`,
+      evidence: isGap ? 'the source was not read, so there was nothing to verify' : verification ? `${verification.verifier}: ${verification.result}` : 'no verification record',
     });
     add({
       id: `task-${task.id}-outcome`, kind: 'outcome', status: outcome.status,
@@ -374,6 +395,16 @@ export function verifyMissionOutcome(workspaceId: string, missionId: string): Ou
       evidence: compositionGaps.map((gap) => `${(gap.missing ?? []).join(', ')}: ${gap.message ?? ''}`).join(' | ').slice(0, 1_500),
     });
   }
+  if (citationGap) {
+    partial = true;
+    add({
+      id: 'citation-gap', kind: 'evidence', status: 'not_run',
+      description: 'A cited source could not be read; the mission continued with the sources that did',
+      evidence: unreadableSources.map(gapEvidence).join(' | ').slice(0, 1_500),
+    });
+  } else if (unreadableSources.length > 0) {
+    reasons.push(`No source could be read (${unreadableSources.map(gapEvidence).join(' | ').slice(0, 1_000)}); a mission with no readable source is failed, not partial.`);
+  }
   const artifacts = db.prepare('SELECT id FROM os_artifacts WHERE mission_id = ? LIMIT 1').get(missionId) as { id?: string } | undefined;
   add({
     id: 'mission-artifact', kind: 'evidence', status: artifacts?.id ? 'passed' : 'failed',
@@ -389,11 +420,11 @@ export function verifyMissionOutcome(workspaceId: string, missionId: string): Ou
     reasons.push('The mission was cancelled; no outcome is claimed.');
     return persist(workspaceId, missionId, { missionId, workspaceId, status: 'blocked', checks, reasons: [...new Set(reasons)], taskEvidence, artifactId: artifacts?.id ?? null, generatedAt: nowIso() });
   }
-  const anyFailed = tasks.some((task) => task.status === 'failed');
+  const anyFailed = tasks.some((task) => task.status === 'failed' && !(citationGap && task.tool === 'web.fetch_read'));
   if (anyFailed) return persist(workspaceId, missionId, { missionId, workspaceId, status: 'failed', checks, reasons: [...new Set([...reasons, 'At least one task failed.'])], taskEvidence, artifactId: artifacts?.id ?? null, generatedAt: nowIso() });
   const anyBlocked = tasks.some((task) => task.status === 'blocked');
   if (anyBlocked) return persist(workspaceId, missionId, { missionId, workspaceId, status: 'requires_human_review', checks, reasons: [...new Set([...reasons, 'A task is blocked; inspect approval or execution evidence.'])], taskEvidence, artifactId: artifacts?.id ?? null, generatedAt: nowIso() });
-  if (tasks.some((task) => task.status !== 'completed')) return persist(workspaceId, missionId, { missionId, workspaceId, status: 'unverified', checks, reasons: [...new Set([...reasons, 'Not every task completed.'])], taskEvidence, artifactId: artifacts?.id ?? null, generatedAt: nowIso() });
+  if (tasks.some((task) => task.status !== 'completed' && !(citationGap && task.tool === 'web.fetch_read'))) return persist(workspaceId, missionId, { missionId, workspaceId, status: 'unverified', checks, reasons: [...new Set([...reasons, 'Not every task completed.'])], taskEvidence, artifactId: artifacts?.id ?? null, generatedAt: nowIso() });
   if (!verifications.length) return persist(workspaceId, missionId, { missionId, workspaceId, status: 'unverified', checks, reasons: [...new Set([...reasons, 'No independent verification records exist.'])], taskEvidence, artifactId: artifacts?.id ?? null, generatedAt: nowIso() });
 
   if (checks.some((check) => check.status === 'failed')) {

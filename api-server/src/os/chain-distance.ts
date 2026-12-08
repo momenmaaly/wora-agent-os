@@ -34,20 +34,28 @@ export function chainDistance(workspaceId: string, chainId: string | null): Chai
   if (!chainId) return { ...UNMEASURED };
   const db = getOsDb();
   const missions = db.prepare(`SELECT id, status, outcome_evidence, created_at FROM os_missions
-    WHERE workspace_id = ? AND chain_id = ? AND status IN ('completed','failed','canceled')
+    WHERE workspace_id = ? AND chain_id = ? AND status IN ('completed','failed','canceled','partial')
     ORDER BY created_at DESC LIMIT 200`).all(workspaceId, chainId) as Array<{ id?: string; status?: string; outcome_evidence?: string }>;
   if (missions.length === 0) return { ...UNMEASURED, chainId };
 
   const placeholders = DESCRIPTIVE_ARTIFACT_KINDS.map(() => '?').join(', ');
+  // Only a verified mission's artifacts earn distance. A mission that was never
+  // verified, or that carries a citation gap, produced something - a report, a
+  // partial dossier - but nothing that proves convergence, and a chain that counted
+  // it would look closer to done than it is.
   const artifact = db.prepare(`SELECT 1 AS ok FROM os_artifacts a JOIN os_missions m ON m.id = a.mission_id
-    WHERE m.workspace_id = ? AND m.chain_id = ? AND a.kind NOT IN (${placeholders}) LIMIT 1`)
+    WHERE m.workspace_id = ? AND m.chain_id = ? AND a.kind NOT IN (${placeholders})
+      AND m.outcome_status = 'verified' LIMIT 1`)
     .get(workspaceId, chainId, ...DESCRIPTIVE_ARTIFACT_KINDS) as { ok?: number } | undefined;
 
+  // Proof is a completed repair run or a passed verification, in both cases from a
+  // mission whose own outcome was verified: proof from an unverified mission proves
+  // nothing about the chain.
   const repair = db.prepare(`SELECT 1 AS ok FROM os_runs r JOIN os_tasks t ON t.id = r.task_id JOIN os_missions m ON m.id = r.mission_id
-    WHERE m.workspace_id = ? AND m.chain_id = ? AND t.tool = 'code.repair' AND r.status = 'completed' LIMIT 1`)
+    WHERE m.workspace_id = ? AND m.chain_id = ? AND t.tool = 'code.repair' AND r.status = 'completed' AND m.outcome_status = 'verified' LIMIT 1`)
     .get(workspaceId, chainId) as { ok?: number } | undefined;
   const verified = db.prepare(`SELECT 1 AS ok FROM os_verifications v JOIN os_missions m ON m.id = v.mission_id
-    WHERE m.workspace_id = ? AND m.chain_id = ? AND v.result = 'passed' LIMIT 1`)
+    WHERE m.workspace_id = ? AND m.chain_id = ? AND v.result = 'passed' AND m.outcome_status = 'verified' LIMIT 1`)
     .get(workspaceId, chainId) as { ok?: number } | undefined;
 
   const evidence = parseJson<Record<string, unknown>>(String(missions[0]?.outcome_evidence ?? '{}'), {});
