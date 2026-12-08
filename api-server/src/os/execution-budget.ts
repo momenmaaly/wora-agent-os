@@ -197,7 +197,9 @@ export function chainBudgetStatus(workspaceId: string, chainId: string): ChainBu
     ORDER BY created_at DESC LIMIT 100`).all(workspaceId, chainId) as Array<{ status?: string; outcome_evidence?: string }>;
   let consecutiveFailures = 0;
   for (const row of rows) {
-    const terminal = row.status === 'completed' || row.status === 'failed' || row.status === 'canceled';
+    // `partial` is terminal and it is non-convergence: a mission that read some
+    // sources and missed others still counts against its chain.
+    const terminal = row.status === 'completed' || row.status === 'failed' || row.status === 'canceled' || row.status === 'partial';
     if (!terminal) continue;
     const evidence = parseJson<Record<string, unknown>>(String(row.outcome_evidence ?? '{}'), {});
     const convergence = evidence['convergence'] as { converged?: boolean } | undefined;

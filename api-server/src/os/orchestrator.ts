@@ -64,7 +64,7 @@ import { runModelPlanner, plannerRecord, type PlannerOutcome, type PlannerRecord
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { patchFingerprint } from './repo-sync.js';
 
-export type MissionStatus = 'planning' | 'running' | 'awaiting_approval' | 'paused' | 'cancelled' | 'completed' | 'failed';
+export type MissionStatus = 'planning' | 'running' | 'awaiting_approval' | 'paused' | 'cancelled' | 'completed' | 'partial' | 'failed';
 export type TaskStatus = 'created' | 'planned' | 'assigned' | 'running' | 'reviewing' | 'completed' | 'failed' | 'blocked' | 'cancelled';
 
 export interface PlanTask {
@@ -2092,7 +2092,7 @@ function finalizeMission(missionId: string, actor: string): void {
   // counter still counts it (see chainBudgetStatus and chainDistance).
   const citationGap = gatedOutcome.checks.some((check) => check.id === 'citation-gap' && check.status === 'not_run');
   const onlyUnreadableSourcesFailed = tasks.every((task) => task.status === 'completed' || (task.tool === 'web.fetch_read' && task.status === 'failed'));
-  if (citationGap && onlyUnreadableSourcesFailed && status === 'failed') status = 'completed';
+  if (citationGap && onlyUnreadableSourcesFailed && status === 'failed') status = 'partial';
   const outcomeNote = outcomeStatus === 'degraded'
     ? `Outcome degraded: ${degradation}`
     : gatedOutcome.status === 'verified'
@@ -2279,6 +2279,9 @@ export function getOsState(workspaceId: string) {
       running: count("SELECT COUNT(*) c FROM os_missions WHERE workspace_id = ? AND status = 'running'", workspaceId),
       awaitingApproval: count("SELECT COUNT(*) c FROM os_missions WHERE workspace_id = ? AND status = 'awaiting_approval'", workspaceId),
       completed: count("SELECT COUNT(*) c FROM os_missions WHERE workspace_id = ? AND status = 'completed'", workspaceId),
+      // Partial work is its own state: a mission that read some sources and missed
+      // others is not a success and is not counted as one here.
+      partial: count("SELECT COUNT(*) c FROM os_missions WHERE workspace_id = ? AND status = 'partial'", workspaceId),
       failed: count("SELECT COUNT(*) c FROM os_missions WHERE workspace_id = ? AND status = 'failed'", workspaceId),
     },
     approvals: {

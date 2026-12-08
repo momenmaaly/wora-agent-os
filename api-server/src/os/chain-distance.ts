@@ -34,7 +34,7 @@ export function chainDistance(workspaceId: string, chainId: string | null): Chai
   if (!chainId) return { ...UNMEASURED };
   const db = getOsDb();
   const missions = db.prepare(`SELECT id, status, outcome_evidence, created_at FROM os_missions
-    WHERE workspace_id = ? AND chain_id = ? AND status IN ('completed','failed','canceled')
+    WHERE workspace_id = ? AND chain_id = ? AND status IN ('completed','failed','canceled','partial')
     ORDER BY created_at DESC LIMIT 200`).all(workspaceId, chainId) as Array<{ id?: string; status?: string; outcome_evidence?: string }>;
   if (missions.length === 0) return { ...UNMEASURED, chainId };
 

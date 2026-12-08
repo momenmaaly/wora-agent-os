@@ -79,11 +79,12 @@ test('a dead URL with readable siblings becomes a citation gap, and the outcome 
   assert.equal(outcome.checks.find((check) => check.id === 'task-completion')?.status, 'passed');
   assert.equal(outcome.checks.find((check) => check.id === 'mission-artifact')?.status, 'passed');
   // A partial dossier is not a converging artifact, and it does not reset the chain.
-  getOsDb().prepare("UPDATE os_missions SET outcome_status = ?, outcome_evidence = ?, status = 'completed' WHERE id = ?")
+  getOsDb().prepare("UPDATE os_missions SET outcome_status = ?, outcome_evidence = ?, status = 'partial' WHERE id = ?")
     .run(outcome.status, JSON.stringify(outcome).slice(0, 120_000), missionId);
   const distance = chainDistance(ws, 'chain-gap');
   assert.equal(distance.missing.includes('artifact'), true, 'a citation-gap mission earns no artifact credit');
   assert.equal(chainBudgetStatus(ws, 'chain-gap').consecutiveFailures, 1, 'the chain limit still counts a partial mission');
+  assert.equal(distance.missions, 1, 'a partial mission is still a mission in its chain, measured, not invisible');
 });
 
 test('zero readable sources is still a failed mission', () => {
