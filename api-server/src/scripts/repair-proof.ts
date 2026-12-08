@@ -115,7 +115,22 @@ async function main(): Promise<void> {
   const { verifyMissionOutcome } = await import('../os/outcome-verification.js');
   const { getOsDb } = await import('../os/db.js');
 
-  const { missionId } = await createPlannedMission({ workspaceId: WORKSPACE_ID, objective, actor: WORKSPACE_ID });
+  const { missionId, planner } = await createPlannedMission({ workspaceId: WORKSPACE_ID, objective, actor: WORKSPACE_ID });
+  // A mission planned by the deterministic fallback proves nothing about the loop:
+  // the provider was down, so no model ever saw the defect. Say so and stop, rather
+  // than run a plan the model did not write and read its silence as a verdict.
+  const planFromModel = planner.source === 'model' && planner.modelPlanAccepted;
+  if (!planFromModel) {
+    console.log(JSON.stringify({
+      missionId, fixture, outcome: 'provider_unavailable', proof: false,
+      plan_source: planner.source, provider: planner.provider, model: planner.model,
+      fallback_reason: planner.fallbackReason,
+      note: 'The planner fell back, so no model wrote this plan; nothing here is evidence about the repair loop. Re-run when the provider answers.',
+    }, null, 2));
+    process.exitCode = 2;
+    return;
+  }
+
   await executeMission(missionId, WORKSPACE_ID);
   const outcome = applyConvergenceRequirement(verifyMissionOutcome(WORKSPACE_ID, missionId), assessConvergence(WORKSPACE_ID, missionId));
   const assessment = assessConvergence(WORKSPACE_ID, missionId);
@@ -161,6 +176,7 @@ async function main(): Promise<void> {
   }
 
   const conditions = {
+    plan_came_from_the_model: planFromModel,
     defect_test_fails_before: fixture.defect_test_fails_before,
     patch_applied: apply?.code === 0,
     tests_ran_on_the_patched_tree: after?.code === 0,
@@ -170,7 +186,7 @@ async function main(): Promise<void> {
     mission_verified_with_proof: outcome.status === 'verified' && Boolean(assessment.proof),
   };
   const failed = Object.entries(conditions).filter(([, ok]) => !ok).map(([name]) => name);
-  const report = { missionId, conditions, failed, fixture, repair: { apply, after, regression, patchBytes: evidence['patchBytes'] }, reapply, outcome: outcome.status, proof: Boolean(assessment.proof), reasons: outcome.reasons.slice(0, 3) };
+  const report = { missionId, plan_source: planner.source, provider: planner.provider, model: planner.model, conditions, failed, fixture, repair: { apply, after, regression, patchBytes: evidence['patchBytes'] }, reapply, outcome: outcome.status, proof: Boolean(assessment.proof), reasons: outcome.reasons.slice(0, 3) };
   console.log(JSON.stringify(report, null, 2));
   if (failed.length) process.exitCode = 1;
 }
