@@ -60,6 +60,28 @@ export function chainDistance(workspaceId: string, chainId: string | null): Chai
   return { chainId, measured: true, distance: missing.length, missing, missions: missions.length };
 }
 
+/** The chain a mission-born follow-up inherits: the mission's own chain, else the mission itself. */
+export function chainForFollowUp(workspaceId: string, missionId: string | null | undefined): string | null {
+  if (!missionId) return null;
+  const row = getOsDb().prepare('SELECT chain_id FROM os_missions WHERE workspace_id = ? AND id = ?')
+    .get(workspaceId, missionId) as { chain_id?: string | null } | undefined;
+  return row?.chain_id ?? missionId;
+}
+
+/** The same inheritance for a follow-up that only knows its dossier. */
+export function chainForDossier(workspaceId: string, dossierId: string | null | undefined): string | null {
+  if (!dossierId) return null;
+  const rows = getOsDb().prepare("SELECT content FROM os_artifacts WHERE workspace_id = ? AND kind = 'research-dossier' ORDER BY created_at DESC LIMIT 200")
+    .all(workspaceId) as Array<{ content: string }>;
+  for (const row of rows) {
+    try {
+      const parsed = JSON.parse(row.content) as { id?: string; missionId?: string };
+      if (parsed.id === dossierId && parsed.missionId) return chainForFollowUp(workspaceId, parsed.missionId);
+    } catch { /* a dossier that does not parse cannot name a chain */ }
+  }
+  return null;
+}
+
 export interface RankableDiscovery { id: string; chainId?: string | null; missionId?: string | null; createdAt: string }
 
 /** The chain a discovery belongs to: its own chain_id, else the chain of the mission it became. */

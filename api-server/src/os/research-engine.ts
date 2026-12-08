@@ -413,6 +413,8 @@ export async function createResearchDossier(input: {
   /** When no URL is supplied, discover public sources through configured providers. */
   autoDiscover?: boolean;
   requestedBy?: string;
+  /** The chain this mission joins: the discovery it answers, or the chain that discovery inherits. */
+  chainId?: string | null;
   /** Defaults to true; the analyst falls back honestly when no model is configured. */
   analyzeWithModel?: boolean;
   env?: NodeJS.ProcessEnv;
@@ -438,6 +440,7 @@ export async function createResearchDossier(input: {
   const tasks = urls.map((url, index) => sourceTask(url, index, objective));
   const missionId = createMission({
     workspaceId, actor, objective, plan: tasks, requestedBy: input.requestedBy,
+    chainId: input.chainId ?? null,
     planProvenance: {
       source: 'deterministic', provider: null, model: null, latencyMs: 0,
       fallbackReason: discovery ? 'research_dossier_public_source_discovery' : 'research_dossier_explicit_sources', validationErrors: [], promptHash: null, modelPlanAccepted: false,

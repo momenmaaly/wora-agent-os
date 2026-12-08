@@ -6,7 +6,7 @@
  * credential use, purchase or financial commitment is performed here.
  */
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
-import { rankDiscoveries } from './chain-distance.js';
+import { rankDiscoveries, chainForFollowUp } from './chain-distance.js';
 import { discoverSources, type DiscoveredSource, type SourceDiscovery } from './search-provider.js';
 import { createResearchDossier } from './research-engine.js';
 import { runDossierExperiment } from './experiment.js';
@@ -355,6 +355,7 @@ export async function autonomyTick(input: { workspaceId: string; actor?: string;
         objective: discovery.objective,
         urls: sources.map((source) => source.url),
         actor: input.actor ?? 'autonomy',
+        chainId: discovery.chainId ?? discovery.id,
         requestedBy: 'autonomy',
       });
       if (dossier.status === 'failed') {
@@ -383,6 +384,7 @@ export async function autonomyTick(input: { workspaceId: string; actor?: string;
             workspaceId: input.workspaceId, question: experiment.followUp.question, rationale: experiment.followUp.rationale,
             sources: followUpSources, experimentId: experiment.id, dossierId: dossier.id,
             result: experiment.result, verification: experiment.verification?.status ?? 'not-recorded', actor: input.actor ?? 'autonomy',
+            chainId: chainForFollowUp(input.workspaceId, dossier.missionId),
           }) ?? undefined;
         }
       } catch { /* a research dossier remains valid even when its experiment cannot be computed */ }
