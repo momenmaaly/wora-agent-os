@@ -169,13 +169,18 @@ jobs:
             echo "::error::the restored checkpoint failed SQLite's integrity check"
             exit 1
           fi
-          if [ -n "$asset" ]; then
-            # Anyone can read a public repository's release metadata; the bytes
-            # must not be readable without a token.
-            anon=$(curl -s -o /dev/null -w '%{http_code}' -H 'accept: application/octet-stream' "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/releases/assets/${asset}")
-            echo "- an unauthenticated download of the database asset: HTTP $anon" >> "$GITHUB_STEP_SUMMARY"
-            if [ "$anon" = "200" ]; then
-              echo "::error::the sealed database asset was downloadable without a token"
+          # A release asset on a public repository is downloadable by anyone -
+          # the browser download URL answers 200 without a token - so the seal is
+          # what protects the contents, not the URL. Prove it: fetch the asset
+          # with no credentials and check that what comes back is a sealed frame.
+          url=$(curl -s -H "authorization: Bearer ${GITHUB_TOKEN}" -H 'accept: application/vnd.github+json' \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/releases/tags/${WORA_STATE_TAG:-wora-state}" \
+            | jq -r '.assets[] | select(.name == "wora-os.db.sealed") | .browser_download_url' | head -1)
+          if [ -n "$url" ] && [ "$url" != "null" ]; then
+            magic=$(curl -sL --max-time 60 "$url" | head -c 5)
+            echo "- an unauthenticated download of the database asset begins with: \`$magic\`" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$magic" != "WORA1" ]; then
+              echo "::error::the database asset is readable without a token and is not a sealed frame"
               exit 1
             fi
           fi

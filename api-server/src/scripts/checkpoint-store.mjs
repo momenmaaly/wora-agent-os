@@ -90,7 +90,7 @@ async function download(dir) {
   console.log(`restored-from=release:${tag}@${assets.map((a) => `${a.name}:${a.updated_at}`).join(',')}`);
 }
 
-async function upload(files) {
+async function upload(files, options = {}) {
   if (!token || !repo) fail('GITHUB_TOKEN and GITHUB_REPOSITORY are required');
   const rel = await ensureRelease();
   for (const file of files) {
@@ -104,7 +104,11 @@ async function upload(files) {
     // publishes nothing rather than falling back to plaintext.
     const sealed = sealBuffer(readFileSync(file));
     const assetName = sealedName(name);
-    for (const asset of (rel.assets || []).filter((candidate) => candidate.name === assetName || candidate.name === name)) {
+    // --keep-legacy leaves a plaintext asset in place. It exists for exactly one
+    // situation: migrating a store that is already public, where the plaintext
+    // must survive until the sealed replacement has been read back and verified.
+    const replaced = options.keepLegacy ? [assetName] : [assetName, name];
+    for (const asset of (rel.assets || []).filter((candidate) => replaced.includes(candidate.name))) {
       const gone = await fetch(`${api}/repos/${repo}/releases/assets/${asset.id}`, { method: 'DELETE', headers: headers() });
       if (!gone.ok && gone.status !== 404) fail(`replacing ${asset.name} failed: HTTP ${gone.status}`);
     }
@@ -172,6 +176,6 @@ async function verify(dir) {
 
 const [command, ...rest] = process.argv.slice(2);
 if (command === 'download' && rest[0]) await download(rest[0]);
-else if (command === 'upload' && rest.length) await upload(rest);
+else if (command === 'upload' && rest.length) await upload(rest.filter((entry) => !entry.startsWith('--')), { keepLegacy: rest.includes('--keep-legacy') });
 else if (command === 'verify' && rest[0]) await verify(rest[0]);
 else fail('usage: checkpoint-store.mjs download <dir> | upload <file>... | verify <dir>');

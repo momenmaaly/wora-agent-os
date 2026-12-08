@@ -8,7 +8,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,7 +22,7 @@ const SCRIPT = path.join(import.meta.dirname, 'checkpoint-store.mjs');
 
 /** A fake GitHub releases API that keeps what was uploaded. */
 function fakeApi() {
-  const state = { assets: [], uploads: [], bodies: [] };
+  const state = { assets: [], uploads: [] };
   const server = createServer((request, response) => {
     const chunks = [];
     request.on('data', (chunk) => chunks.push(chunk));
@@ -37,8 +37,7 @@ function fakeApi() {
       if (request.method === 'POST' && url.pathname === '/repos/o/r/releases/7/assets') {
         const name = url.searchParams.get('name');
         state.uploads.push(name);
-        state.bodies.push(body);
-        state.assets.push({ id: state.assets.length + 1, name, size: body.length, updated_at: '2026-12-08T00:00:00Z' });
+        state.assets.push({ id: state.assets.length + 1, name, size: body.length, updated_at: '2026-12-08T00:00:00Z', body });
         return json({ id: state.assets.length, name });
       }
       if (request.method === 'DELETE' && url.pathname.startsWith('/repos/o/r/releases/assets/')) {
@@ -50,9 +49,8 @@ function fakeApi() {
       if (request.method === 'GET' && download) {
         const asset = state.assets.find((candidate) => candidate.id === Number(download[1]));
         if (!asset) { response.writeHead(404); return response.end(); }
-        const index = state.assets.indexOf(asset);
         response.writeHead(200, { 'content-type': 'application/octet-stream' });
-        return response.end(state.bodies[index]);
+        return response.end(asset.body);
       }
       json({ message: 'not found' }, 404);
     });
@@ -101,11 +99,11 @@ test('the uploaded state is sealed, and what is served back verifies', async () 
   const upload = await run(['upload', dbFile, stateFile], { WORA_SECRET_KEYS: ENV_KEYS });
   assert.equal(upload.status, 0, upload.stderr || upload.stdout);
   assert.deepEqual([...api.state.uploads].sort(), ['block-state.json.sealed', 'wora-os.db.sealed']);
-  for (const body of api.state.bodies) {
+  for (const body of api.state.assets.map((asset) => asset.body)) {
     assert.equal(body.subarray(0, 5).toString(), 'WORA1', 'every uploaded body must be a sealed frame');
     assert.equal(body.includes(Buffer.from('SQLite format 3')), false);
   }
-  const sealedDb = api.state.bodies[api.state.uploads.indexOf('wora-os.db.sealed')];
+  const sealedDb = api.state.assets.find((asset) => asset.name === 'wora-os.db.sealed').body;
   assert.equal(openSealed(sealedDb, { WORA_SECRET_KEYS: ENV_KEYS }).subarray(0, 16).toString('latin1'), 'SQLite format 3\0');
 
   const verifyDir = path.join(TMP, 'verify');
@@ -118,6 +116,21 @@ test('the uploaded state is sealed, and what is served back verifies', async () 
   assert.equal(report.counts.os_missions, 1);
   assert.equal(report.counts.os_audit, 1);
   assert.equal(report.assets.every((asset) => asset.sealed), true);
+});
+
+test('--keep-legacy leaves the plaintext asset until the sealed one is verified', async () => {
+  // Start from a plaintext asset, the way a public store looked before the seal.
+  const legacy = Buffer.from('SQLite format 3\0legacy');
+  api.state.assets.push({ id: 90, name: 'wora-os.db', size: legacy.length, updated_at: '2026-12-07T18:18:07Z', body: legacy });
+  const dbFile = path.join(TMP, 'migrate', 'wora-os.db');
+  mkdirSync(path.dirname(dbFile), { recursive: true });
+  realDatabase(dbFile);
+  const kept = await run(['upload', dbFile, '--keep-legacy'], { WORA_SECRET_KEYS: ENV_KEYS });
+  assert.equal(kept.status, 0, kept.stderr || kept.stdout);
+  assert.ok(api.state.assets.some((asset) => asset.name === 'wora-os.db'), 'the plaintext asset must survive until verification');
+  const replaced = await run(['upload', dbFile], { WORA_SECRET_KEYS: ENV_KEYS });
+  assert.equal(replaced.status, 0, replaced.stderr || replaced.stdout);
+  assert.equal(api.state.assets.some((asset) => asset.name === 'wora-os.db'), false, 'a normal checkpoint replaces the plaintext asset');
 });
 
 test('a run with no key publishes nothing at all', async () => {
