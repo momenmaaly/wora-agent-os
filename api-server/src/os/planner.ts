@@ -27,6 +27,7 @@ import type { PlanTask } from './orchestrator.js';
 import { repairPlanViolations } from './repair-plan-guard.js';
 import { extractPaths, repairContextForObjective } from './repair-context.js';
 import { workspacePath } from './workspace.js';
+import { isChatCapableModel } from './model-capability.js';
 
 /**
  * A cloud workspace exists for every mission. A plan that pins a tool to
@@ -179,9 +180,17 @@ export function resolvePlannerConfig(env: NodeJS.ProcessEnv = process.env): Plan
 
   const timeoutMs = Math.min(Math.max(Number(env['WORA_PLANNER_TIMEOUT_MS']) || 30_000, 2_000), 300_000);
   const maxTokens = Math.min(Math.max(Number(env['WORA_PLANNER_MAX_TOKENS']) || 3_000, 256), 8_000);
+  const model = (env['WORA_PLANNER_MODEL'] ?? '').trim() || PROVIDER_DEFAULT_MODEL[provider];
+  // A configured model name is not trusted to be a chat model. A safety classifier
+  // is the cheapest row on a free plan and would accept the request and answer
+  // nonsense; refusing here means the mission falls back with a reason instead of
+  // spending a request to learn it.
+  if (!isChatCapableModel(model)) {
+    return { error: `WORA_PLANNER_MODEL "${model}" is not a chat model: a classifier, embedding or speech model cannot plan or write a patch` };
+  }
   return {
     provider,
-    model: (env['WORA_PLANNER_MODEL'] ?? '').trim() || PROVIDER_DEFAULT_MODEL[provider],
+    model,
     baseUrl,
     apiKey,
     keyEnv: apiKey ? PROVIDER_KEY_ENV[provider] : null,

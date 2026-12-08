@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { getPlannerStatus, type PlannerProvider } from './planner.js';
+import { isChatCapableModel } from './model-capability.js';
 
 export type ModelCapability =
   | 'general' | 'reasoning' | 'coding' | 'research' | 'math'
@@ -83,7 +84,9 @@ const CLOUD_BASE: Record<string, string> = {
 
 function capabilitiesForModel(model: string): ModelCapability[] {
   const text = model.toLowerCase();
-  const capabilities = new Set<ModelCapability>(['general']);
+  // 'general' means "can hold a conversation". A classifier, an embedding model or
+  // a speech model gets none of it, so it can never satisfy a chat-shaped task.
+  const capabilities = new Set<ModelCapability>(isChatCapableModel(model) ? ['general'] : []);
   if (/o[1-4]|reason|r1|qwen.*think|deepseek.*r1/u.test(text)) capabilities.add('reasoning');
   if (/code|coder|devstral|qwen.*code/u.test(text)) capabilities.add('coding');
   if (/embed/u.test(text)) capabilities.add('embedding');
@@ -254,7 +257,13 @@ export function modelProbeHistory(workspaceId: string, limit = 50): Array<Record
 export function selectModelForTask(input: { task: string; required?: ModelCapability[]; models?: ModelEntry[] }): ModelSelection {
   const required = input.required?.length ? input.required : [inferCapability(input.task)];
   const models = input.models ?? modelRegistrySnapshot().models;
-  const candidates = models.filter((model) => model.status === 'verified' && required.every((capability) => model.capabilities.includes(capability)));
+  // A chat-shaped task can only be served by a chat-capable model, whatever its
+  // capabilities claim: a safety classifier is the cheapest row on a free plan and
+  // must never be selected as the planner or the patch author.
+  const chatShaped = required.some((capability) => capability !== 'embedding' && capability !== 'speech_to_text' && capability !== 'text_to_speech');
+  const candidates = models.filter((model) => model.status === 'verified'
+    && (!chatShaped || isChatCapableModel(model.label))
+    && required.every((capability) => model.capabilities.includes(capability)));
   const alternatives = candidates.slice(0, 5);
   return {
     task: input.task, required, selected: alternatives[0] ?? null, alternatives,
