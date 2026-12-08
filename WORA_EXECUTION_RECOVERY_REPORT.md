@@ -1,0 +1,178 @@
+# WORA execution recovery
+
+This report answers the execution directive of 2026-12-08 00:33 (five phases) with
+five labels and nothing else: **VERIFIED**, **IMPLEMENTED**, **EXPERIMENTAL**,
+**BLOCKED**, **NOT VERIFIED**. A claim appears under the label its evidence earns.
+Where a number is a count of things that happened, the run id or commit sha that
+proves it is next to it.
+
+Two facts are permanent and belong here rather than in a footnote, because they
+cannot be undone: six task inputs that can never be read again, and the window in
+which plaintext operational data was downloadable by anyone with a GitHub account.
+
+## Permanent facts
+
+### 1. Six dead task inputs
+
+The recovered operational store holds six tasks, and all six `tool_input` values
+in it are sealed with key id `generated-v1`. The keyring that travels with the
+store carries key id `v1`. No key for `generated-v1` exists in any copy that
+survives, so those six inputs are permanently unreadable:
+
+| task | tool |
+| --- | --- |
+| `tsk_602ac77e7846400d` | `cloud.exec` |
+| `tsk_d60fa7b5df744aaf` | `code.repair` |
+| `tsk_d04357c0be234337` | `cloud.exec` |
+| `tsk_34b5195ee5064889` | `code.repair` |
+| `tsk_f3a8103eabb44c7c` | `cloud.exec` |
+| `tsk_264ee81840aa494e` | `code.repair` |
+
+Measured by opening every sealed row with the shipped keyring: 6 of 6 raise
+"Secret key generated-v1 is not configured; cannot decrypt field". The same holds
+for the 12-row pre-seal copy of the window database: 12 of 12 unreadable.
+
+Consequence: the three patches and three commands the model wrote in that window
+cannot be audited from their inputs. What survives about those attempts is their
+run evidence (apply output, test output, review issues), not the inputs
+themselves. Phase 3's root cause was found from that run evidence, not from the
+lost inputs, which is why it could still be found.
+
+### 2. The public exposure window
+
+Thirteen GitHub Actions artifacts in the public repository contained a plaintext
+`wora-os.db`. A signed-in GitHub account could download any of them.
+
+- Created between 2026-12-07T16:24:36Z and 2026-12-07T18:24:04Z (13 artifacts, 62 KB to 227 KB each).
+- Deleted on 2026-12-08 after an independent audit found them; the deletion and the values the API reported before it are recorded in `docs/WORA_ARTIFACT_INVENTORY.md` (commit `d679c1f`).
+- A frozen public release in the same repository also served the sealed checkpoint anonymously. Release and tag were deleted; the old URL returns 404.
+
+Measured span: about ten and a half hours from the first artifact to deletion, not
+a full two days. The directive describes a two-day exposure; the artifacts' own
+timestamps give the shorter window, and the sealed release asset is the only part
+that may have been live longer. Nothing in the repository's git history ever
+contained a database file (`git log --all -- '*wora-os.db*'` is empty), so the
+exposure was the artifact and release path only.
+
+Making the repository private would not undo either fact.
+
+## VERIFIED
+
+Each item below was observed in a run, a CI job or a live API response.
+
+1. **The operational store is sealed, private, and restorable by Wora.**
+   `de739a3` on main (CI run 47957311444, success). Restore proof: block run
+   47957862563 restored from the private store `momenmaaly/wora-state` — sealed
+   `wora-os.db`, 1613860 bytes, updated 2026-12-08T00:48:06Z — five checkpoints,
+   zero failures, `integrity=ok`. The two plaintext assets, the public release and
+   the tag are gone (404).
+2. **The plaintext artifacts are deleted and the record survives them.**
+   13 artifacts deleted, listed with their pre-deletion values in
+   `docs/WORA_ARTIFACT_INVENTORY.md`; the research content extracted first to
+   `docs/evidence/window-artifacts.json` (18 missions, 38 tasks, 42 runs, 32
+   handoffs). CI 47960546466, success (`d679c1f`).
+3. **The operating status no longer describes a live plaintext store.** Line 215
+   rewritten in Arabic (`2020a09`); log hygiene stops printing mission rows and row
+   counts (`21dfd0c`, CI 47958944822, success).
+4. **Phase 3's root cause is identified, with five distinct defects reproduced.**
+   The chain from defect intake to patch apply failed at the patch for reasons that
+   are now each reproducible and each fixed with a test that fails when the fix is
+   reverted:
+   - the patch author never received the file it was patching: the plan request
+     carried the objective text only, and the re-plan resolved the plan's relative
+     `repoPath` against the process cwd, found nothing, and went out blind. Two
+     independent attempts wrote hunks for `[...numbers]` against a file that says
+     `[...values]` (missions `msn_21131bd8773d44f3`, `msn_144a3878f7ef4caf`);
+   - a hunk header whose line counts disagreed with its own body: `patch(1)`
+     called the diff malformed before reading a context line (mission
+     `msn_297a0f9772774889`);
+   - a fuzzy hunk: `patch(1)` ignores up to two mismatched context lines and
+     reports success, so a patch that landed near the defect read as a fix;
+   - a fuzzy apply left `<name>.orig` behind and the produced diff carried it as a
+     second file section;
+   - a provider outage fell back to the deterministic plan and the mission then
+     read as a failed repair rather than as an outage.
+5. **A real defect was repaired end to end by the real planner.**
+   Mission `msn_7f96d9f9fe06462a`, plan from `google/gemini-2.5-flash`: the defect
+   test failed before and printed its marker, the patch applied (exit 0), the
+   targeted test passed on the patched tree, the regression path `test` passed 2/2,
+   and the mission verified with proof. The produced diff, applied on its own to a
+   clean copy of the pre-patch tree, applies and the defect test then passes 1/1 —
+   checked by hand from the run's stored evidence at 05:49.
+
+## IMPLEMENTED
+
+Code that exists, compiles, and is covered by tests, but whose end-to-end effect is
+not yet proven by a single clean run.
+
+1. `api-server/src/scripts/repair-proof.ts` (branch `feat/repair-proof`, commits
+   `027bede`, `7087770`, `3217ae3`, `c0c7ed7`). One defect the loop was not
+   developed against (an even-length `median()` that never averages the two
+   middles, with a correct `mean()` beside it so a patch that breaks something else
+   fails regression). It runs the real planner, executes the mission, and judges
+   seven conditions rather than a status field: the plan came from the model, the
+   defect test failed before, the patch applied, the tests ran on the patched tree,
+   regression passed, a diff came out, the mission verified with proof, and the diff
+   alone re-applied to a clean copy fixes the defect. `--dry` builds the fixture and
+   runs the exact command a planner reaches for (`npm test`) red-before and
+   green-after with no model call.
+2. `fix/repair-file-context` (`bfbc522`): the plan request carries the content of
+   the files the objective names; the re-plan resolves `repoPath` inside the
+   workspace; a named repository is the only one its context may speak for.
+3. `fix/patch-hunk-counts` (`e130087`, `6bcb2fb`, `7590158`): hunk counts recomputed
+   from the body; `--no-backup-if-mismatch` and `.orig`/`.rej` excluded from the
+   produced diff; `--fuzz=0` so a hunk whose context does not match is refused
+   rather than placed near the defect.
+
+None of these three branches is merged to main. The merge is deliberately held
+until the 06:00 UTC scheduled fire has been judged, so the run is judged on the
+seal and the scheduler rather than on a main that changed underneath it.
+
+## EXPERIMENTAL
+
+1. **The model-driven end-to-end proof.** Eight runs today against
+   `gemini-2.5-flash`. Seven failed on a real defect each, all of them now fixed
+   (the eight failures are the evidence for the five root causes above). The eighth
+   reached six of seven conditions, and the seventh (diff alone re-applied) was then
+   checked by hand and held. One run with all seven green, on a clean tree, with no
+   `.orig` anywhere in the produced diff, has not happened yet.
+2. **The five-mission window** (continual-lab, generalization-lab) is not runnable
+   in this environment and was not run.
+
+## BLOCKED
+
+1. **Quota.** The free Gemini tier allows 20 requests per project per day; eight
+   proof runs consumed the window. The clean 7/7 run needs quota that is not
+   available right now.
+2. **Phase 2's scheduled run.** The scheduler question is the 06:00 UTC fire, and
+   that fire has not yet been observed. A manual dispatch is not evidence for it,
+   and none of tonight's dispatches are being counted as scheduled evidence.
+
+## NOT VERIFIED
+
+1. **A run that starts by itself.** Not observed at the time of writing. The three
+   "Wora block" runs on record are all `workflow_dispatch`.
+2. **State saved and restored across a scheduled run, work continued, failure
+   handled without duplication** — the restore is verified for a manual run
+   (47957862563); the scheduled variant is not.
+3. **The six dead task inputs.** Their content is unrecoverable, so the three
+   `code.repair` attempts in that window cannot be audited from what the model was
+   asked to do, only from what the runs reported.
+4. **Phase 4 (team coordination).** No claim here that Hermes is end-to-end, or
+   that Manus or CUE are ready: neither has verified agents, and nothing in this
+   report attributes a proven capability to them.
+5. **Phase 5 acceptance gate.** Not passed. Secured data and the root cause are
+   verified; a scheduled run without intervention and one clean 7/7 end-to-end run
+   are not.
+
+## Evidence index
+
+- Store seal and private wiring: `de739a3`, CI 47957311444.
+- Log hygiene and status correction: `21dfd0c`, `3c0e341`, `2020a09`, CI 47958944822.
+- Artifact inventory and record: `d679c1f`, CI 47960546466.
+- Restore from the private store: run 47957862563 (integrity=ok, five checkpoints).
+- Credential proof: run 47956950508. Repo-empty failure kept for the record: run 47956643683.
+- Phase 3 root-cause runs: `msn_144a3878f7ef4caf`, `msn_21131bd8773d44f3`,
+  `msn_297a0f9772774889`, `msn_a69266ee6d0949d5`, `msn_7f96d9f9fe06462a`.
+- Branch heads at the time of writing: `feat/repair-proof` `c0c7ed7`,
+  `fix/repair-file-context` `bfbc522`, `fix/patch-hunk-counts` `7590158`.
