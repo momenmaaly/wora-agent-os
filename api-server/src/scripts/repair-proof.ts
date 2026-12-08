@@ -158,8 +158,13 @@ async function main(): Promise<void> {
       const parsed = JSON.parse(row.evidence) as unknown;
       const items = Array.isArray(parsed) ? parsed : [parsed];
       for (const item of items) {
-        const output = (item as { output?: { tool?: string; evidence?: Record<string, unknown>; ok?: boolean } }).output;
-        if (output?.tool === 'code.repair' && output.evidence) repair = { ok: output.ok, ...output.evidence };
+        // The tool is recorded on the run item; older rows also carried it on the
+        // output. Read both, because a proof harness that misses its own evidence
+        // reports a green repair as a failure.
+        const record = item as { tool?: string; ok?: boolean; output?: { tool?: string; evidence?: Record<string, unknown>; ok?: boolean } };
+        const tool = record.tool ?? record.output?.tool;
+        const evidenceOf = record.output?.evidence;
+        if (tool === 'code.repair' && evidenceOf) repair = { ok: record.ok ?? record.output?.ok, ...evidenceOf };
       }
     } catch { /* a run row that is not JSON says nothing about the repair */ }
   }
