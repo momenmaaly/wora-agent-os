@@ -69,7 +69,9 @@ function writeFixture(): string {
   mkdirSync(path.join(repo, 'test'), { recursive: true });
   // A real repository answers `npm test`; without the script the planner's obvious
   // reproduce command fails on npm rather than on the defect, which proves nothing.
-  writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: REPO, type: 'module', private: true, scripts: { test: 'node --test test' } }, null, 2));
+  // A real repository answers `npm test`, and this Node build does not accept a
+  // bare directory argument to --test, so the script names the test files by glob.
+  writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: REPO, type: 'module', private: true, scripts: { test: 'node --test test/*.test.mjs' } }, null, 2));
   writeFileSync(path.join(repo, 'src', `${MODULE}.mjs`), BUGGY);
   writeFileSync(path.join(repo, 'test', `${MODULE}.test.mjs`),
     `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { median } from '../src/${MODULE}.mjs';\ntest('an even-length median averages the two middle values', () => {\n  console.log('${MARKER}');\n  assert.equal(median([1, 2, 3, 4]), 2.5);\n  assert.equal(median([1, 2, 3, 4, 5]), 3);\n});\n`);
@@ -83,9 +85,20 @@ function writeFixture(): string {
   return repo;
 }
 
-function runTests(cwd: string, testPath: string): { code: number; output: string } {
+function runTests(cwd: string, files: string[]): { code: number; output: string } {
   try {
-    const output = execFileSync(process.execPath, ['--test', testPath], { cwd, encoding: 'utf8', stdio: 'pipe' });
+    const output = execFileSync(process.execPath, ['--test', ...files], { cwd, encoding: 'utf8', stdio: 'pipe' });
+    return { code: 0, output };
+  } catch (error) {
+    const failure = error as { status?: number; stdout?: string; stderr?: string };
+    return { code: failure.status ?? 1, output: `${failure.stdout ?? ''}${failure.stderr ?? ''}` };
+  }
+}
+
+/** The command the planner is most likely to reach for, run exactly as it would. */
+function runNpmTest(cwd: string): { code: number; output: string } {
+  try {
+    const output = execFileSync('npm', ['test'], { cwd, encoding: 'utf8', stdio: 'pipe' });
     return { code: 0, output };
   } catch (error) {
     const failure = error as { status?: number; stdout?: string; stderr?: string };
@@ -97,13 +110,13 @@ async function main(): Promise<void> {
   const repo = writeFixture();
   const objective = `The median() function in ${REPO} returns the wrong value for an even-length list: median([1, 2, 3, 4]) returns 2 instead of 2.5, because it takes the lower middle value and never averages the two middle values. The repository root is ${REPO}/ inside the mission workspace: pass cwd "${REPO}" to cloud.exec and repoPath "${REPO}" to code.repair, exactly those values. Reproducing the defect exits non-zero, so declare it with expect. code.repair proves the change itself, so do not add a cloud.verify_artifact task. The failing test prints the line ${MARKER} before it fails: a reproduce step that declares expect.outputIncludes must name that line, not the test reporter's wording. The code.repair patch is applied with patch -p1 inside the repository copy, so it must be a unified diff whose paths are relative to the repository root and carry the a/ and b/ prefixes (--- a/src/${MODULE}.mjs, +++ b/src/${MODULE}.mjs).`;
 
-  const before = runTests(repo, `test/${MODULE}.test.mjs`);
-  const regressionBefore = runTests(repo, 'test');
+  const before = runTests(repo, [`test/${MODULE}.test.mjs`]);
+  const regressionBefore = runNpmTest(repo);
   const fixture = {
     repo: REPO,
     defect_test_fails_before: before.code !== 0,
     defect_test_prints_marker: before.output.includes(MARKER),
-    regression_before: regressionBefore.code !== 0 ? 'fails (the defect breaks the directory run too)' : 'passes',
+    regression_before: regressionBefore.code !== 0 ? 'fails (npm test is red because of the defect)' : 'passes',
   };
   if (dry) {
     console.log(JSON.stringify({ dry: true, fixture, objective }, null, 2));
@@ -170,7 +183,7 @@ async function main(): Promise<void> {
     } catch (error) {
       applied = (error as { status?: number }).status ?? 1;
     }
-    const testAfter = runTests(copy, `test/${MODULE}.test.mjs`);
+    const testAfter = runTests(copy, [`test/${MODULE}.test.mjs`]);
     reapply = { code: applied, testAfter: testAfter.code, testOutput: testAfter.output.slice(0, 400) };
     rmSync(copy, { recursive: true, force: true });
   }
