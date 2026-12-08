@@ -83,7 +83,7 @@ test('no provider configured is an error, not a guess', async () => {
   assert.match(result.validation.issues[0] ?? '', /WORA_PLANNER_PROVIDER/u);
 });
 
-test('the authored diff repairs the defect through code.repair and leaves the source untouched', async () => {
+test('the authored diff repairs the defect through code.repair and lands in the repository', async () => {
   const root = repo('buggy');
   const authored = await authorPatch(input, { env: ENV, invoke: fake(PATCH) });
   assert.equal(authored.ok, true, authored.validation.issues.join('; '));
@@ -93,6 +93,6 @@ test('the authored diff repairs the defect through code.repair and leaves the so
   });
   assert.equal(repair.ok, true, repair.error);
   assert.equal(repair.stage, 'complete');
-  assert.equal(repair.sourceUnchanged, true);
-  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG, 'the source repository must stay untouched');
+  assert.equal(repair.sourceUnchanged, false, 'a completed repair lands its diff in the repository');
+  assert.notEqual(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG, 'the fix is in the tree, which is what a verifier can see');
 });

@@ -142,7 +142,10 @@ async function main(): Promise<void> {
   let reapply: { code: number; testAfter: number; testOutput: string } | null = null;
   if (diff.trim()) {
     const copy = path.join(TMP, 'reapply');
-    cpSync(repo, copy, { recursive: true });
+    // From the pristine fixture, not from the workspace: a completed repair now
+    // lands its diff in the workspace, so the workspace is no longer a clean tree
+    // and re-applying the diff there would test the wrong thing.
+    cpSync(UPSTREAM, copy, { recursive: true });
     const patchFile = path.join(TMP, 'proof.diff');
     writeFileSync(patchFile, diff);
     let applied = 0;

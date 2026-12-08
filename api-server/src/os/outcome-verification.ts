@@ -76,7 +76,7 @@ function resolveOutcomeInput(workspaceId: string, missionId: string, task: TaskR
   return resolved;
 }
 
-function toolOutcome(tool: string | null, output: unknown, input: unknown): { status: 'passed' | 'failed' | 'not_run'; description: string; evidence: string } {
+export function toolOutcome(tool: string | null, output: unknown, input: unknown): { status: 'passed' | 'failed' | 'not_run'; description: string; evidence: string } {
   if (!isRecord(output)) return { status: 'not_run', description: 'No actual output is available for an independent outcome check', evidence: 'missing run output' };
   const out = output;
   const inp = isRecord(input) ? input : {};
@@ -233,14 +233,28 @@ function toolOutcome(tool: string | null, output: unknown, input: unknown): { st
       const persisted = [documentId, screenshotId].filter(Boolean).filter((id) => Boolean(getOsDb().prepare('SELECT 1 FROM os_runtime_artifacts WHERE id = ?').get(id))).length;
       return { status: markdown.length > 40 && persisted === 2 ? 'passed' : 'failed', description: 'Browser research produced a substantive Markdown summary and two persisted artifacts', evidence: `markdown=${markdown.length} chars; persistedArtifacts=${persisted}` };
     }
+    case 'cloud.verify_artifact': {
+      // The proof is the pair, not the command: the same command must fail with the
+      // artifact moved aside and pass with it restored. A command that ignores the
+      // artifact exits the same way on both sides and fails here.
+      const proof = isRecord(out['proof']) ? out['proof'] : null;
+      const before = proof && finite(proof['beforeExitCode']) ? Number(proof['beforeExitCode']) : null;
+      const after = proof && finite(proof['afterExitCode']) ? Number(proof['afterExitCode']) : null;
+      const passed = before !== null && after !== null && before !== 0 && after === 0;
+      return { status: passed ? 'passed' : 'failed', description: 'The verification command failed with the artifact moved aside and passed with it restored', evidence: `beforeExitCode=${before ?? 'missing'}; afterExitCode=${after ?? 'missing'}` };
+    }
     case 'code.repair': {
       const ok = out['ok'] === true;
       const checks = Array.isArray(out['checks']) ? out['checks'] as Array<Record<string, unknown>> : [];
       const passedIds = checks.filter((check) => check['status'] === 'passed').map((check) => String(check['id']));
       const proofIds = ['defect-reproduced', 'targeted-tests'].filter((id) => passedIds.includes(id));
-      const untouched = out['sourceUnchanged'] === true;
-      const passed = ok && proofIds.length === 2 && untouched;
-      return { status: passed ? 'passed' : 'failed', description: 'The defect was reproduced and the targeted tests passed after the patch, with the source repository untouched', evidence: `stage=${String(out['stage'] ?? '')}; checks=${proofIds.join(',') || 'none'}; sourceUnchanged=${untouched}` };
+      // The diff has to land somewhere a verifier can see: in the repository the
+      // mission runs in, or - for a historical result - proved in a copy that left
+      // the source untouched. Requiring untouched alone is what kept a repair and
+      // its verification from ever meeting.
+      const landed = passedIds.includes('workspace-patched') || passedIds.includes('source-untouched');
+      const passed = ok && proofIds.length === 2 && landed;
+      return { status: passed ? 'passed' : 'failed', description: 'The defect was reproduced, the targeted tests passed after the patch, and the proved diff landed in the repository', evidence: `stage=${String(out['stage'] ?? '')}; checks=${proofIds.join(',') || 'none'}; landed=${landed}` };
     }
     case 'cloud.write_file': {
       const bytes = finite(out['bytes']) ? Number(out['bytes']) : 0;
