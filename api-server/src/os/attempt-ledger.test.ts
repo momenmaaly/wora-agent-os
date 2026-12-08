@@ -127,8 +127,10 @@ test('the brief a re-plan reads carries the earlier reason and the patch that lo
   assert.match(brief[0] ?? '', /block 3/u);
   assert.match(brief[0] ?? '', /is not a function/u);
   assert.match(brief[0] ?? '', /patch that failed/u);
-  // A different kind of failure reads nothing: the key is the type, not "any failure".
-  assert.deepEqual(priorAttemptBrief(db, { workspaceId: workspace, failureReason: 'the model returned no input object', excludeMission: 'x' }), []);
+  // A failure that does match a type reads only its own kind, and there is none
+  // here, so it reads nothing. That is the type key working, not the ledger
+  // going silent: an unrecognised failure is handled below.
+  assert.deepEqual(priorAttemptBrief(db, { workspaceId: workspace, failureReason: 'Timed out after 60000 ms', excludeMission: 'x' }), []);
 });
 
 test('an unreadable failure is recorded as unknown, not guessed into a type', () => {
@@ -148,4 +150,41 @@ test('classification is deterministic from what the tool said', () => {
   assert.equal(classifyDefect({ failureReason: 'expected value to be null, got 3' }), 'missing-edge-guard');
   assert.equal(classifyDefect({ failureReason: 'add is not a function' }), 'interface-mismatch');
   assert.equal(classifyDefect({ failureReason: '' }), 'unknown');
+});
+
+test('an unrecognised failure still reaches the re-plan', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-unknown`;
+  const earlier = missionRow(workspace);
+  // The wording a real mission produced: it names no cause from the six rules.
+  const reason = 'Targeted tests failed after the patch; the temporary copy was discarded';
+  const record = recordAttempt(db, {
+    workspaceId: workspace, missionId: earlier, attempt: 1, tool: 'code.repair', block: '9',
+    rawFailureReason: reason, verdict: 'stalled',
+    diff: '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,1 +1,1 @@\n-export const add = (a, b) => a + b;\n+export const add = (a, b) => a - b;',
+  });
+  assert.equal(record.defectType, 'unknown', 'this wording matches none of the six rules');
+  const brief = priorAttemptBrief(db, {
+    workspaceId: workspace, failureReason: reason, excludeMission: 'a-later-mission',
+  });
+  assert.ok(brief.length >= 1, 'a failure the vocabulary cannot name is still memory');
+  assert.match(brief.join('\n'), /temporary copy was discarded/u);
+});
+
+test('an unrecognised failure reads the most recent attempts when none of its own kind exist', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-unknown-fallback`;
+  const earlier = missionRow(workspace);
+  recordAttempt(db, {
+    workspaceId: workspace, missionId: earlier, attempt: 3, tool: 'code.repair', block: '4',
+    rawFailureReason: 'Patch refused: the hunk does not match the file', verdict: 'stalled',
+  });
+  const brief = priorAttemptBrief(db, {
+    workspaceId: workspace, failureReason: 'the verifier came back with nothing usable', excludeMission: 'a-later-mission',
+  });
+  assert.ok(brief.length >= 2, 'the recent attempt is handed over with a note that no type matched');
+  assert.match(brief[0] ?? '', /no defect type matched/u);
+  assert.match(brief.join('\n'), /hunk does not match the file/u);
+  // A failure that does match a type still reads only its own kind.
+  assert.deepEqual(priorAttemptBrief(db, { workspaceId: workspace, failureReason: 'Timed out after 60000 ms', excludeMission: 'a-later-mission' }), []);
 });
