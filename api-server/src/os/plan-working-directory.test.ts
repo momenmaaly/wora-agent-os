@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { anchorExecToRepository, namedRepositories } from './plan-working-directory.js';
+import { anchorArtifactToRepository, anchorExecToRepository, namedRepositories } from './plan-working-directory.js';
 
 function workspace(...repositories: string[]): string {
   const root = mkdtempSync(path.join(os.tmpdir(), 'wora-anchor-'));
@@ -39,5 +39,29 @@ test('nothing is anchored when the objective names no repository, or more than o
   assert.equal(anchorExecToRepository(root, 'Make the tests pass', plan).anchored.length, 0);
   assert.equal(anchorExecToRepository(root, 'Compare mri and sade', plan).anchored.length, 0);
   assert.deepEqual(namedRepositories(root, 'a submission is not mri-like'), [], 'a longer name that merely contains it does not match');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('a verify_artifact path that exists only inside the named repository is prefixed with it', () => {
+  const root = workspace('mri');
+  mkdirSync(path.join(root, 'mri', 'lib'), { recursive: true });
+  writeFileSync(path.join(root, 'mri', 'lib', 'index.js'), 'module.exports = 1;\n');
+  const plan = [{ tool: 'cloud.verify_artifact', toolInput: { path: 'lib/index.js', command: 'node --test test/index.js && grep -c add lib/index.js' } }];
+  const { tasks, anchored } = anchorArtifactToRepository(root, 'Fix the defect in the mri repository', plan);
+  assert.equal(tasks[0]!.toolInput!['path'], 'mri/lib/index.js');
+  assert.equal(tasks[0]!.toolInput!['command'], 'node --test test/index.js && grep -c add mri/lib/index.js', 'the command still names the path the tool will check');
+  assert.deepEqual(anchored, [{ index: 0, from: 'lib/index.js', to: 'mri/lib/index.js' }]);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('an artifact that is where the tool looks, or nowhere, is left alone', () => {
+  const root = workspace('mri');
+  mkdirSync(path.join(root, 'mri'), { recursive: true });
+  writeFileSync(path.join(root, 'report.md'), 'x\n');
+  const atRoot = [{ tool: 'cloud.verify_artifact', toolInput: { path: 'report.md', command: 'cat report.md' } }];
+  assert.equal(anchorArtifactToRepository(root, 'Fix mri', atRoot).anchored.length, 0);
+  const missing = [{ tool: 'cloud.verify_artifact', toolInput: { path: 'nope.js', command: 'node --test nope.js' } }];
+  assert.equal(anchorArtifactToRepository(root, 'Fix mri', missing).anchored.length, 0, 'a path in neither place is the plan\'s own error, not ours to invent');
+  assert.equal(anchorArtifactToRepository(root, 'Fix mri', [{ tool: 'cloud.exec', toolInput: { path: 'lib/index.js' } }]).anchored.length, 0, 'only verify_artifact is anchored');
   rmSync(root, { recursive: true, force: true });
 });

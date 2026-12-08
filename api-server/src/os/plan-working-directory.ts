@@ -43,3 +43,36 @@ export function anchorExecToRepository<T extends AnchorTask>(workspaceRoot: stri
   });
   return { tasks: out, anchored };
 }
+
+/**
+ * The same miss one step further out. `cloud.verify_artifact` resolves its
+ * `path` against the workspace root and requires the command to name that path.
+ * A plan that names `lib/index.js` for a repository in `mri/` fails before it
+ * runs anything: "Artifact not found in the session: lib/index.js". The path is
+ * prefixed with the repository directory when it exists only there, and the
+ * command's references to it are prefixed the same way so the two still match.
+ */
+export interface ArtifactTask extends AnchorTask { tool?: string | null }
+
+export function anchorArtifactToRepository<T extends ArtifactTask>(workspaceRoot: string, objective: string, tasks: T[]): { tasks: T[]; anchored: Array<{ index: number; from: string; to: string }> } {
+  const named = namedRepositories(workspaceRoot, objective);
+  if (named.length !== 1) return { tasks, anchored: [] };
+  const repo = named[0]!;
+  const anchored: Array<{ index: number; from: string; to: string }> = [];
+  const out = tasks.map((task, index) => {
+    if (task.tool !== 'cloud.verify_artifact') return task;
+    const input = task.toolInput ?? {};
+    const artifact = input['path'];
+    if (typeof artifact !== 'string' || !artifact.trim() || path.isAbsolute(artifact)) return task;
+    const clean = artifact.replace(/^\.\//u, '');
+    // Only when the artifact is not where the tool would look, and is where the
+    // repository puts it. A path that resolves at the root is left alone.
+    if (existsSync(path.join(workspaceRoot, clean))) return task;
+    if (!existsSync(path.join(workspaceRoot, repo, clean))) return task;
+    const rewritten = `${repo}/${clean}`;
+    const command = typeof input['command'] === 'string' ? input['command'].split(artifact).join(rewritten) : input['command'];
+    anchored.push({ index, from: artifact, to: rewritten });
+    return { ...task, toolInput: { ...input, path: rewritten, command } };
+  });
+  return { tasks: out, anchored };
+}

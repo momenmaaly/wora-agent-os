@@ -17,10 +17,10 @@ process.env['NODE_ENV'] = 'test';
 const { runModelPlanner } = await import('./planner.js');
 const { workspacePath } = await import('./workspace.js');
 
-const reply = (toolInput: Record<string, unknown>): string => JSON.stringify({
+const reply = (toolInput: Record<string, unknown>, tool = 'cloud.exec'): string => JSON.stringify({
   tasks: [{
     title: 'Run the repository tests', objective: 'Run npm test in the mri repository.', specialization: 'software_engineer',
-    tool: 'cloud.exec', toolInput, dependsOn: [], acceptance: ['tests run'], detail: 'Run the suite.',
+    tool, toolInput, dependsOn: [], acceptance: ['tests run'], detail: 'Run the suite.',
   }],
   assumptions: [], risks: [],
 });
@@ -56,3 +56,18 @@ test('a model plan that chose its own directory keeps it', async () => {
 });
 
 test.after(() => { rmSync(ROOT, { recursive: true, force: true }); });
+
+test('a verify_artifact path the model wrote repo-relative is anchored to the repository', async () => {
+  const ws = workspacePath('anchor');
+  mkdirSync(path.join(ws, 'mri', 'lib'), { recursive: true });
+  writeFileSync(path.join(ws, 'mri', 'package.json'), '{}');
+  writeFileSync(path.join(ws, 'mri', 'lib', 'index.js'), 'module.exports = 1;\n');
+  const outcome = await runModelPlanner({
+    objective: 'Fix the alias default defect in the mri repository.',
+    workspaceId: 'anchor', env: ENV,
+    deterministic: () => { throw new Error('the deterministic fallback must not be used'); },
+    invoke: async () => ({ text: reply({ path: 'lib/index.js', command: 'node --test test/index.js && grep -c add lib/index.js' }, 'cloud.verify_artifact'), inputTokens: 10, outputTokens: 10 }),
+  });
+  assert.equal(outcome.tasks[0]!.toolInput['path'], 'mri/lib/index.js');
+  assert.match(String(outcome.tasks[0]!.toolInput['command']), /mri\/lib\/index\.js/u);
+});
