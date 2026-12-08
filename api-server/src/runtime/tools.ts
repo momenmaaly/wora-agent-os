@@ -13,7 +13,7 @@ import { redactSecrets } from '../os/secrets.js';
 import type { ToolContext, ToolDefinition } from '../os/tools.js';
 import {
   addRuntimeArtifact, createComputerSession, execComputer, getComputerSession, getRuntimeSession, listComputerSessions, listRuntimeArtifacts,
-  listSessionFiles, readSessionFile, runtimeStatus, stopComputerSession, writeSessionFile, type RuntimeSession,
+  listSessionFiles, readSessionFile, runtimeStatus, sessionWorkingDirectory, stopComputerSession, writeSessionFile, type RuntimeSession,
 } from './cloud.js';
 import {
   browserAvailability, browserClick, browserInspect, browserOpen, browserResearch, browserScroll, browserSelect, browserScreenshot,
@@ -197,7 +197,7 @@ const execTool: ToolDefinition = {
     const session = await ensureComputer(ctx, input.sessionId);
     const result = await execComputer({ workspaceId: ctx.workspaceId, actor: principal(ctx), sessionId: session.id, command: input.command, cwd: input.cwd, timeoutMs: input.timeoutMs });
     const artifactIds: string[] = [];
-    const base = path.resolve(session.workspaceDir);
+    const base = path.resolve(sessionWorkingDirectory(session));
     for (const relative of input.artifactPaths ?? []) {
       const absolute = path.resolve(base, relative);
       if (absolute !== base && !absolute.startsWith(base + path.sep)) throw new Error(`Artifact path escapes the runtime session: ${relative}`);
@@ -225,7 +225,7 @@ const writeTool: ToolDefinition = {
     const session = await ensureRuntimeSession(ctx, input.sessionId);
     const written = writeSessionFile({ workspaceId: ctx.workspaceId, sessionId: session.id, path: input.path, content: input.content, actor: principal(ctx) });
     const kind = input.path.endsWith('.md') ? 'markdown' : input.path.endsWith('.json') ? 'json' : 'file';
-    const artifact = addRuntimeArtifact({ workspaceId: ctx.workspaceId, sessionId: session.id, missionId: ctx.missionId, name: path.basename(input.path), kind, mimeType: kind === 'markdown' ? 'text/markdown; charset=utf-8' : kind === 'json' ? 'application/json' : 'text/plain; charset=utf-8', storagePath: path.join(session.workspaceDir, input.path) });
+    const artifact = addRuntimeArtifact({ workspaceId: ctx.workspaceId, sessionId: session.id, missionId: ctx.missionId, name: path.basename(input.path), kind, mimeType: kind === 'markdown' ? 'text/markdown; charset=utf-8' : kind === 'json' ? 'application/json' : 'text/plain; charset=utf-8', storagePath: path.join(sessionWorkingDirectory(session), input.path) });
     return { ...written, sessionId: session.id, environment: 'cloud', artifactId: artifact.id, artifact: { id: artifact.id, name: artifact.name, kind: artifact.kind, sizeBytes: artifact.sizeBytes } };
   },
 };
@@ -461,7 +461,7 @@ const verifyArtifactTool: ToolDefinition = {
   schema: verifyArtifactSchema, permission: 'runtime:execute', risk: 'low', environment: 'host', timeoutMs: 130_000,
   async execute(input, ctx) {
     const session = await ensureRuntimeSession(ctx, input.sessionId);
-    const base = path.resolve(session.workspaceDir);
+    const base = path.resolve(sessionWorkingDirectory(session));
     const absolute = path.resolve(base, input.path);
     if (absolute !== base && !absolute.startsWith(base + path.sep)) throw new Error(`Artifact path escapes the runtime session: ${input.path}`);
     if (!existsSync(absolute) || !statSync(absolute).isFile()) throw new Error(`Artifact not found in the session: ${input.path}`);
