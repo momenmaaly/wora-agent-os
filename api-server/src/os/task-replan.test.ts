@@ -9,7 +9,7 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -23,7 +23,7 @@ const { createMission, executeMission, getMissionDetail } = await import('./orch
 const { ensureSeedAgents } = await import('./registry.js');
 const { setExecutionLimits } = await import('./task-queue.js');
 const { getOsDb, newId, nowIso } = await import('./db.js');
-const { setTaskReplanner, validateReplannedInput } = await import('./task-replan.js');
+const { replanMessages, setTaskReplanner, validateReplannedInput } = await import('./task-replan.js');
 const { listDecisionRecords } = await import('./decision.js');
 
 after(() => { setTaskReplanner(null); });
@@ -138,4 +138,27 @@ test('a re-plan that writes the test is refused and recorded, and the retry keep
   const gap = String((skipped[0]!['payload'] as Record<string, unknown>)['gap']);
   assert.match(gap, /^protected_write:/u, 'the reason is recorded as a protected write');
   assert.match(gap, /test\/clamp\.test\.mjs/u, 'the reason names the path that was refused');
+});
+
+test('a repair re-plan is given the real file, and a repository it cannot read adds nothing', () => {
+  const repo = mkdtempSync(path.join(os.tmpdir(), 'wora-replan-context-'));
+  mkdirSync(path.join(repo, 'src'), { recursive: true });
+  writeFileSync(path.join(repo, 'src', 'clamp.mjs'), 'export function clamp(value, low, high) {\n  return Math.min(value, high);\n}\n');
+  const objective = 'Repair the defect in fixture/src/clamp.mjs: clamp(-5, 0, 10) returns -5 instead of 0. The failing test is test/clamp.test.mjs.';
+
+  const withRepo = replanMessages({
+    workspaceId: 'wora-task-replan', missionId: 'm', taskId: 't', tool: 'code.repair', objective,
+    previousInput: { repoPath: repo, patch: '--- a/src/clamp.mjs\n+++ b/src/clamp.mjs' },
+    failure: ['Patch did not apply cleanly: Hunk #1 FAILED at 1.'],
+  });
+  assert.match(withRepo.user, /clamp\(value, low, high\)/u, 'the real signature, not the imagined one');
+  assert.match(withRepo.user, /exactly as they are in the repository you are patching/u);
+
+  const withoutRepo = replanMessages({
+    workspaceId: 'wora-task-replan', missionId: 'm', taskId: 't', tool: 'code.repair', objective,
+    previousInput: { repoPath: path.join(repo, 'does-not-exist'), patch: 'x' },
+    failure: ['Patch did not apply cleanly'],
+  });
+  assert.doesNotMatch(withoutRepo.user, /not present in the repository/u, 'an unreadable repo must not claim the file is missing');
+  assert.doesNotMatch(withoutRepo.user, /exactly as they are/u);
 });
