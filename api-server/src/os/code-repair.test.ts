@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -146,4 +147,42 @@ test('a patch that passes the context check but cannot be placed keeps its rejec
   assert.match(result.error ?? '', /Patch did not apply cleanly/);
   // patch(1) reports the failed hunk on stdout; the reason has to reach the caller.
   assert.match(result.error ?? '', /Hunk #2 FAILED|Reversed \(or previously applied\)/);
+});
+
+/**
+ * Fuzz is the difference between a fix and a patch that landed near the defect.
+ * patch(1) ignores up to two mismatched context lines and calls that success, so
+ * a hunk whose context does not match the file must be refused, not applied.
+ */
+test('a hunk that would only apply with fuzz is refused, not applied', async () => {
+  const root = path.join(workspacePath(WS), 'fuzzy');
+  mkdirSync(path.join(root, 'test'), { recursive: true });
+  const multi = 'export function add(a, b) {\n  return a - b;\n}\n';
+  writeFileSync(path.join(root, 'calc.js'), multi);
+  writeFileSync(path.join(root, 'test', 'calc.test.mjs'), TEST);
+  // The trailing context line says "}   " and the file says "}". patch(1) would
+  // ignore that line with fuzz 1, apply the change and report success.
+  const fuzzy = '--- a/calc.js\n+++ b/calc.js\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n-  return a - b;\n+  return a + b;\n }   \n';
+
+  const probe = mkdtempSync(path.join(os.tmpdir(), 'wora-fuzz-probe-'));
+  const patchWith = (args: string[]): boolean => {
+    writeFileSync(path.join(probe, 'calc.js'), multi);
+    try {
+      execFileSync('patch', args, { cwd: probe, input: fuzzy, stdio: 'pipe' });
+      return true;
+    } catch { return false; }
+  };
+  // The flag is what does the work at this layer: the same diff applies by
+  // default and is refused with --fuzz=0.
+  assert.equal(patchWith(['-p1', '--batch', '--forward']), true, 'patch(1) applies this diff by default, so it is a real fuzz case');
+  assert.equal(patchWith(['-p1', '--batch', '--forward', '--fuzz=0']), false, 'and --fuzz=0 refuses it');
+  rmSync(probe, { recursive: true, force: true });
+
+  const result = await repairRepository({
+    workspaceId: WS, repoPath: 'fuzzy', defect: 'add() subtracts instead of adding', patch: fuzzy,
+    testPath: 'test/calc.test.mjs', regressionPath: 'test', actor: 'repair-test',
+  });
+  assert.equal(result.ok, false, 'a patch that needs fuzz must not be reported as a repair');
+  assert.match(String(result.error), /does not contain|FAILED|fuzz/u, `the refusal must say why: ${result.error}`);
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), multi, 'the file must be untouched');
 });

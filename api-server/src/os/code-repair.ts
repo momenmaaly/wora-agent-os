@@ -331,7 +331,11 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     // the pre-patch file behind as <name>.orig, and that backup then showed up in
     // the produced diff as a whole extra file section - a diff that creates
     // garbage when it is re-applied somewhere else.
-    const applied = await run('patch', [plan.stripLevel === 1 ? '-p1' : '-p0', '--batch', '--forward', '--no-backup-if-mismatch'], { cwd: temp, timeout: 20_000, input: patchText });
+    // --fuzz=0: patch(1) will otherwise place a hunk whose context does not match
+    // the file, ignoring up to two context lines, and report success. A patch that
+    // applies somewhere near the right place is not a fix, so a hunk that needs
+    // fuzz is refused and the complaint (file, hunk, offset) is recorded.
+    const applied = await run('patch', [plan.stripLevel === 1 ? '-p1' : '-p0', '--batch', '--forward', '--fuzz=0', '--no-backup-if-mismatch'], { cwd: temp, timeout: 20_000, input: patchText });
     evidence['apply'] = { code: applied.code, stdout: applied.stdout.slice(0, 2_000), stderr: applied.stderr.slice(0, 2_000) };
     if (applied.code !== 0) {
       // The temporary copy is discarded, so the rejected hunks are kept in the
