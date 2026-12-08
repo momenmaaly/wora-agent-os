@@ -153,6 +153,7 @@ async function main(): Promise<void> {
   const db = getOsDb();
   const runRows = db.prepare("SELECT evidence FROM os_runs WHERE mission_id = ? ORDER BY started_at").all(missionId) as Array<{ evidence: string }>;
   let repair: Record<string, unknown> | null = null;
+  let storedDiff = '';
   for (const row of runRows) {
     try {
       const parsed = JSON.parse(row.evidence) as unknown;
@@ -165,6 +166,8 @@ async function main(): Promise<void> {
         const tool = record.tool ?? record.output?.tool;
         const evidenceOf = record.output?.evidence;
         if (tool === 'code.repair' && evidenceOf) repair = { ok: record.ok ?? record.output?.ok, ...evidenceOf };
+        const outputDiff = (record.output as { diff?: unknown } | undefined)?.diff;
+        if (tool === 'code.repair' && typeof outputDiff === 'string' && outputDiff.trim()) storedDiff = outputDiff;
       }
     } catch { /* a run row that is not JSON says nothing about the repair */ }
   }
@@ -172,7 +175,9 @@ async function main(): Promise<void> {
   const apply = evidence['apply'] as { code?: number } | undefined;
   const after = evidence['after'] as { code?: number } | undefined;
   const regression = evidence['regression'] as { code?: number } | undefined;
-  const diff = String(evidence['diff'] ?? '');
+  // The repair's diff is on the run output (`output.diff`), not inside the
+  // evidence object. Read it from there when the evidence does not carry it.
+  const diff = String(evidence['diff'] ?? storedDiff ?? '');
 
   // The diff alone, applied to a clean copy, must fix the defect. This is the
   // check that the fix lives in the diff and not in a tree nobody inspected.
