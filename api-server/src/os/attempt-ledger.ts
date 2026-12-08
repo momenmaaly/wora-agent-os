@@ -86,7 +86,10 @@ export function recordAttempt(db: OsDatabase, input: NewAttempt): AttemptRecord 
   const at = input.at ?? nowIso();
   const block = (input.block ?? '').trim();
   const tool = (input.tool ?? '').trim();
-  // One row per attempt of a task, decided inside a transaction: a redelivered
+  // One row per attempt of a task, keyed by the task as well as the mission: two
+  // repair tasks in one mission each have their own attempt 1, and collapsing them
+  // would lose the second task's history. Decided inside a transaction, because a
+  // redelivered event or a write retried after a timeout must not add a row: a redelivered
   // event or a write retried after a timeout must not turn one attempt into two
   // rows of history. When the row is already there it is returned as stored,
   // rather than a second row being written beside it.
@@ -98,8 +101,8 @@ export function recordAttempt(db: OsDatabase, input: NewAttempt): AttemptRecord 
   try {
     stored = db.prepare(
       `SELECT mission_id, attempt, defect_type, raw_failure_reason, diff, verdict, gate_code, block, workspace_id, repo, tool, stage, provider, model, at
-         FROM os_attempts WHERE workspace_id = ? AND mission_id = ? AND attempt = ? AND tool = ?`,
-    ).get(input.workspaceId, input.missionId, input.attempt, tool) as unknown as AttemptRow | undefined;
+         FROM os_attempts WHERE workspace_id = ? AND mission_id = ? AND task_id IS ? AND attempt = ? AND tool = ?`,
+    ).get(input.workspaceId, input.missionId, input.taskId ?? null, input.attempt, tool) as unknown as AttemptRow | undefined;
     if (!stored) {
       db.prepare(
         `INSERT INTO os_attempts (id, workspace_id, mission_id, task_id, block, attempt, tool, defect_type, raw_failure_reason, diff, verdict, gate_code, provider, model, repo, stage, at)

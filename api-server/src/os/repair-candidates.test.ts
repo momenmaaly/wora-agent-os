@@ -13,7 +13,7 @@ import path from 'node:path';
 import { runParallelCandidates } from './parallel-candidates.js';
 import { workspacePath } from './workspace.js';
 import { generateCandidates, type CandidateDrawer } from './candidate-generation.js';
-import { runMissionCandidates, candidateCount } from './repair-candidates.js';
+import { runMissionCandidates, candidateCount, landingGap } from './repair-candidates.js';
 
 const WS = 'wora-repair-candidates';
 
@@ -250,4 +250,22 @@ test('the mission path runs candidates at once, each in its own copy of the repo
   assert.equal(outcome.record?.['maxConcurrency'], 3, `measured concurrency: ${String(outcome.record?.['maxConcurrency'])}`);
   assert.equal(outcome.verified, true, 'the winner proved itself and its diff landed in the mission repository');
   assert.match(readFileSync(path.join(repo, 'src', 'add.js'), 'utf8'), /a \+ b/u);
+});
+
+test('a winner whose diff never reached the mission tree is a failure, not a verified mission', () => {
+  const forced = {
+    used: true,
+    verified: false,
+    record: {
+      winner: { id: 'cand2' },
+      landing: { applied: false, stderr: 'error: patch failed: src/add.js:1\nerror: src/add.js: patch does not apply' },
+    },
+  };
+  const gap = landingGap(forced);
+  assert.ok(gap, 'the gap is reported');
+  assert.match(gap ?? '', /did not land in the mission repository/u);
+  assert.match(gap ?? '', /patch does not apply/u);
+  assert.equal(landingGap({ used: false, verified: false, record: null }), null);
+  assert.equal(landingGap({ used: true, verified: false, record: { winner: null, landing: { applied: false } } }), null);
+  assert.equal(landingGap({ used: true, verified: true, record: { winner: { id: 'cand1' }, landing: { applied: true } } }), null);
 });

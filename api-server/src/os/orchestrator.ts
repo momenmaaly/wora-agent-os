@@ -38,7 +38,7 @@ import { compareSolutionStrategies, saveDecisionRecord, listDecisionRecords, ass
 import { applyAdaptiveReplan, alternativeForTask, planAdaptation, assignmentToLp, employeeScheduleToLp } from './adaptive-replan.js';
 import { replanTaskInput } from './task-replan.js';
 import { recordAttempt, priorAttemptBrief } from './attempt-ledger.js';
-import { runMissionCandidates, type MissionCandidateOutcome } from './repair-candidates.js';
+import { runMissionCandidates, landingGap, type MissionCandidateOutcome } from './repair-candidates.js';
 import { anchorTaskInput } from './plan-working-directory.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
 import { cleanupMissionSessions } from '../runtime/cloud.js';
@@ -1499,6 +1499,14 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
       lastSemantics = resultSemantics;
       const independent = verifyIndependently({ tool: task.tool, toolInput, toolOk: result.ok, output: result.output, error: result.error ?? null, evidence: lastEvidence });
       reviewPassed = review.passed && independent.passed;
+      // The winner proved itself in its own copy. If its diff never reached the
+      // mission's tree, the mission is not fixed, however clean the copy's checks
+      // were: the proof is about the copy, and the mission reports on the tree.
+      const landingProblem = landingGap(candidates);
+      if (landingProblem) {
+        reviewPassed = false;
+        lastIssues = redactSecrets([...lastIssues, landingProblem]).value;
+      }
       lastOutput = redactSecrets(result.output ?? null).value;
       const safeError = redactSecrets(result.error ?? '').value;
       lastIssues = redactSecrets([...review.issues, ...independent.failures]).value;
