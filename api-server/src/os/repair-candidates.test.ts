@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { runParallelCandidates } from './parallel-candidates.js';
+import { peakConcurrency, runParallelCandidates } from './parallel-candidates.js';
 import { workspacePath } from './workspace.js';
 import { generateCandidates, type CandidateDrawer } from './candidate-generation.js';
 import { runMissionCandidates, candidateCount, landingGap } from './repair-candidates.js';
@@ -292,4 +292,11 @@ test('the recorded peak follows the concurrency the run was given, not a constan
   });
   assert.equal(peak, 2, 'two candidates were inside the tool at once');
   assert.equal(Number(outcome.record?.['maxConcurrency']), 2, `recorded peak: ${String(outcome.record?.['maxConcurrency'])}`);
+});
+
+test('a candidate that starts and finishes inside one millisecond still counts as in flight', () => {
+  assert.equal(peakConcurrency([{ startedAt: 100, finishedAt: 100 }]), 1, 'one candidate occupies the millisecond it ran in');
+  assert.equal(peakConcurrency([{ startedAt: 100, finishedAt: 100 }, { startedAt: 100, finishedAt: 100 }]), 2, 'two did, so two were in flight');
+  // One finishing exactly as another starts is one in flight, not two.
+  assert.equal(peakConcurrency([{ startedAt: 100, finishedAt: 200 }, { startedAt: 200, finishedAt: 300 }]), 1);
 });
