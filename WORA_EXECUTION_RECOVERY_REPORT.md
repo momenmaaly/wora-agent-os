@@ -122,6 +122,21 @@ Each item below was observed in a run, a CI job or a live API response.
    sealed with, so a restored checkpoint keeps its sealed fields readable. The six
    rows listed under permanent facts predate that secret and stay unreadable.
 
+9. **One run started by itself, restored state, continued and handled a failure.**
+   Run 48039972041, workflow Wora block, `event=schedule`, branch `main`, commit
+   `7aa0ec3`, created 2026-12-08T10:27:58Z, `run_attempt` 1, conclusion success. It
+   restored the sealed checkpoint from the private release (`block-state.json` 1485
+   bytes and `wora-os.db` 1880100 bytes, both written by the earlier manual run),
+   skipped the two defects already done (`add`, `clamp`), and ran block 3 on the next
+   two: `slug` failed and was recorded as degraded ("task-completion: 1/2
+   completed", no proof) without a retry or duplicate, and `unique` verified with
+   proof. Block result: 1 passed, 0 stalled, 1 degraded, 8 checkpoints, 0 checkpoint
+   failures; read-back `integrity=ok`. **Caveat, stated plainly:** the fire time
+   matches none of the workflow's cron slots (`0 0,6,12,18 * * *`), so what
+   triggered it at that minute is unexplained. The schedule is not demonstrated to
+   be reliable or on time: before this, two slots and a probe produced no run, and
+   this is one run of unknown cause. One scheduled run is not a schedule.
+
 ## IMPLEMENTED
 
 Code that is on main with green CI and covered by tests. Items 1 to 3 were
@@ -193,9 +208,10 @@ run, so nothing was confounded.
 1. **Quota.** The free Gemini tier allows 20 requests per project per day. A second
    model-driven run, such as the structurally different defect in EXPERIMENTAL 1,
    needs quota that may not be available inside a day.
-2. **Phase 2's scheduled run.** The 06:00 UTC fire produced nothing (see NOT
-   VERIFIED 1). A manual dispatch is not evidence for it, and none of tonight's
-   dispatches are being counted as scheduled evidence.
+2. **A schedule that fires on time.** The 06:00 UTC slot produced nothing, and the
+   one scheduled run that exists (VERIFIED 9) fired at 10:27Z, off every slot. A
+   manual dispatch is not evidence for either, and no dispatch is counted as
+   scheduled evidence.
 3. **An unattended trigger that does not depend on GitHub's scheduler.** Prepared,
    not deployed, waiting on the owner's decision. Shape: an external cron on the
    same 00/06/12/18 UTC slots calls the workflow-dispatch endpoint
@@ -220,33 +236,33 @@ run, so nothing was confounded.
 
 ## NOT VERIFIED
 
-1. **A run that starts by itself.** No scheduled workflow in this repository has
-   ever produced a run. Checked at 2026-12-08T06:08:11Z, eight minutes after the
-   06:00 UTC slot: `event=schedule` repo-wide returns `total_count: 0`, and the Wora
-   block workflow's five runs are all `workflow_dispatch`, the newest at
-   2026-12-08T00:53:49Z. The workflow is active, its cron is `0 0,6,12,18 * * *`,
-   and the default branch is `main`. Two cron slots six hours apart and a dedicated
-   probe have produced nothing. Every documented cause of a silent cron is excluded:
-   the repository is not a fork, not archived, not disabled and not private, its
-   default branch is `main`, it was created 2026-04-24 and pushed 2026-12-08T06:23:29Z,
-   all four workflows are `active`, and `wora-block.yml` on main carries `on:` at the
-   top level with `schedule:` and `- cron: '0 0,6,12,18 * * *'`. It is the only
-   workflow in the repository with a cron at all, so there is no other schedule to
-   compare against. That leaves the cause unidentified. The finding is about this
-   repository as observed - it has never produced a scheduled run, and the reason is
-   not one of the known ones - and it is not a claim about GitHub.
-2. **State saved and restored across a scheduled run, work continued, failure
-   handled without duplication** — the restore is verified for a manual run
-   (47957862563); the scheduled variant is not.
+1. **That the scheduler is reliable, on time, or understood.** Until 2026-12-08
+   10:27:58Z no workflow in this repository had ever produced a run with
+   `event=schedule`: checked at 06:08:11Z, eight minutes after the 06:00 UTC slot,
+   `total_count` was 0 and the Wora block workflow's five runs were all
+   `workflow_dispatch`. Every documented cause of a silent cron was excluded (not a
+   fork, not archived, not disabled, not private, default branch `main`, all four
+   workflows `active`, `wora-block.yml` carries `schedule:` and the cron at the top
+   level). Then run 48039972041 appeared (VERIFIED 9) at a time that matches no
+   slot of that cron. So the repository has produced a scheduled run once, for a
+   reason not identified. Whether the 12:00 and 18:00 UTC slots, or the Mission
+   window cron added in `7aa0ec3` (`40 10 * * *`), fire on their own at their own
+   times is not known. These are findings about this repository as observed, not
+   claims about GitHub.
+2. **Repeatability of state restore across scheduled runs.** Restore and
+   continuation are observed once on a scheduled run (VERIFIED 9) and once on a
+   manual one (47957862563). Several unattended blocks in a row, each restoring the
+   last, have not been observed.
 3. **The six dead task inputs.** Their content is unrecoverable, so the three
    `code.repair` attempts in that window cannot be audited from what the model was
    asked to do, only from what the runs reported.
 4. **Phase 4 (team coordination).** No claim here that Hermes is end-to-end, or
    that Manus or CUE are ready: neither has verified agents, and nothing in this
    report attributes a proven capability to them.
-5. **Phase 5 acceptance gate.** Not passed, and one item short of it: secured data,
-   the root cause and one clean end-to-end repair are verified; a run that starts by
-   itself without intervention is not.
+5. **Phase 5 acceptance gate.** Not passed. Secured data, the root cause, one clean
+   end-to-end repair, and one self-started run with restore and continuation are
+   verified. Not met: a scheduler that is understood and fires when it should, more
+   than one repair defect, and a repair run on merged main.
 
 6. **The merged main under a model run.** The clean repair run was made on a local
    trial tree that combined the branches, before they were merged. Main after the
@@ -262,6 +278,7 @@ run, so nothing was confounded.
 - Log hygiene and status correction: `21dfd0c`, `3c0e341`, `2020a09`, CI 47958944822.
 - Artifact inventory and record: `d679c1f`, CI 47960546466.
 - Restore from the private store: run 47957862563 (integrity=ok, five checkpoints).
+- Scheduled run: 48039972041 (`event=schedule`, 2026-12-08T10:27:58Z, `7aa0ec3`).
 - Credential proof: run 47956950508. Repo-empty failure kept for the record: run 47956643683.
 - Phase 3 root-cause runs: `msn_144a3878f7ef4caf`, `msn_21131bd8773d44f3`,
   `msn_297a0f9772774889`, `msn_a69266ee6d0949d5`, `msn_7f96d9f9fe06462a`.
