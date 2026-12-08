@@ -1,0 +1,23 @@
+# A deliberately tiny scheduled workflow, and only a scheduled one.
+#
+# It answers one question: does this repository's scheduler fire cron workflows
+# at all? It has no workflow_dispatch trigger on purpose, so a run of it can only
+# come from the schedule, it needs no dependencies, and it writes one line to the
+# log and touches nothing else. Delete it once the question is answered.
+name: Schedule probe
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say when this fired
+        run: |
+          echo "schedule probe fired at $(date -u +%FT%TZ)"
+          echo "event=${{ github.event_name }} schedule=${{ github.event.schedule }}"
