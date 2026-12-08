@@ -69,6 +69,14 @@ jobs:
       - name: Restore the last checkpoint
         id: restore
         working-directory: api-server
+        env:
+          # The store is sealed with the deployment keyring; without it a sealed
+          # checkpoint cannot be opened and the block correctly starts fresh.
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+          # Set these two to move the store into a private repository. Unset, the
+          # store stays in this repository with the workflow's own token.
+          WORA_STATE_REPOSITORY: ${{ vars.WORA_STATE_REPOSITORY }}
+          WORA_STATE_TOKEN: ${{ secrets.WORA_STATE_TOKEN }}
         run: |
           set -u
           mkdir -p "${RUNNER_TEMP}/wora-block"
@@ -103,15 +111,17 @@ jobs:
           WORA_BLOCK_COMMIT: ${{ github.sha }}
           WORA_BLOCK_RESTORED_FROM: ${{ steps.restore.outputs.RESTORED_FROM }}
           WORA_BLOCK_SUMMARY: ${{ runner.temp }}/wora-block/block-summary.json
-          # The state store is not sealed yet. The release asset was proven
-          # publicly downloadable with a token-less curl, so until the encrypted
-          # store lands a block may run and count its checkpoints but must
-          # publish nothing. An artifact is also the wrong store for state
-          # regardless of who can read it: 14-day retention, one copy per run.
-          # Flip WORA_CHECKPOINT_UPLOAD to 'enabled' only after the sealed path
-          # is in and tested.
-          WORA_CHECKPOINT_UPLOAD: ${{ vars.WORA_CHECKPOINT_UPLOAD }}
-          WORA_BLOCK_CHECKPOINT_CMD: 'if [ "${WORA_CHECKPOINT_UPLOAD:-}" = "enabled" ]; then node src/scripts/checkpoint-store.mjs upload "$WORA_BLOCK_DB" "$WORA_BLOCK_STATE_FILE"; else echo "checkpoint upload disabled: the state store is not sealed"; fi'
+          # The store seals before it leaves the runner, and sealing refuses
+          # without a configured key, so this command publishes ciphertext or
+          # nothing. A missing key therefore fails the checkpoint loudly instead
+          # of writing plaintext to a public release.
+          WORA_BLOCK_CHECKPOINT_CMD: 'node src/scripts/checkpoint-store.mjs upload "$WORA_BLOCK_DB" "$WORA_BLOCK_STATE_FILE"'
+          # One keyring for the whole run: the state store seals with it, and the
+          # sealed task fields in the database decrypt with it, so a restored
+          # checkpoint is usable instead of a database of unreadable fields.
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+          WORA_STATE_REPOSITORY: ${{ vars.WORA_STATE_REPOSITORY }}
+          WORA_STATE_TOKEN: ${{ secrets.WORA_STATE_TOKEN }}
           WORA_PLANNER_PROVIDER: google
           WORA_PLANNER_MODEL: gemini-2.5-flash
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -132,6 +142,63 @@ jobs:
           else
             echo "No planner key used: this block proves the mission path with an injected plan."
             npx tsx src/scripts/block-run.ts --self-test
+          fi
+
+      - name: Read the checkpoint back and prove what is stored
+        if: always()
+        working-directory: api-server
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+          WORA_STATE_REPOSITORY: ${{ vars.WORA_STATE_REPOSITORY }}
+          WORA_STATE_TOKEN: ${{ secrets.WORA_STATE_TOKEN }}
+        run: |
+          set -u
+          out=$(node src/scripts/checkpoint-store.mjs verify "${RUNNER_TEMP}/wora-verify" 2>&1)
+          code=$?
+          echo "$out"
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the checkpoint could not be read back and verified"
+            exit "$code"
+          fi
+          line=$(printf '%s\n' "$out" | sed -n 's/^VERIFY //p' | head -1)
+          asset=$(printf '%s' "$line" | jq -r '[.assets[] | select(.name == "wora-os.db.sealed")][0].id // empty')
+          integrity=$(printf '%s' "$line" | jq -r '.integrity // "none"')
+          counts=$(printf '%s' "$line" | jq -c '.counts // {}')
+          {
+            echo ""
+            echo "## The checkpoint, read back"
+            echo ""
+            echo "- integrity: \`$integrity\`"
+            echo "- row counts: \`$counts\`"
+            echo "- every asset sealed: $(printf '%s' "$line" | jq -r 'if ([.assets[].sealed] | all) then "yes" else "no" end')"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$integrity" != "ok" ]; then
+            echo "::error::the restored checkpoint failed SQLite's integrity check"
+            exit 1
+          fi
+          # A release asset on a public repository is downloadable by anyone -
+          # the browser download URL answers 200 without a token - so the seal is
+          # what protects the contents, not the URL. Prove it: fetch the asset
+          # with no credentials and check that what comes back is a sealed frame.
+          url=$(curl -s -H "authorization: Bearer ${GITHUB_TOKEN}" -H 'accept: application/vnd.github+json' \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/releases/tags/${WORA_STATE_TAG:-wora-state}" \
+            | jq -r '.assets[] | select(.name == "wora-os.db.sealed") | .browser_download_url' | head -1)
+          if [ -n "$url" ] && [ "$url" != "null" ]; then
+            code=$(curl -sL -o "${RUNNER_TEMP}/anon.bin" -w '%{http_code}' --max-time 60 "$url" || true)
+            if [ "$code" != "200" ]; then
+              # A private store: the asset is not readable at all without a token,
+              # which is better than readable as ciphertext.
+              echo "- an unauthenticated download of the database asset: HTTP $code (not readable)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              magic=$(head -c 5 "${RUNNER_TEMP}/anon.bin")
+              echo "- an unauthenticated download of the database asset begins with: \`$magic\`" >> "$GITHUB_STEP_SUMMARY"
+              if [ "$magic" != "WORA1" ]; then
+                echo "::error::the database asset is readable without a token and is not a sealed frame"
+                exit 1
+              fi
+            fi
+            rm -f "${RUNNER_TEMP}/anon.bin"
           fi
 
       - name: Record the result
