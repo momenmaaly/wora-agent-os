@@ -256,6 +256,20 @@ run, so nothing was confounded.
    governs both counters"); that coupling is what this change removes, so the test
    now asserts the new contract.
 
+8. `fix/research-citation-gap` (`5e40a52`, `39612ef`, `4b72001`): merged to main as
+   `00a22a9` after WORA CI 48074048182 and WORA os tests 48074048226 were green on
+   `4b72001`, branch kept. A failed `web.fetch_read` task with at least one readable
+   sibling is recorded as a `citation-gap` check carrying its URL and HTTP status;
+   the mission outcome is `partially_verified`, never verified; zero readable
+   sources still fails the mission. Partial work has its own mission status
+   (`partial`) so the OS state counts and the briefing do not report it as a
+   success, and it is terminal and non-convergent: the chain limit counts it, it is
+   measured as a mission in its chain, and it earns no artifact credit. Artifact
+   credit and proof now require the producing mission's own outcome to be
+   `verified`, so a `completed/unverified` mission cannot move a chain closer to
+   convergence. Tests in `api-server/src/os/citation-gap.test.ts` and
+   `chain-distance.test.ts`, each measured by reverting.
+
 ## Findings
 
 ### 1. The workspace root was assumed to be the repository, in three places
@@ -441,8 +455,14 @@ That change is not written yet.
    its limit from the same `maxConsecutiveFailures` the workspace counter uses,
    and the workspace counter is checked first, so five failures in one chain stop
    the loop with the workspace message before the chain limit is reached. A live
-   trip needs a converging mission in another chain between the chain's failures,
-   which this environment cannot produce without a model. Not proven, not claimed.
+   trip needs a converging mission in another chain between the chain's failures.
+   **Proven live on the run after the chain-limit change**: the exercise produced
+   `chain dsc_251e5bb4bbe1411c {"allowed":false,"stopReason":"chain limit reached
+   (5/5) for chain dsc_251e5bb4bbe1411c","consecutiveFailures":5,"limit":5}`, and
+   the tick moved on to another chain instead of stopping the workspace. In the same
+   run, six of eight missions ended `status=partial outcome=partially_verified` on
+   the dead source `https://example.org/signal-3`, and partial missions stayed at
+   distance 1 in the ranking.
 
 ## BLOCKED
 
