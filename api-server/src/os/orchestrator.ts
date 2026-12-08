@@ -1562,11 +1562,11 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
           // The re-planned input gets the same anchoring as the plan: a model that
           // names the artifact or the command relative to the repository is not
           // corrected by the retry, and the tool then looks in the wrong place.
-          const anchoredReplan = anchorTaskInput(workspacePath(mission.workspace_id), mission.objective, task.tool, replan.input);
-          replan = { ...replan, input: anchoredReplan.input };
-          taskInput = replan.input;
+          const anchoredInput = anchorTaskInput(workspacePath(mission.workspace_id), mission.objective, task.tool, replan.input).input;
+          replan = { ...replan, input: anchoredInput };
+          taskInput = anchoredInput;
           db.prepare('UPDATE os_tasks SET tool_input = ?, detail = ?, updated_at = ? WHERE id = ?')
-            .run(sealTaskToolInput(mission.workspace_id, task.id, replan.input), `input_replan: ${replan.rationale ?? 'model supplied a corrected input'}`.slice(0, 500), nowIso(), task.id);
+            .run(sealTaskToolInput(mission.workspace_id, task.id, anchoredInput), `input_replan: ${replan.rationale ?? 'model supplied a corrected input'}`.slice(0, 500), nowIso(), task.id);
           saveDecisionRecord({
             workspaceId: mission.workspace_id, missionId, kind: 'task-input-replan',
             comparison: {
