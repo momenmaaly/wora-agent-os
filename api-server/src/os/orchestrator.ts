@@ -37,6 +37,8 @@ import { comparePlans, savePlanVersion, listPlanVersions, verifyPlanExecution, r
 import { compareSolutionStrategies, saveDecisionRecord, listDecisionRecords, assessReplan } from './decision.js';
 import { applyAdaptiveReplan, alternativeForTask, planAdaptation, assignmentToLp, employeeScheduleToLp } from './adaptive-replan.js';
 import { replanTaskInput } from './task-replan.js';
+import { recordAttempt, priorAttemptBrief } from './attempt-ledger.js';
+import { runMissionCandidates, type MissionCandidateOutcome } from './repair-candidates.js';
 import { anchorTaskInput } from './plan-working-directory.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
 import { cleanupMissionSessions } from '../runtime/cloud.js';
@@ -1470,10 +1472,25 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
         correlationId: mission.correlation_id ?? undefined,
         skillContext: skillSelection.selected.length ? skillContextForTool(skillSelection) : undefined,
       };
-      const toolInput = policyResult.input;
-      const result = task.tool
-        ? await runTool(task.tool, toolInput, ctx)
-        : { ok: false, tool: 'none', error: 'No tool assigned to task', durationMs: 0 } as Awaited<ReturnType<typeof runTool>>;
+      const plannedInput = policyResult.input as Record<string, unknown>;
+      // One plan is one draw. For a repair, draw several, keep the one that
+      // proves itself, and record why each loser lost. The mission's own review
+      // and independent verification below still run on whichever result wins.
+      const candidates = task.tool
+        ? await runMissionCandidates({
+            workspaceId: mission.workspace_id, objective: task.objective, tool: task.tool,
+            baseInput: plannedInput, approvalRequired,
+            runTool: (input) => runTool(task.tool as string, input, ctx),
+          }).catch((error): MissionCandidateOutcome => ({
+            used: false, result: null, input: null, verified: false,
+            record: { considered: 0, error: `candidate fan-out threw: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}` },
+          }))
+        : { used: false, result: null, input: null, verified: false, record: null } as MissionCandidateOutcome;
+      const result = candidates.result
+        ?? (task.tool
+          ? await runTool(task.tool, plannedInput, ctx)
+          : { ok: false, tool: 'none', error: 'No tool assigned to task', durationMs: 0 } as Awaited<ReturnType<typeof runTool>>);
+      const toolInput = candidates.input ?? plannedInput;
 
       lastOutput = result.output ?? null;
       lastDuration = result.durationMs;
@@ -1492,6 +1509,7 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
         independentChecks: redactSecrets(independent.checks).value,
         capabilityDigest: lastProfile?.digest ?? null,
         resultSemantics,
+        candidates: candidates.record,
         skills: skillSelection.selected.map((entry) => `${entry.skill.key}@${entry.skill.version}`),
         plugins: lastProfile?.plugins.map((plugin) => `${plugin.key}@${plugin.version}`) ?? [],
         skillContext: skillSelection.selected.length ? {
@@ -1543,17 +1561,54 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
         });
       }
 
+      // Every attempt goes into the durable ledger, converged ones included: the
+      // pass rate per defect type is only readable if the successes are there
+      // next to the failures. The ledger has no foreign key to the mission, so a
+      // later block can still read this failure after the mission row is gone.
+      try {
+        const patch = toolInput['patch'];
+        const repo = toolInput['repoPath'];
+        recordAttempt(db, {
+          workspaceId: mission.workspace_id, missionId, taskId: task.id,
+          block: process.env['WORA_BLOCK_INDEX'] ?? '', attempt, tool: task.tool ?? '',
+          rawFailureReason: reviewPassed ? null : lastIssues.join('; '),
+          diff: typeof patch === 'string' ? patch : null,
+          verdict: reviewPassed ? 'converged' : attempt >= maxAttempts ? 'stalled' : 'failed',
+          repo: typeof repo === 'string' ? repo : null,
+          provider: lastProfile?.model?.provider ?? null,
+          model: lastProfile?.model?.model ?? null,
+        });
+      } catch (error) {
+        // A ledger that cannot write is the memory property failing, so it is
+        // recorded where it will be seen; it still must not fail a mission that
+        // actually ran, or the missing row becomes a missing mission too.
+        const reason = `attempt ledger write failed: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}`;
+        audit(db, { workspaceId: mission.workspace_id, actor: 'orchestrator', action: 'attempt.ledger_write_failed', subject: task.id, detail: { missionId, attempt, reason } });
+        lastEvidence.push({ ledgerWriteFailed: reason });
+      }
+
       // A retry with byte-identical input can only fail the same way. Between
       // attempts, ask once for a corrected input with the failure attached, and
       // accept it only when it is valid for the tool and actually different.
       if (!reviewPassed && attempt < maxAttempts) {
-        const failedInput = { ...(taskInput as Record<string, unknown>) };
+        const failedInput = { ...toolInput };
+        // What this kind of defect already cost in other missions and blocks. The
+        // re-plan is handed the earlier reasons and the patches that already lost,
+        // so a retry is not a second guess at the same wall.
+        let priorBrief: string[] = [];
+        try {
+          priorBrief = priorAttemptBrief(db, {
+            workspaceId: mission.workspace_id, failureReason: lastIssues.join('; '), verdict: 'failed',
+            excludeMission: missionId, limit: 3,
+          });
+        } catch { priorBrief = []; }
+        const failure = [...lastIssues, ...priorBrief];
         let replan: { applied: boolean; input?: Record<string, unknown>; rationale?: string; provider?: string | null; model?: string | null; gap?: string | null };
         try {
           replan = await replanTaskInput({
             workspaceId: mission.workspace_id, missionId, taskId: task.id,
             tool: task.tool ?? 'none', objective: task.objective,
-            previousInput: failedInput, failure: lastIssues,
+            previousInput: failedInput, failure,
           });
         } catch (error) {
           replan = { applied: false, gap: `replanner_threw:${error instanceof Error ? error.message.slice(0, 120) : String(error)}` };
@@ -1571,7 +1626,7 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
             workspaceId: mission.workspace_id, missionId, kind: 'task-input-replan',
             comparison: {
               taskId: task.id, tool: task.tool, previousInput: failedInput, input: replan.input,
-              previousFailure: lastIssues, provider: replan.provider ?? null, model: replan.model ?? null, rationale: replan.rationale ?? null,
+              previousFailure: failure, provider: replan.provider ?? null, model: replan.model ?? null, rationale: replan.rationale ?? null,
             },
             reason: (replan.rationale ?? 'the failed input was re-planned before the retry').slice(0, 500), actor: 'orchestrator',
           });
@@ -1579,7 +1634,7 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
         } else {
           saveDecisionRecord({
             workspaceId: mission.workspace_id, missionId, kind: 'task-input-replan-skipped',
-            comparison: { taskId: task.id, tool: task.tool, gap: replan.gap ?? 'unknown', previousFailure: lastIssues },
+            comparison: { taskId: task.id, tool: task.tool, gap: replan.gap ?? 'unknown', previousFailure: failure },
             reason: `the retry keeps the failed input: ${replan.gap ?? 'the re-plan did not apply'}`.slice(0, 500), actor: 'orchestrator',
           });
         }

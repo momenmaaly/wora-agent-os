@@ -1,0 +1,196 @@
+/**
+ * WORA OS — the mission path runs a repair as several candidates, and the ledger
+ * it writes is what the next mission's re-plan reads.
+ *
+ * These two properties only mean anything if the production entry point does
+ * them, so this test drives `executeMission` with a real `code.repair` task on a
+ * real repository, a real provider (a local server that answers like one), and
+ * the real database. What it holds:
+ *   - three candidates are drawn and run, exactly one verifies, and both losers
+ *     are recorded with the reason each one lost;
+ *   - the winner is the mission's result and the source repository is untouched,
+ *     because a losing candidate never leaves a change behind;
+ *   - a repair that failed is in the ledger after its mission is over, and the
+ *     next mission's re-plan is handed that earlier reason and patch.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+
+const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-parallel-repair-'));
+process.env['WORA_OS_DB'] = ':memory:';
+process.env['WORA_WORKSPACE'] = path.join(TMP, 'workspace');
+process.env['NODE_ENV'] = 'test';
+mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true });
+
+const { createMission, executeMission, getMissionDetail } = await import('./orchestrator.js');
+const { getOsDb, newId, nowIso, resetOsDbForTests } = await import('./db.js');
+const { ensureSeedAgents } = await import('./registry.js');
+const { setExecutionLimits } = await import('./task-queue.js');
+const { attemptsForMission } = await import('./attempt-ledger.js');
+const { workspacePath } = await import('./workspace.js');
+
+const WS = 'wora-parallel-repair';
+const REPO = 'fixture-repo';
+
+const SOURCE = 'export function add(a, b) {\n  return a - b;\n}\n';
+const FIXING_PATCH = '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n-  return a - b;\n+  return a + b;\n }\n';
+const WRONG_VALUE_PATCH = '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n-  return a - b;\n+  return b - a;\n }\n';
+const NO_OP_PATCH = '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n-  return a - b;\n+  return a - b; // the model only added a comment\n }\n';
+const STALE_CONTEXT_PATCH = '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n-  return a * b;\n+  return a + b;\n }\n';
+
+let server: Server;
+let baseUrl = '';
+let draws = 0;
+
+/** The three patches the fake model returns, in draw order. */
+const DRAW_PATCHES = [WRONG_VALUE_PATCH, FIXING_PATCH, STALE_CONTEXT_PATCH];
+
+before(async () => {
+  server = createServer((request, response) => {
+    request.resume();
+    const patch = DRAW_PATCHES[draws % DRAW_PATCHES.length] ?? WRONG_VALUE_PATCH;
+    draws += 1;
+    const input = { repoPath: REPO, defect: 'add returns the difference, not the sum', patch, testPath: 'test/add.test.js' };
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({ input, rationale: `candidate ${draws} from the fake model` }) }] } }],
+      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10 },
+    }));
+  });
+  server.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => { server.once('listening', () => resolve()); });
+  const address = server.address();
+  baseUrl = `http://127.0.0.1:${address && typeof address === 'object' ? address.port : 0}`;
+});
+
+after(() => {
+  server?.close();
+  resetOsDbForTests();
+  rmSync(TMP, { recursive: true, force: true });
+});
+
+function buildFixture(): string {
+  const repo = path.join(workspacePath(WS), REPO);
+  rmSync(repo, { recursive: true, force: true });
+  mkdirSync(path.join(repo, 'src'), { recursive: true });
+  mkdirSync(path.join(repo, 'test'), { recursive: true });
+  writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'wora-repair-fixture', private: true, type: 'module' }, null, 2));
+  writeFileSync(path.join(repo, 'src', 'add.js'), SOURCE);
+  writeFileSync(path.join(repo, 'test', 'add.test.js'), [
+    "import test from 'node:test';",
+    "import assert from 'node:assert/strict';",
+    "import { add } from '../src/add.js';",
+    '',
+    "test('add returns the sum', () => {",
+    '  assert.equal(add(2, 3), 5);',
+    '});',
+    '',
+  ].join('\n'));
+  return repo;
+}
+
+function repairMission(objective: string, patch: string): string {
+  ensureSeedAgents(WS);
+  const missionId = createMission({ workspaceId: WS, objective, actor: 'test' });
+  const db = getOsDb();
+  db.prepare('DELETE FROM os_tasks WHERE mission_id = ?').run(missionId);
+  const ts = nowIso();
+  db.prepare(`INSERT INTO os_tasks
+    (id, mission_id, workspace_id, order_index, title, objective, specialization, status, agent_id, depends_on, acceptance, tool, tool_input, detail, created_at, updated_at)
+    VALUES (?, ?, ?, 0, ?, ?, 'software_engineer', 'planned', NULL, '[]', ?, 'code.repair', ?, 'parallel repair fixture', ?, ?)`)
+    .run(newId('tsk'), missionId, WS, 'Repair the add function', 'Repair add so its test passes',
+      JSON.stringify(['The repair completes and its tests pass']),
+      JSON.stringify({ repoPath: REPO, defect: 'add returns the difference, not the sum', patch, testPath: 'test/add.test.js' }),
+      ts, ts);
+  return missionId;
+}
+
+function withProvider(): void {
+  process.env['WORA_PLANNER_PROVIDER'] = 'google';
+  process.env['WORA_PLANNER_BASE_URL'] = baseUrl;
+  process.env['GEMINI_API_KEY'] = 'test-key';
+  process.env['WORA_PLANNER_RETRY_ATTEMPTS'] = '1';
+  process.env['WORA_PLANNER_RETRY_BACKOFF_MS'] = '1';
+  process.env['WORA_PLANNER_TIMEOUT_MS'] = '20000';
+  process.env['WORA_REPAIR_CANDIDATES'] = '3';
+}
+
+function withoutProvider(): void {
+  delete process.env['WORA_PLANNER_PROVIDER'];
+  delete process.env['WORA_PLANNER_BASE_URL'];
+  delete process.env['GEMINI_API_KEY'];
+}
+
+function evidenceOf(missionId: string): Array<Record<string, unknown>> {
+  const row = getOsDb().prepare('SELECT evidence FROM os_runs WHERE mission_id = ? ORDER BY started_at DESC LIMIT 1').get(missionId) as { evidence?: string } | undefined;
+  return JSON.parse(row?.evidence ?? '[]') as Array<Record<string, unknown>>;
+}
+
+test('a mission runs three candidate repairs, keeps the one that proved itself, and records the losers', { timeout: 180_000 }, async () => {
+  withProvider();
+  draws = 0;
+  const repo = buildFixture();
+  setExecutionLimits(WS, { maxAttempts: 1 }, 'test');
+  const missionId = repairMission('Repair the add function so its test passes', NO_OP_PATCH);
+
+  await executeMission(missionId, 'test');
+
+  const candidates = evidenceOf(missionId)[0]?.['candidates'] as Record<string, unknown> | undefined;
+  assert.ok(candidates, 'the mission records what the candidates did');
+  assert.equal(candidates['considered'], 3, `three draws reached the tool: ${JSON.stringify(candidates).slice(0, 800)}`);
+  assert.ok(candidates['winner'], 'one candidate verified');
+  const rows = candidates['candidates'] as Array<{ id: string; ok: boolean; reason: string; stage: string | null }>;
+  assert.equal(rows.length, 3);
+  assert.equal(rows.filter((row) => row.ok).length, 1, 'exactly one candidate verified');
+  const losers = rows.filter((row) => !row.ok);
+  assert.equal(losers.length, 2);
+  assert.ok(losers.every((row) => row.reason.trim().length > 0), 'every loser kept the reason it lost');
+  assert.match(losers[1]?.reason ?? '', /not run: an earlier candidate already proved itself/u,
+    'once a candidate has been written into the repository the rest are not run');
+
+  const detail = getMissionDetail(WS, missionId)!;
+  assert.equal(detail.tasks[0]?.status, 'completed', JSON.stringify(detail.tasks[0]));
+
+  // `code.repair` verifies in its own copy and then lands the proved diff in the
+  // repository the mission runs against: the winning candidate is the only change
+  // in the tree, and no losing candidate left anything behind.
+  assert.match(readFileSync(path.join(repo, 'src', 'add.js'), 'utf8'), /return a \+ b;/u);
+
+  const ledger = attemptsForMission(getOsDb(), missionId);
+  assert.equal(ledger.length, 1, 'one attempt row for the task');
+  assert.equal(ledger[0]?.verdict, 'converged');
+});
+
+test('a failed repair is in the ledger afterwards, and the next mission re-plans with it', { timeout: 180_000 }, async () => {
+  withoutProvider();
+  buildFixture();
+
+  setExecutionLimits(WS, { maxAttempts: 1 }, 'test');
+  const first = repairMission('Repair the add function so its test passes', STALE_CONTEXT_PATCH);
+  await executeMission(first, 'test');
+
+  const firstLedger = attemptsForMission(getOsDb(), first);
+  assert.equal(firstLedger.length, 1);
+  assert.equal(firstLedger[0]?.defectType, 'patch-does-not-apply', `reason: ${firstLedger[0]?.rawFailureReason ?? ''}`);
+  assert.match(firstLedger[0]?.rawFailureReason ?? '', /Patch refused|did not apply/u);
+  assert.equal(firstLedger[0]?.diff, STALE_CONTEXT_PATCH, 'the patch that failed is kept with the record');
+
+  setExecutionLimits(WS, { maxAttempts: 2 }, 'test');
+  const second = repairMission('Repair the add function so its test passes', STALE_CONTEXT_PATCH);
+  await executeMission(second, 'test');
+
+  assert.equal(attemptsForMission(getOsDb(), second).length, 2, 'both attempts are recorded, not just the last');
+
+  const record = getOsDb().prepare(
+    "SELECT payload FROM os_decision_records WHERE mission_id = ? AND kind = 'task-input-replan-skipped' ORDER BY created_at DESC LIMIT 1",
+  ).get(second) as { payload?: string } | undefined;
+  assert.ok(record, 'the second mission asked for a re-plan and recorded why it could not apply one');
+  const payload = JSON.parse(record.payload ?? '{}') as { previousFailure?: string[] };
+  const previousFailure = payload.previousFailure ?? [];
+  assert.ok(previousFailure.some((line) => line.includes(first)), `the re-plan was handed the earlier mission's failure, got ${JSON.stringify(previousFailure).slice(0, 400)}`);
+  assert.ok(previousFailure.some((line) => /patch that failed/u.test(line)), 'and the patch that already lost');
+});
