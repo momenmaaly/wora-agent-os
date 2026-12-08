@@ -45,34 +45,33 @@ export function anchorExecToRepository<T extends AnchorTask>(workspaceRoot: stri
 }
 
 /**
- * The same miss one step further out. `cloud.verify_artifact` resolves its
- * `path` against the workspace root and requires the command to name that path.
- * A plan that names `lib/index.js` for a repository in `mri/` fails before it
- * runs anything: "Artifact not found in the session: lib/index.js". The path is
- * prefixed with the repository directory when it exists only there, and the
- * command's references to it are prefixed the same way so the two still match.
+ * The same miss one step further out. `cloud.verify_artifact` runs its command in
+ * a directory and resolves the artifact path against that same directory. The
+ * plan named `lib/index.js` for a repository in `mri/`, so the tool looked for
+ * `lib/index.js` at the workspace root and reported "Artifact not found in the
+ * session", and a command like `npm test` there would have been ENOENT anyway
+ * because the package.json is in `mri/`. The directory is anchored to the
+ * repository, and the path stays exactly as the model wrote it, relative to the
+ * repository it named. A path that already resolves at the workspace root is left
+ * where it is.
  */
-export interface ArtifactTask extends AnchorTask { tool?: string | null }
-
-export function anchorArtifactToRepository<T extends ArtifactTask>(workspaceRoot: string, objective: string, tasks: T[]): { tasks: T[]; anchored: Array<{ index: number; from: string; to: string }> } {
+export function anchorArtifactToRepository<T extends ArtifactTask>(workspaceRoot: string, objective: string, tasks: T[]): { tasks: T[]; anchored: Array<{ index: number; cwd: string }> } {
   const named = namedRepositories(workspaceRoot, objective);
   if (named.length !== 1) return { tasks, anchored: [] };
   const repo = named[0]!;
-  const anchored: Array<{ index: number; from: string; to: string }> = [];
+  const anchored: Array<{ index: number; cwd: string }> = [];
   const out = tasks.map((task, index) => {
     if (task.tool !== 'cloud.verify_artifact') return task;
     const input = task.toolInput ?? {};
     const artifact = input['path'];
     if (typeof artifact !== 'string' || !artifact.trim() || path.isAbsolute(artifact)) return task;
     const clean = artifact.replace(/^\.\//u, '');
-    // Only when the artifact is not where the tool would look, and is where the
-    // repository puts it. A path that resolves at the root is left alone.
+    const current = input['cwd'];
+    if (typeof current === 'string' && current.trim() !== '' && current.trim() !== '.') return task;
     if (existsSync(path.join(workspaceRoot, clean))) return task;
     if (!existsSync(path.join(workspaceRoot, repo, clean))) return task;
-    const rewritten = `${repo}/${clean}`;
-    const command = typeof input['command'] === 'string' ? input['command'].split(artifact).join(rewritten) : input['command'];
-    anchored.push({ index, from: artifact, to: rewritten });
-    return { ...task, toolInput: { ...input, path: rewritten, command } };
+    anchored.push({ index, cwd: repo });
+    return { ...task, toolInput: { ...input, cwd: repo } };
   });
   return { tasks: out, anchored };
 }

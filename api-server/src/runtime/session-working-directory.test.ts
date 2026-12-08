@@ -54,3 +54,21 @@ test('verify_artifact proves a file that lives in the workspace', async () => {
   assert.ok(existsSync(path.join(repo, 'lib', 'index.js')), 'the artifact is put back after the before run');
   await stopComputerSession({ workspaceId: WS, actor: 'test', sessionId: session.id });
 });
+
+test('verify_artifact runs its command in the directory it was given, and the path is relative to it', async () => {
+  const repo = path.join(workspacePath(WS), 'repo-with-manifest');
+  mkdirSync(path.join(repo, 'lib'), { recursive: true });
+  writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'repo-with-manifest', scripts: { test: 'node -e "require(\'./lib/index.js\')"' } }));
+  writeFileSync(path.join(repo, 'lib', 'index.js'), 'module.exports = 1;\n');
+  const session = await createComputerSession({ workspaceId: WS, actor: 'test' });
+  const anchored = await runTool('cloud.verify_artifact', {
+    sessionId: session.id, path: 'lib/index.js', cwd: 'repo-with-manifest', command: 'npm test lib/index.js',
+  }, { workspaceId: WS, actor: 'test', requestedBy: 'test', permissions: new Set(['runtime:execute']) });
+  assert.equal(anchored.ok, true, String(anchored.error));
+  const atRoot = await runTool('cloud.verify_artifact', {
+    sessionId: session.id, path: 'lib/index.js', command: 'npm test lib/index.js',
+  }, { workspaceId: WS, actor: 'test', requestedBy: 'test', permissions: new Set(['runtime:execute']) });
+  assert.equal(atRoot.ok, false, 'without the directory the same command cannot run: that is the plan error the anchoring prevents');
+  assert.match(String(atRoot.error), /Artifact not found in the session/u);
+  await stopComputerSession({ workspaceId: WS, actor: 'test', sessionId: session.id });
+});

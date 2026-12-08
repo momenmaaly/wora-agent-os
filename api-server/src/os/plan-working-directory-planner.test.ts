@@ -57,7 +57,7 @@ test('a model plan that chose its own directory keeps it', async () => {
 
 test.after(() => { rmSync(ROOT, { recursive: true, force: true }); });
 
-test('a verify_artifact path the model wrote repo-relative is anchored to the repository', async () => {
+test('a verify_artifact path the model wrote repo-relative runs in the repository', async () => {
   const ws = workspacePath('anchor');
   mkdirSync(path.join(ws, 'mri', 'lib'), { recursive: true });
   writeFileSync(path.join(ws, 'mri', 'package.json'), '{}');
@@ -68,6 +68,6 @@ test('a verify_artifact path the model wrote repo-relative is anchored to the re
     deterministic: () => { throw new Error('the deterministic fallback must not be used'); },
     invoke: async () => ({ text: reply({ path: 'lib/index.js', command: 'node --test test/index.js && grep -c add lib/index.js' }, 'cloud.verify_artifact'), inputTokens: 10, outputTokens: 10 }),
   });
-  assert.equal(outcome.tasks[0]!.toolInput['path'], 'mri/lib/index.js');
-  assert.match(String(outcome.tasks[0]!.toolInput['command']), /mri\/lib\/index\.js/u);
+  assert.equal(outcome.tasks[0]!.toolInput['cwd'], 'mri');
+  assert.equal(outcome.tasks[0]!.toolInput['path'], 'lib/index.js');
 });
