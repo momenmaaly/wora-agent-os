@@ -235,6 +235,27 @@ run, so nothing was confounded.
    `mission-runtime-process.test.ts` and passed on a rerun with no code change, and
    that flake is recorded here rather than smoothed over.
 
+6. `fix/discovery-chain-inheritance` (`1428755`): merged to main as `7092934` after
+   WORA CI 48068818823 and WORA os tests 48068818658 were green on `1428755` (8/8
+   shards), branch kept. A follow-up inherits the chain of the mission that
+   produced it, `chain_id` is written on the discovery row so a line can be
+   measured before its first mission exists, and the autonomy and experiment paths
+   pass the chain into `createMission`. Six tests in
+   `api-server/src/os/discovery-chain.test.ts`; the autonomy-path test fails when
+   the tick stops passing the chain, which is the defect Finding 6 records.
+
+7. `fix/chain-own-limit` (`61a1dd3`): merged to main as `de1fde1` after WORA CI
+   48069745307 and WORA os tests 48069745207 were green on `61a1dd3`, branch kept.
+   The chain counter reads its own setting `maxChainFailures` (default 5); the
+   workspace counter keeps `maxConsecutiveFailures` as a backstop on its own number
+   (default raised to 10); the autonomy tick consults the chain before the
+   backstop, skips a capped chain so an open one still runs, and names the capped
+   chain when no other candidate exists. Tests in
+   `api-server/src/os/chain-limit.test.ts`, each measured by reverting. One
+   existing test in `chain-cap.test.ts` asserted the old coupling ("one number
+   governs both counters"); that coupling is what this change removes, so the test
+   now asserts the new contract.
+
 ## Findings
 
 ### 1. The workspace root was assumed to be the repository, in three places
@@ -345,6 +366,59 @@ mismatch was fixed and the three stale checks were corrected; before that, 0 of
 4 in 17. Attempts 3 and 11 are not evidence about the loop: one plan was
 rejected by validation and one was a provider fallback.
 
+### 6. Built, correct, and unreachable: three times in one day
+
+A live, model-free exercise of the discovery chain found both chain features
+correct and both unreachable. Three discoveries went in through the production
+follow-up writer, eight autonomy ticks ran the real tick and the real executor,
+and every one of the five missions that came out carried `chain=null`. The cause:
+`chain_id` was assigned only on the master-mission runtime path
+(`mission-runtime.ts`), and the autonomy and research path called `createMission`
+without one (`research-engine.ts`). So `chainDistance` returned `unmeasured` for
+every discovery, ranking fell back to insertion order, and `chainBudgetStatus`
+was never asked about a chain two missions shared. The unit tests passed because
+they built the chain by hand.
+
+Two earlier cases the same day have the same shape: `outcome-verification` had no
+`cloud.verify_artifact` case, so the one tool that proves a fix reported "nothing
+to check" (Finding 3), and the planner cwd, the `verify_artifact` path and the
+session file directory were each correct in themselves with no caller passing the
+repository root (Finding 1).
+
+The lesson, and it is the lesson rather than a footnote: a feature is not built
+until it is reached from the entry point that runs in production, and the test
+that proves it has to go through that entry point. `fix/discovery-chain-inheritance`
+is the repair: a follow-up inherits the chain of the mission that produced it,
+`chain_id` is written on the discovery row, and one of its tests fails when the
+autonomy tick stops passing the chain - measured by reverting it, not assumed.
+
+### 7. One unreadable source fails the whole research mission
+
+Every autonomy mission in the exercise ended `status=failed`, and the cause is in
+the research path, not the model quota. Mission `msn_3317030924f143b8` read two of
+its three sources and then failed:
+
+- what it did: tasks 1 and 2 completed with readable text; task 3
+  (`web.fetch_read`) fetched `https://example.org/signal-3`, which answered
+  `HTTP 404`, and the task was retried three times and marked failed. Outcome
+  `failed`, reasons `task-completion: 2/3 completed`,
+  `task-...-execution: status=failed; tool=web.fetch_read`,
+  `task-...-verification: wora.verifier/independent: failed`,
+  `At least one task failed.`
+- what it should have done: record the unreadable source as a citation gap on the
+  mission - named, with its URL and status - and carry on with the two sources
+  that did read, so the dossier is marked partial rather than the mission dead.
+- which source could not be read: `https://example.org/signal-3`, `HTTP 404`.
+
+No provider key was set in that run, so the spent Gemini key is not the cause. The
+rule that produces this is `anyFailed` in `outcome-verification.ts`: one failed
+task fails the mission, whatever the other tasks produced. The autonomy loop reads
+public pages it did not choose, so a dead URL is its normal diet, and every such
+mission is counted as a failure by the workspace backstop as well.
+
+Not verified: whether degrading to the readable sources produces a passing mission.
+That change is not written yet.
+
 ## EXPERIMENTAL
 
 1. **The proof harness's own coverage.** Eleven model-driven runs today; the first
@@ -355,6 +429,20 @@ rejected by validation and one was a provider fallback.
 
 2. **The five-mission window** (continual-lab, generalization-lab) is not runnable
    in this environment and was not run.
+
+3. **Discovery chains, exercised live once.** Rank discoveries by measured
+   distance to a converging artifact, and cap a chain that keeps producing
+   missions without one. Part 1 is proven live in the negative: the exercise
+   showed both features unreachable (Finding 6). Part 2 is proven live after the
+   fix - every autonomy mission now carries a chain, and `chainDistance` reports a
+   measured distance instead of `unmeasured` for the discoveries in it. Part 3,
+   the cap, is covered by tests that fail when reverted, including one through
+   `autonomyTick` itself, but it is **not** proven live: `chainBudgetStatus` takes
+   its limit from the same `maxConsecutiveFailures` the workspace counter uses,
+   and the workspace counter is checked first, so five failures in one chain stop
+   the loop with the workspace message before the chain limit is reached. A live
+   trip needs a converging mission in another chain between the chain's failures,
+   which this environment cannot produce without a model. Not proven, not claimed.
 
 ## BLOCKED
 
@@ -423,6 +511,10 @@ rejected by validation and one was a provider fallback.
    trial tree that combined the branches, before they were merged. Main after the
    merges, including the hand-resolved `planner.ts` imports, has been verified by CI
    only. No model-driven repair has been run on it.
+8. **The chain cap tripping in a live run.** Covered by tests including one
+   through the autonomy tick, with the revert measured; see EXPERIMENTAL 3 for why
+   a live trip was not reachable here.
+
 7. **The classifier guard under a live provider.** `fix/chat-model-selection` is
    verified by its tests, which fail when reverted. It has not been exercised
    against a live provider's model list.
