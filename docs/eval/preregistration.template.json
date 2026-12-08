@@ -1,0 +1,13 @@
+{
+  "id": "prereg-YYYYMMDD-slug",
+  "created_at": "2026-12-08T00:00:00Z",
+  "manifest_sha256": "sha256 of the held-back manifest file",
+  "baseline": { "commit": "0000000000000000000000000000000000000000", "rebuild": "command that rebuilds the baseline" },
+  "checkers": { "proof-kernel": "1", "brute-force-count": "1" },
+  "hypotheses": [
+    { "capability": "generalization", "claim": "solves at least 2 of 3 problems in a held-back family the baseline solves 0 of 3 in", "threshold_ref": "WORA_EVAL_SPEC.md section 9" }
+  ],
+  "stopping_rule": { "problems_per_family": 3, "attempts_per_problem": 1, "end": "all families run once" },
+  "controls": ["memorisation", "leakage", "single-metric", "overconfidence", "post-hoc-editing", "failed-transfer"],
+  "revisions": []
+}
