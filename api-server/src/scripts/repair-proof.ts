@@ -67,7 +67,9 @@ function writeFixture(): string {
   const repo = path.join(WS, WORKSPACE_ID, REPO);
   mkdirSync(path.join(repo, 'src'), { recursive: true });
   mkdirSync(path.join(repo, 'test'), { recursive: true });
-  writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: REPO, type: 'module', private: true }, null, 2));
+  // A real repository answers `npm test`; without the script the planner's obvious
+  // reproduce command fails on npm rather than on the defect, which proves nothing.
+  writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: REPO, type: 'module', private: true, scripts: { test: 'node --test test' } }, null, 2));
   writeFileSync(path.join(repo, 'src', `${MODULE}.mjs`), BUGGY);
   writeFileSync(path.join(repo, 'test', `${MODULE}.test.mjs`),
     `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { median } from '../src/${MODULE}.mjs';\ntest('an even-length median averages the two middle values', () => {\n  console.log('${MARKER}');\n  assert.equal(median([1, 2, 3, 4]), 2.5);\n  assert.equal(median([1, 2, 3, 4, 5]), 3);\n});\n`);
