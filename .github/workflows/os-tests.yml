@@ -1,0 +1,84 @@
+# The src/os test files, which `npm test` in api-server does not run.
+#
+# `npm test` lists lib, security, studio, director, skills, extensions and runtime
+# and never src/os, so the planner, repair, convergence and replan tests were only
+# ever run by hand. WORA CI being green says nothing about them.
+#
+# The 160 files are split across shards (round robin over the sorted list) so no one
+# job has to run them all. Each file runs on its own, with its own timeout, so one
+# slow or hung file cannot hide the result of the others. Nothing here is retried and
+# nothing is allowed to fail quietly: a shard fails if any of its files fails or
+# times out, and the files that did are listed.
+name: WORA os tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wora-os-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  os:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    defaults:
+      run:
+        working-directory: api-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+      - run: npm ci
+      - name: Run this shard's files, one at a time
+        env:
+          SHARDS: '8'
+          SHARD: ${{ matrix.shard }}
+          PER_FILE_SECONDS: '300'
+        run: |
+          set -u
+          mapfile -t all < <(ls src/os/*.test.ts | sort)
+          mine=()
+          for i in "${!all[@]}"; do
+            if [ $((i % SHARDS)) -eq "$SHARD" ]; then mine+=("${all[$i]}"); fi
+          done
+          echo "shard $SHARD of $SHARDS: ${#mine[@]} of ${#all[@]} files"
+          failed=()
+          timed_out=()
+          for f in "${mine[@]}"; do
+            start=$SECONDS
+            timeout "$PER_FILE_SECONDS" npx tsx --test "$f" > "/tmp/$(basename "$f").log" 2>&1
+            code=$?
+            took=$((SECONDS - start))
+            if [ "$code" -eq 0 ]; then
+              echo "ok      ${took}s  $f"
+            elif [ "$code" -eq 124 ]; then
+              echo "TIMEOUT ${took}s  $f"; timed_out+=("$f")
+            else
+              echo "FAIL    ${took}s  $f"; failed+=("$f")
+              grep -E '^not ok|^# (pass|fail)' "/tmp/$(basename "$f").log" | head -12 | sed 's/^/        /'
+            fi
+          done
+          {
+            echo "## os tests, shard $SHARD of $SHARDS"
+            echo ""
+            echo "- files: ${#mine[@]}"
+            echo "- failed: ${#failed[@]}"
+            echo "- timed out at ${PER_FILE_SECONDS}s: ${#timed_out[@]}"
+            for f in "${failed[@]}"; do echo "  - FAIL \`$f\`"; done
+            for f in "${timed_out[@]}"; do echo "  - TIMEOUT \`$f\`"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${#failed[@]}" -ne 0 ] || [ "${#timed_out[@]}" -ne 0 ]; then exit 1; fi
