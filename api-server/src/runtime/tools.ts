@@ -485,7 +485,7 @@ function runsDeclaredTestScript(cwd: string, command: string): boolean {
 
 const verifyArtifactTool: ToolDefinition = {
   id: 'cloud.verify_artifact', name: 'Prove an Artifact Fails Before and Passes After',
-  description: 'Runs a command that inspects an artifact twice: once with the artifact moved aside, where the command must fail, and once with the artifact in place, where it must pass. Records that pair as convergence proof. Moving the artifact aside must make the command fail and putting it back must make the same command pass, so a command that ignores the artifact cannot stand in for verifying it. The command must either reference the artifact path or run the declared test script from the repository package.json, because a repo whose runner takes no file argument cannot name the path in its test command.',
+  description: 'Runs a command twice: with the artifact moved aside, where it must fail, and with it in place, where it must pass. That pair is the convergence proof. The command must reference the artifact path or be the repository declared test script.',
   inputSchema: { type: 'object', properties: { path: { type: 'string' }, command: { type: 'string' }, cwd: { type: 'string' }, sessionId: { type: 'string' }, timeoutMs: { type: 'number' } }, required: ['path', 'command'], additionalProperties: false },
   schema: verifyArtifactSchema, permission: 'runtime:execute', risk: 'low', environment: 'host', timeoutMs: 130_000,
   async execute(input, ctx) {

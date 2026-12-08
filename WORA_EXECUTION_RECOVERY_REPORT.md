@@ -137,6 +137,33 @@ Each item below was observed in a run, a CI job or a live API response.
    be reliable or on time: before this, two slots and a probe produced no run, and
    this is one run of unknown cause. One scheduled run is not a schedule.
 
+10. **`cloud.verify_artifact` produces the pair, uncoached, on an external repo.**
+    Missions `msn_52eb7505e5d34c61` and `msn_14404e10c5ca4283` both ended
+    `verified` with `mission_verified_with_proof` true, the tool's own proof
+    recording `beforeExitCode 1`, `afterExitCode 0`, `command npm test`, `cwd mri`,
+    and the same diff applied alone to a clean copy of the pre-patch tree fixing
+    the defect. Two earlier missions (`msn_47055333704c4a41`,
+    `msn_26001d3496ec40c4`) produced the same passing pair and were still recorded
+    as failed and partially verified, because two outcome checks still demanded
+    the old contract (Finding 3). The defect is a real one in `lukeed/mri`
+    (`40051e6`) with the tests upstream added for it, not a fixture built here.
+11. **The loop's measured hit rate is 4 of 17 uncoached attempts.** The full
+    attempt table, with every attempt kept, is Finding 5. Before the tree mismatch
+    was fixed, 0 of 4 measured pairs passed; after it, 4 of 4 did. Capable, and
+    not yet reliable.
+12. **A completed repair lands its diff in the repository the mission runs in.**
+    `code.repair` proves the patch in the isolated copy (apply, targeted test,
+    regression path), then applies the same bytes to the workspace with `git
+    apply`; `sourceUnchanged` is false for a completed repair. A patch that fails
+    the copy never reaches the tree. Both directions are covered by tests that
+    fail when the ordering is reverted (five tests fail when the workspace apply
+    moves ahead of the copy verification).
+13. **A local typecheck is possible, and the OOM was not a type error.**
+    `cd api-server && node --max-old-space-size=6144 ./node_modules/typescript/bin/tsc
+    --noEmit -p tsconfig.json` exits 0 with 0 errors on the branch tip, where the
+    default heap aborts out of memory. Recorded in `README.md` so the next person
+    does not read an OOM as "typecheck impossible locally" and wait for CI.
+
 ## IMPLEMENTED
 
 Code that is on main with green CI and covered by tests. Items 1 to 3 were
@@ -192,6 +219,109 @@ The merge was held until after the 06:00 UTC slot so the scheduler could be judg
 on the seal rather than on a main that changed underneath it; the slot produced no
 run, so nothing was confounded.
 
+## Findings
+
+### 1. The workspace root was assumed to be the repository, in three places
+
+Every fixture the loop had ever been given was built at the workspace root with
+nothing installed, so "the workspace root" and "the repository" were the same
+directory and the assumption never showed. A repo that sits in a subdirectory
+and has real dependencies broke it in three separate places, each found only
+once a mission ran against `mri`:
+
+- the planner ran `npm test` with cwd `.`, against its own prompt instruction to
+  run in the repository (mission `msn_8baafebb04064743`), and repeated the miss
+  on retry;
+- `cloud.verify_artifact` resolved the artifact path against the workspace root,
+  so a repo-relative path was reported as "Artifact not found in the session";
+- the cloud file tools resolved paths against a per-session scratch directory
+  while commands ran in the mission workspace, which is why the artifact was
+  missing even after the path was anchored.
+
+Each is fixed and each is covered by a test that fails when the fix is reverted:
+planner cwd anchoring (`4f4dba4`), path and command anchoring with an explicit
+`cwd` (`318d6c1`, `35173ed`, `ae661d4`), and `sessionWorkingDirectory()`
+(`de206a3`).
+
+### 2. Repair and verification measured different trees
+
+This is the reason no mission could ever prove a fix, and it survived every
+earlier fix because each tool looked correct on its own. `code.repair` proved a
+patch in an isolated copy under `.repairs/` and returned a diff with
+`sourceUnchanged: true`. `cloud.verify_artifact` measured the artifact in the
+mission workspace. The workspace never received the patch, so the restore side
+of the pair could not pass however good the command was: eight measured pairs,
+zero passing, across every attempt before this change.
+
+The repair now keeps the copy as the proving ground (validate, apply, run the
+targeted test, run the regression path there) and only then applies the same
+bytes to the workspace with `git apply`, which is atomic, so a patch that fails
+or regresses never reaches the tree. `sourceUnchanged` is false for a completed
+repair. Tests cover both directions, and moving the workspace apply ahead of the
+copy verification makes five tests fail.
+
+### 3. Three places still encoded "the source must stay untouched", one of them silently
+
+Changing the repair was not enough, and each of these alone was enough to mark a
+proved mission unverified:
+
+- `convergence` required `sourceUnchanged: true` for a repair to count as
+  converged;
+- the `code.repair` outcome invariant required the same;
+- `outcome-verification` had no `cloud.verify_artifact` case at all, so the one
+  tool that proves a fix fell through to "no tool-specific independent outcome
+  invariant" and was graded as unverified without saying so.
+
+The third is the one worth remembering: a missing case in an outcome switch does
+not fail loudly, it reports the tool as having nothing to check. All three now
+read the evidence that exists (the pair for verification, the landed diff for a
+repair), and a historical result that recorded the source as untouched is still
+accepted for the run it came from, so the five earlier results stand unedited.
+
+### 4. The CI added yesterday could report red without saying what ran
+
+Shard `os (1)` of run 48048617667 hit the 300s per-file timeout on
+`continual-lab.test.ts` and, because the step shell runs with `-e`, exit 124
+aborted the loop: no TIMEOUT line, no step summary, and 14 of that shard's 20
+files never ran. The run was red and the cause was invisible. Fixed in `4de989f`
+(600s per file, `|| code=$?` so the loop continues and records the failure). The
+lesson is about the CI we added, not only about the test: a shard loop without
+that guard converts one slow file into a silent coverage hole.
+
+### 5. What the loop can and cannot do, measured
+
+The mri hunt is one real upstream defect (`lukeed/mri` at `40051e6`, with the
+tests upstream added for it, in a subdirectory, with a dependency-based test
+script) run uncoached with `google/gemini-2.5-flash`. Every attempt is kept.
+
+| # | mission | model plan | patch applied | reached verify | pair measured | passing pair |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `msn_dcc9b91238bc4e8a` | yes | yes | yes | no, artifact not found | no |
+| 2 | `msn_e029e2a84740432d` | yes | yes | yes | no, artifact not found | no |
+| 3 | `msn_59a416fec5684ff4` | no, plan rejected | - | - | - | - |
+| 4 | `msn_3128b384e5514be5` | yes | yes | yes | no, artifact not found | no |
+| 5 | `msn_27112f6383f9441f` | yes | yes | yes | 254 / 254 | no |
+| 6 | `msn_396419e79e4f4562` | yes | yes | yes | 1 / 1 | no |
+| 7 | `msn_73fb66c2d69040be` | yes | no, corrupt patch | no | - | - |
+| 8 | `msn_8f87fcc4014f4205` | yes | no, corrupt patch | no | - | - |
+| 9 | `msn_23b2633e7083424b` | yes | yes | yes | 1 / 1 | no |
+| 10 | `msn_13a99cfe925a4531` | yes | yes | yes | 1 / 1 | no |
+| 11 | `msn_38ba6df616874055` | no, provider fallback | - | - | - | - |
+| 12 | `msn_eeca90985daf4dab` | yes | yes | yes | not recorded | no |
+| 13 | `msn_47055333704c4a41` | yes | yes | yes | 1 / 0 | yes |
+| 14 | `msn_26001d3496ec40c4` | yes | yes | yes | 1 / 0 | yes |
+| 15 | `msn_93ee572e016344fb` | yes | no, patch apply | no | - | - |
+| 16 | `msn_52eb7505e5d34c61` | yes | yes | yes | 1 / 0 | yes |
+| 17 | `msn_14404e10c5ca4283` | yes | yes | yes | 1 / 0 | yes |
+
+Totals: 17 uncoached attempts, 15 with a model plan, 12 with an applicable
+patch, 12 that reached `cloud.verify_artifact`, 8 that produced a measured pair,
+4 that produced the passing pair. All four passing pairs come after the tree
+mismatch was fixed and the three stale checks were corrected; before that, 0 of
+4 measured pairs passed. The loop is capable, and its hit rate on this defect is
+4 in 17. Attempts 3 and 11 are not evidence about the loop: one plan was
+rejected by validation and one was a provider fallback.
+
 ## EXPERIMENTAL
 
 1. **The proof harness's own coverage.** Eleven model-driven runs today; the first
@@ -208,10 +338,12 @@ run, so nothing was confounded.
 1. **Quota.** The free Gemini tier allows 20 requests per project per day. A second
    model-driven run, such as the structurally different defect in EXPERIMENTAL 1,
    needs quota that may not be available inside a day.
-2. **A schedule that fires on time.** The 06:00 UTC slot produced nothing, and the
-   one scheduled run that exists (VERIFIED 9) fired at 10:27Z, off every slot. A
-   manual dispatch is not evidence for either, and no dispatch is counted as
-   scheduled evidence.
+2. **A GitHub schedule that fires on its slots.** The 10:40 UTC slot of the
+   Mission window workflow (444403256, cron added in `7aa0ec3`) passed with no
+   run: the only `event=schedule` run in this repository is 48039972041 on the
+   Wora block workflow at 10:27:58Z, and no run of 444403256 has that event. That
+   is stated as fact, not as a late run. The scheduler cannot be relied on to
+   exercise the repair loop unattended.
 3. **An unattended trigger that does not depend on GitHub's scheduler.** Prepared,
    not deployed, waiting on the owner's decision. Shape: an external cron on the
    same 00/06/12/18 UTC slots calls the workflow-dispatch endpoint
