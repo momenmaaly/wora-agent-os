@@ -73,6 +73,10 @@ jobs:
           # The store is sealed with the deployment keyring; without it a sealed
           # checkpoint cannot be opened and the block correctly starts fresh.
           WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+          # Set these two to move the store into a private repository. Unset, the
+          # store stays in this repository with the workflow's own token.
+          WORA_STATE_REPOSITORY: ${{ vars.WORA_STATE_REPOSITORY }}
+          WORA_STATE_TOKEN: ${{ secrets.WORA_STATE_TOKEN }}
         run: |
           set -u
           mkdir -p "${RUNNER_TEMP}/wora-block"
@@ -116,6 +120,8 @@ jobs:
           # sealed task fields in the database decrypt with it, so a restored
           # checkpoint is usable instead of a database of unreadable fields.
           WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+          WORA_STATE_REPOSITORY: ${{ vars.WORA_STATE_REPOSITORY }}
+          WORA_STATE_TOKEN: ${{ secrets.WORA_STATE_TOKEN }}
           WORA_PLANNER_PROVIDER: google
           WORA_PLANNER_MODEL: gemini-2.5-flash
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -144,6 +150,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+          WORA_STATE_REPOSITORY: ${{ vars.WORA_STATE_REPOSITORY }}
+          WORA_STATE_TOKEN: ${{ secrets.WORA_STATE_TOKEN }}
         run: |
           set -u
           out=$(node src/scripts/checkpoint-store.mjs verify "${RUNNER_TEMP}/wora-verify" 2>&1)
