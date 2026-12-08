@@ -1,0 +1,193 @@
+/**
+ * WORA OS — several candidate repairs for one defect, each verified on its own.
+ *
+ * The invariants held here are the ones that would let a failure read as a pass:
+ * a candidate that fails its own verification is never a winner, a loser is
+ * always recorded with the reason it lost, and candidates that share a writable
+ * resource are serialised instead of racing.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { runParallelCandidates } from './parallel-candidates.js';
+import { generateCandidates, type CandidateDrawer } from './candidate-generation.js';
+import { runMissionCandidates, candidateCount } from './repair-candidates.js';
+
+const WS = 'wora-repair-candidates';
+
+function spec(id: string, patch: string, repoPath = 'fixture-repo') {
+  return { id, toolInput: { repoPath, patch, defect: 'add returns the difference', testPath: 'test/add.test.js' } };
+}
+
+test('the first candidate that verifies wins, and every loser keeps its reason', async () => {
+  const result = await runParallelCandidates({
+    candidates: [spec('cand1', 'wrong-one'), spec('cand2', 'right-one'), spec('cand3', 'wrong-three')],
+    isolation: (candidate) => candidate.id,
+    run: async (candidate) => candidate.toolInput['patch'] === 'right-one'
+      ? { ok: true, reason: 'its own checks passed' }
+      : { ok: false, reason: `patch ${String(candidate.toolInput['patch'])} did not fix the test` },
+  });
+  assert.equal(result.winner?.id, 'cand2');
+  assert.equal(result.considered, 3);
+  assert.deepEqual(result.outcomes.map((outcome) => outcome.id), ['cand1', 'cand2', 'cand3']);
+  assert.deepEqual(result.outcomes.map((outcome) => outcome.ok), [false, true, false]);
+  assert.match(result.outcomes[0]?.reason ?? '', /did not fix the test/u);
+});
+
+test('a lone candidate that fails is never promoted to a winner', async () => {
+  const result = await runParallelCandidates({
+    candidates: [spec('cand1', 'wrong-one')],
+    isolation: (candidate) => candidate.id,
+    run: async () => ({ ok: false, reason: 'targeted tests failed after the patch' }),
+  });
+  assert.equal(result.winner, null);
+  assert.equal(result.outcomes.length, 1);
+  assert.equal(result.outcomes[0]?.ok, false);
+});
+
+test('a candidate that throws is a recorded failure, not a crashed mission', async () => {
+  const result = await runParallelCandidates({
+    candidates: [spec('cand1', 'boom')],
+    isolation: (candidate) => candidate.id,
+    run: async () => { throw new Error('the tool exploded'); },
+  });
+  assert.equal(result.winner, null);
+  assert.match(result.outcomes[0]?.reason ?? '', /threw: the tool exploded/u);
+});
+
+test('candidates that share a writable resource are serialised, distinct ones run at once', async () => {
+  let active = 0;
+  let peak = 0;
+  const shared = await runParallelCandidates({
+    candidates: [spec('a', 'p'), spec('b', 'p'), spec('c', 'p')],
+    isolation: () => 'one-repository',
+    run: async () => {
+      active += 1; peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active -= 1;
+      return { ok: true, reason: 'ok' };
+    },
+  });
+  assert.equal(peak, 1, 'two writers of one repository must never overlap');
+  assert.equal(shared.outcomes.length, 3);
+
+  const peaks = new Map<string, number>();
+  const running = new Map<string, number>();
+  await runParallelCandidates({
+    candidates: [spec('a', 'p'), spec('b', 'p'), spec('c', 'p')],
+    isolation: (candidate) => candidate.id,
+    concurrency: 3,
+    run: async (candidate) => {
+      const key = candidate.id;
+      running.set(key, (running.get(key) ?? 0) + 1);
+      peaks.set(key, Math.max(peaks.get(key) ?? 0, [...running.values()].reduce((sum, value) => sum + value, 0)));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      running.set(key, (running.get(key) ?? 1) - 1);
+      return { ok: true, reason: 'ok' };
+    },
+  });
+  assert.ok(Math.max(...peaks.values()) > 1, 'separate repository copies must be able to run at once');
+});
+
+test('identical candidates are collapsed before anything is paid for twice', async () => {
+  const patch = '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,1 +1,1 @@\n-  return a - b;\n+  return a + b;';
+  const drawer: CandidateDrawer = async ({ index }) => ({
+    input: { repoPath: 'fixture-repo', patch, defect: 'add returns the difference', testPath: 'test/add.test.js' },
+    rationale: `draw ${index}`,
+  });
+  const generated = await generateCandidates({
+    workspaceId: WS, objective: 'fix add', tool: 'code.repair',
+    baseInput: { repoPath: 'fixture-repo', patch: 'the plan patch', defect: 'add returns the difference', testPath: 'test/add.test.js' },
+    count: 3, draw: drawer,
+  });
+  assert.equal(generated.candidates.length, 1);
+  assert.equal(generated.dropped.length, 2);
+  assert.match(generated.dropped[0] ?? '', /identical to an earlier candidate/u);
+});
+
+test('a candidate that writes a test is dropped before it runs', async () => {
+  const drawer: CandidateDrawer = async ({ index }) => ({
+    input: index === 0
+      ? { repoPath: 'fixture-repo', patch: '--- a/test/add.test.js\n+++ b/test/add.test.js\n@@ -1,1 +1,1 @@\n-assert.equal(add(2, 3), 5);\n+assert.equal(add(2, 3), -1);', defect: 'd', testPath: 'test/add.test.js' }
+      : { repoPath: 'fixture-repo', patch: `--- a/src/add.js\n+++ b/src/add.js\n@@ -1,1 +1,1 @@\n-  return a - b;\n+  return a + b; // ${index}`, defect: 'd', testPath: 'test/add.test.js' },
+  });
+  const generated = await generateCandidates({
+    workspaceId: WS, objective: 'fix add', tool: 'code.repair',
+    baseInput: { repoPath: 'fixture-repo', patch: 'plan', defect: 'd', testPath: 'test/add.test.js' },
+    count: 2, draw: drawer,
+  });
+  assert.equal(generated.candidates.length, 1);
+  assert.match(generated.dropped[0] ?? '', /test|protected/iu);
+});
+
+test('the mission fan-out refuses to draw candidates under an approval', async () => {
+  let draws = 0;
+  const outcome = await runMissionCandidates({
+    workspaceId: WS, objective: 'fix add', tool: 'code.repair',
+    baseInput: { repoPath: 'fixture-repo', patch: 'plan', defect: 'd', testPath: 'test/add.test.js' },
+    approvalRequired: true,
+    draw: async () => { draws += 1; return { input: {} }; },
+    runTool: async () => ({ ok: true, tool: 'code.repair', output: { ok: true }, durationMs: 1 }),
+  });
+  assert.equal(outcome.used, false);
+  assert.equal(draws, 0, 'an approval is bound to one payload, so a second patch is never drawn under it');
+  assert.match(String((outcome.record ?? {})['skipped']), /approval/u);
+});
+
+test('the mission fan-out stays out of the way when it does not apply', async () => {
+  const base = {
+    workspaceId: WS, objective: 'fix add', approvalRequired: false,
+    baseInput: { repoPath: 'fixture-repo', patch: 'plan', defect: 'd', testPath: 'test/add.test.js' },
+    runTool: async () => ({ ok: true, tool: 'code.repair', output: { ok: true }, durationMs: 1 }),
+  };
+  assert.equal((await runMissionCandidates({ ...base, tool: 'cloud.write_file' })).used, false);
+  assert.equal((await runMissionCandidates({ ...base, tool: 'code.repair', count: 1 })).used, false);
+  const noProvider = await runMissionCandidates({ ...base, tool: 'code.repair', count: 3, draw: async () => ({ error: 'no_provider' }) });
+  assert.equal(noProvider.used, false, 'no provider means the planned repair runs exactly as before');
+  assert.match(JSON.stringify(noProvider.record), /no_provider/u);
+});
+
+test('when nothing verifies the mission keeps the attempt that got furthest, still as a failure', async () => {
+  const stages = ['apply', 'reproduce', 'test'];
+  let index = 0;
+  const outcome = await runMissionCandidates({
+    workspaceId: WS, objective: 'fix add', tool: 'code.repair', approvalRequired: false, count: 3,
+    baseInput: { repoPath: 'fixture-repo', patch: 'plan', defect: 'd', testPath: 'test/add.test.js' },
+    draw: async ({ index: drawIndex }) => ({
+      input: { repoPath: 'fixture-repo', patch: `patch-${drawIndex}`, defect: 'd', testPath: 'test/add.test.js' },
+      rationale: `draw ${drawIndex}`,
+    }),
+    runTool: async (input) => {
+      const stage = stages[index] ?? 'reproduce';
+      index += 1;
+      return { ok: true, tool: 'code.repair', output: { ok: false, stage, error: `stopped at ${stage}` }, durationMs: 1 };
+    },
+  });
+  assert.equal(outcome.used, true);
+  assert.equal(outcome.verified, false);
+  assert.equal(outcome.result?.ok, true, 'the tool ran; the mission review is what turns it into a failure');
+  assert.equal((outcome.result?.output as { stage?: string } | undefined)?.stage, 'test', 'the furthest attempt is the one kept');
+  assert.equal((outcome.record?.['candidates'] as unknown[]).length, 3);
+  assert.equal(outcome.record?.['winner'], null);
+});
+
+test('once a candidate proves itself the rest are recorded as not run, not as failures of their own', async () => {
+  const result = await runParallelCandidates({
+    candidates: [spec('cand1', 'wrong-one'), spec('cand2', 'right-one'), spec('cand3', 'never-tried')],
+    isolation: () => 'one-repository',
+    stopAfterWinner: true,
+    run: async (candidate) => candidate.toolInput['patch'] === 'right-one'
+      ? { ok: true, reason: 'its own checks passed' }
+      : { ok: false, reason: 'targeted tests failed after the patch' },
+  });
+  assert.equal(result.winner?.id, 'cand2');
+  const third = result.outcomes.find((outcome) => outcome.id === 'cand3');
+  assert.match(third?.reason ?? '', /not run: an earlier candidate already proved itself/u);
+  assert.equal(third?.rejectedBeforeRun, 'an earlier candidate already proved itself');
+});
+
+test('the candidate count is bounded and readable from the environment', () => {
+  assert.equal(candidateCount({}), 3);
+  assert.equal(candidateCount({ WORA_REPAIR_CANDIDATES: '1' }), 1);
+  assert.equal(candidateCount({ WORA_REPAIR_CANDIDATES: '99' }), 5);
+  assert.equal(candidateCount({ WORA_REPAIR_CANDIDATES: 'nonsense' }), 3);
+});

@@ -1,0 +1,124 @@
+/**
+ * WORA OS — the attempt ledger survives the block that wrote it.
+ *
+ * The point of the ledger is that a failure is still readable after the mission
+ * that produced it is gone, in another mission and another block, keyed by the
+ * kind of defect rather than by the file or the repository. These tests hold the
+ * three things that make that true: the row is written, it outlives its mission,
+ * and a rejection never enters the defect vocabulary.
+ */
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-attempt-ledger-'));
+process.env['WORA_OS_DB'] = ':memory:';
+process.env['NODE_ENV'] = 'test';
+
+const { getOsDb, newId, nowIso, resetOsDbForTests } = await import('./db.js');
+const { recordAttempt, priorAttemptsOfType, attemptsForMission, priorAttemptBrief, attemptBrief, ledgerSummary } = await import('./attempt-ledger.js');
+const { classifyDefect } = await import('./defect-type.js');
+
+const WS = 'wora-attempt-ledger';
+
+after(() => { resetOsDbForTests(); rmSync(TMP, { recursive: true, force: true }); });
+
+function missionRow(workspaceId: string): string {
+  const id = newId('msn');
+  const ts = nowIso();
+  getOsDb().prepare(`INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, created_at, updated_at)
+    VALUES (?, ?, 'Repair the add function', 'running', 'test', ?, ?)`).run(id, workspaceId, ts, ts);
+  return id;
+}
+
+test('an attempt written in one mission is readable from another', () => {
+  const db = getOsDb();
+  const first = missionRow(WS);
+  recordAttempt(db, {
+    workspaceId: WS, missionId: first, attempt: 2, tool: 'code.repair', block: '7',
+    rawFailureReason: 'expected add(2, 3) to be 5 but got -1: edge case at the boundary',
+    diff: '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,3 +1,3 @@\n-  return a - b;\n+  return b - a;',
+    verdict: 'failed', repo: 'fixture-repo',
+  });
+  const second = missionRow(WS);
+  const rows = priorAttemptsOfType(db, 'missing-edge-guard', { workspaceId: WS, excludeMission: second });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.mission, first);
+  assert.equal(rows[0]?.attempt, 2);
+  assert.equal(rows[0]?.block, '7');
+  assert.match(rows[0]?.diff ?? '', /return b - a/u);
+  assert.equal(rows[0]?.verdict, 'failed');
+});
+
+test('the ledger outlives the mission row that produced it', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-orphan`;
+  const doomed = missionRow(workspace);
+  recordAttempt(db, {
+    workspaceId: workspace, missionId: doomed, attempt: 1, tool: 'code.repair',
+    rawFailureReason: 'Cannot find module ./helper', verdict: 'stalled',
+  });
+  db.prepare('DELETE FROM os_missions WHERE id = ?').run(doomed);
+  const rows = attemptsForMission(db, doomed);
+  assert.equal(rows.length, 1, 'os_runs would be gone with the mission; the ledger is not');
+  assert.equal(rows[0]?.defectType, 'runtime-dependency-absent');
+});
+
+test('a rejection is a verdict, never a defect type', () => {
+  const db = getOsDb();
+  const mission = missionRow(WS);
+  const record = recordAttempt(db, {
+    workspaceId: WS, missionId: mission, attempt: 1, tool: 'code.repair',
+    rawFailureReason: 'patch edits a test file: test/add.test.js', verdict: 'rejected', gateCode: 'protected-write',
+  });
+  assert.equal(record.defectType, null);
+  assert.equal(record.gateCode, 'protected-write');
+  // A refusal must not appear as an attempt at a defect, so it is not counted
+  // under any type and cannot be read back as one.
+  const rows = priorAttemptsOfType(db, 'unknown', { workspaceId: WS, excludeMission: mission });
+  assert.equal(rows.filter((row) => row.mission === mission).length, 0);
+  const summary = ledgerSummary(attemptsForMission(db, mission));
+  assert.equal(summary.rejected, 1);
+});
+
+test('the brief a re-plan reads carries the earlier reason and the patch that lost', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-brief`;
+  const earlier = missionRow(workspace);
+  recordAttempt(db, {
+    workspaceId: workspace, missionId: earlier, attempt: 1, tool: 'code.repair', block: '3',
+    rawFailureReason: 'is not a function: helper is undefined at the call site',
+    diff: '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,1 +1,1 @@\n-export const add = (a, b) => a + b;\n+export const add = (a, b) => add(a, b);',
+    verdict: 'stalled',
+  });
+  const brief = priorAttemptBrief(db, {
+    workspaceId: workspace, failureReason: 'TypeError: add is not a function', excludeMission: 'another-mission',
+  });
+  assert.equal(brief.length, 1);
+  assert.match(brief[0] ?? '', /block 3/u);
+  assert.match(brief[0] ?? '', /is not a function/u);
+  assert.match(brief[0] ?? '', /patch that failed/u);
+  // A different kind of failure reads nothing: the key is the type, not "any failure".
+  assert.deepEqual(priorAttemptBrief(db, { workspaceId: workspace, failureReason: 'the model returned no input object', excludeMission: 'x' }), []);
+});
+
+test('an unreadable failure is recorded as unknown, not guessed into a type', () => {
+  const db = getOsDb();
+  const mission = missionRow(WS);
+  const record = recordAttempt(db, {
+    workspaceId: WS, missionId: mission, attempt: 1, tool: 'code.repair',
+    rawFailureReason: 'something nobody has seen before', verdict: 'failed',
+  });
+  assert.equal(record.defectType, 'unknown');
+  assert.equal(attemptBrief([record]).length, 1);
+});
+
+test('classification is deterministic from what the tool said', () => {
+  assert.equal(classifyDefect({ failureReason: 'Cannot find module "./helper"' }), 'runtime-dependency-absent');
+  assert.equal(classifyDefect({ failureReason: 'Timed out after 60000 ms' }), 'timeout-under-load');
+  assert.equal(classifyDefect({ failureReason: 'expected value to be null, got 3' }), 'missing-edge-guard');
+  assert.equal(classifyDefect({ failureReason: 'add is not a function' }), 'interface-mismatch');
+  assert.equal(classifyDefect({ failureReason: '' }), 'unknown');
+});

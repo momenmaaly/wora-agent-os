@@ -1,0 +1,276 @@
+/**
+ * Running one repair as several candidate repairs.
+ *
+ * This is the composition the mission path uses: draw candidates, gate them,
+ * run them one by one against isolated copies, and hand back the winner's
+ * result plus the record of everyone who lost. A mission that runs this way has
+ * one repair outcome, and that outcome is the winner's own verification — never
+ * an average, and never a candidate promoted because the others failed.
+ *
+ * Two things make this safe to put in front of a real mission:
+ *   - `code.repair` never edits the source repository: every call copies the
+ *     repository to its own temporary directory and throws the copy away. The
+ *     copy is the isolation, so candidates for one defect may run at once.
+ *   - An approval is bound to one payload digest. When a task needs approval,
+ *     candidates are not drawn at all: a second patch could not run under an
+ *     approval given for the first one, and running it anyway would be the exact
+ *     self-deception this work exists to remove.
+ */
+import { generateCandidates, type CandidateDrawer, type CandidateDraw } from './candidate-generation.js';
+import { invokeProvider, resolvePlannerConfig, type PlannerConfig } from './planner.js';
+import { runParallelCandidates, type CandidateOutcome, type CandidateSpec } from './parallel-candidates.js';
+
+/** The shape `runTool` returns, kept structural so this module needs no tool registry. */
+export interface ToolRunResult {
+  ok: boolean;
+  tool: string;
+  output?: unknown;
+  error?: string;
+  durationMs: number;
+}
+
+export interface RepairCandidateInput {
+  workspaceId: string;
+  objective: string;
+  baseInput: Record<string, unknown>;
+  count: number;
+  draw: CandidateDrawer;
+  /** Runs one candidate input through the real tool and reports its own verdict. */
+  runCandidate: (toolInput: Record<string, unknown>) => Promise<{ ok: boolean; reason?: string; result: unknown }>;
+  /** The resource a candidate writes to. Two candidates with one key are serialised. */
+  isolation?: (spec: CandidateSpec) => string;
+  concurrency?: number;
+}
+
+export interface RepairCandidateResult {
+  /** True only when a candidate passed its own verification. */
+  ok: boolean;
+  winner: { input: Record<string, unknown>; result: unknown; rationale?: string } | null;
+  outcomes: CandidateOutcome[];
+  dropped: string[];
+  considered: number;
+}
+
+export async function runRepairWithCandidates(input: RepairCandidateInput): Promise<RepairCandidateResult> {
+  const generated = await generateCandidates({
+    workspaceId: input.workspaceId,
+    objective: input.objective,
+    tool: 'code.repair',
+    baseInput: input.baseInput,
+    count: input.count,
+    draw: input.draw,
+  });
+
+  const results = new Map<string, { result: unknown; reason?: string }>();
+  const run = await runParallelCandidates({
+    candidates: generated.candidates,
+    concurrency: input.concurrency ?? 3,
+    // `code.repair` verifies in its own copy but lands the proved diff in the
+    // repository the mission runs against, so the repository is the resource two
+    // candidates would race over. Keying on it serialises them.
+    isolation: input.isolation ?? ((spec) => String(spec.toolInput['repoPath'] ?? 'default')),
+    stopAfterWinner: true,
+    run: async (spec) => {
+      const outcome = await input.runCandidate(spec.toolInput);
+      results.set(spec.id, { result: outcome.result, reason: outcome.reason });
+      return { ok: outcome.ok === true, reason: outcome.reason };
+    },
+  });
+
+  if (!run.winner) {
+    return { ok: false, winner: null, outcomes: run.outcomes, dropped: generated.dropped, considered: run.considered };
+  }
+  const winning = results.get(run.winner.id);
+  return {
+    ok: true,
+    winner: { input: run.winner.toolInput, result: winning?.result ?? null, rationale: run.winner.rationale },
+    outcomes: run.outcomes,
+    dropped: generated.dropped,
+    considered: run.considered,
+  };
+}
+
+/** The record a mission keeps: every candidate, in attempt order, with its reason. */
+export function repairCandidateRecord(result: RepairCandidateResult): Record<string, unknown> {
+  return {
+    considered: result.considered,
+    winner: result.winner ? { rationale: result.winner.rationale ?? null } : null,
+    dropped: result.dropped,
+    candidates: result.outcomes.map((outcome) => ({ id: outcome.id, ok: outcome.ok, reason: outcome.reason, rejectedBeforeRun: outcome.rejectedBeforeRun ?? null })),
+  };
+}
+
+export interface MissionCandidateRequest {
+  workspaceId: string;
+  objective: string;
+  tool: string;
+  baseInput: Record<string, unknown>;
+  /** True when the task needs an approval: candidates are then not drawn at all. */
+  approvalRequired: boolean;
+  /** Default from `WORA_REPAIR_CANDIDATES`, else 3. 1 disables the fan-out. */
+  count?: number;
+  draw?: CandidateDrawer;
+  runTool: (input: Record<string, unknown>) => Promise<ToolRunResult>;
+  concurrency?: number;
+}
+
+export interface MissionCandidateOutcome {
+  /** True only when this call actually drew candidates and ran them. */
+  used: boolean;
+  /**
+   * The result the mission should treat as its own: the winner's when one
+   * verified, otherwise the candidate that got furthest before it stopped. Null
+   * only when no candidate ran, and the caller runs the plan itself.
+   */
+  result: ToolRunResult | null;
+  /** The input that produced `result`. */
+  input: Record<string, unknown> | null;
+  /** True only when `result` is a candidate that passed its own verification. */
+  verified: boolean;
+  /** What the mission records about the candidates, or null when none were drawn. */
+  record: Record<string, unknown> | null;
+}
+
+/** How far a `code.repair` run got, used only to choose which failure to keep. */
+const STAGE_RANK: Record<string, number> = { validation: 1, reproduce: 2, apply: 3, test: 4, regression: 5, verify: 6, complete: 7 };
+
+export function candidateCount(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env['WORA_REPAIR_CANDIDATES'] ?? '3');
+  if (!Number.isFinite(raw)) return 3;
+  return Math.min(Math.max(Math.floor(raw), 1), 5);
+}
+
+/** `code.repair` reports its own verification in the output; that verdict is the candidate's. */
+function ownVerdict(result: ToolRunResult): { ok: boolean; reason: string; stage: string | null } {
+  const output = (result.output ?? null) as { ok?: unknown; stage?: unknown; error?: unknown } | null;
+  const stage = typeof output?.stage === 'string' ? output.stage : null;
+  if (result.ok === true && output?.ok === true) return { ok: true, reason: 'its own checks passed', stage };
+  const error = result.error ?? (typeof output?.error === 'string' ? output.error : '');
+  return { ok: false, reason: error || `stopped at stage ${stage ?? 'unknown'}`, stage };
+}
+
+/**
+ * The mission-path entry point. Returns `used: false` whenever the fan-out does
+ * not apply, so the caller keeps its existing single-run behaviour and no mission
+ * changes shape because a provider was missing.
+ */
+export async function runMissionCandidates(request: MissionCandidateRequest): Promise<MissionCandidateOutcome> {
+  const count = request.count ?? candidateCount();
+  const skipped = (reason: string, extra: Record<string, unknown> = {}): MissionCandidateOutcome =>
+    ({ used: false, result: null, input: null, verified: false, record: { considered: 0, skipped: reason, ...extra } });
+  if (request.tool !== 'code.repair') return { used: false, result: null, input: null, verified: false, record: null };
+  if (request.approvalRequired) return skipped('the task needs an approval, which is bound to one patch');
+  if (count < 2) return skipped('candidate fan-out is disabled');
+
+  const results = new Map<string, ToolRunResult>();
+  const inputs = new Map<string, Record<string, unknown>>();
+  const stages = new Map<string, string | null>();
+  const generated = await generateCandidates({
+    workspaceId: request.workspaceId,
+    objective: request.objective,
+    tool: 'code.repair',
+    baseInput: request.baseInput,
+    count,
+    draw: request.draw ?? createModelDrawer(),
+  });
+
+  if (generated.candidates.length < 2) {
+    return skipped('fewer than two candidates survived the gates, so the planned repair ran instead', { considered: generated.candidates.length, dropped: generated.dropped });
+  }
+
+  const run = await runParallelCandidates({
+    candidates: generated.candidates,
+    concurrency: Math.min(Math.max(request.concurrency ?? 3, 1), 5),
+    // The repository is the shared resource: a candidate that proved itself has
+    // already been written into it, so the remaining candidates are not run.
+    isolation: (spec) => String(spec.toolInput['repoPath'] ?? 'default'),
+    stopAfterWinner: true,
+    run: async (spec) => {
+      const result = await request.runTool(spec.toolInput);
+      results.set(spec.id, result);
+      inputs.set(spec.id, spec.toolInput);
+      const verdict = ownVerdict(result);
+      stages.set(spec.id, verdict.stage);
+      return { ok: verdict.ok, reason: verdict.reason };
+    },
+  });
+
+  const record: Record<string, unknown> = {
+    considered: run.considered,
+    winner: run.winner ? { id: run.winner.id, rationale: run.winner.rationale ?? null } : null,
+    dropped: generated.dropped,
+    candidates: run.outcomes.map((outcome) => ({
+      id: outcome.id,
+      ok: outcome.ok,
+      reason: outcome.reason,
+      stage: stages.get(outcome.id) ?? null,
+      rejectedBeforeRun: outcome.rejectedBeforeRun ?? null,
+    })),
+  };
+
+  if (run.winner) {
+    return { used: true, result: results.get(run.winner.id) ?? null, input: inputs.get(run.winner.id) ?? run.winner.toolInput, verified: true, record };
+  }
+  // No candidate verified. The mission keeps the one that got furthest, because
+  // that run is the most evidence about where the defect actually stops; it is
+  // still a failure and the mission's own review is run on it as one.
+  let best: { id: string; rank: number } | null = null;
+  for (const outcome of run.outcomes) {
+    const rank = STAGE_RANK[stages.get(outcome.id) ?? ''] ?? 0;
+    if (!best || rank > best.rank) best = { id: outcome.id, rank };
+  }
+  return {
+    used: true,
+    result: best ? results.get(best.id) ?? null : null,
+    input: best ? inputs.get(best.id) ?? null : null,
+    verified: false,
+    record,
+  };
+}
+
+/**
+ * The model-facing drawer: N different attempts at the same defect.
+ *
+ * The variation is deliberate rather than random: the first candidate is told to
+ * make the smallest change that makes the failing test pass, the second to read
+ * the failing test and derive the fix from it, later ones to consider where the
+ * cause actually is. Three draws of the same question tend to return the same
+ * answer, and the point of candidates is the differences.
+ */
+const VARIATIONS = [
+  'Make the smallest change that makes the failing test pass.',
+  'Read the failing test first, then derive the fix from what it asserts.',
+  'Consider whether the defect is in the code the test exercises or in a helper it calls, and fix it where the cause is.',
+  'Prefer a fix that keeps every other behaviour of the module unchanged.',
+];
+
+export function createModelDrawer(deps: { invoke?: (cfg: PlannerConfig, system: string, user: string) => Promise<{ text: string }> } = {}): CandidateDrawer {
+  const invoke = deps.invoke ?? invokeProvider;
+  return async ({ objective, tool, baseInput, index, count }): Promise<CandidateDraw> => {
+    const cfg = resolvePlannerConfig();
+    if ('error' in cfg) return { error: 'no_provider' };
+    const variation = VARIATIONS[index % VARIATIONS.length]!;
+    const system = 'You write one candidate repair. Output one JSON object with exactly two keys: "input" (the tool input for the repair tool) and "rationale" (one sentence). No prose, no markdown, no code fences. The patch is a unified diff with a/ and b/ path prefixes relative to the repository root. Never edit a test or the harness.';
+    const user = [
+      `Task: ${objective.slice(0, 800)}`,
+      `Tool: ${tool}`,
+      `Tool input so far: ${JSON.stringify(baseInput).slice(0, 2_000)}`,
+      `This is candidate ${index + 1} of ${count}. ${variation}`,
+    ].join('\n');
+    try {
+      const reply = await invoke(cfg as PlannerConfig, system, user);
+      const text = reply.text.trim().replace(/^```(?:json)?/u, '').replace(/```$/u, '').trim();
+      const parsed = JSON.parse(text) as { input?: unknown; rationale?: unknown };
+      if (!parsed || typeof parsed !== 'object' || !parsed.input || typeof parsed.input !== 'object') {
+        return { error: 'the model returned no input object' };
+      }
+      return {
+        input: parsed.input as Record<string, unknown>,
+        rationale: typeof parsed.rationale === 'string' ? parsed.rationale.slice(0, 300) : undefined,
+        provider: cfg.provider, model: cfg.model,
+      };
+    } catch (error) {
+      return { error: `provider_failed:${error instanceof Error ? error.message.slice(0, 160) : String(error)}` };
+    }
+  };
+}

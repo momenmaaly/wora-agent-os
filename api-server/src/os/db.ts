@@ -96,6 +96,31 @@ CREATE TABLE IF NOT EXISTS os_runs (
 );
 CREATE INDEX IF NOT EXISTS idx_os_runs_task ON os_runs(task_id);
 
+-- Every attempt against a defect, kept after the mission that made it is gone.
+-- Deliberately no foreign key to os_missions or os_tasks: a failure is still
+-- worth reading in the next block, when those rows no longer exist.
+CREATE TABLE IF NOT EXISTS os_attempts (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  mission_id TEXT NOT NULL,
+  task_id TEXT,
+  block TEXT NOT NULL DEFAULT '',
+  attempt INTEGER NOT NULL,
+  tool TEXT NOT NULL DEFAULT '',
+  defect_type TEXT,
+  raw_failure_reason TEXT,
+  diff TEXT,
+  verdict TEXT NOT NULL,
+  gate_code TEXT,
+  provider TEXT,
+  model TEXT,
+  repo TEXT,
+  stage TEXT,
+  at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_os_attempts_type ON os_attempts(workspace_id, defect_type, at);
+CREATE INDEX IF NOT EXISTS idx_os_attempts_mission ON os_attempts(mission_id, at);
+
 CREATE TABLE IF NOT EXISTS os_handoffs (
   id TEXT PRIMARY KEY,
   mission_id TEXT NOT NULL,
