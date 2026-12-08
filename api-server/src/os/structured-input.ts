@@ -31,7 +31,7 @@ export function extractStructuredJsonBlocks(text: string): Record<string, unknow
       if (depth === 0) start = index;
       depth += 1;
     } else if (char === '}') {
-      depth -= 1;
+      if (depth > 0) depth -= 1;
       if (depth === 0 && start >= 0) {
         const candidate = text.slice(start, index + 1);
         if (candidate.length <= MAX_BLOCK_LENGTH) {
