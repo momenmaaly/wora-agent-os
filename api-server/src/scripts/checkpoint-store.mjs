@@ -171,11 +171,14 @@ async function verify(dir) {
         try { counts[table] = Number(Object.values(db.prepare(`SELECT count(*) AS n FROM ${table}`).get())[0]); } catch { counts[table] = null; }
       }
       report.counts = counts;
-      console.log(`integrity=${report.integrity} counts=${JSON.stringify(counts)}`);
+      // Integrity is the claim; the row counts are checked but not printed. A run
+      // log is readable by any signed-in account for 90 days, and how many
+      // missions and audit rows a store holds is operational detail.
+      console.log(`integrity=${report.integrity} tables=${Object.keys(counts).length}`);
       if (report.integrity !== 'ok') fail(`restored database failed integrity_check: ${report.integrity}`);
     } finally { db.close(); }
   }
-  console.log(`VERIFY ${JSON.stringify(report)}`);
+  console.log(`VERIFY ${JSON.stringify({ assets: report.assets, integrity: report.integrity, database: report.database })}`);
 }
 
 const [command, ...rest] = process.argv.slice(2);

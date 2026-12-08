@@ -113,9 +113,10 @@ test('the uploaded state is sealed, and what is served back verifies', async () 
   assert.ok(line, 'verify must print its report');
   const report = JSON.parse(line.slice('VERIFY '.length));
   assert.equal(report.integrity, 'ok');
-  assert.equal(report.counts.os_missions, 1);
-  assert.equal(report.counts.os_audit, 1);
   assert.equal(report.assets.every((asset) => asset.sealed), true);
+  // The counts are checked, not published: a run log is readable for 90 days.
+  assert.equal('counts' in report, false, 'row counts must not be printed into the log');
+  assert.doesNotMatch(verify.stdout, /counts=/u);
 });
 
 test('--keep-legacy leaves the plaintext asset until the sealed one is verified', async () => {
