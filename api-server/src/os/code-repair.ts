@@ -173,12 +173,22 @@ function readLines(file: string): string[] | null {
   } catch { return null; }
 }
 
+/**
+ * Whitespace is not content when deciding where a hunk belongs. A model shown the
+ * exact file still loses a space of indentation, and the hunk it wrote is at the
+ * right line with the right words; refusing it for a space left nine attempts in
+ * a row unable to land a correct change. Words still have to match.
+ */
+function sameLine(a: string, b: string): boolean {
+  return a.replace(/\s+/gu, ' ').trim() === b.replace(/\s+/gu, ' ').trim();
+}
+
 function containsBlock(file: string[], block: string[]): boolean {
   if (!block.length) return true;
   for (let start = 0; start + block.length <= file.length; start += 1) {
     let matched = true;
     for (let offset = 0; offset < block.length; offset += 1) {
-      if (file[start + offset] !== block[offset]) { matched = false; break; }
+      if (!sameLine(file[start + offset] ?? '', block[offset] ?? '')) { matched = false; break; }
     }
     if (matched) return true;
   }
@@ -222,7 +232,7 @@ export function planPatch(patch: string, repoDir: string): PatchPlan {
       }
       if (!file) { reasons.push(`${target} does not exist in the repository, so hunk ${hunkNumber} cannot be placed`); continue; }
       if (containsBlock(file, block)) continue;
-      const missing = block.find((line) => !file.includes(line));
+      const missing = block.find((line) => !file.some((candidate) => sameLine(candidate, line)));
       reasons.push(missing === undefined
         ? `${target} hunk ${hunkNumber} has context lines that appear in the file but not together, so it was written against different content`
         : `${target} does not contain "${shorten(missing)}", so hunk ${hunkNumber} was written against content the file does not have`);
@@ -335,7 +345,15 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     // the file, ignoring up to two context lines, and report success. A patch that
     // applies somewhere near the right place is not a fix, so a hunk that needs
     // fuzz is refused and the complaint (file, hunk, offset) is recorded.
-    const applied = await run('patch', [plan.stripLevel === 1 ? '-p1' : '-p0', '--batch', '--forward', '--fuzz=0', '--no-backup-if-mismatch'], { cwd: temp, timeout: 20_000, input: patchText });
+    // --fuzz=0 --ignore-whitespace: every context line must be present, in order,
+    // where the hunk says it is. No context line is skipped (that is what fuzz
+    // does, and a hunk that only lands by skipping context is not a fix), but the
+    // indentation of a context line is not treated as content: models reproduce
+    // the code they were shown and lose a space of indentation, and nine attempts
+    // in a row did exactly that. The tolerance is recorded, so a repair never
+    // reads as an exact match when it was not one.
+    const applied = await run('patch', [plan.stripLevel === 1 ? '-p1' : '-p0', '--batch', '--forward', '--fuzz=0', '--ignore-whitespace', '--no-backup-if-mismatch'], { cwd: temp, timeout: 20_000, input: patchText });
+    evidence['contextMatch'] = 'exact lines, whitespace-insensitive';
     evidence['apply'] = { code: applied.code, stdout: applied.stdout.slice(0, 2_000), stderr: applied.stderr.slice(0, 2_000) };
     if (applied.code !== 0) {
       // The temporary copy is discarded, so the rejected hunks are kept in the

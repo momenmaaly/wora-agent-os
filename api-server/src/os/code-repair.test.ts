@@ -160,9 +160,9 @@ test('a hunk that would only apply with fuzz is refused, not applied', async () 
   const multi = 'export function add(a, b) {\n  return a - b;\n}\n';
   writeFileSync(path.join(root, 'calc.js'), multi);
   writeFileSync(path.join(root, 'test', 'calc.test.mjs'), TEST);
-  // The trailing context line says "}   " and the file says "}". patch(1) would
-  // ignore that line with fuzz 1, apply the change and report success.
-  const fuzzy = '--- a/calc.js\n+++ b/calc.js\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n-  return a - b;\n+  return a + b;\n }   \n';
+  // The first context line names different parameters than the file does.
+  // patch(1) skips a mismatched context line with fuzz and reports success.
+  const fuzzy = '--- a/calc.js\n+++ b/calc.js\n@@ -1,3 +1,3 @@\n export function add(x, y) {\n-  return a - b;\n+  return a + b;\n }\n';
 
   const probe = mkdtempSync(path.join(os.tmpdir(), 'wora-fuzz-probe-'));
   const patchWith = (args: string[]): boolean => {
@@ -185,4 +185,40 @@ test('a hunk that would only apply with fuzz is refused, not applied', async () 
   assert.equal(result.ok, false, 'a patch that needs fuzz must not be reported as a repair');
   assert.match(String(result.error), /does not contain|FAILED|fuzz/u, `the refusal must say why: ${result.error}`);
   assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), multi, 'the file must be untouched');
+});
+
+/**
+ * A context line that differs only in indentation still has to be at the line the
+ * hunk names. Models reproduce the code and lose a space; refusing that outright
+ * left nine attempts unable to land a correct change, and accepting it with fuzz
+ * would have skipped the line entirely.
+ */
+test('a context line that differs only in whitespace applies in place, and a different line does not', async () => {
+  const root = path.join(workspacePath(WS), 'whitespace');
+  mkdirSync(path.join(root, 'test'), { recursive: true });
+  const multi = 'export function add(a, b) {\n  return a - b;\n}\n';
+  writeFileSync(path.join(root, 'calc.js'), multi);
+  writeFileSync(path.join(root, 'test', 'calc.test.mjs'), TEST);
+  // The context lines carry one space less indentation than the file.
+  const loose = '--- a/calc.js\n+++ b/calc.js\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n return a - b;\n }\n';
+  const spaced = '--- a/calc.js\n+++ b/calc.js\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n- return a - b;\n+  return a + b;\n }\n';
+  const result = await repairRepository({
+    workspaceId: WS, repoPath: 'whitespace', defect: 'add() subtracts instead of adding', patch: spaced,
+    testPath: 'test/calc.test.mjs', regressionPath: 'test', actor: 'repair-test',
+  });
+  assert.equal(result.ok, true, `a correct change with a whitespace-only context difference must land: ${result.error}`);
+  // code.repair never edits the source: the change lives in the diff it produced.
+  assert.match(result.diff, /\+  return a \+ b;/u, 'the fix is in the produced diff');
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), multi, 'and the source repository is untouched');
+
+  const wrong = path.join(workspacePath(WS), 'wrongline');
+  mkdirSync(path.join(wrong, 'test'), { recursive: true });
+  writeFileSync(path.join(wrong, 'calc.js'), multi);
+  writeFileSync(path.join(wrong, 'test', 'calc.test.mjs'), TEST);
+  const other = '--- a/calc.js\n+++ b/calc.js\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n subtract(a, b);\n-}\n+}\n';
+  const refused = await repairRepository({
+    workspaceId: WS, repoPath: 'wrongline', defect: 'add() subtracts instead of adding', patch: other,
+    testPath: 'test/calc.test.mjs', regressionPath: 'test', actor: 'repair-test',
+  });
+  assert.equal(refused.ok, false, 'a context line with different content must still be refused');
 });
