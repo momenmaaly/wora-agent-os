@@ -31,6 +31,7 @@ const { getOsDb, newId, nowIso, resetOsDbForTests } = await import('./db.js');
 const { ensureSeedAgents } = await import('./registry.js');
 const { setExecutionLimits } = await import('./task-queue.js');
 const { attemptsForMission } = await import('./attempt-ledger.js');
+const { peakConcurrency } = await import('./parallel-candidates.js');
 const { workspacePath } = await import('./workspace.js');
 
 const WS = 'wora-parallel-repair';
@@ -157,7 +158,12 @@ test('a mission runs three candidate repairs, keeps the one that proved itself, 
   assert.equal(isolation?.kind, 'per-candidate-copy');
   assert.equal(isolation?.copies, 3);
   const measured = Number(candidates['maxConcurrency']);
-  assert.ok(measured >= 2, `measured max concurrency: ${String(candidates['maxConcurrency'])}`);
+  // Recomputed from the candidates' own start and finish times rather than read
+  // back: a stored number that no longer follows from the intervals is not a
+  // measurement, it is a constant.
+  const recomputed = peakConcurrency(candidates['candidates'] as Array<{ startedAt?: number; finishedAt?: number }>);
+  assert.equal(measured, recomputed, `the stored peak ${measured} is the peak of the recorded intervals ${recomputed}`);
+  assert.ok(recomputed >= 2, `measured max concurrency: ${recomputed}`);
   assert.equal((candidates['landing'] as { applied?: boolean } | undefined)?.applied, true,
     `the winner's diff landed in the mission repository: ${JSON.stringify(candidates['landing'])}`);
 

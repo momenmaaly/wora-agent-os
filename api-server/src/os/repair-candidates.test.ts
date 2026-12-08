@@ -269,3 +269,27 @@ test('a winner whose diff never reached the mission tree is a failure, not a ver
   assert.equal(landingGap({ used: true, verified: false, record: { winner: null, landing: { applied: false } } }), null);
   assert.equal(landingGap({ used: true, verified: true, record: { winner: { id: 'cand1' }, landing: { applied: true } } }), null);
 });
+
+test('the recorded peak follows the concurrency the run was given, not a constant', async () => {
+  fixtureRepo();
+  let inFlight = 0;
+  let peak = 0;
+  const outcome = await runMissionCandidates({
+    workspaceId: WS, objective: 'fix add', tool: 'code.repair', approvalRequired: false, count: 3,
+    concurrency: 2,
+    baseInput: { repoPath: 'fixture-repo', patch: 'plan', defect: 'd', testPath: 'test/add.test.js' },
+    draw: async ({ index }) => ({
+      input: { repoPath: 'fixture-repo', patch: `patch-${index}`, defect: 'd', testPath: 'test/add.test.js' },
+      rationale: `draw ${index}`,
+    }),
+    runTool: async () => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise<void>((resolve) => { setTimeout(resolve, 20); });
+      inFlight -= 1;
+      return { ok: true, tool: 'code.repair', output: { ok: true, stage: 'complete', diff: FIX_DIFF }, durationMs: 1 };
+    },
+  });
+  assert.equal(peak, 2, 'two candidates were inside the tool at once');
+  assert.equal(Number(outcome.record?.['maxConcurrency']), 2, `recorded peak: ${String(outcome.record?.['maxConcurrency'])}`);
+});
