@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { anchorArtifactToRepository, anchorExecToRepository, namedRepositories } from './plan-working-directory.js';
+import { anchorArtifactToRepository, anchorExecToRepository, anchorTaskInput, namedRepositories } from './plan-working-directory.js';
 
 function workspace(...repositories: string[]): string {
   const root = mkdtempSync(path.join(os.tmpdir(), 'wora-anchor-'));
@@ -63,5 +63,21 @@ test('an artifact that is where the tool looks, or nowhere, is left alone', () =
   const missing = [{ tool: 'cloud.verify_artifact', toolInput: { path: 'nope.js', command: 'node --test nope.js' } }];
   assert.equal(anchorArtifactToRepository(root, 'Fix mri', missing).anchored.length, 0, 'a path in neither place is the plan\'s own error, not ours to invent');
   assert.equal(anchorArtifactToRepository(root, 'Fix mri', [{ tool: 'cloud.exec', toolInput: { path: 'lib/index.js' } }]).anchored.length, 0, 'only verify_artifact is anchored');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('a re-planned task input is anchored the same way as a planned one', () => {
+  const root = workspace('mri');
+  mkdirSync(path.join(root, 'mri', 'lib'), { recursive: true });
+  writeFileSync(path.join(root, 'mri', 'lib', 'index.js'), 'module.exports = 1;\n');
+  const verify = anchorTaskInput(root, 'Fix the defect in the mri repository', 'cloud.verify_artifact', { path: 'lib/index.js', command: 'node --test test/index.js lib/index.js' });
+  assert.equal(verify.anchored, true);
+  assert.equal(verify.input['path'], 'mri/lib/index.js');
+  assert.match(String(verify.input['command']), /mri\/lib\/index\.js/u);
+  const exec = anchorTaskInput(root, 'Fix the defect in the mri repository', 'cloud.exec', { command: 'npm test', cwd: '.' });
+  assert.equal(exec.input['cwd'], 'mri');
+  const untouched = anchorTaskInput(root, 'Fix the defect in the mri repository', 'text.extract_summary', { text: 'x' });
+  assert.equal(untouched.anchored, false);
+  assert.deepEqual(untouched.input, { text: 'x' });
   rmSync(root, { recursive: true, force: true });
 });

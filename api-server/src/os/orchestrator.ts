@@ -37,6 +37,7 @@ import { comparePlans, savePlanVersion, listPlanVersions, verifyPlanExecution, r
 import { compareSolutionStrategies, saveDecisionRecord, listDecisionRecords, assessReplan } from './decision.js';
 import { applyAdaptiveReplan, alternativeForTask, planAdaptation, assignmentToLp, employeeScheduleToLp } from './adaptive-replan.js';
 import { replanTaskInput } from './task-replan.js';
+import { anchorTaskInput } from './plan-working-directory.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
 import { cleanupMissionSessions } from '../runtime/cloud.js';
 import { closeBrowserSession, listBrowserSessions } from '../runtime/browser.js';
@@ -1558,6 +1559,11 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
           replan = { applied: false, gap: `replanner_threw:${error instanceof Error ? error.message.slice(0, 120) : String(error)}` };
         }
         if (replan.applied && replan.input) {
+          // The re-planned input gets the same anchoring as the plan: a model that
+          // names the artifact or the command relative to the repository is not
+          // corrected by the retry, and the tool then looks in the wrong place.
+          const anchoredReplan = anchorTaskInput(workspacePath(mission.workspace_id), mission.objective, task.tool, replan.input);
+          replan = { ...replan, input: anchoredReplan.input };
           taskInput = replan.input;
           db.prepare('UPDATE os_tasks SET tool_input = ?, detail = ?, updated_at = ? WHERE id = ?')
             .run(sealTaskToolInput(mission.workspace_id, task.id, replan.input), `input_replan: ${replan.rationale ?? 'model supplied a corrected input'}`.slice(0, 500), nowIso(), task.id);

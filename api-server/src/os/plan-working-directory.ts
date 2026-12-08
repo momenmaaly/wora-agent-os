@@ -76,3 +76,21 @@ export function anchorArtifactToRepository<T extends ArtifactTask>(workspaceRoot
   });
   return { tasks: out, anchored };
 }
+
+/**
+ * The same anchoring for a single task input, because the executor also loads a
+ * task input it did not get from the planner: a retry re-plans the input with the
+ * failure attached, and that path bypassed the plan-time anchoring. Attempt 1
+ * named the anchored artifact and was refused for a command that did not inspect
+ * it; attempt 2 came back with the unanchored path and reported "Artifact not
+ * found in the session: lib/index.js" for a file the repair had produced in mri/.
+ */
+export function anchorTaskInput(workspaceRoot: string, objective: string, tool: string | null | undefined, input: Record<string, unknown>): { input: Record<string, unknown>; anchored: boolean } {
+  if (!tool) return { input, anchored: false };
+  const [task] = [{ tool, toolInput: input }];
+  const exec = anchorExecToRepository(workspaceRoot, objective, [task!]).tasks[0]!;
+  const artifact = anchorArtifactToRepository(workspaceRoot, objective, [exec]).tasks[0]!;
+  const after = artifact.toolInput ?? {};
+  const anchored = after['cwd'] !== input['cwd'] || after['path'] !== input['path'] || after['command'] !== input['command'];
+  return { input: anchored ? after : input, anchored };
+}
