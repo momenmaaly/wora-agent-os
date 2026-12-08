@@ -59,6 +59,42 @@ function branchOf(repo: string): string | null {
   } catch { return null; }
 }
 
+/**
+ * A hunk header's line counts are arithmetic, not intent.
+ *
+ * A model writes the body it means and gets the count wrong, and patch(1) then
+ * rejects the whole diff as malformed ("malformed patch at line 11") before it
+ * reads a single context line - an error no re-plan can act on, because the plan
+ * is told the diff is malformed and not that its arithmetic was. The body is kept
+ * exactly as written; only the counts are recomputed from it.
+ */
+export function normalizePatchHunkCounts(patch: string): { patch: string; rewritten: number } {
+  const lines = patch.split(/\r?\n/u);
+  let rewritten = 0;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? '';
+    const header = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/u.exec(line);
+    if (!header) continue;
+    let oldCount = 0;
+    let newCount = 0;
+    for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
+      const body = lines[cursor] ?? '';
+      if (body.startsWith('@@ ') || body.startsWith('diff ') || body.startsWith('--- ') || body.startsWith('+++ ')) break;
+      if (body.startsWith('\\')) continue;
+      if (body.startsWith(' ')) { oldCount += 1; newCount += 1; continue; }
+      if (body.startsWith('-')) { oldCount += 1; continue; }
+      if (body.startsWith('+')) { newCount += 1; continue; }
+      break;
+    }
+    const declaredOld = header[2] === undefined ? 1 : Number(header[2]);
+    const declaredNew = header[4] === undefined ? 1 : Number(header[4]);
+    if (declaredOld === oldCount && declaredNew === newCount) continue;
+    lines[index] = `@@ -${header[1]},${oldCount} +${header[3]},${newCount} @@${header[5] ?? ''}`;
+    rewritten += 1;
+  }
+  return { patch: lines.join('\n'), rewritten };
+}
+
 /** The patch rules `code.repair` enforces, exported so any patch author uses the identical rules. */
 export function validatePatch(patch: string): string[] {
   const issues: string[] = [];
@@ -137,12 +173,22 @@ function readLines(file: string): string[] | null {
   } catch { return null; }
 }
 
+/**
+ * Whitespace is not content when deciding where a hunk belongs. A model shown the
+ * exact file still loses a space of indentation, and the hunk it wrote is at the
+ * right line with the right words; refusing it for a space left nine attempts in
+ * a row unable to land a correct change. Words still have to match.
+ */
+function sameLine(a: string, b: string): boolean {
+  return a.replace(/\s+/gu, ' ').trim() === b.replace(/\s+/gu, ' ').trim();
+}
+
 function containsBlock(file: string[], block: string[]): boolean {
   if (!block.length) return true;
   for (let start = 0; start + block.length <= file.length; start += 1) {
     let matched = true;
     for (let offset = 0; offset < block.length; offset += 1) {
-      if (file[start + offset] !== block[offset]) { matched = false; break; }
+      if (!sameLine(file[start + offset] ?? '', block[offset] ?? '')) { matched = false; break; }
     }
     if (matched) return true;
   }
@@ -186,7 +232,7 @@ export function planPatch(patch: string, repoDir: string): PatchPlan {
       }
       if (!file) { reasons.push(`${target} does not exist in the repository, so hunk ${hunkNumber} cannot be placed`); continue; }
       if (containsBlock(file, block)) continue;
-      const missing = block.find((line) => !file.includes(line));
+      const missing = block.find((line) => !file.some((candidate) => sameLine(candidate, line)));
       reasons.push(missing === undefined
         ? `${target} hunk ${hunkNumber} has context lines that appear in the file but not together, so it was written against different content`
         : `${target} does not contain "${shorten(missing)}", so hunk ${hunkNumber} was written against content the file does not have`);
@@ -264,6 +310,9 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     checks.push({ id: 'patch-safety', status: patchIssues.length ? 'failed' : 'passed', evidence: patchIssues.join('; ') || 'bounded diff with relative paths only' });
     if (patchIssues.length) throw new Error(`Patch rejected: ${patchIssues.join('; ')}`);
     evidence['patchBytes'] = Buffer.byteLength(input.patch, 'utf8');
+    const normalized = normalizePatchHunkCounts(input.patch);
+    const patchText = normalized.patch;
+    if (normalized.rewritten) evidence['patchHunkCountsRewritten'] = normalized.rewritten;
 
     mkdirSync(path.dirname(temp), { recursive: true });
     cpSync(source, temp, {
@@ -280,7 +329,7 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     // Checked against the checked-out tree before patch(1) runs: a hunk written
     // against content the file does not have is refused here, with the reason,
     // and the strip level is decided once from the headers rather than assumed.
-    const plan = planPatch(input.patch, temp);
+    const plan = planPatch(patchText, temp);
     evidence['applyPrefix'] = plan.stripLevel === 1 ? '-p1' : '-p0';
     checks.push({
       id: 'patch-context',
@@ -288,12 +337,43 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
       evidence: plan.reasons.length ? redactSecrets(plan.reasons.join('; ')).value : `every hunk's context exists in the checked-out tree (${evidence['applyPrefix'] as string})`,
     });
     if (plan.reasons.length) throw new Error(`Patch refused: ${redactSecrets(plan.reasons.join('; ')).value}`);
-    const applied = await run('patch', [plan.stripLevel === 1 ? '-p1' : '-p0', '--batch', '--forward'], { cwd: temp, timeout: 20_000, input: input.patch });
+    // --no-backup-if-mismatch: when patch(1) applies a hunk with fuzz it leaves
+    // the pre-patch file behind as <name>.orig, and that backup then showed up in
+    // the produced diff as a whole extra file section - a diff that creates
+    // garbage when it is re-applied somewhere else.
+    // --fuzz=0: patch(1) will otherwise place a hunk whose context does not match
+    // the file, ignoring up to two context lines, and report success. A patch that
+    // applies somewhere near the right place is not a fix, so a hunk that needs
+    // fuzz is refused and the complaint (file, hunk, offset) is recorded.
+    // --fuzz=0 --ignore-whitespace: every context line must be present, in order,
+    // where the hunk says it is. No context line is skipped (that is what fuzz
+    // does, and a hunk that only lands by skipping context is not a fix), but the
+    // indentation of a context line is not treated as content: models reproduce
+    // the code they were shown and lose a space of indentation, and nine attempts
+    // in a row did exactly that. The tolerance is recorded, so a repair never
+    // reads as an exact match when it was not one.
+    // `git apply` is the applier, not `patch(1)`. It never fuzzes: every context
+    // line must match where the hunk says it is, so a hunk that would only land
+    // by skipping context is refused by construction. It is also the only applier
+    // that got this right - GNU patch 2.7.6 rejects an exactly matching hunk at
+    // --fuzz=0 (verified by hand on a patch generated from the file itself, while
+    // `git apply` applies the same bytes cleanly). --ignore-whitespace keeps the
+    // one tolerance models actually need: indentation, never wording.
+    const applied = await run('git', ['apply', `-p${plan.stripLevel}`, '--ignore-whitespace', '--whitespace=nowarn'], { cwd: temp, timeout: 20_000, input: patchText });
+    evidence['contextMatch'] = 'git apply: every context line matched in place, whitespace-insensitive';
     evidence['apply'] = { code: applied.code, stdout: applied.stdout.slice(0, 2_000), stderr: applied.stderr.slice(0, 2_000) };
     if (applied.code !== 0) {
       // The temporary copy is discarded, so the rejected hunks are kept in the
       // run evidence: they are what the re-plan has to read to see why it failed.
-      const rejects = rejectedHunks(temp).map((entry) => redactSecrets(entry).value);
+      // git apply writes no .rej files, so the hunks that could not be placed are
+      // taken from the patch itself: the section for the file the complaint names.
+      const complaintText = `${applied.stderr}\n${applied.stdout}`;
+      const rejects = patchText.split(/\n(?=--- )/u).filter((section) => {
+        if (!section.startsWith('--- ')) return false;
+        const target = (section.split('\n')[0] ?? '').slice(4).trim().split(/\s+/u)[0] ?? '';
+        const bare = target.replace(/^[ab]\//u, '');
+        return bare.length > 0 && complaintText.includes(bare);
+      }).map((section) => redactSecrets(section).value.slice(0, 1_500));
       if (rejects.length) evidence['apply'] = { ...(evidence['apply'] as Record<string, unknown>), rejects };
     }
     checks.push({ id: 'patch-applied', status: applied.code === 0 ? 'passed' : 'failed', evidence: applied.code === 0 ? 'patch applied cleanly' : applied.stderr.slice(0, 500) });
@@ -327,7 +407,7 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     if (regression.code !== 0) throw new Error('Regression tests failed after the patch');
 
     stage = 'verify';
-    const diffRun = await run('diff', ['-ruN', '--exclude=.git', '--exclude=node_modules', '--exclude=.repairs', source, temp], { cwd: workspacePath(input.workspaceId), timeout: 20_000 });
+    const diffRun = await run('diff', ['-ruN', '--exclude=.git', '--exclude=node_modules', '--exclude=.repairs', '--exclude=*.orig', '--exclude=*.rej', source, temp], { cwd: workspacePath(input.workspaceId), timeout: 20_000 });
     diff = `${diffRun.stdout}${diffRun.stderr}`.replaceAll(temp, '.').replaceAll(source, '.')
       .split(/\r?\n/u).filter((line) => !line.startsWith('diff -ruN')).join('\n')
       .replace(/^--- \.\/(.+?)(?:\t.*)?$/gmu, '--- a/$1')
