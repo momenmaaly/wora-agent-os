@@ -92,13 +92,19 @@ Each item below was observed in a run, a CI job or a live API response.
      second file section;
    - a provider outage fell back to the deterministic plan and the mission then
      read as a failed repair rather than as an outage.
-5. **A real defect was repaired end to end by the real planner.**
-   Mission `msn_7f96d9f9fe06462a`, plan from `google/gemini-2.5-flash`: the defect
-   test failed before and printed its marker, the patch applied (exit 0), the
-   targeted test passed on the patched tree, the regression path `test` passed 2/2,
-   and the mission verified with proof. The produced diff, applied on its own to a
-   clean copy of the pre-patch tree, applies and the defect test then passes 1/1 —
-   checked by hand from the run's stored evidence at 05:49.
+5. **A real defect was repaired end to end by the real planner, and the fix is in the diff.**
+   Mission `msn_066793fc1fc44fe0`, plan from `google/gemini-2.5-flash`, all eight
+   conditions true in one run: the plan came from the model; the defect test failed
+   before and printed its marker; the patch applied (`git apply`, exit 0); the tests
+   ran on the patched tree and passed; the regression path `test` passed 2/2; a diff
+   was produced (319 bytes, one file, no `.orig`, no `.rej`); that diff applied on
+   its own to a clean copy of the pre-patch tree applies and the defect test then
+   passes 1/1; and the mission verified with proof.
+6. **GNU patch 2.7.6 cannot apply an exact patch at `--fuzz=0`.** A patch generated
+   from the file's own bytes, with correct hunk counts, is refused by `patch
+   --fuzz=0` and applied cleanly by `git apply -p0` on the same tree. Verified by
+   hand on the tenth run's patch, which was correct and could not land. The applier
+   is therefore `git apply`, which has no fuzz at all.
 
 ## IMPLEMENTED
 
@@ -119,10 +125,11 @@ not yet proven by a single clean run.
 2. `fix/repair-file-context` (`bfbc522`): the plan request carries the content of
    the files the objective names; the re-plan resolves `repoPath` inside the
    workspace; a named repository is the only one its context may speak for.
-3. `fix/patch-hunk-counts` (`e130087`, `6bcb2fb`, `7590158`): hunk counts recomputed
-   from the body; `--no-backup-if-mismatch` and `.orig`/`.rej` excluded from the
-   produced diff; `--fuzz=0` so a hunk whose context does not match is refused
-   rather than placed near the defect.
+3. `fix/patch-hunk-counts` (`e130087`, `6bcb2fb`, `7590158`, `5926260`, `e01301a`):
+   hunk counts recomputed from the body; the applier is `git apply`, which cannot
+   fuzz, with whitespace-insensitive context matching (indentation is tolerated,
+   wording is not) and that tolerance recorded in the run evidence; `.orig`/`.rej`
+   never reach the produced diff.
 
 None of these three branches is merged to main. The merge is deliberately held
 until the 06:00 UTC scheduled fire has been judged, so the run is judged on the
@@ -130,12 +137,12 @@ seal and the scheduler rather than on a main that changed underneath it.
 
 ## EXPERIMENTAL
 
-1. **The model-driven end-to-end proof.** Eight runs today against
-   `gemini-2.5-flash`. Seven failed on a real defect each, all of them now fixed
-   (the eight failures are the evidence for the five root causes above). The eighth
-   reached six of seven conditions, and the seventh (diff alone re-applied) was then
-   checked by hand and held. One run with all seven green, on a clean tree, with no
-   `.orig` anywhere in the produced diff, has not happened yet.
+1. **The proof harness's own coverage.** Eleven model-driven runs today; the first
+   ten failed on a real defect each, and those failures are the evidence for the
+   five root causes above. What remains experimental is the fixture's generality:
+   one defect, one repository shape, one provider. A second, structurally different
+   defect has not been run through it.
+
 2. **The five-mission window** (continual-lab, generalization-lab) is not runnable
    in this environment and was not run.
 
@@ -161,9 +168,9 @@ seal and the scheduler rather than on a main that changed underneath it.
 4. **Phase 4 (team coordination).** No claim here that Hermes is end-to-end, or
    that Manus or CUE are ready: neither has verified agents, and nothing in this
    report attributes a proven capability to them.
-5. **Phase 5 acceptance gate.** Not passed. Secured data and the root cause are
-   verified; a scheduled run without intervention and one clean 7/7 end-to-end run
-   are not.
+5. **Phase 5 acceptance gate.** Not passed, and one item short of it: secured data,
+   the root cause and one clean end-to-end repair are verified; a run that starts by
+   itself without intervention is not.
 
 ## Evidence index
 
@@ -174,5 +181,8 @@ seal and the scheduler rather than on a main that changed underneath it.
 - Credential proof: run 47956950508. Repo-empty failure kept for the record: run 47956643683.
 - Phase 3 root-cause runs: `msn_144a3878f7ef4caf`, `msn_21131bd8773d44f3`,
   `msn_297a0f9772774889`, `msn_a69266ee6d0949d5`, `msn_7f96d9f9fe06462a`.
+- The clean end-to-end proof: mission `msn_066793fc1fc44fe0`, eight of eight
+  conditions, diff 319 bytes, `git apply`, regression 2/2, reapply 1/1.
 - Branch heads at the time of writing: `feat/repair-proof` `c0c7ed7`,
-  `fix/repair-file-context` `bfbc522`, `fix/patch-hunk-counts` `7590158`.
+  `fix/repair-file-context` `bfbc522`, `fix/patch-hunk-counts` `e01301a`,
+  report `docs/execution-recovery-report`.
