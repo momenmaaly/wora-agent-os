@@ -55,7 +55,7 @@ export function anchorExecToRepository<T extends AnchorTask>(workspaceRoot: stri
  * repository it named. A path that already resolves at the workspace root is left
  * where it is.
  */
-export function anchorArtifactToRepository<T extends ArtifactTask>(workspaceRoot: string, objective: string, tasks: T[]): { tasks: T[]; anchored: Array<{ index: number; cwd: string }> } {
+export function anchorArtifactToRepository<T extends AnchorTask>(workspaceRoot: string, objective: string, tasks: T[]): { tasks: T[]; anchored: Array<{ index: number; cwd: string }> } {
   const named = namedRepositories(workspaceRoot, objective);
   if (named.length !== 1) return { tasks, anchored: [] };
   const repo = named[0]!;
