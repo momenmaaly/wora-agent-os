@@ -59,6 +59,42 @@ function branchOf(repo: string): string | null {
   } catch { return null; }
 }
 
+/**
+ * A hunk header's line counts are arithmetic, not intent.
+ *
+ * A model writes the body it means and gets the count wrong, and patch(1) then
+ * rejects the whole diff as malformed ("malformed patch at line 11") before it
+ * reads a single context line - an error no re-plan can act on, because the plan
+ * is told the diff is malformed and not that its arithmetic was. The body is kept
+ * exactly as written; only the counts are recomputed from it.
+ */
+export function normalizePatchHunkCounts(patch: string): { patch: string; rewritten: number } {
+  const lines = patch.split(/\r?\n/u);
+  let rewritten = 0;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? '';
+    const header = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/u.exec(line);
+    if (!header) continue;
+    let oldCount = 0;
+    let newCount = 0;
+    for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
+      const body = lines[cursor] ?? '';
+      if (body.startsWith('@@ ') || body.startsWith('diff ') || body.startsWith('--- ') || body.startsWith('+++ ')) break;
+      if (body.startsWith('\\')) continue;
+      if (body.startsWith(' ')) { oldCount += 1; newCount += 1; continue; }
+      if (body.startsWith('-')) { oldCount += 1; continue; }
+      if (body.startsWith('+')) { newCount += 1; continue; }
+      break;
+    }
+    const declaredOld = header[2] === undefined ? 1 : Number(header[2]);
+    const declaredNew = header[4] === undefined ? 1 : Number(header[4]);
+    if (declaredOld === oldCount && declaredNew === newCount) continue;
+    lines[index] = `@@ -${header[1]},${oldCount} +${header[3]},${newCount} @@${header[5] ?? ''}`;
+    rewritten += 1;
+  }
+  return { patch: lines.join('\n'), rewritten };
+}
+
 /** The patch rules `code.repair` enforces, exported so any patch author uses the identical rules. */
 export function validatePatch(patch: string): string[] {
   const issues: string[] = [];
@@ -264,6 +300,9 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     checks.push({ id: 'patch-safety', status: patchIssues.length ? 'failed' : 'passed', evidence: patchIssues.join('; ') || 'bounded diff with relative paths only' });
     if (patchIssues.length) throw new Error(`Patch rejected: ${patchIssues.join('; ')}`);
     evidence['patchBytes'] = Buffer.byteLength(input.patch, 'utf8');
+    const normalized = normalizePatchHunkCounts(input.patch);
+    const patchText = normalized.patch;
+    if (normalized.rewritten) evidence['patchHunkCountsRewritten'] = normalized.rewritten;
 
     mkdirSync(path.dirname(temp), { recursive: true });
     cpSync(source, temp, {
@@ -280,7 +319,7 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     // Checked against the checked-out tree before patch(1) runs: a hunk written
     // against content the file does not have is refused here, with the reason,
     // and the strip level is decided once from the headers rather than assumed.
-    const plan = planPatch(input.patch, temp);
+    const plan = planPatch(patchText, temp);
     evidence['applyPrefix'] = plan.stripLevel === 1 ? '-p1' : '-p0';
     checks.push({
       id: 'patch-context',
@@ -288,7 +327,7 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
       evidence: plan.reasons.length ? redactSecrets(plan.reasons.join('; ')).value : `every hunk's context exists in the checked-out tree (${evidence['applyPrefix'] as string})`,
     });
     if (plan.reasons.length) throw new Error(`Patch refused: ${redactSecrets(plan.reasons.join('; ')).value}`);
-    const applied = await run('patch', [plan.stripLevel === 1 ? '-p1' : '-p0', '--batch', '--forward'], { cwd: temp, timeout: 20_000, input: input.patch });
+    const applied = await run('patch', [plan.stripLevel === 1 ? '-p1' : '-p0', '--batch', '--forward'], { cwd: temp, timeout: 20_000, input: patchText });
     evidence['apply'] = { code: applied.code, stdout: applied.stdout.slice(0, 2_000), stderr: applied.stderr.slice(0, 2_000) };
     if (applied.code !== 0) {
       // The temporary copy is discarded, so the rejected hunks are kept in the
