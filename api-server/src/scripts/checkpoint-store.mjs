@@ -20,8 +20,12 @@ import { openSealed, sealBuffer, sealedName } from '../security/store-seal.mjs';
 
 const api = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/u, '');
 const uploads = api === 'https://api.github.com' ? 'https://uploads.github.com' : api.replace('://api.', '://uploads.');
-const repo = process.env.GITHUB_REPOSITORY || '';
-const token = process.env.GITHUB_TOKEN || '';
+// The store can live in its own repository. A release asset in a public
+// repository is downloadable by anyone, so the sealed bytes belong in a private
+// one; the code repository stays public and the store moves behind a token that
+// can only reach it.
+const repo = process.env.WORA_STATE_REPOSITORY || process.env.GITHUB_REPOSITORY || '';
+const token = process.env.WORA_STATE_TOKEN || process.env.GITHUB_TOKEN || '';
 const tag = process.env.WORA_STATE_TAG || 'wora-state';
 const MANAGED = /^(wora-os\.db|block-state\.json)$/u;
 const isManaged = (name) => MANAGED.test(name) || (name.endsWith('.sealed') && MANAGED.test(name.slice(0, -'.sealed'.length)));

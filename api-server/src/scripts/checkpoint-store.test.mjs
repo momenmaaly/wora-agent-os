@@ -30,22 +30,22 @@ function fakeApi() {
       const body = Buffer.concat(chunks);
       const url = new URL(request.url, 'http://localhost');
       const json = (value, code = 200) => { response.writeHead(code, { 'content-type': 'application/json' }); response.end(JSON.stringify(value)); };
-      if (request.method === 'GET' && url.pathname === '/repos/o/r/releases/tags/wora-state') {
+      if (request.method === 'GET' && /^\/repos\/[^/]+\/[^/]+\/releases\/tags\/wora-state$/u.test(url.pathname)) {
         return json({ id: 7, tag_name: 'wora-state', assets: state.assets });
       }
-      if (request.method === 'POST' && url.pathname === '/repos/o/r/releases') return json({ id: 7, assets: [] });
-      if (request.method === 'POST' && url.pathname === '/repos/o/r/releases/7/assets') {
+      if (request.method === 'POST' && /^\/repos\/[^/]+\/[^/]+\/releases$/u.test(url.pathname)) return json({ id: 7, assets: [] });
+      if (request.method === 'POST' && /^\/repos\/[^/]+\/[^/]+\/releases\/7\/assets$/u.test(url.pathname)) {
         const name = url.searchParams.get('name');
         state.uploads.push(name);
         state.assets.push({ id: state.assets.length + 1, name, size: body.length, updated_at: '2026-12-08T00:00:00Z', body });
         return json({ id: state.assets.length, name });
       }
-      if (request.method === 'DELETE' && url.pathname.startsWith('/repos/o/r/releases/assets/')) {
+      if (request.method === 'DELETE' && /^\/repos\/[^/]+\/[^/]+\/releases\/assets\//u.test(url.pathname)) {
         const id = Number(url.pathname.split('/').pop());
         state.assets = state.assets.filter((asset) => asset.id !== id);
         response.writeHead(204); return response.end();
       }
-      const download = /^\/repos\/o\/r\/releases\/assets\/(\d+)$/u.exec(url.pathname);
+      const download = /^\/repos\/[^/]+\/[^/]+\/releases\/assets\/(\d+)$/u.exec(url.pathname);
       if (request.method === 'GET' && download) {
         const asset = state.assets.find((candidate) => candidate.id === Number(download[1]));
         if (!asset) { response.writeHead(404); return response.end(); }
@@ -131,6 +131,19 @@ test('--keep-legacy leaves the plaintext asset until the sealed one is verified'
   const replaced = await run(['upload', dbFile], { WORA_SECRET_KEYS: ENV_KEYS });
   assert.equal(replaced.status, 0, replaced.stderr || replaced.stdout);
   assert.equal(api.state.assets.some((asset) => asset.name === 'wora-os.db'), false, 'a normal checkpoint replaces the plaintext asset');
+});
+
+test('the store can live in its own repository, with its own token', async () => {
+  const seen = [];
+  const recorder = (request) => { seen.push(`${request.method} ${request.url}`); };
+  api.server.on('request', recorder);
+  const dbFile = path.join(TMP, 'own-repo', 'wora-os.db');
+  mkdirSync(path.dirname(dbFile), { recursive: true });
+  realDatabase(dbFile);
+  const result = await run(['upload', dbFile], { WORA_SECRET_KEYS: ENV_KEYS, WORA_STATE_REPOSITORY: 'o/state', WORA_STATE_TOKEN: 'state-token' });
+  api.server.off('request', recorder);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.ok(seen.some((line) => line.includes('/repos/o/state/releases')), `the store must be written to its own repository: ${seen.join(', ')}`);
 });
 
 test('a run with no key publishes nothing at all', async () => {
