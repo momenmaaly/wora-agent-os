@@ -352,13 +352,28 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     // the code they were shown and lose a space of indentation, and nine attempts
     // in a row did exactly that. The tolerance is recorded, so a repair never
     // reads as an exact match when it was not one.
-    const applied = await run('patch', [plan.stripLevel === 1 ? '-p1' : '-p0', '--batch', '--forward', '--fuzz=0', '--ignore-whitespace', '--no-backup-if-mismatch'], { cwd: temp, timeout: 20_000, input: patchText });
-    evidence['contextMatch'] = 'exact lines, whitespace-insensitive';
+    // `git apply` is the applier, not `patch(1)`. It never fuzzes: every context
+    // line must match where the hunk says it is, so a hunk that would only land
+    // by skipping context is refused by construction. It is also the only applier
+    // that got this right - GNU patch 2.7.6 rejects an exactly matching hunk at
+    // --fuzz=0 (verified by hand on a patch generated from the file itself, while
+    // `git apply` applies the same bytes cleanly). --ignore-whitespace keeps the
+    // one tolerance models actually need: indentation, never wording.
+    const applied = await run('git', ['apply', `-p${plan.stripLevel}`, '--ignore-whitespace', '--whitespace=nowarn'], { cwd: temp, timeout: 20_000, input: patchText });
+    evidence['contextMatch'] = 'git apply: every context line matched in place, whitespace-insensitive';
     evidence['apply'] = { code: applied.code, stdout: applied.stdout.slice(0, 2_000), stderr: applied.stderr.slice(0, 2_000) };
     if (applied.code !== 0) {
       // The temporary copy is discarded, so the rejected hunks are kept in the
       // run evidence: they are what the re-plan has to read to see why it failed.
-      const rejects = rejectedHunks(temp).map((entry) => redactSecrets(entry).value);
+      // git apply writes no .rej files, so the hunks that could not be placed are
+      // taken from the patch itself: the section for the file the complaint names.
+      const complaintText = `${applied.stderr}\n${applied.stdout}`;
+      const rejects = patchText.split(/\n(?=--- )/u).filter((section) => {
+        if (!section.startsWith('--- ')) return false;
+        const target = (section.split('\n')[0] ?? '').slice(4).trim().split(/\s+/u)[0] ?? '';
+        const bare = target.replace(/^[ab]\//u, '');
+        return bare.length > 0 && complaintText.includes(bare);
+      }).map((section) => redactSecrets(section).value.slice(0, 1_500));
       if (rejects.length) evidence['apply'] = { ...(evidence['apply'] as Record<string, unknown>), rejects };
     }
     checks.push({ id: 'patch-applied', status: applied.code === 0 ? 'passed' : 'failed', evidence: applied.code === 0 ? 'patch applied cleanly' : applied.stderr.slice(0, 500) });

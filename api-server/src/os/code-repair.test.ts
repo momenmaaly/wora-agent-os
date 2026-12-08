@@ -143,10 +143,12 @@ test('a patch that passes the context check but cannot be placed keeps its rejec
   assert.equal(result.stage, 'apply');
   const apply = result.evidence['apply'] as { rejects?: string[] };
   assert.ok(Array.isArray(apply.rejects) && apply.rejects.length >= 1, 'the rejected hunk must survive the discarded temporary copy');
-  assert.match(apply.rejects!.join('\n'), /calc\.js\.rej/);
+  // The applier is `git apply` now: it writes no .rej file, so the surviving
+  // evidence is the patch section for the file it named.
+  assert.match(apply.rejects!.join('\n'), /a \* b|\+\+\+ b\/calc\.js/u);
   assert.match(result.error ?? '', /Patch did not apply cleanly/);
-  // patch(1) reports the failed hunk on stdout; the reason has to reach the caller.
-  assert.match(result.error ?? '', /Hunk #2 FAILED|Reversed \(or previously applied\)/);
+  // The reason has to reach the caller, named by file, not a bare "did not apply".
+  assert.match(result.error ?? '', /calc\.js/u);
 });
 
 /**
