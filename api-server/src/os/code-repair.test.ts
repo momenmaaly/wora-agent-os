@@ -101,3 +101,47 @@ test('protected branches and protected paths are refused', async () => {
   assert.equal(unsafe.ok, false);
   assert.match(unsafe.error ?? '', /protected path/);
 });
+
+test('a hunk written against content the file does not have is refused, naming the line', async () => {
+  const root = repo('invented-context');
+  const invented = `--- a/calc.js\n+++ b/calc.js\n@@ -1,2 +1,2 @@\n export function subtract(a, b) { return a - b; }\n-export const version = '1';\n+export const version = '2';\n`;
+  const result = await repairRepository({
+    workspaceId: WS, repoPath: 'invented-context', defect: 'invented context', patch: invented,
+    testPath: 'test/calc.test.mjs', actor: 'repair-test',
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.stage, 'apply');
+  assert.match(result.error ?? '', /Patch refused: calc\.js does not contain/);
+  assert.match(result.error ?? '', /hunk 1 was written against content the file does not have/);
+  const check = result.checks.find((entry) => entry.id === 'patch-context');
+  assert.equal(check?.status, 'failed');
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG, 'a refused patch must not touch the source');
+});
+
+test('a diff without the a/ and b/ prefixes applies at -p0 instead of failing on the path', async () => {
+  repo('bare-paths');
+  const bare = PATCH.replace('--- a/calc.js', '--- calc.js').replace('+++ b/calc.js', '+++ calc.js');
+  const result = await repairRepository({
+    workspaceId: WS, repoPath: 'bare-paths', defect: 'bare paths', patch: bare,
+    testPath: 'test/calc.test.mjs', regressionPath: 'test', actor: 'repair-test',
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.stage, 'complete');
+  assert.equal(result.evidence['applyPrefix'], '-p0');
+  assert.match(result.diff, /\+export function add/);
+});
+
+test('a patch that passes the context check but cannot be placed keeps its rejected hunks as evidence', async () => {
+  repo('double-hunk');
+  const twice = `--- a/calc.js\n+++ b/calc.js\n@@ -1 +1 @@\n-export function add(a, b) { return a - b; }\n+export function add(a, b) { return a + b; }\n@@ -1 +1 @@\n-export function add(a, b) { return a - b; }\n+export function add(a, b) { return a * b; }\n`;
+  const result = await repairRepository({
+    workspaceId: WS, repoPath: 'double-hunk', defect: 'second hunk cannot be placed', patch: twice,
+    testPath: 'test/calc.test.mjs', actor: 'repair-test',
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.stage, 'apply');
+  const apply = result.evidence['apply'] as { rejects?: string[] };
+  assert.ok(Array.isArray(apply.rejects) && apply.rejects.length >= 1, 'the rejected hunk must survive the discarded temporary copy');
+  assert.match(apply.rejects!.join('\n'), /calc\.js\.rej/);
+  assert.match(result.error ?? '', /Patch did not apply cleanly/);
+});
