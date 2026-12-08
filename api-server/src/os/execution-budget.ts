@@ -18,7 +18,10 @@ export interface ExecutionBudget {
   maxResearchRuntimeMinutesPerDay: number;
   maxCostUsdPerDay: number;
   maxCostUsdPerMonth: number;
+  /** Backstop across every chain: consecutive failed autonomous missions. */
   maxConsecutiveFailures: number;
+  /** A single line of follow-ups stops at this number, before the backstop speaks. */
+  maxChainFailures: number;
 }
 
 export interface ExecutionBudgetSnapshot {
@@ -50,7 +53,8 @@ const DEFAULT_BUDGET: ExecutionBudget = {
   maxResearchRuntimeMinutesPerDay: 180,
   maxCostUsdPerDay: 5,
   maxCostUsdPerMonth: 30,
-  maxConsecutiveFailures: 5,
+  maxConsecutiveFailures: 10,
+  maxChainFailures: 5,
 };
 
 function boundedNumber(value: unknown, fallback: number, min: number, max: number): number {
@@ -69,6 +73,7 @@ export function getExecutionBudget(workspaceId: string): ExecutionBudget {
     maxCostUsdPerDay: boundedNumber(parsed.maxCostUsdPerDay, DEFAULT_BUDGET.maxCostUsdPerDay, 0, 1_000_000),
     maxCostUsdPerMonth: boundedNumber(parsed.maxCostUsdPerMonth, DEFAULT_BUDGET.maxCostUsdPerMonth, 0, 1_000_000),
     maxConsecutiveFailures: Math.floor(boundedNumber(parsed.maxConsecutiveFailures, DEFAULT_BUDGET.maxConsecutiveFailures, 1, 1_000)),
+    maxChainFailures: Math.floor(boundedNumber(parsed.maxChainFailures, DEFAULT_BUDGET.maxChainFailures, 1, 1_000)),
   };
 }
 
@@ -99,6 +104,7 @@ function getExecutionBudgetFrom(value: Partial<ExecutionBudget>): ExecutionBudge
     maxCostUsdPerDay: boundedNumber(value.maxCostUsdPerDay, DEFAULT_BUDGET.maxCostUsdPerDay, 0, 1_000_000),
     maxCostUsdPerMonth: boundedNumber(value.maxCostUsdPerMonth, DEFAULT_BUDGET.maxCostUsdPerMonth, 0, 1_000_000),
     maxConsecutiveFailures: Math.floor(boundedNumber(value.maxConsecutiveFailures, DEFAULT_BUDGET.maxConsecutiveFailures, 1, 1_000)),
+    maxChainFailures: Math.floor(boundedNumber(value.maxChainFailures, DEFAULT_BUDGET.maxChainFailures, 1, 1_000)),
   };
 }
 
@@ -198,7 +204,9 @@ export function chainBudgetStatus(workspaceId: string, chainId: string): ChainBu
     if (convergence?.converged === true) break;
     consecutiveFailures += 1;
   }
-  const limit = limits.maxConsecutiveFailures;
+  // The chain answers to its own number, not to the workspace backstop: a bad
+  // line dies at its own limit and is attributed to itself.
+  const limit = limits.maxChainFailures;
   const stopReason = consecutiveFailures >= limit
     ? `chain limit reached (${consecutiveFailures}/${limit}) for chain ${chainId}`
     : null;
