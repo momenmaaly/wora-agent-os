@@ -106,6 +106,18 @@ Each item below was observed in a run, a CI job or a live API response.
    hand on the tenth run's patch, which was correct and could not land. The applier
    is therefore `git apply`, which has no fuzz at all.
 
+7. **The window log leaks nothing credential-shaped.** Run 47889866595's log,
+   downloaded from the API on 2026-12-08, contains zero matches for `ghp_`,
+   `github_pat_`, `AIza`, `sk-`, a private-key header or `xoxb-`; the secrets appear
+   only as `***` (five occurrences). This is the check behind the log-hygiene change
+   (`21dfd0c`), not an assumption about it.
+8. **The sealed-fields checkpoint bug is fixed.** The checkpoint carried task rows
+   sealed under key id `generated-v1` while the workflow's keyring held `v1`, so
+   those inputs were unreadable the moment they were restored anywhere else. The
+   `WORA_SECRET_KEYS` repository secret now carries the same key the rows were
+   sealed with, so a restored checkpoint keeps its sealed fields readable. The six
+   rows listed under permanent facts predate that secret and stay unreadable.
+
 ## IMPLEMENTED
 
 Code that exists, compiles, and is covered by tests, but whose end-to-end effect is
