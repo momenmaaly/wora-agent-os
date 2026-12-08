@@ -159,7 +159,9 @@ async function main(): Promise<void> {
         : { missionId: 'unknown', verdict: 'stalled', status: 'crashed', reason: `the mission run crashed: ${result.crash}`, at };
       state = recordMission(state, defect, row);
       ran.push({ defect, ...row });
-      console.log(`defect "${defect}": ${row.verdict} (${row.status}) ${row.reason.slice(0, 120)}`);
+      // The verdict and the status, not the reason: a run log stays readable by
+      // any signed-in account for 90 days, and the reason quotes mission output.
+      console.log(`defect "${defect}": ${row.verdict} (${row.status})`);
       state = checkpoint(state, `block-${BLOCK_INDEX}-after-${defect}`);
     }
   } finally {
@@ -190,7 +192,9 @@ async function main(): Promise<void> {
     defectsDone: Object.keys(state.done),
   };
   const text = JSON.stringify(summary, null, 2);
-  console.log(text);
+  // The summary file is the record and it is uploaded with the run; the log says
+  // what happened in one bounded line instead of echoing mission rows.
+  console.log(`block ${BLOCK_INDEX} summary: ${counts.passed} passed, ${counts.stalled} stalled, ${counts.degraded} degraded, ${state.checkpoints} checkpoints; written to ${process.env['WORA_BLOCK_SUMMARY'] ?? 'stdout only'}`);
   if (process.env['WORA_BLOCK_SUMMARY']) writeFileSync(process.env['WORA_BLOCK_SUMMARY'], `${text}\n`);
   console.log(`BLOCK_RESULT ${JSON.stringify({ block: BLOCK_INDEX, commit: COMMIT, passed: counts.passed, stalled: counts.stalled, degraded: counts.degraded, stopReason, checkpoints: state.checkpoints, checkpointFailures: state.checkpointFailures })}`);
   // A block that could not checkpoint is a block whose work is not safe; say so

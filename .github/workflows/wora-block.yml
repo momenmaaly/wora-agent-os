@@ -164,13 +164,11 @@ jobs:
           line=$(printf '%s\n' "$out" | sed -n 's/^VERIFY //p' | head -1)
           asset=$(printf '%s' "$line" | jq -r '[.assets[] | select(.name == "wora-os.db.sealed")][0].id // empty')
           integrity=$(printf '%s' "$line" | jq -r '.integrity // "none"')
-          counts=$(printf '%s' "$line" | jq -c '.counts // {}')
           {
             echo ""
             echo "## The checkpoint, read back"
             echo ""
             echo "- integrity: \`$integrity\`"
-            echo "- row counts: \`$counts\`"
             echo "- every asset sealed: $(printf '%s' "$line" | jq -r 'if ([.assets[].sealed] | all) then "yes" else "no" end')"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$integrity" != "ok" ]; then
