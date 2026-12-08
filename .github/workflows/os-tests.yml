@@ -6,7 +6,9 @@
 #
 # The 160 files are split across shards (round robin over the sorted list) so no one
 # job has to run them all. Each file runs on its own, with its own timeout, so one
-# slow or hung file cannot hide the result of the others. Nothing here is retried and
+# slow or hung file cannot hide the result of the others. The timeout is 600s: on a
+# GitHub runner continual-lab.test.ts (216s locally) went past 300s and the shard
+# reported nothing but a raw 124. Nothing here is retried and
 # nothing is allowed to fail quietly: a shard fails if any of its files fails or
 # times out, and the files that did are listed.
 name: WORA os tests
@@ -47,7 +49,7 @@ jobs:
         env:
           SHARDS: '8'
           SHARD: ${{ matrix.shard }}
-          PER_FILE_SECONDS: '300'
+          PER_FILE_SECONDS: '600'
         run: |
           set -u
           mapfile -t all < <(ls src/os/*.test.ts | sort)
@@ -60,8 +62,12 @@ jobs:
           timed_out=()
           for f in "${mine[@]}"; do
             start=$SECONDS
-            timeout "$PER_FILE_SECONDS" npx tsx --test "$f" > "/tmp/$(basename "$f").log" 2>&1
-            code=$?
+            # `|| code=$?` rather than a bare `$?`: the step shell runs with -e, so a
+            # file that fails or times out aborted the whole loop here. The first slow
+            # file (continual-lab) killed the shard with exit 124 and no TIMEOUT line,
+            # no summary, and the other 14 files in the shard never ran.
+            code=0
+            timeout "$PER_FILE_SECONDS" npx tsx --test "$f" > "/tmp/$(basename "$f").log" 2>&1 || code=$?
             took=$((SECONDS - start))
             if [ "$code" -eq 0 ]; then
               echo "ok      ${took}s  $f"
