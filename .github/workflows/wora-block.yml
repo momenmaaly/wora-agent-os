@@ -1,17 +1,19 @@
 # Wora's day, cut into blocks that survive the runner.
 #
 # A GitHub-hosted runner is killed at six hours and keeps nothing afterwards, so
-# Wora runs four blocks a day (00/06/12/18 UTC) instead of one long process. Each
-# block:
+# Wora runs blocks instead of one long process. The schedule asks hourly, because
+# a GitHub cron fire can be delayed by hours or dropped entirely: an hourly ask
+# turns one lost fire into a delay of an hour rather than a lost day. Each block:
 #   - restores wora-os.db and block-state.json from the last checkpoint,
-#   - runs missions until its own budget or mission cap,
+#   - runs missions until its own time budget, not a mission count,
 #   - snapshots both files every few minutes to the `wora-state` release, so a
 #     killed runner loses at most the checkpoint interval,
 #   - ends by printing the three counts and the commit it ran on.
 #
 # Concurrency is a single group with cancel-in-progress off: a block that is
-# still running when the next one is due keeps the lock, and the next block waits
-# instead of overlapping it.
+# still running when the next fire arrives keeps the lock, and the next block waits
+# instead of overlapping it. The checkpoint is what makes a fire cheap: a block
+# that finds nothing to do restores, records that, and ends in about half a minute.
 #
 # The checkpoint store is a release asset rather than an artifact because the
 # public artifacts API cannot be written in the middle of a job
@@ -20,14 +22,16 @@ name: Wora block
 
 on:
   schedule:
-    # 00:00, 06:00, 12:00 and 18:00 UTC.
-    - cron: '0 0,6,12,18 * * *'
+    # Hourly, on the hour. Four fires a day lost most of a day to one delay: the
+    # only scheduled run in the repository's history landed 4h28m after its slot.
+    # An hourly ask costs a few minutes of runner time per fire and survives it.
+    - cron: '0 * * * *'
   workflow_dispatch:
     inputs:
       missions:
-        description: Missions this block may run (1-6)
+        description: A guard on missions per block (1-24); the time budget normally stops the block first
         required: false
-        default: '2'
+        default: '24'
       minutes:
         description: The block's own budget in minutes
         required: false
@@ -105,7 +109,7 @@ jobs:
         env:
           WORA_BLOCK_DIR: ${{ runner.temp }}/wora-block
           WORA_BLOCK_MINUTES: ${{ inputs.minutes || '330' }}
-          WORA_BLOCK_MAX_MISSIONS: ${{ inputs.missions || '2' }}
+          WORA_BLOCK_MAX_MISSIONS: ${{ inputs.missions || '24' }}
           WORA_BLOCK_CHECKPOINT_SECONDS: '300'
           WORA_BLOCK_INDEX: ${{ steps.restore.outputs.BLOCK_INDEX || '1' }}
           WORA_BLOCK_COMMIT: ${{ github.sha }}

@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  blockTimeExhausted, closeBlock, countVerdicts, emptyBlockState, nextDefect, normaliseVerdict,
+  blockStopReason, blockTimeExhausted, closeBlock, countVerdicts, emptyBlockState, nextDefect, normaliseVerdict,
   openBlock, parseBlockState, recordMission, type BlockMissionRow,
 } from './block-state.js';
 
@@ -105,4 +105,23 @@ test('a proven defect is never recorded a second time', () => {
   const after = recordMission(state, 'add', row({ verdict: 'degraded' }));
   assert.equal(after.done['add']!.verdict, 'passed', 'a pass is not overwritten by a later failure');
   assert.equal(after.blocks[0]!.missions.length, 1);
+});
+
+test('the time budget, not the mission count, stops a block', () => {
+  const startedAtMs = Date.parse('2026-12-08T00:00:00Z');
+  const at = (minutes: number) => startedAtMs + minutes * 60_000;
+  const stop = (over: Partial<Parameters<typeof blockStopReason>[0]>) => blockStopReason({
+    missionsRun: 3, maxMissions: 24, startedAtMs, budgetMinutes: 330, nowMs: at(120), nextDefect: 'parse', ...over,
+  });
+
+  // Inside the budget the block keeps going, however many missions it has run.
+  assert.equal(stop({}), null);
+  // The clock ends it, with the pool still open and the guard nowhere near.
+  assert.equal(stop({ nowMs: at(331) }), 'budget spent');
+  // The clock wins when both would stop it: the reason must name the time, not a count.
+  assert.equal(stop({ nowMs: at(400), maxMissions: 2 }), 'budget spent');
+  // The mission count is still a guard when it is set small.
+  assert.equal(stop({ maxMissions: 2 }), 'mission cap reached');
+  // Nothing left to run ends the block honestly, before either limit.
+  assert.equal(stop({ nextDefect: null }), 'every defect has run or passed');
 });

@@ -15,7 +15,8 @@
  * Environment:
  *   WORA_BLOCK_DIR               where wora-os.db and block-state.json live
  *   WORA_BLOCK_MINUTES           the block's own budget (default 330)
- *   WORA_BLOCK_MAX_MISSIONS      missions this block may run (default 4)
+ *   WORA_BLOCK_MAX_MISSIONS      a guard against a runaway loop (default 24); the
+ *                                time budget, not this number, is what normally stops a block
  *   WORA_BLOCK_CHECKPOINT_SECONDS checkpoint interval (default 300)
  *   WORA_BLOCK_CHECKPOINT_CMD    command run after each snapshot, e.g. the release upload
  *   WORA_BLOCK_INDEX             which block this is (1-based)
@@ -28,7 +29,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  blockTimeExhausted, closeBlock, countVerdicts, nextDefect, openBlock,
+  blockStopReason, closeBlock, countVerdicts, nextDefect, openBlock,
   parseBlockState, recordMission, type BlockMissionRow, type BlockState,
 } from '../os/block-state.js';
 
@@ -37,7 +38,7 @@ const DIR = process.env['WORA_BLOCK_DIR'] ?? path.join(os.tmpdir(), 'wora-block'
 const DB = path.join(DIR, 'wora-os.db');
 const STATE_FILE = path.join(DIR, 'block-state.json');
 const BUDGET_MINUTES = Number(process.env['WORA_BLOCK_MINUTES'] ?? '330') || 330;
-const MAX_MISSIONS = Math.max(1, Number(process.env['WORA_BLOCK_MAX_MISSIONS'] ?? '4') || 4);
+const MAX_MISSIONS = Math.max(1, Number(process.env['WORA_BLOCK_MAX_MISSIONS'] ?? '24') || 24);
 const CHECKPOINT_MS = Math.max(30, Number(process.env['WORA_BLOCK_CHECKPOINT_SECONDS'] ?? '300') || 300) * 1000;
 const BLOCK_INDEX = Math.max(1, Number(process.env['WORA_BLOCK_INDEX'] ?? '1') || 1);
 const COMMIT = (process.env['WORA_BLOCK_COMMIT'] ?? '').trim() || 'unknown';
@@ -131,12 +132,16 @@ async function main(): Promise<void> {
   let stopReason = 'budget';
   try {
     for (;;) {
-      if (ran.length >= MAX_MISSIONS) { stopReason = 'mission cap reached'; break; }
-      if (blockTimeExhausted(startedAtMs, BUDGET_MINUTES, Date.now())) { stopReason = 'budget spent'; break; }
       // A defect that failed inside this block is left for the next block, not
       // retried immediately: one block should not spend itself on one fixture.
       const defect = nextDefect(state, DEFECTS.filter((id) => !attempted.has(id)));
-      if (!defect) { stopReason = 'every defect has run or passed'; break; }
+      // The clock decides first; the mission cap is only a runaway guard, and the
+      // pool running dry ends the block honestly.
+      const stop = blockStopReason({
+        missionsRun: ran.length, maxMissions: MAX_MISSIONS,
+        startedAtMs, budgetMinutes: BUDGET_MINUTES, nowMs: Date.now(), nextDefect: defect,
+      });
+      if (stop || !defect) { stopReason = stop ?? 'every defect has run or passed'; break; }
       attempted.add(defect);
 
       console.log(`--- block ${BLOCK_INDEX}: mission for defect "${defect}" (${ran.length + 1}/${MAX_MISSIONS})`);
