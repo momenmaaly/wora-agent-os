@@ -13,7 +13,7 @@
  * dropped. A repair that invents the file has no excuse left, and a patch whose
  * context is absent is refused downstream with the reason recorded.
  */
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 export interface RepairContextFile { path: string; content: string; truncated: boolean }
@@ -86,4 +86,39 @@ export function renderRepairContext(context: Omit<RepairContext, 'text'>): strin
   if (context.missing.length) lines.push(`Named but not present in the repository: ${context.missing.join(', ')}. Do not write a patch for a file that does not exist; say what you found instead.`);
   if (context.refused.length) lines.push(`Refused because they resolve outside the repository: ${context.refused.join(', ')}.`);
   return lines.join('\n');
+}
+
+/**
+ * The context for an objective that does not say which directory holds the
+ * repository: the workspace itself, the repository path the caller already has,
+ * and each repository sitting directly under the workspace. The first candidate
+ * that actually contains a named file wins, and the repository it belongs to is
+ * returned with the context so a caller can reuse it instead of guessing twice.
+ */
+export function repairContextForObjective(input: { workspaceRoot: string; objective: string; repoPath?: string }): { context: RepairContext; repoPath: string | null } {
+  const empty: RepairContext = { files: [], missing: [], refused: [], text: '' };
+  const candidates: string[] = [];
+  if (input.repoPath) {
+    // A named repository is the only one this context may speak for. Searching
+    // the workspace after it came up empty would hand the model a different
+    // repository's file and let it write a patch for the wrong tree.
+    const named = path.isAbsolute(input.repoPath) ? input.repoPath : path.resolve(input.workspaceRoot, input.repoPath);
+    if (!existsSync(named)) return { context: empty, repoPath: null };
+    const context = buildRepairContext({ repoPath: named, objective: input.objective });
+    return { context, repoPath: context.files.length > 0 ? named : null };
+  }
+  candidates.push(input.workspaceRoot);
+  try {
+    for (const entry of readdirSync(input.workspaceRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+      candidates.push(path.join(input.workspaceRoot, entry.name));
+      if (candidates.length >= 40) break;
+    }
+  } catch { /* an unreadable workspace yields no candidates, which is reported below */ }
+  for (const root of candidates) {
+    if (!existsSync(root)) continue;
+    const context = buildRepairContext({ repoPath: root, objective: input.objective });
+    if (context.files.length > 0) return { context, repoPath: root };
+  }
+  return { context: buildRepairContext({ repoPath: input.workspaceRoot, objective: input.objective }), repoPath: null };
 }

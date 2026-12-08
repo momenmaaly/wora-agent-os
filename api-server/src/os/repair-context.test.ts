@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildRepairContext, extractPaths } from './repair-context.js';
+import { buildRepairContext, extractPaths, repairContextForObjective } from './repair-context.js';
 
 function fixtureRepo(): string {
   const root = mkdtempSync(path.join(os.tmpdir(), 'wora-repair-context-'));
@@ -61,4 +61,42 @@ test('a large file is truncated and says so', () => {
 
 test('paths are taken from the objective in order and de-duplicated', () => {
   assert.deepEqual(extractPaths('fix src/a.mjs and src/b.ts, then src/a.mjs again'), ['src/a.mjs', 'src/b.ts']);
+});
+
+test('a repository under the workspace is found from the path the objective names', () => {
+  const workspace = mkdtempSync(path.join(os.tmpdir(), 'wora-repair-ws-'));
+  const repo = path.join(workspace, 'fixture-median');
+  mkdirSync(path.join(repo, 'src'), { recursive: true });
+  writeFileSync(path.join(repo, 'src', 'median.mjs'), 'export function median(values) {\n  return values[0];\n}\n');
+  const found = repairContextForObjective({ workspaceRoot: workspace, objective: 'Fix median([1,2,3,4]) in src/median.mjs so it returns 2.5.' });
+  assert.equal(found.repoPath, repo, 'the repository that holds the named file');
+  assert.equal(found.context.files.length, 1);
+  assert.match(found.context.files[0]!.content, /median\(values\)/u, 'the real parameter name, not an imagined one');
+});
+
+test('a relative repository path is resolved inside the workspace, not against the process cwd', () => {
+  const workspace = mkdtempSync(path.join(os.tmpdir(), 'wora-repair-ws-'));
+  const repo = path.join(workspace, 'fixture-median');
+  mkdirSync(path.join(repo, 'src'), { recursive: true });
+  writeFileSync(path.join(repo, 'src', 'median.mjs'), 'export function median(values) {\n  return values[0];\n}\n');
+  const found = repairContextForObjective({ workspaceRoot: workspace, repoPath: 'fixture-median', objective: 'Fix src/median.mjs.' });
+  assert.equal(found.repoPath, repo);
+  assert.match(found.context.text, /exactly as they are in the repository you are patching/u);
+});
+
+test('the plan request carries the file, so the patch author is not blind', async () => {
+  const workspace = mkdtempSync(path.join(os.tmpdir(), 'wora-repair-plan-'));
+  const previous = process.env['WORA_WORKSPACE'];
+  process.env['WORA_WORKSPACE'] = workspace;
+  try {
+    const repo = path.join(workspace, 'plan-ws', 'fixture-median');
+    mkdirSync(path.join(repo, 'src'), { recursive: true });
+    writeFileSync(path.join(repo, 'src', 'median.mjs'), 'export function median(values) {\n  return values[0];\n}\n');
+    const { buildPlannerMessages } = await import('./planner.js');
+    const messages = buildPlannerMessages('Repair src/median.mjs: median([1,2,3,4]) returns 1, it must return 2.5. Use code.repair.', 'plan-ws');
+    assert.match(messages.user, /export function median\(values\)/u, 'the file the objective names, verbatim in the plan request');
+    assert.match(messages.user, /exactly as they are in the repository you are patching/u);
+  } finally {
+    if (previous === undefined) delete process.env['WORA_WORKSPACE']; else process.env['WORA_WORKSPACE'] = previous;
+  }
 });
