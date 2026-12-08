@@ -10,7 +10,8 @@
  */
 import { getTool } from './tools.js';
 import { protectedWriteGap } from './protected-writes.js';
-import { buildRepairContext } from './repair-context.js';
+import { repairContextForObjective } from './repair-context.js';
+import { resolveInWorkspace, workspacePath } from './workspace.js';
 import { invokeProvider, resolvePlannerConfig, type PlannerConfig } from './planner.js';
 
 export interface TaskReplanRequest {
@@ -100,8 +101,14 @@ export function replanMessages(request: TaskReplanRequest): { system: string; us
   if (request.tool === 'code.repair') {
     const repoPath = typeof request.previousInput['repoPath'] === 'string' ? request.previousInput['repoPath'] : '';
     if (repoPath) {
-      const context = buildRepairContext({ repoPath, objective: request.objective });
-      if (context.files.length > 0) lines.push(context.text);
+      // repoPath is what the plan wrote, usually relative to the mission
+      // workspace ("fixture-median"). Resolving it against the process cwd found
+      // nothing, so the re-plan went out without the file - the same blind patch
+      // that failed the first time, one attempt later.
+      let resolved = repoPath;
+      try { resolved = resolveInWorkspace(request.workspaceId, repoPath); } catch { /* an unresolvable path is reported by the context below */ }
+      const context = repairContextForObjective({ workspaceRoot: workspacePath(request.workspaceId), objective: request.objective, repoPath: resolved });
+      if (context.context.text) lines.push(context.context.text);
     }
   }
   lines.push('Return the smallest correction that addresses that failure.');

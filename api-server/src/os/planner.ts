@@ -25,6 +25,8 @@ import { redactSecrets } from './secrets.js';
 import { findLocalWorker } from './local-workers.js';
 import type { PlanTask } from './orchestrator.js';
 import { repairPlanViolations } from './repair-plan-guard.js';
+import { extractPaths, repairContextForObjective } from './repair-context.js';
+import { workspacePath } from './workspace.js';
 
 /**
  * A cloud workspace exists for every mission. A plan that pins a tool to
@@ -272,6 +274,15 @@ export function buildPlannerMessages(objective: string, workspaceId = 'wora-prev
 - If the objective is ambiguous, record the assumption instead of pretending certainty.`,
   ].join('\n');
 
+  // A repair objective names the file it is about. Without that file's real
+  // content the model writes a hunk against a file it imagined - different
+  // parameter names, different bodies - and the patch cannot apply, which is what
+  // four of five real repair attempts did. Only objectives that name a path pay
+  // for the read.
+  const repair = extractPaths(objective).length
+    ? repairContextForObjective({ workspaceRoot: workspacePath(workspaceId), objective })
+    : null;
+
   const user = [
     opts.compact
       ? 'SPECIALIZATION AND TOOL CATALOG (authoritative). Each tool lists the field names it accepts; use only those fields:'
@@ -284,6 +295,7 @@ export function buildPlannerMessages(objective: string, workspaceId = 'wora-prev
     '<<<OBJECTIVE',
     objective.slice(0, 4000),
     'OBJECTIVE>>>',
+    ...(repair?.context.text ? ['', repair.context.text] : []),
     // A rejected plan is sent back once with the reasons, so the model can fix
     // the plan instead of the mission falling straight to the deterministic one.
     ...(opts.feedback ? ['', 'YOUR PREVIOUS PLAN WAS REJECTED. Fix these and return the corrected plan:', opts.feedback.slice(0, 2000)] : []),
