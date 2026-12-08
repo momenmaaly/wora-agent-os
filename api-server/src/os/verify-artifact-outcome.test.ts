@@ -38,6 +38,36 @@ test('a verification whose command ignored the artifact is not', () => {
   assert.equal(outcome.status, 'failed', 'the same exit code on both sides means the command does not depend on the artifact');
 });
 
+const repair = (checks: Array<{ id: string; status: string }>, sourceUnchanged: boolean) => ({
+  ok: true, stage: 'complete', sourceUnchanged, checks,
+});
+
+test('a repair that landed its proved diff in the repository is verified, even when it no longer reports the source untouched', () => {
+  const outcome = toolOutcome('code.repair', repair([
+    { id: 'defect-reproduced', status: 'passed' },
+    { id: 'targeted-tests', status: 'passed' },
+    { id: 'workspace-patched', status: 'passed' },
+  ], false), { repoPath: 'repair-target' });
+  assert.equal(outcome.status, 'passed', outcome.evidence);
+});
+
+test('a repair that never landed its diff anywhere is not verified, however green its own checks are', () => {
+  const outcome = toolOutcome('code.repair', repair([
+    { id: 'defect-reproduced', status: 'passed' },
+    { id: 'targeted-tests', status: 'passed' },
+    { id: 'source-untouched', status: 'failed' },
+  ], true), { repoPath: 'repair-target' });
+  assert.equal(outcome.status, 'failed', 'a patch that stayed in a copy is not a fix in the repository');
+});
+
+test('a repair that never reproduced the defect is not verified', () => {
+  const outcome = toolOutcome('code.repair', repair([
+    { id: 'targeted-tests', status: 'passed' },
+    { id: 'workspace-patched', status: 'passed' },
+  ], false), { repoPath: 'repair-target' });
+  assert.equal(outcome.status, 'failed');
+});
+
 test('a verification with no recorded pair is not', () => {
   assert.equal(toolOutcome('cloud.verify_artifact', { exitCode: 0 }, { path: 'lib/index.js' }).status, 'failed');
 });
