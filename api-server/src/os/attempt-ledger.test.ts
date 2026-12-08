@@ -9,9 +9,10 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-attempt-ledger-'));
 process.env['WORA_OS_DB'] = ':memory:';
@@ -244,4 +245,55 @@ test('the ledger file is private to the account that runs the OS', () => {
     resetOsDbForTests();
     if (previous === undefined) delete process.env['WORA_OS_DB']; else process.env['WORA_OS_DB'] = previous;
   }
+});
+
+test('a separate process reads the attempts the first one wrote', () => {
+  const file = path.join(TMP, 'separate', 'wora-os.db');
+  const previous = process.env['WORA_OS_DB'];
+  try {
+    resetOsDbForTests();
+    process.env['WORA_OS_DB'] = file;
+    const db = getOsDb();
+    recordAttempt(db, {
+      workspaceId: `${WS}-separate`, missionId: 'msn_separate', attempt: 4, tool: 'code.repair', block: '11',
+      rawFailureReason: 'Patch refused: the hunk does not match the file',
+      diff: '--- a/y.ts\n+++ b/y.ts', verdict: 'stalled',
+    });
+    resetOsDbForTests();
+
+    // A genuinely different process: its own node, its own module graph, its own
+    // handle on the file. Nothing about the first process survives except the row.
+    const child = path.join(TMP, 'read-ledger.mts');
+    writeFileSync(child, [
+      `import { getOsDb } from ${JSON.stringify(path.resolve('src/os/db.ts'))};`,
+      'const db = getOsDb();',
+      "const row = db.prepare('SELECT count(*) AS n, max(diff) AS diff, max(defect_type) AS type FROM os_attempts WHERE mission_id = ?').get(process.argv[2]) as { n: number; diff: string | null; type: string | null };",
+      'console.log(JSON.stringify({ n: Number(row.n), diff: row.diff, type: row.type }));',
+      '',
+    ].join('\n'));
+    const printed = execFileSync('npx', ['tsx', child, 'msn_separate'], {
+      encoding: 'utf8', env: { ...process.env, WORA_OS_DB: file }, cwd: process.cwd(), timeout: 60_000,
+    }).trim().split('\n').pop() ?? '{}';
+    const seen = JSON.parse(printed) as { n: number; diff: string | null; type: string | null };
+    assert.equal(seen.n, 1, 'the second process sees the attempt');
+    assert.equal(seen.type, 'patch-does-not-apply');
+    assert.match(seen.diff ?? '', /b\/y\.ts/u);
+  } finally {
+    resetOsDbForTests();
+    if (previous === undefined) delete process.env['WORA_OS_DB']; else process.env['WORA_OS_DB'] = previous;
+  }
+});
+
+test('deleting the mission and its workspace leaves the attempt history in place', () => {
+  const db = getOsDb();
+  const workspace = `${WS}-keep`;
+  const mission = missionRow(workspace);
+  recordAttempt(db, { workspaceId: workspace, missionId: mission, attempt: 1, tool: 'code.repair', rawFailureReason: 'Timed out after 60000 ms', verdict: 'failed' });
+  // Everything the attempt describes is removed: the run record, its tasks, the
+  // mission row and the workspace directory the mission worked in.
+  db.prepare('DELETE FROM os_runs WHERE mission_id = ?').run(mission);
+  db.prepare('DELETE FROM os_tasks WHERE mission_id = ?').run(mission);
+  db.prepare('DELETE FROM os_missions WHERE id = ?').run(mission);
+  rmSync(path.join(process.env['WORA_WORKSPACE'] ?? TMP, workspace), { recursive: true, force: true });
+  assert.equal(attemptsForMission(db, mission).length, 1, 'the history is not deleted with the things it describes');
 });
