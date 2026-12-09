@@ -1,0 +1,25 @@
+models 5430 all-visible 2114 | fallback models 291
+GATE interventions per arm and model equal 1 by construction (one v each)
+GATE6 BASE_CHOSEN exact: all 503 0.0926 | visible 458 0.2167 (gate6.py gave 503 / 458 on 2114)
+noise floor TV (true joint vs 2000 fresh draws), mean over models and non-intervened u: 0.0211
+reference TV (true graph, same estimator)  BASE_RAND 0.0308
+reference TV (true graph, same estimator)  BASE_CHOSEN 0.0307
+reference TV (true graph, same estimator)  BAYES_RAND 0.0308
+reference TV (true graph, same estimator)  BAYES_CHOSEN 0.0307
+--- MEASUREMENTS (prereg 15e8f143) ---
+BASE_RAND exact all 0.0569 vis 0.131 | SHD all 2.346 vis 2.009 | TV all 0.0731 vis 0.0817 | ref 0.0308
+BASE_CHOSEN exact all 0.0926 vis 0.2167 | SHD all 2.063 vis 1.71 | TV all 0.0714 vis 0.0798 | ref 0.0307
+BAYES_RAND exact all 0.3505 vis 0.5781 | SHD all 1.085 vis 0.663 | TV all 0.0397 vis 0.0406 | ref 0.0308
+BAYES_CHOSEN exact all 0.4659 vis 0.7673 | SHD all 0.782 vis 0.342 | TV all 0.0351 vis 0.0353 | ref 0.0307
+paired BASE_CHOSEN minus BASE_RAND vis diff 0.0856 only-first 203 only-second 22 McNemar exact p 0.0
+paired BASE_CHOSEN minus BASE_RAND all diff 0.0357 only-first 224 only-second 30 McNemar exact p 0.0
+paired BAYES_CHOSEN minus BASE_CHOSEN vis diff 0.5506 only-first 1208 only-second 44 McNemar exact p 0.0
+paired BAYES_CHOSEN minus BASE_CHOSEN all diff 0.3733 only-first 2089 only-second 62 McNemar exact p 0.0
+paired BAYES_CHOSEN minus BAYES_RAND vis diff 0.1892 only-first 533 only-second 133 McNemar exact p 0.0
+paired BAYES_CHOSEN minus BAYES_RAND all diff 0.1155 only-first 933 only-second 306 McNemar exact p 0.0
+paired BAYES_RAND minus BASE_RAND vis diff 0.447 only-first 977 only-second 32 McNemar exact p 0.0
+paired BAYES_RAND minus BASE_RAND all diff 0.2936 only-first 1638 only-second 44 McNemar exact p 0.0
+held-out TV on models where BASE_CHOSEN has undirected edges ( 734 ): BAYES_CHOSEN 0.0377 BASE_CHOSEN 0.0605
+held-out TV on models where BASE_RAND has undirected edges ( 1941 ): BAYES_RAND 0.0432 BASE_RAND 0.0623
+intervention variable counts (BASE_CHOSEN): [3725, 1023, 559, 123] (BAYES_CHOSEN): [1331, 1379, 1344, 1376]
+BAYES_CHOSEN v equals BASE_CHOSEN v in 0.407

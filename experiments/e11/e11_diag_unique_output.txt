@@ -1,0 +1,7 @@
+models 5430 all-visible 2114
+BAYES_RAND all | non-unique MAP: 2808 of 5430 = 0.5171 | true DAG among the tied MAPs: 2859 = 0.5265 | strict exact (non-unique counts as miss): 1194 = 0.2199 | headline exact: 1903 = 0.3505 | tie-luck share of headline: 0.1306
+BAYES_RAND vis | non-unique MAP: 1116 of 2114 = 0.5279 | true DAG among the tied MAPs: 1816 = 0.859 | strict exact (non-unique counts as miss): 782 = 0.3699 | headline exact: 1222 = 0.5781 | tie-luck share of headline: 0.2081
+BAYES_RAND mean number of tied MAP DAGs 1.818 max 6
+BAYES_CHOSEN all | non-unique MAP: 1659 of 5430 = 0.3055 | true DAG among the tied MAPs: 3116 = 0.5738 | strict exact (non-unique counts as miss): 1992 = 0.3669 | headline exact: 2530 = 0.4659 | tie-luck share of headline: 0.0991
+BAYES_CHOSEN vis | non-unique MAP: 601 of 2114 = 0.2843 | true DAG among the tied MAPs: 1919 = 0.9078 | strict exact (non-unique counts as miss): 1347 = 0.6372 | headline exact: 1622 = 0.7673 | tie-luck share of headline: 0.1301
+BAYES_CHOSEN mean number of tied MAP DAGs 1.366 max 6

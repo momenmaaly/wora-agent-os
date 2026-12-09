@@ -1,0 +1,8 @@
+BASE_RAND vis v identifies truth at population level in 885 of 2114 | exact there 269 0.304 | v does NOT identify: 1229 exact (tie luck) 8 0.007
+BASE_RAND all v identifies truth at population level in 2050 of 5430 | exact there 299 0.146 | v does NOT identify: 3380 exact (tie luck) 10 0.003
+BASE_CHOSEN vis v identifies truth at population level in 1166 of 2114 | exact there 458 0.393 | v does NOT identify: 948 exact (tie luck) 0 0.0
+BASE_CHOSEN all v identifies truth at population level in 2482 of 5430 | exact there 503 0.203 | v does NOT identify: 2948 exact (tie luck) 0 0.0
+BAYES_RAND vis v identifies truth at population level in 885 of 2114 | exact there 782 0.884 | v does NOT identify: 1229 exact (tie luck) 440 0.358
+BAYES_RAND all v identifies truth at population level in 2050 of 5430 | exact there 1194 0.582 | v does NOT identify: 3380 exact (tie luck) 709 0.21
+BAYES_CHOSEN vis v identifies truth at population level in 1439 of 2114 | exact there 1347 0.936 | v does NOT identify: 675 exact (tie luck) 275 0.407
+BAYES_CHOSEN all v identifies truth at population level in 2981 of 5430 | exact there 1992 0.668 | v does NOT identify: 2449 exact (tie luck) 538 0.22
