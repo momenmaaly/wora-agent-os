@@ -1,27 +1,29 @@
-# os-tests: observed failures
+# os-tests and CI: observed failures
 
-A record of red runs of the `WORA os tests` workflow (`.github/workflows/os-tests.yml`) that were seen on 8 and 9 December 2026, with what the run logs and the repository's own notes say. It lists what was observed. It does not explain causes. It is not a list of known-flaky tests: no such list exists in this repository, and nothing here establishes that any test below is flaky.
+A record of red runs of the `WORA os tests` and `WORA CI` workflows (`.github/workflows/os-tests.yml` and `.github/workflows/ci.yml`) that were seen on 8 and 9 December 2026, with what the run logs and the repository's own notes say. It lists what was observed. It does not explain causes. It is not a list of known-flaky tests: no such list exists in this repository, and nothing here establishes that any test below is flaky.
 
 Written 9 December 2026. Source for every row: the GitHub Actions run and job logs, read through the API.
 
 ## Runs
 
-Shard is the matrix job name, `os (N)`, N of 8. Duration is the file's own time as the job printed it.
+Shard is the matrix job name: `os (N)`, N of 8, in `os-tests.yml`, or `api (N)` in `ci.yml`. Duration is the file's own time as the job printed it.
 
-| Run | Branch | Commit | Shard | File | Duration | Rerun |
-|---|---|---|---|---|---|---|
-| 48266124226 | main | 1b8ad8c | os (5) | src/os/sqlite-lease.test.ts | 8s | Attempt 2 was cancelled before it finished, by a later push to main (the workflow cancels in-progress runs per ref). No completed rerun. Unresolved and superseded by the run on bac7d6d (see below). Not rerun a third time by decision. |
-| 48256205456 | docs/results-e7 | 349a928 | os (7) | src/os/process-recovery.test.ts | 8s | Attempt 2, failed jobs only: all 8 shards passed. |
-| 48272554277 | docs/os-tests-observed-failures | 1e3a9a1 | os (7) | src/os/process-recovery.test.ts | 9s | Not rerun. Attempt 1 ran the branch's old `os-tests.yml` (the branch predates the workflow change), so no log tail was printed and no log was uploaded. The test name inside the file is not recorded. |
-| 48194184608 | main | 2b83cb3 | os (5) | src/os/local-worker-process.test.ts | 58s | Attempt 2: shard 5 cancelled, the other 7 passed. Attempt 3: all 8 passed. |
-| 48057695973 | fix/repair-dependencies-and-cwd | 2fa210f | os (3) | src/os/planner.test.ts | 1s | Not rerun. This is the only attempt. |
-| 48048617667 | main | 99d3c64 | os (1) | not named in the log | n/a | Not rerun. This is the only attempt. |
+| Run | Workflow | Branch | Commit | Shard | File | Duration | Rerun |
+|---|---|---|---|---|---|---|---|
+| 48266124226 | os tests | main | 1b8ad8c | os (5) | src/os/sqlite-lease.test.ts | 8s | Attempt 2 was cancelled before it finished, by a later push to main (the workflow cancels in-progress runs per ref). No completed rerun. Unresolved and superseded by the run on bac7d6d (see below). Not rerun a third time by decision. |
+| 48256205456 | os tests | docs/results-e7 | 349a928 | os (7) | src/os/process-recovery.test.ts | 8s | Attempt 2, failed jobs only: all 8 shards passed. |
+| 48272554277 | os tests | docs/os-tests-observed-failures | 1e3a9a1 | os (7) | src/os/process-recovery.test.ts | 9s | Not rerun. Attempt 1 ran the branch's old `os-tests.yml` (the branch predates the workflow change), so no log tail was printed and no log was uploaded. The test name inside the file is not recorded. |
+| 48194184608 | os tests | main | 2b83cb3 | os (5) | src/os/local-worker-process.test.ts | 58s | Attempt 2: shard 5 cancelled, the other 7 passed. Attempt 3: all 8 passed. |
+| 48057695973 | os tests | fix/repair-dependencies-and-cwd | 2fa210f | os (3) | src/os/planner.test.ts | 1s | Not rerun. This is the only attempt. |
+| 48048617667 | os tests | main | 99d3c64 | os (1) | not named in the log | n/a | Not rerun. This is the only attempt. |
+| 48303756885 | CI | main | 327333e | api (22) | src/os/local-worker-process.test.ts | 55s | Attempt 2, failed job only: passed. |
 
 Notes on the rows:
 
 - 48048617667: the shard ended with exit code 124 and no `FAIL` or `TIMEOUT` line for any file. The workflow comment in `os-tests.yml` describes this as the behaviour of the loop before it was changed to record a timeout per file. The file is not identifiable from the log.
 - 48266124226 and 48256205456: the log shows `FAIL` for the file and no `not ok` line under it. The workflow prints only lines starting with `not ok` or `# pass` or `# fail` from the file's log, and keeps the file's full log only in `/tmp` on the runner. The failing test name and assertion were therefore not recorded. They cannot be recovered from these runs.
 - The failing runs are on diffs that touch only docs or `experiments/` (48266124226, 48256205456). 48194184608, 48057695973 and 48048617667 were not checked for their diffs when this was written.
+- 48303756885, the only `CI` row here: `src/os/local-worker-process.test.ts:150`, test `the actual local worker executes real browser actions and stores a screenshot artifact`, 55,009 ms against the test's own 90,000 ms budget. `assert.equal(opened.ok, true, ...)` failed with `{"ok":false,"tool":"browser.open","error":"Tool browser.open timed out after 55000ms","durationMs":55001}`. The test skips itself when no browser binary is available, so a browser was available in this job. The same tree passed `ci.yml` 48296272708 on branch `fix/restart-resume-in-place` (head 4fc81b0), and the three preceding main runs, 81423d0, adba4e1 and 408ddf0, were green. This is the second instance of this file in two days: the first is 48194184608 above, also a timeout, also green on identical code nearby. No cause is claimed here and it is not labelled a flake.
 
 ## Records in the repository
 
