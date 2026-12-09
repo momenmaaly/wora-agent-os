@@ -44,9 +44,10 @@ attempts at a hard problem" limit.
 **1.5 Fix its own failures.** A failed task is retried inside the mission up to
 the attempt limit, a mission that exhausts its runs is capped and backed off
 rather than retried forever (`os/retry-policy.ts`), and a mission that ended
-because the process died is reconciled and re-queued as a recovery item by
-`reconcileMaster` (`os/mission-runtime.ts`). The system repairs itself without
-being asked.
+because the process died is resumed in place by `reconcileMaster`
+(`os/mission-runtime.ts`), keeping the tasks it had already completed, and only
+a mission that failed on its own merits is re-queued as a recovery item. The
+system repairs itself without being asked.
 
 ---
 
