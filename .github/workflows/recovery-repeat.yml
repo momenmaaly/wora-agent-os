@@ -24,6 +24,12 @@ on:
 permissions:
   contents: read
 
+# One run at a time: a new push replaces the previous run so both arms always
+# report against one head and one run id.
+concurrency:
+  group: recovery-repeat
+  cancel-in-progress: true
+
 jobs:
   repeat:
     runs-on: ubuntu-latest
@@ -78,4 +84,63 @@ jobs:
         with:
           name: recovery-repeat
           path: ${{ runner.temp }}/recovery-repeat
+          if-no-files-found: warn
+
+  # Arm two: the condition the red actually happened under. npm test reaches the os
+  # files through src/scripts/test-safe-os.mjs, which runs them all in one node --test
+  # invocation with the default file parallelism. The file alone cannot reproduce a
+  # failure that needs that load, so this repeats the whole selection as it runs there.
+  repeat-full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: api-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+      - run: npm ci
+      - name: Run the full os suite repeatedly
+        env:
+          REPEATS: '3'
+        run: |
+          set -u
+          out="$RUNNER_TEMP/recovery-repeat-full"
+          mkdir -p "$out"
+          : > "$out/summary.txt"
+          failed=0
+          for i in $(seq 1 "$REPEATS"); do
+            dump="$out/repeat-$i.json"
+            log="$out/repeat-$i.log"
+            started=$(date +%s)
+            WORA_RECOVERY_DUMP="$dump" node src/scripts/test-safe-os.mjs > "$log" 2>&1
+            code=$?
+            took=$(( $(date +%s) - started ))
+            if [ "$code" -eq 0 ]; then
+              printf 'full suite repeat %s: pass in %ss\n' "$i" "$took" | tee -a "$out/summary.txt"
+            else
+              failed=$(( failed + 1 ))
+              printf 'full suite repeat %s: FAIL exit %s after %ss\n' "$i" "$code" "$took" | tee -a "$out/summary.txt"
+              grep -E 'not ok|AssertionError|timed out after|# fail' "$log" | head -40
+              if [ -f "$dump" ]; then
+                printf 'repeat %s dump:\n' "$i"
+                cat "$dump"
+                printf '\n'
+              else
+                printf 'repeat %s wrote no dump\n' "$i"
+              fi
+            fi
+          done
+          printf 'FULL-SUITE-SUMMARY repeats=%s failed=%s passed=%s\n' "$REPEATS" "$failed" "$(( REPEATS - failed ))" | tee -a "$out/summary.txt"
+          if [ "$failed" -gt 0 ]; then exit 1; fi
+      - name: Keep every full-suite repeat's log and dump
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovery-repeat-full
+          path: ${{ runner.temp }}/recovery-repeat-full
           if-no-files-found: warn
