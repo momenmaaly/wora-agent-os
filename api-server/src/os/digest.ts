@@ -70,8 +70,27 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
     if (!approval['mission_id']) unknown.push(`approval \`${String(approval['id'])}\` has no mission attached, so nothing will resume on a decision`);
   }
 
+  /* When the store was last written, from the store itself. A digest that cannot
+     say how fresh its own source is cannot tell a quiet day from a day nothing ran. */
+  const lastWrite = [
+    ['os_master_mission_backlog', 'updated_at'],
+    ['os_missions', 'updated_at'],
+    ['os_approvals', 'created_at'],
+  ]
+    .map(([table, column]) => (db.prepare(`SELECT MAX(${column}) AS at FROM ${table} WHERE workspace_id = ?`).get(workspaceId) as { at?: string | null } | undefined)?.at ?? null)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .pop() ?? null;
+  if (lastWrite) {
+    const hours = Math.max(0, Math.round((now.getTime() - new Date(lastWrite).getTime()) / 3_600_000));
+    if (hours >= 24) {
+      unknown.push(`the store itself was last written ${hours} hours ago (${lastWrite}), so if you expected work today, no run touched it`);
+    }
+  }
+
   const lines: string[] = [];
   lines.push(`# Wora digest - ${stamp} UTC`, '');
+  lines.push(`Store: last written ${lastWrite ?? 'at a time the store does not record'}.`, '');
   lines.push(`Missions: ${items.length} in the queue - ${bucket.completed.length} completed, ${bucket.failed.length} failed, ${bucket.awaiting_approval.length} awaiting your approval, ${bucket.other.length} in progress or pending.`, '');
 
   if (bucket.awaiting_approval.length) {
