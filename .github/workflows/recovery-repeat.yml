@@ -1,0 +1,76 @@
+# Diagnostic only, not part of the pipeline.
+#
+# The process-boundary recovery test (src/os/mission-runtime-process.test.ts) failed
+# once on ce2cb32 and passed on a rerun of the same commit. One red and one green on
+# the same code is an intermittent result, and a single rerun cannot say which way it
+# leans. This runs the same file N times in one job, sequentially, one process per
+# repeat, with the failure dump on, and prints how many repeats failed plus the dump
+# of every failing repeat. The test file itself is untouched.
+name: Recovery repeat
+
+on:
+  workflow_dispatch:
+    inputs:
+      repeats:
+        description: How many times to run the recovery test file
+        required: false
+        default: '10'
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: api-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+      - run: npm ci
+      - name: Run the recovery test repeatedly
+        env:
+          REPEATS: ${{ inputs.repeats }}
+        run: |
+          set -u
+          out="$RUNNER_TEMP/recovery-repeat"
+          mkdir -p "$out"
+          : > "$out/summary.txt"
+          failed=0
+          for i in $(seq 1 "$REPEATS"); do
+            dump="$out/repeat-$i.json"
+            log="$out/repeat-$i.log"
+            started=$(date +%s)
+            WORA_RECOVERY_DUMP="$dump" node --import tsx --test src/os/mission-runtime-process.test.ts > "$log" 2>&1
+            code=$?
+            took=$(( $(date +%s) - started ))
+            if [ "$code" -eq 0 ]; then
+              printf 'repeat %s: pass in %ss\n' "$i" "$took" | tee -a "$out/summary.txt"
+            else
+              failed=$(( failed + 1 ))
+              printf 'repeat %s: FAIL exit %s after %ss\n' "$i" "$code" "$took" | tee -a "$out/summary.txt"
+              grep -E 'AssertionError|timed out after|# fail|not ok' "$log" | head -20
+              if [ -f "$dump" ]; then
+                printf 'repeat %s dump:\n' "$i"
+                cat "$dump"
+                printf '\n'
+              else
+                printf 'repeat %s wrote no dump\n' "$i"
+              fi
+            fi
+          done
+          printf 'REPEAT-SUMMARY repeats=%s failed=%s passed=%s\n' "$REPEATS" "$failed" "$(( REPEATS - failed ))" | tee -a "$out/summary.txt"
+          if [ "$failed" -gt 0 ]; then exit 1; fi
+      - name: Keep every repeat's log and dump
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovery-repeat
+          path: ${{ runner.temp }}/recovery-repeat
+          if-no-files-found: warn
