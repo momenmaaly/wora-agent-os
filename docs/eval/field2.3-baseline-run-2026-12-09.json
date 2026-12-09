@@ -1,0 +1,307 @@
+{
+  "id": "run-prereg-20261209-field23-baseline-seed-20261209",
+  "prereg_id": "prereg-20261209-field23-baseline",
+  "prereg_sha256": "aab94caee7b434f1bce3596f53d733f614b8b38274ccabf8a878b6adcbaeb932",
+  "field": "field2",
+  "family": "combinatorics",
+  "seed": 20261209,
+  "seed_commitment_sha256": "1a3242c39d919fd67d9c442692ad402c04cbc2645639348e0e2da866024f2bf1",
+  "generator": "generator-combinatorics@1",
+  "checker": "combinatorics-bruteforce@1",
+  "baseline": {
+    "id": "baseline-closed-form@1",
+    "sha256": "b69ecf486c3b6868544196979376ee1d514e869883a613646b53a7c6e53639f0"
+  },
+  "threshold": {
+    "metric": "fraction of the 30 problems whose answer the checker accepts",
+    "min_fraction": 0.95,
+    "min_correct": 29,
+    "of": 30,
+    "attempts_per_problem": 1
+  },
+  "counts": {
+    "problems": 30,
+    "accepted": 30,
+    "rejected": 0
+  },
+  "score": 1,
+  "threshold_met": true,
+  "verdict": "calibrated",
+  "reading": "Harness calibration only, not a capability result. The generator, the baseline solver, the enumeration checker and the problem record worked together under one recorded seed. Because a deterministic closed form solves field 2.3 exactly, this family cannot separate a candidate from a baseline: it is a control family.",
+  "started_at": "2026-12-09T11:03:22.011Z",
+  "finished_at": "2026-12-09T11:03:22.014Z",
+  "git_commit": "df0fbb7096cc53fa6dd4ec0241d9b1efde83135b",
+  "node_version": "v22.23.5",
+  "problems": [
+    {
+      "id": "field2.3/combinatorics-0001",
+      "prompt": "Let S = {1,...,8}. Count the subsets T of S with |T| = 3 and no two consecutive elements.",
+      "answer": 20,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=8, k=3",
+      "accepted": true,
+      "checker_reason": "enumerated 20",
+      "checker_counted": 20
+    },
+    {
+      "id": "field2.3/combinatorics-0002",
+      "prompt": "Let S = {1,...,13}. Count the subsets T of S with |T| = 3 and no two consecutive elements.",
+      "answer": 165,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=13, k=3",
+      "accepted": true,
+      "checker_reason": "enumerated 165",
+      "checker_counted": 165
+    },
+    {
+      "id": "field2.3/combinatorics-0003",
+      "prompt": "Let S = {1,...,16}. Count the subsets T of S with |T| = 3 and no two consecutive elements.",
+      "answer": 364,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=16, k=3",
+      "accepted": true,
+      "checker_reason": "enumerated 364",
+      "checker_counted": 364
+    },
+    {
+      "id": "field2.3/combinatorics-0004",
+      "prompt": "Let S = {1,...,9}. Count the subsets T of S with |T| = 3 and no two consecutive elements.",
+      "answer": 35,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=9, k=3",
+      "accepted": true,
+      "checker_reason": "enumerated 35",
+      "checker_counted": 35
+    },
+    {
+      "id": "field2.3/combinatorics-0005",
+      "prompt": "Let S = {1,...,11}. Count the subsets T of S with |T| = 4 and no two consecutive elements.",
+      "answer": 70,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=11, k=4",
+      "accepted": true,
+      "checker_reason": "enumerated 70",
+      "checker_counted": 70
+    },
+    {
+      "id": "field2.3/combinatorics-0006",
+      "prompt": "Let S = {1,...,8}. Count the subsets T of S with |T| = 3 and no two consecutive elements.",
+      "answer": 20,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=8, k=3",
+      "accepted": true,
+      "checker_reason": "enumerated 20",
+      "checker_counted": 20
+    },
+    {
+      "id": "field2.3/combinatorics-0007",
+      "prompt": "Let S = {1,...,9}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 28,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=9, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 28",
+      "checker_counted": 28
+    },
+    {
+      "id": "field2.3/combinatorics-0008",
+      "prompt": "Let S = {1,...,10}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 36,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=10, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 36",
+      "checker_counted": 36
+    },
+    {
+      "id": "field2.3/combinatorics-0009",
+      "prompt": "Let S = {1,...,12}. Count the subsets T of S with |T| = 3 and no two consecutive elements.",
+      "answer": 120,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=12, k=3",
+      "accepted": true,
+      "checker_reason": "enumerated 120",
+      "checker_counted": 120
+    },
+    {
+      "id": "field2.3/combinatorics-0010",
+      "prompt": "Let S = {1,...,16}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 105,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=16, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 105",
+      "checker_counted": 105
+    },
+    {
+      "id": "field2.3/combinatorics-0011",
+      "prompt": "Let S = {1,...,10}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 36,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=10, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 36",
+      "checker_counted": 36
+    },
+    {
+      "id": "field2.3/combinatorics-0012",
+      "prompt": "Let S = {1,...,11}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 45,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=11, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 45",
+      "checker_counted": 45
+    },
+    {
+      "id": "field2.3/combinatorics-0013",
+      "prompt": "Let S = {1,...,16}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 105,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=16, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 105",
+      "checker_counted": 105
+    },
+    {
+      "id": "field2.3/combinatorics-0014",
+      "prompt": "Let S = {1,...,9}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 28,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=9, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 28",
+      "checker_counted": 28
+    },
+    {
+      "id": "field2.3/combinatorics-0015",
+      "prompt": "Let S = {1,...,12}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 55,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=12, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 55",
+      "checker_counted": 55
+    },
+    {
+      "id": "field2.3/combinatorics-0016",
+      "prompt": "Let S = {1,...,12}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 55,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=12, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 55",
+      "checker_counted": 55
+    },
+    {
+      "id": "field2.3/combinatorics-0017",
+      "prompt": "Let S = {1,...,13}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 66,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=13, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 66",
+      "checker_counted": 66
+    },
+    {
+      "id": "field2.3/combinatorics-0018",
+      "prompt": "Let S = {1,...,8}. Count the subsets T of S with |T| = 3 and no two consecutive elements.",
+      "answer": 20,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=8, k=3",
+      "accepted": true,
+      "checker_reason": "enumerated 20",
+      "checker_counted": 20
+    },
+    {
+      "id": "field2.3/combinatorics-0019",
+      "prompt": "Let S = {1,...,13}. Count the subsets T of S with |T| = 3 and no two consecutive elements.",
+      "answer": 165,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=13, k=3",
+      "accepted": true,
+      "checker_reason": "enumerated 165",
+      "checker_counted": 165
+    },
+    {
+      "id": "field2.3/combinatorics-0020",
+      "prompt": "Let S = {1,...,8}. Count the subsets T of S with |T| = 4 and no two consecutive elements.",
+      "answer": 5,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=8, k=4",
+      "accepted": true,
+      "checker_reason": "enumerated 5",
+      "checker_counted": 5
+    },
+    {
+      "id": "field2.3/combinatorics-0021",
+      "prompt": "Let S = {1,...,14}. Count the subsets T of S with |T| = 3 and no two consecutive elements.",
+      "answer": 220,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=14, k=3",
+      "accepted": true,
+      "checker_reason": "enumerated 220",
+      "checker_counted": 220
+    },
+    {
+      "id": "field2.3/combinatorics-0022",
+      "prompt": "Let S = {1,...,13}. Count the subsets T of S with |T| = 4 and no two consecutive elements.",
+      "answer": 210,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=13, k=4",
+      "accepted": true,
+      "checker_reason": "enumerated 210",
+      "checker_counted": 210
+    },
+    {
+      "id": "field2.3/combinatorics-0023",
+      "prompt": "Let S = {1,...,13}. Count the subsets T of S with |T| = 3 and no two consecutive elements.",
+      "answer": 165,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=13, k=3",
+      "accepted": true,
+      "checker_reason": "enumerated 165",
+      "checker_counted": 165
+    },
+    {
+      "id": "field2.3/combinatorics-0024",
+      "prompt": "Let S = {1,...,15}. Count the subsets T of S with |T| = 4 and no two consecutive elements.",
+      "answer": 495,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=15, k=4",
+      "accepted": true,
+      "checker_reason": "enumerated 495",
+      "checker_counted": 495
+    },
+    {
+      "id": "field2.3/combinatorics-0025",
+      "prompt": "Let S = {1,...,10}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 36,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=10, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 36",
+      "checker_counted": 36
+    },
+    {
+      "id": "field2.3/combinatorics-0026",
+      "prompt": "Let S = {1,...,16}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 105,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=16, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 105",
+      "checker_counted": 105
+    },
+    {
+      "id": "field2.3/combinatorics-0027",
+      "prompt": "Let S = {1,...,14}. Count the subsets T of S with |T| = 3 and no two consecutive elements.",
+      "answer": 220,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=14, k=3",
+      "accepted": true,
+      "checker_reason": "enumerated 220",
+      "checker_counted": 220
+    },
+    {
+      "id": "field2.3/combinatorics-0028",
+      "prompt": "Let S = {1,...,9}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 28,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=9, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 28",
+      "checker_counted": 28
+    },
+    {
+      "id": "field2.3/combinatorics-0029",
+      "prompt": "Let S = {1,...,15}. Count the subsets T of S with |T| = 3 and no two consecutive elements.",
+      "answer": 286,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=15, k=3",
+      "accepted": true,
+      "checker_reason": "enumerated 286",
+      "checker_counted": 286
+    },
+    {
+      "id": "field2.3/combinatorics-0030",
+      "prompt": "Let S = {1,...,17}. Count the subsets T of S with |T| = 2 and no two consecutive elements.",
+      "answer": 120,
+      "method": "baseline-closed-form@1: C(n-k+1, k) at n=17, k=2",
+      "accepted": true,
+      "checker_reason": "enumerated 120",
+      "checker_counted": 120
+    }
+  ]
+}
