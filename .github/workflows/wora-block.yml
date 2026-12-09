@@ -1,9 +1,14 @@
 # Wora's day, cut into blocks that survive the runner.
 #
 # A GitHub-hosted runner is killed at six hours and keeps nothing afterwards, so
-# Wora runs blocks instead of one long process. The schedule asks hourly, because
-# a GitHub cron fire can be delayed by hours or dropped entirely: an hourly ask
-# turns one lost fire into a delay of an hour rather than a lost day. Each block:
+# Wora runs blocks instead of one long process. The schedule below asks hourly,
+# but as of 2026-12-09 this repository's scheduled events are not being delivered
+# at all: nine elapsed hourly slots from 2026-12-08T17:00Z produced zero runs, and
+# a probe workflow at minute 23 produced zero runs too, so the minute of the hour
+# is not the cause. A cron line here is not a trigger. Until the owner chooses an
+# external trigger, blocks are started by `workflow_dispatch` or by running
+# `block-run.ts` directly, and every run started that way must be reported as a
+# dispatch, never as a scheduled run. Each block:
 #   - restores wora-os.db and block-state.json from the last checkpoint,
 #   - runs missions until its own time budget, not a mission count,
 #   - snapshots both files every few minutes to the `wora-state` release, so a
