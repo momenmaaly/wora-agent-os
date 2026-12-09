@@ -1,0 +1,60 @@
+{
+  "id": "prereg-20261209-field23-baseline",
+  "created_at": "2026-12-09T11:00:00Z",
+  "status": "committed before any baseline solver or runner exists",
+  "field": "field2",
+  "domain": "combinatorics",
+  "family": "combinatorics",
+  "purpose": "harness calibration. Not a capability claim.",
+  "algorithm": {
+    "id": "baseline-closed-form@1",
+    "kind": "deterministic closed form, no provider key, no network, no spend",
+    "statement": "read n and k from the problem prompt as the prompt states them, and answer C(n-k+1, k) = (n-k+1)! / (k! (n-2k+1)!)",
+    "shared_method_note": "the generator also computes C(n-k+1, k); the checker counts by enumeration and never imports the generator. A baseline that agrees with the checker calibrates the harness. It cannot separate a candidate from a baseline, because the baseline already solves this family exactly."
+  },
+  "generator": "generator-combinatorics@1",
+  "checker": "combinatorics-bruteforce@1",
+  "pinned_files": {
+    "api-server/src/os/eval/combinatorics-generator.ts": "ea280f5f5a616aa78d5fcf8cf22a98d7690c03b879469d0b75faf009fe71593a",
+    "api-server/src/os/eval/combinatorics-checker.ts": "20e7f7c41a8eee8fe2f86c02920551072d1b0562b68aaebcd6ae6eceddf08bfb",
+    "api-server/src/os/eval/problem-record.ts": "f94ab5e2387022d6ae3fabd91e8a3fd4c9d9d8aa1ab839bd515e0ca1aad5d1de"
+  },
+  "seed_set": {
+    "members": 1,
+    "problems_per_seed": 30,
+    "total_problems": 30,
+    "template": "no-consecutive-subsets",
+    "commitment": "sha256 of the ASCII string field2.3-baseline|<seed>",
+    "commitment_sha256": "1a3242c39d919fd67d9c442692ad402c04cbc2645639348e0e2da866024f2bf1",
+    "revealed_after_run": true,
+    "limitation": "the seed is a 32-bit integer, so this commitment stops the author from changing the seed after seeing results. It does not hide the seed from anyone who guesses it."
+  },
+  "threshold": {
+    "metric": "fraction of the 30 problems whose answer the checker accepts",
+    "min_fraction": 0.95,
+    "min_correct": 29,
+    "of": 30,
+    "attempts_per_problem": 1
+  },
+  "expected_outcome": {
+    "score": "at or near 1.0",
+    "reading_if_met": [
+      "the harness works end to end: generator, baseline solver, checker and problem record under one recorded seed",
+      "field 2.3 is a control family. A deterministic closed form solves it exactly, so a family a closed form wins cannot discriminate a candidate from a baseline. Recorded as a negative finding at the same weight as a positive one."
+    ],
+    "reading_if_not_met": "a harness defect, recorded as such. The seed and the threshold are not changed in response, and no reroll happens."
+  },
+  "controls": [
+    "leakage: the seed hash is committed here, before the run, and revealed only after it",
+    "single-metric dependence: the checker counts by enumeration and shares no code with the generator's closed form",
+    "post-hoc editing: the generator, checker and problem-record files are pinned by sha256 here; the runner refuses a mismatch",
+    "memorisation: problems are generated at run time from the seed and are never stored before it"
+  ],
+  "stopping_rule": {
+    "problems": 30,
+    "attempts_per_problem": 1,
+    "end": "one pass, no retries, no rerolls"
+  },
+  "baseline_sha256": "b69ecf486c3b6868544196979376ee1d514e869883a613646b53a7c6e53639f0",
+  "revisions": []
+}
