@@ -1,0 +1,61 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-digest-'));
+const WS = 'digest-ws';
+process.env['NODE_ENV'] = 'test';
+process.env['WORA_OS_DB'] = path.join(TMP, 'wora-os.db');
+
+const { getOsDb } = await import('./db.js');
+const { renderDigest } = await import('./digest.js');
+const { registerMasterMission, addBacklogItem } = await import('./mission-runtime.js');
+process.on('exit', () => rmSync(TMP, { recursive: true, force: true }));
+
+test('an empty store is refused rather than rendered as an empty digest', () => {
+  assert.throws(() => renderDigest(WS), /refusing to render an empty digest/);
+});
+
+test('the digest shows the parked gate item, the failure with its reason, the completed mission, and what it cannot see', () => {
+  const db = getOsDb();
+  const now = new Date().toISOString();
+  const master = registerMasterMission(WS, {
+    key: 'digest', title: 'Digest', objective: 'Render a digest from the store.',
+    objectives: [{ title: 'Objective', priority: 100, milestones: [{ title: 'Milestone', acceptance: ['Evidence recorded'] }], backlog: [] }],
+  } as never, 'test');
+  const add = (title: string, status: string, extra: Record<string, unknown> = {}) => addBacklogItem(WS, master.id, {
+    title, objective: title, kind: 'verification', priority: 100, status, maxAttempts: 2, requiresModel: false, ...extra,
+  } as never, 'test');
+
+  const mission = db.prepare('INSERT INTO os_missions (id, workspace_id, objective, status, outcome_status, summary, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)');
+  mission.run('msn_gate', WS, 'push a patch', 'awaiting_approval', 'requires_human_review', 'waiting', now, now);
+  mission.run('msn_failed', WS, 'fetch', 'failed', 'failed', 'no source could be read', now, now);
+  mission.run('msn_done', WS, 'summarize', 'completed', 'partially_verified', 'done', now, now);
+  db.prepare('INSERT INTO os_approvals (id, workspace_id, mission_id, tool_id, action_class, action_summary, status, payload_digest, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run('apr_gate', WS, 'msn_gate', 'code.push', 'C', 'push a patch', 'pending', 'digest-x', now, new Date(Date.now() + 86_400_000).toISOString());
+  db.prepare('INSERT INTO os_artifacts (id, workspace_id, mission_id, name, kind, content, created_at) VALUES (?,?,?,?,?,?,?)')
+    .run('art_done', WS, 'msn_done', 'summary.md', 'text', 'hello world', now);
+
+  const gate = add('Push a patch that needs owner approval', 'running');
+  const failed = add('Fetch a source that is not there', 'failed', { blockerReason: 'UNSAFE_PORT: Only approved ports are allowed' });
+  const done = add('Summarize the page', 'completed');
+  const never = add('An item nothing ever picked up', 'ready');
+  const link = db.prepare('UPDATE os_master_mission_backlog SET mission_id = ? WHERE id = ?');
+  link.run('msn_gate', gate.id);
+  link.run('msn_failed', failed.id);
+  link.run('msn_done', done.id);
+  db.prepare('UPDATE os_master_mission_backlog SET attempts = 2 WHERE id = ?').run(failed.id);
+
+  const { text, counts } = renderDigest(WS);
+  assert.ok(text.includes('## Waiting on you'), 'no waiting section');
+  assert.ok(text.includes(`- \`${gate.id}\` Push a patch that needs owner approval - awaiting your approval: approval \`apr_gate\` for \`code.push\` (class C)`), `gate line wrong: ${text}`);
+  assert.ok(text.includes('## Failed'), 'no failed section');
+  assert.ok(text.includes(`- \`${failed.id}\` Fetch a source that is not there - failed after 2 of 2 attempts: UNSAFE_PORT: Only approved ports are allowed`), `failed line wrong: ${text}`);
+  assert.ok(text.includes('## Completed'), 'no completed section');
+  assert.ok(text.includes(`- \`${done.id}\` Summarize the page - completed with artifact \`art_done\` (11 bytes)`), `completed line wrong: ${text}`);
+  assert.ok(text.includes('## What this digest cannot see'), 'no cannot-see section');
+  assert.ok(text.includes(`- \`${never.id}\` never ran: it has no mission, so its outcome is unknown`), `unknown line wrong: ${text}`);
+  assert.deepEqual(counts, { items: 4, completed: 1, failed: 1, awaiting: 1, other: 1, unknown: 1 });
+});

@@ -220,6 +220,48 @@ jobs:
           git --git-dir="$base" for-each-ref --format='%(refname)'
           echo "- scratch remote refs after: \`$(git --git-dir="$base" for-each-ref --format='%(refname)' | tr '\n' ' ')\`" >> "$GITHUB_STEP_SUMMARY"
 
+      # Rendered from the store this run restored, at the end of the run: the digest
+      # is a reading of the checkpoint, not a retelling of the run's own notes. It
+      # runs even when the queue step failed, because a bad day is exactly the day
+      # the digest matters, and it fails rather than emit an empty digest.
+      - name: Render the digest from the restored store
+        id: digest
+        if: always()
+        working-directory: api-server
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/wora-queue/wora-os.db
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+        run: |
+          set -eu
+          file="${RUNNER_TEMP}/wora-queue/digest.md"
+          npx tsx src/scripts/queue-digest.mjs "$file"
+          bytes=$(wc -c < "$file" | tr -d ' ')
+          if [ "${bytes:-0}" -lt 40 ]; then
+            echo "::error::the digest came out empty"
+            exit 1
+          fi
+          {
+            echo "digest_file=$file"
+            echo "digest_bytes=$bytes"
+            echo "digest<<DIGEST_EOF"
+            cat "$file"
+            echo "DIGEST_EOF"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo ""
+            echo "## Digest"
+            echo ""
+            cat "$file"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the digest
+        if: always() && steps.digest.outputs.digest_file != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: wora-digest
+          path: ${{ steps.digest.outputs.digest_file }}
+          if-no-files-found: error
+
       - name: Read the checkpoint back and prove what is stored
         if: always()
         working-directory: api-server

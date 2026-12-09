@@ -8,7 +8,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
@@ -121,6 +121,34 @@ function dbQuery<T>(sql: string, ...params: Array<string | number>): T[] {
   } finally { db.close(); }
 }
 
+/**
+ * What a red in this file has to carry: the run rows, the task row and the failure
+ * reason, printed and written out. The job's store is a temp file that dies with the
+ * job, so without this a red arrives with its reason already erased and costs a
+ * rerun and a guess every time.
+ */
+function dumpRecovery(masterId: string, missionId: string): { runs: Array<Record<string, unknown>>; tasks: Array<Record<string, unknown>>; mission: Record<string, unknown> | undefined } {
+  const runs = dbQuery<Record<string, unknown>>('SELECT id, task_id, status, attempt, summary, issues, started_at, finished_at FROM os_runs WHERE mission_id = ? ORDER BY started_at', missionId);
+  const tasks = dbQuery<Record<string, unknown>>('SELECT id, tool, status, detail FROM os_tasks WHERE mission_id = ? ORDER BY order_index', missionId);
+  const mission = dbQuery<Record<string, unknown>>('SELECT id, status, outcome_status, summary FROM os_missions WHERE id = ?', missionId)[0];
+  let events: Array<Record<string, unknown>> = [];
+  try {
+    events = dbQuery<Record<string, unknown>>('SELECT event, backlog_id, detail, created_at FROM os_master_mission_events WHERE master_id = ? ORDER BY created_at', masterId);
+  } catch (err) {
+    events = [{ event: 'events-unreadable', detail: err instanceof Error ? err.message : String(err) }];
+  }
+  const payload = { masterId, missionId, mission, tasks, runs, events };
+  const file = process.env['WORA_RECOVERY_DUMP'] ?? path.join(TMP, 'recovery-dump.json');
+  try {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, `${JSON.stringify(payload, null, 2)}\n`);
+  } catch (err) {
+    console.error(`recovery dump could not be written to ${file}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  console.log(`RECOVERY-DUMP ${JSON.stringify(payload)}`);
+  return { runs, tasks, mission };
+}
+
 function dbRun(sql: string, ...params: Array<string | number>): void {
   const db = new DatabaseSync(DB_PATH);
   try {
@@ -225,9 +253,14 @@ test('worker process continues a master mission, survives API restart and SIGKIL
     assert.ok(missionCounts.every((row) => Number(row.n) === 1), 'no backlog item has duplicate missions');
 
     const slowMission = backlog.find((item) => item.title === 'Slow research item')!.mission_id!;
-    const runs = dbQuery<{ status: string }>('SELECT status FROM os_runs WHERE mission_id = ? ORDER BY started_at', slowMission);
-    assert.ok(runs.some((run) => ['interrupted', 'failed', 'retrying'].includes(run.status)), 'the killed attempt is recorded honestly');
-    assert.ok(runs.some((run) => run.status === 'completed'), `the recovered attempt completed; runs for ${slowMission}: ${JSON.stringify(runs)}`);
+    /* Printed before the assertions so a red carries the reason, not just a status. */
+    const recovery = dumpRecovery(masterId, slowMission);
+    const runs = recovery.runs.map((run) => ({ status: String(run['status']), attempt: run['attempt'], summary: run['summary'] }));
+    const taskDetail = recovery.tasks.map((task) => ({ tool: task['tool'], status: task['status'], detail: task['detail'] }));
+    assert.ok(runs.some((run) => ['interrupted', 'failed', 'retrying'].includes(run.status)), `the killed attempt is recorded honestly; runs for ${slowMission}: ${JSON.stringify(runs)} task: ${JSON.stringify(taskDetail)}`);
+    /* The expectation below is unchanged: the recovered attempt must complete. The
+       message only says why it did not, so a red is diagnosable after the fact. */
+    assert.ok(runs.some((run) => run.status === 'completed'), `the recovered attempt completed; runs for ${slowMission}: ${JSON.stringify(runs)} task: ${JSON.stringify(taskDetail)} mission: ${JSON.stringify(recovery.mission)}`);
 
     const events = dbQuery<{ event: string; n: number }>(
       'SELECT event, COUNT(*) AS n FROM os_master_mission_events WHERE master_id = ? GROUP BY event', masterId,
