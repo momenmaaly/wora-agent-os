@@ -1,0 +1,65 @@
+# os-tests: observed failures
+
+A record of red runs of the `WORA os tests` workflow (`.github/workflows/os-tests.yml`) that were seen on 8 and 9 December 2026, with what the run logs and the repository's own notes say. It lists what was observed. It does not explain causes. It is not a list of known-flaky tests: no such list exists in this repository, and nothing here establishes that any test below is flaky.
+
+Written 9 December 2026. Source for every row: the GitHub Actions run and job logs, read through the API.
+
+## Runs
+
+Shard is the matrix job name, `os (N)`, N of 8. Duration is the file's own time as the job printed it.
+
+| Run | Branch | Commit | Shard | File | Duration | Rerun |
+|---|---|---|---|---|---|---|
+| 48266124226 | main | 1b8ad8c | os (5) | src/os/sqlite-lease.test.ts | 8s | Attempt 2 was cancelled before it finished, by a later push to main (the workflow cancels in-progress runs per ref). No completed rerun. Unresolved and superseded by the run on bac7d6d (see below). Not rerun a third time by decision. |
+| 48256205456 | docs/results-e7 | 349a928 | os (7) | src/os/process-recovery.test.ts | 8s | Attempt 2, failed jobs only: all 8 shards passed. |
+| 48272554277 | docs/os-tests-observed-failures | 1e3a9a1 | os (7) | src/os/process-recovery.test.ts | 9s | Not rerun. Attempt 1 ran the branch's old `os-tests.yml` (the branch predates the workflow change), so no log tail was printed and no log was uploaded. The test name inside the file is not recorded. |
+| 48194184608 | main | 2b83cb3 | os (5) | src/os/local-worker-process.test.ts | 58s | Attempt 2: shard 5 cancelled, the other 7 passed. Attempt 3: all 8 passed. |
+| 48057695973 | fix/repair-dependencies-and-cwd | 2fa210f | os (3) | src/os/planner.test.ts | 1s | Not rerun. This is the only attempt. |
+| 48048617667 | main | 99d3c64 | os (1) | not named in the log | n/a | Not rerun. This is the only attempt. |
+
+Notes on the rows:
+
+- 48048617667: the shard ended with exit code 124 and no `FAIL` or `TIMEOUT` line for any file. The workflow comment in `os-tests.yml` describes this as the behaviour of the loop before it was changed to record a timeout per file. The file is not identifiable from the log.
+- 48266124226 and 48256205456: the log shows `FAIL` for the file and no `not ok` line under it. The workflow prints only lines starting with `not ok` or `# pass` or `# fail` from the file's log, and keeps the file's full log only in `/tmp` on the runner. The failing test name and assertion were therefore not recorded. They cannot be recovered from these runs.
+- The failing runs are on diffs that touch only docs or `experiments/` (48266124226, 48256205456). 48194184608, 48057695973 and 48048617667 were not checked for their diffs when this was written.
+
+## Records in the repository
+
+- `docs/audits/WORA_PERSONAL_PR20_PREMERGE_REVIEW.md`, line 151: a first push run on Node 22 "hit the pre-existing timing-sensitive test `sqlite: an expired owner cannot renew after another process takes over`", which waits 450 ms for another process's lease to expire. The failed job was rerun and passed. In `api-server/src/os/sqlite-lease.test.ts` that test is at line 141 and the 450 ms wait at line 149.
+- `WORA_EXECUTION_RECOVERY_REPORT.md`, around line 230: attempt 1 of CI run 48062624529 failed on `mission-runtime-process.test.ts` and passed on a rerun with no code change; the report states the flake "is recorded here rather than smoothed over".
+
+## What is not established
+
+- Whether the sqlite-lease failure in run 48266124226 is the same test as the one in the PR20 review. The log of 48266124226 does not name a test. Treat it as unproven.
+- Whether any of these failures share a cause.
+- The CI runs use Node 24 (`os-tests.yml`). The PR20 note refers to Node 22.
+
+## An observation, not a finding
+
+`sqlite-lease.test.ts`, `process-recovery.test.ts` and `local-worker-process.test.ts` each involve other processes or waiting on timing. This was noticed while collecting the rows. No analysis was done to check whether it matters.
+
+## One local check
+
+`src/os/sqlite-lease.test.ts` was run three times locally on Node 22.23.5 in `api-server`: 7 of 7 tests passed each time. The CI failure was not reproduced. This is not evidence about CI.
+
+## Run on the superseding commit
+
+Main at bac7d6d (the merge of the results docs, 9 December 2026):
+
+- `os-tests.yml` run 48269369627, attempt 1: all 8 shards passed. The sqlite-lease file did not fail.
+- `ci.yml` run 48269369410, attempt 1: failed, job `api (24)`, step `Run npm test`. This is a different workflow from the rows above. The log names the test: `the ladder above the dial: every rung held at once, three repeats`, in `api-server/src/os/parallel-candidates-ladder.test.ts`, assertion at line 86, message `level 5 held its candidates for the hold` (`actual: false, expected: true`). The same log prints `LADDER level=5 repeat=1 ... wallMs=24`, and the assertion compares that first repeat's wall time against a 25 ms hold (`HOLD_MS = 25`). The other repeats printed 25 or 26. That test was added on 9 December 2026 (commit 073be60). Earlier `ci.yml` runs on main that day passed.
+- The 1b8ad8c red is not resolved by the green `os-tests.yml` run on bac7d6d. A passing run does not show the earlier failure was harmless. Its test name was never recorded.
+
+Recurring, cause unknown, not classified as a flake: `src/os/process-recovery.test.ts` failed on shard os (7) in two runs (48256205456 and 48272554277). This is recorded as a pattern still to be investigated. It is not recorded as noise, and no cause is claimed.
+
+## A failure in an assertion, not a flake: the ladder test
+
+`ci.yml` run 48269369410 (main bac7d6d), job `api (24)`, test `the ladder above the dial: every rung held at once, three repeats` in `api-server/src/os/parallel-candidates-ladder.test.ts`. Line 86 asserted `seen[0].wallMs >= HOLD_MS` with `HOLD_MS = 25` and failed with `level 5 held its candidates for the hold`; the measured wall time was 24 ms. The concurrency assertions in the same test passed.
+
+Evidence for the cause, measured on one sandbox with Node 22.23.5: 3000 sequential `setTimeout(25)` calls. Measured with `Date.now()`, the minimum was 24 ms and 21 of 3000 read below 25. Measured with `performance.now()`, the minimum was 24.074 ms and 25 of 3000 read below 25. A Node timer can fire up to about 1 ms early under both clocks, so an exact lower bound equal to the hold was never reliable. This was one sandbox, not a CI runner.
+
+Fix: commit 1b794b4 on branch `fix/ladder-hold-tolerance`, merged to main as 5426f75. It changes only the lower bound to `HOLD_MS - 2` (`HOLD_TOLERANCE_MS = 2`) and adds a comment giving the reason. Local revert checks on that file: serialising the fan-out (`concurrency: 1`) made 2 of 4 tests fail, with `level 3 measured 1`; setting the candidates' timer to 0 while leaving the bound at 25 made 2 of 4 fail, with `level 3 held its candidates for the hold`. Branch CI was green on `ci.yml` (48273120522) and `os-tests.yml` (48273120619).
+
+## Change to make the next failure name itself
+
+`os-tests.yml` (merged to main as 2734518 from branch `ci/os-tests-name-the-failure`) prints the last 80 lines of a failing file's log and uploads capped logs of failed files. It was checked only by running the changed step locally against one passing and one failing test file, and two green CI runs of the branch (8 shard jobs each). It has not been exercised by a real red run in CI, so it is unproven until one happens. The next red `os-tests.yml` run should record the test name and assertion, and this document can be updated with them. Until then, a red run on a file with no `not ok` line has no recorded test name, which is the gap this change targets, not an explanation of any failure above.
