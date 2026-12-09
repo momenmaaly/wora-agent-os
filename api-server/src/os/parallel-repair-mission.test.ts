@@ -47,8 +47,11 @@ let server: Server;
 let baseUrl = '';
 let draws = 0;
 
-/** The three patches the fake model returns, in draw order. */
-const DRAW_PATCHES = [WRONG_VALUE_PATCH, FIXING_PATCH, STALE_CONTEXT_PATCH];
+/** Four distinct wrong patches and one correct one, so five candidates survive the
+ * identical-candidate collapse and exactly one can verify. */
+const WRONG_ADD_COMMENT = '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n-  return a - b;\n+  return a - b; // one\n }\n';
+const WRONG_MULTIPLY = '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n-  return a - b;\n+  return a * b;\n }\n';
+const DRAW_PATCHES = [WRONG_VALUE_PATCH, FIXING_PATCH, STALE_CONTEXT_PATCH, WRONG_ADD_COMMENT, WRONG_MULTIPLY];
 
 before(async () => {
   server = createServer((request, response) => {
@@ -272,4 +275,35 @@ test('a winner whose diff cannot land leaves the mission unverified', { timeout:
   assert.notEqual(mission.outcome_status, 'verified', 'a mission whose tree was never fixed is not verified');
   const detail = getMissionDetail(WS, missionId)!;
   assert.notEqual(detail.tasks[0]?.status, 'completed', 'and its task is not completed');
+});
+
+test('the concurrency ladder: a measured rung at each level', { timeout: 300_000 }, async () => {
+  withProvider();
+  const rungs = [3, 5];
+  for (const level of rungs) {
+    draws = 0;
+    process.env['WORA_REPAIR_CANDIDATES'] = String(level);
+    process.env['WORA_REPAIR_CONCURRENCY'] = String(level);
+    buildFixture();
+    setExecutionLimits(WS, { maxAttempts: 1 }, 'test');
+    const rssBefore = process.memoryUsage().rss;
+    const started = Date.now();
+    const missionId = repairMission('Repair the add function so its test passes', NO_OP_PATCH);
+    await executeMission(missionId, 'test');
+    const wallMs = Date.now() - started;
+    const rssAfter = process.memoryUsage().rss;
+    const candidates = evidenceOf(missionId)[0]?.['candidates'] as Record<string, unknown> | undefined;
+    const rows = (candidates?.['candidates'] ?? []) as Array<{ ok: boolean; reason: string; startedAt: number; finishedAt: number }>;
+    const ledger = attemptsForMission(getOsDb(), missionId);
+    const landing = candidates?.['landing'] as { applied?: boolean } | undefined;
+    const measured = Number(candidates?.['maxConcurrency']);
+    // eslint-disable-next-line no-console
+    console.log(`LADDER level=${level} considered=${String(candidates?.['considered'])} measured=${measured} wallMs=${wallMs} rssDeltaMB=${Math.round((rssAfter - rssBefore) / 1e6)} verified=${rows.filter((r) => r.ok).length} failed=${rows.filter((r) => !r.ok).length} landing=${String(landing?.applied)} ledgerRows=${ledger.length}`);
+    assert.equal(rows.filter((row) => row.ok).length, 1, `exactly one candidate verified at level ${level}`);
+    assert.equal(landing?.applied, true, `the winner landed at level ${level}`);
+    assert.ok(measured >= 2, `measured concurrency at level ${level}: ${measured}`);
+    assert.equal(ledger.length, 1, 'one attempt row per task, whatever the candidate count');
+  }
+  delete process.env['WORA_REPAIR_CANDIDATES'];
+  delete process.env['WORA_REPAIR_CONCURRENCY'];
 });
