@@ -30,7 +30,7 @@ The eight items of the directive, and where each is answered:
 | 4. the persistent ledger, with restore and duplicate-write tests | 5 |
 | 5. scheduled automatic execution, proven or named as blocked | 6 |
 | 6. independent verification, every result classified | 8 |
-| 7. execution rules (Manus, Hermes, CUE, no OpenHands, no paid service, no unsafe merge) | 1 (merge discipline), 9 item 3 (no paid service), and this: nothing in this report attributes a proven capability to Manus, Hermes or CUE, because neither has verified agents. OpenHands was not used. |
+| 7. execution rules (Manus, Hermes, CUE, no OpenHands, no paid service, no unsafe merge) | 1 (merge discipline), 9 item 3 (no paid service), and this: nothing in this report attributes a proven capability to Manus, Hermes or CUE, because none of them has verified agents. OpenHands was not used. |
 | 8. the final report itself: commits, proof, properties, concurrency, ledger, run counts, classification, blockers | this document |
 
 Before: main at `0a1952b` (2026-12-08), the merge that carried the recovery report.
