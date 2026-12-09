@@ -20,10 +20,26 @@ and where the two differ this report says so.
 
 ## 1. Commits before and after
 
+The eight items of the directive, and where each is answered:
+
+| item | section |
+| --- | --- |
+| 1. a real defect fixed end to end on the real path | 2 |
+| 2. the three properties rebuilt on latest main | 3 |
+| 3. parallel candidates wired in, with the concurrency actually achieved | 3 (C) and 4 |
+| 4. the persistent ledger, with restore and duplicate-write tests | 5 |
+| 5. scheduled automatic execution, proven or named as blocked | 6 |
+| 6. independent verification, every result classified | 8 |
+| 7. execution rules (Manus, Hermes, CUE, no OpenHands, no paid service, no unsafe merge) | 1 (merge discipline), 9 item 3 (no paid service), and this: nothing in this report attributes a proven capability to Manus, Hermes or CUE, because neither has verified agents. OpenHands was not used. |
+| 8. the final report itself: commits, proof, properties, concurrency, ledger, run counts, classification, blockers | this document |
+
 Before: main at `0a1952b` (2026-12-08), the merge that carried the recovery report.
 
-After: main at `48fd67b` (2026-12-09 12:58 EET), plus the branch that carries this
-report and the merges below. Every merge is a merge commit, no branch was deleted,
+After: main at `d9e5a9b` when this was written. `48fd67b` was main for part of the
+day and is not the final state: the merges after it are the label fix
+(`d9e5a9b`), then the observed-failures entry for the research-isolation red, then
+the field 2.3 branch, then this report, each on green CI and each its own merge
+commit. The final sha is the merge commit that carries this file. Every merge is a merge commit, no branch was deleted,
 no force push, no squash except where a red intermediate commit would otherwise
 have entered main's history (see the label fix below).
 
@@ -69,10 +85,12 @@ no `.orig`, no `.rej`), that diff re-applied alone to a clean pre-patch tree fix
 the defect, and the mission verified with proof. It is a fixture built for the
 harness, so it is evidence about the loop, not about a defect Wora found.
 
-The loop's measured hit rate on the mri defect is 4 of 17 uncoached attempts. All
-four passing pairs came after the tree mismatch was fixed and three stale outcome
-checks were corrected; before that, 0 of 4 measured pairs passed. Capable, and not
-yet reliable.
+The loop's measured hit rate on the mri defect is 4 of 17 uncoached attempts. That
+is a small sample and the interval around it is wide: 17 attempts on one defect,
+one provider and one model cannot pin a rate, so 4 in 17 is a count, not a
+reliability figure to plan against. All four passing pairs came after the tree
+mismatch was fixed and three stale outcome checks were corrected; before that, 0
+of 4 measured pairs passed. Capable, and not yet reliable.
 
 The three places that still encoded the old verification contract are corrected:
 convergence, the repair outcome invariant, and the `cloud.verify_artifact` outcome
@@ -136,8 +154,10 @@ candidates. The concurrency that was measured was measured in the ladder harness
 
 ## 4. Measured concurrency
 
-Measured in the ladder, from the CI log of run 48283765705 attempt 1, one line per
-rung:
+Measured in the ladder test, from the CI log of run 48283765705 attempt 1. That
+run was red as a whole, on `research-isolation.test.ts`, an unrelated file. The
+ladder test itself passed in that job, and the lines below are its own printed
+output, not numbers recovered from a failing job:
 
 | rung (requested) | measured concurrent | wall |
 | --- | --- | --- |
@@ -212,6 +232,13 @@ State persists and restores between runs: observed once, in 48212083374, which
 restored the previous day's checkpoint and continued. Two consecutive scheduled
 blocks, each restoring the last, have not been observed.
 
+The one route that does not depend on GitHub's scheduler is an external cron that
+calls the dispatch endpoint, and it needs a write credential to Actions held
+outside the repository. That route is not open: the owner closed it on 2026-12-08
+when he forbade any credential with write access to his account or his
+repositories. It is recorded here as a closed route, not as an option waiting on a
+preference.
+
 ## 7. Field 2.3 harness calibration
 
 Run on 2026-12-09, on branch `eval/field23-baseline-prereg`.
@@ -284,10 +311,10 @@ the one to check first.
 1. **The scheduler.** Three `event=schedule` runs exist across two workflows, none
    on a slot, and none since 2026-12-09T02:19:08Z. The cause is not identified and
    cannot be fixed from inside this repository. The externally triggered dispatch
-   is prepared and not deployed, because it needs a write credential to Actions
-   stored outside the repository, and that is the owner's decision. Every run it
-   would produce must be labelled an externally triggered dispatch, never a GitHub
-   scheduled run.
+   route is closed rather than pending: it needs a write credential to Actions held
+   outside the repository, and the owner forbade any credential with write access
+   to his account or his repositories on 2026-12-08. It stays recorded as a route
+   he closed, not as an open option.
 2. **The process-survival tests are not trustworthy yet.** One class, three reds in
    one day: `process-recovery.test.ts` at `349a928` (run 48256205456) and at
    `1e3a9a1` (run 48272554277), and `mission-runtime-process.test.ts:230` "the
