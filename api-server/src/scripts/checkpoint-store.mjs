@@ -12,6 +12,12 @@
  *   node src/scripts/checkpoint-store.mjs download <dir>   # exit 2 when there is nothing to restore
  *   node src/scripts/checkpoint-store.mjs upload <file>...
  *
+ * Exit codes, because a caller must be able to tell these apart:
+ *   0  done
+ *   2  download only: there is genuinely nothing to restore, so this is a fresh start
+ *   3  the credential is missing or was rejected: never a fresh start
+ *   4  anything else that failed: network, seal, an unexpected HTTP status
+ *
  * Environment: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, WORA_STATE_TAG.
  */
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -39,12 +45,39 @@ const tag = process.env.WORA_STATE_TAG || 'wora-state';
 const MANAGED = /^(wora-os\.db|block-state\.json)$/u;
 const isManaged = (name) => MANAGED.test(name) || (name.endsWith('.sealed') && MANAGED.test(name.slice(0, -'.sealed'.length)));
 
-function fail(message, code = 1) {
+// A missing credential, a rejected credential and a store that has never been
+// checkpointed are three different states, and collapsing them is how a run
+// silently starts from an empty database and reports success. So each one has its
+// own exit code and its own sentence, and the caller is expected to branch on it.
+const EXIT_ABSENT = 2;
+const EXIT_CREDENTIAL = 3;
+const EXIT_FAILED = 4;
+
+function fail(message, code = EXIT_FAILED) {
   console.error(`checkpoint-store: ${message}`);
   process.exit(code);
 }
-if (!repo) fail('GITHUB_REPOSITORY is required');
-if (!token) fail('GITHUB_TOKEN is required');
+
+function credential(message) {
+  console.error(`checkpoint-store: credential: ${message}`);
+  process.exit(EXIT_CREDENTIAL);
+}
+
+function absent(message) {
+  console.log(`checkpoint-store: absent: ${message}`);
+  process.exit(EXIT_ABSENT);
+}
+
+/** 401 and 403 are the credential's fault, not the store's absence. */
+function classify(response, what) {
+  if (response.status === 401 || response.status === 403) {
+    credential(`${what} was rejected: HTTP ${response.status}`);
+  }
+  return response;
+}
+
+if (!repo) credential('GITHUB_REPOSITORY is required');
+if (!token) credential('GITHUB_TOKEN is required');
 
 function headers(extra = {}) {
   return {
@@ -58,6 +91,7 @@ function headers(extra = {}) {
 
 async function release() {
   const response = await fetch(`${api}/repos/${repo}/releases/tags/${tag}`, { headers: headers() });
+  classify(response, `reading the ${tag} release`);
   if (response.status === 404) return null;
   if (!response.ok) fail(`reading the ${tag} release failed: HTTP ${response.status}`);
   return await response.json();
@@ -76,19 +110,21 @@ async function ensureRelease() {
       prerelease: true,
     }),
   });
+  classify(response, `creating the ${tag} release`);
   if (!response.ok) fail(`creating the ${tag} release failed: HTTP ${response.status} ${(await response.text()).slice(0, 200)}`);
   return await response.json();
 }
 
 async function download(dir) {
-  if (!token || !repo) fail('GITHUB_TOKEN and GITHUB_REPOSITORY are required', 2);
+  if (!token || !repo) credential('GITHUB_TOKEN and GITHUB_REPOSITORY are required to restore the store');
   const rel = await release();
-  if (!rel) { console.log('no state release yet; the block starts fresh'); process.exit(2); }
+  if (!rel) absent('no state release yet; the block starts fresh');
   const assets = (rel.assets || []).filter((asset) => isManaged(asset.name));
-  if (!assets.length) { console.log('state release holds no managed asset; the block starts fresh'); process.exit(2); }
+  if (!assets.length) absent('the state release holds no managed asset; the block starts fresh');
   mkdirSync(dir, { recursive: true });
   for (const asset of assets) {
     const response = await fetch(`${api}/repos/${repo}/releases/assets/${asset.id}`, { headers: headers({ accept: 'application/octet-stream' }) });
+    classify(response, `downloading ${asset.name}`);
     if (!response.ok) fail(`downloading ${asset.name} failed: HTTP ${response.status}`);
     const bytes = Buffer.from(await response.arrayBuffer());
     const sealed = asset.name.endsWith('.sealed');
@@ -106,7 +142,7 @@ async function download(dir) {
 }
 
 async function upload(files, options = {}) {
-  if (!token || !repo) fail('GITHUB_TOKEN and GITHUB_REPOSITORY are required');
+  if (!token || !repo) credential('GITHUB_TOKEN and GITHUB_REPOSITORY are required to checkpoint the store');
   const rel = await ensureRelease();
   for (const file of files) {
     // The database does not exist until the block's first mission has written
@@ -125,6 +161,7 @@ async function upload(files, options = {}) {
     const replaced = options.keepLegacy ? [assetName] : [assetName, name];
     for (const asset of (rel.assets || []).filter((candidate) => replaced.includes(candidate.name))) {
       const gone = await fetch(`${api}/repos/${repo}/releases/assets/${asset.id}`, { method: 'DELETE', headers: headers() });
+      classify(gone, `replacing ${asset.name}`);
       if (!gone.ok && gone.status !== 404) fail(`replacing ${asset.name} failed: HTTP ${gone.status}`);
     }
     const response = await fetch(`${uploads}/repos/${repo}/releases/${rel.id}/assets?name=${encodeURIComponent(assetName)}`, {
@@ -133,6 +170,7 @@ async function upload(files, options = {}) {
       body: sealed,
       duplex: 'half',
     });
+    classify(response, `uploading ${assetName}`);
     if (!response.ok) fail(`uploading ${assetName} failed: HTTP ${response.status} ${(await response.text()).slice(0, 200)}`);
     console.log(`checkpointed ${assetName} (${statSync(file).size} bytes sealed to ${sealed.length})`);
   }
@@ -147,7 +185,7 @@ async function upload(files, options = {}) {
  * compared with the block's own summary.
  */
 async function verify(dir) {
-  if (!token || !repo) fail('GITHUB_TOKEN and GITHUB_REPOSITORY are required', 2);
+  if (!token || !repo) credential('GITHUB_TOKEN and GITHUB_REPOSITORY are required to verify the store');
   const rel = await release();
   if (!rel) fail('no state release to verify');
   const assets = (rel.assets || []).filter((asset) => isManaged(asset.name));
@@ -157,6 +195,7 @@ async function verify(dir) {
   let databasePath = null;
   for (const asset of assets) {
     const response = await fetch(`${api}/repos/${repo}/releases/assets/${asset.id}`, { headers: headers({ accept: 'application/octet-stream' }) });
+    classify(response, `downloading ${asset.name}`);
     if (!response.ok) fail(`downloading ${asset.name} failed: HTTP ${response.status}`);
     const bytes = Buffer.from(await response.arrayBuffer());
     const sealed = asset.name.endsWith('.sealed');

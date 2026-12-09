@@ -164,3 +164,55 @@ test('a store whose sealing key is missing here is refused, not silently skipped
   assert.notEqual(verify.status, 0);
   assert.match(`${verify.stdout}${verify.stderr}`, /v1 is not in this deployment's keyring/);
 });
+
+/**
+ * A store that is absent, a credential that is missing and a credential that was
+ * rejected are three states. A run that cannot tell them apart starts from an
+ * empty database and reports success, so each one is pinned here.
+ */
+async function statusOnly(code) {
+  const server = createServer((request, response) => {
+    response.writeHead(code, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ message: `status ${code}` }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { server, url: `http://127.0.0.1:${server.address().port}` };
+}
+
+test('a missing credential fails the run instead of passing for an empty store', async () => {
+  const result = await run(['download', path.join(TMP, 'no-credential')], { GITHUB_TOKEN: '' });
+  assert.equal(result.status, 3, result.stderr || result.stdout);
+  assert.match(result.stderr, /credential/u);
+  assert.doesNotMatch(result.stdout, /fresh/u, 'a missing credential must never read as a fresh start');
+});
+
+test('a rejected credential fails the run instead of passing for an empty store', async () => {
+  const { server, url } = await statusOnly(401);
+  try {
+    const result = await run(['download', path.join(TMP, 'rejected')], { GITHUB_API_URL: url });
+    assert.equal(result.status, 3, result.stderr || result.stdout);
+    assert.match(result.stderr, /rejected: HTTP 401/u);
+    assert.doesNotMatch(result.stdout, /fresh/u, 'a rejected credential must never read as a fresh start');
+  } finally { server.close(); }
+});
+
+test('a store that has never been checkpointed is a fresh start, and says so', async () => {
+  const { server, url } = await statusOnly(404);
+  try {
+    const result = await run(['download', path.join(TMP, 'never-checkpointed')], { GITHUB_API_URL: url });
+    assert.equal(result.status, 2, result.stderr || result.stdout);
+    assert.match(result.stdout, /absent: .*fresh/u, 'an absent store must say so in words');
+  } finally { server.close(); }
+});
+
+test('a rejected credential fails the checkpoint instead of publishing nothing', async () => {
+  const dbFile = path.join(TMP, 'checkpoint-rejected', 'wora-os.db');
+  mkdirSync(path.dirname(dbFile), { recursive: true });
+  realDatabase(dbFile);
+  const { server, url } = await statusOnly(401);
+  try {
+    const result = await run(['upload', dbFile], { GITHUB_API_URL: url, WORA_SECRET_KEYS: ENV_KEYS });
+    assert.equal(result.status, 3, result.stderr || result.stdout);
+    assert.match(result.stderr, /credential/u);
+  } finally { server.close(); }
+});
