@@ -196,3 +196,60 @@ The lesson is the one the queue workflow's skipped assertion already taught, in 
 different shape: a pass condition has to assert that the work happened, not that
 nothing errored. A loop that runs zero times must fail. Read the count, not the
 green check.
+
+## The recovery red of 9 December: documented, not fixed (9 December 2026)
+
+Run **48360765113**, `WORA CI`, branch `ci/stage6-digest`, commit `ce2cb32`, job
+`api (24)`: `src/os/mission-runtime-process.test.ts:230`, test `worker process
+continues a master mission, survives API restart and SIGKILL without duplicate
+work`, `AssertionError: the recovered attempt completed`, expected true, actual
+false, with the runs at that point `[{"status":"interrupted"},{"status":"failed"}]`.
+A rerun of the failed job on the same commit passed.
+
+The cause of that red is unknown and now unrecoverable. It happened before the test
+could write a reason: the assertion printed statuses only, and the job's store was a
+temp file that died with the job.
+
+It was then looked for under both conditions, at the head that carries the verdict
+dump (`de53187`):
+
+- the file alone, ten sequential repeats, one process each: ten passed, 11 to 13
+  seconds each;
+- the whole `src/os` selection in its normal parallel mode, as `npm test` reaches it,
+  three passes: three passed, 378s, 387s and 369s per pass, with the recovery test
+  itself at 14,001.8 ms, 13,930.5 ms and 16,323.8 ms inside them.
+
+Thirteen runs at that head, twenty-three in total counting ten more file-alone runs
+at the earlier head `3827e32`, and none of them reproduced it. Three full-suite
+passes bound nothing useful: if the true rate were one in ten, three clean passes
+would happen 73 percent of the time.
+
+What the passing runs do say about the shape of a recurrence: in a passing
+full-suite repeat the killed attempt was recorded `interrupted` at
+18:02:37.887Z and the resumed attempt `completed` at 18:02:41.429Z, six seconds after
+the kill and well inside the 60,000 ms the test allows. The green path therefore has
+roughly a tenfold margin, so a recurrence is most likely the recovered attempt never
+completing rather than completing late. That is a reading of the green timings. It is
+not evidence from the red, which left none.
+
+The pipeline now carries the verdict, so the next occurrence names itself without
+anyone guessing: the test dumps the run rows with their timestamps, the task rows,
+the mission row and the master events to the job log and to an artifact uploaded on
+failure, and records `completionVsDeadline` as `completed-before-deadline`,
+`completed-after-deadline` or `never-completed` against the same 60,000 ms constant
+the wait itself uses.
+
+One correction that belongs in this record, from the repository owner: the browser
+launch timeout change (`54cc02f`, `browser.open` raised to 150,000 ms and the browser
+test's budget to 240,000 ms) was already in `ce2cb32`'s tree when this red happened.
+`54cc02f` is an ancestor of `ce2cb32`, committed one second earlier, and the tree
+carries both numbers. The owner merged it as a guess at the class of the browser-open
+timeouts recorded above. It does not cover this red: this test opens no browser, and
+the change neither caused the failure nor fixed it. The browser timeouts above remain
+diagnosed by configuration on the timing evidence; that diagnosis is not confirmed by
+anything here.
+
+Until a recurrence lands with its dump, the protection here is weaker than the tests
+imply: the suite would catch the failure when it happens, but nothing establishes
+that it happens rarely or under a condition this record has identified, and these
+tests are not claimed to be deterministic.
