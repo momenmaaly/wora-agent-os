@@ -16,6 +16,8 @@ import { runParallelCandidates } from './parallel-candidates.js';
 import { candidateConcurrency } from './repair-candidates.js';
 
 const HOLD_MS = 25;
+/** See the lower-bound assertion: timers fire up to ~1 ms early. */
+const HOLD_TOLERANCE_MS = 2;
 /** The scheduler's own ceiling, independent of the mission dial. */
 const SCHEDULER_CEILING = 8;
 
@@ -83,7 +85,11 @@ test('the ladder above the dial: every rung held at once, three repeats', { time
     }
     // The wall time has to grow with the fan-out at a fixed hold, or the rungs
     // above are not running concurrently at all.
-    assert.ok(seen[0]!.wallMs >= HOLD_MS, `level ${requested} held its candidates for the hold`);
+    // Tolerance: a Node timer can fire up to about 1 ms early (measured: 21 of
+    // 3000 setTimeout(25) read 24 ms on Date.now(), 25 of 3000 read below 25 on
+    // performance.now()), so an exact HOLD_MS lower bound fails on timer rounding,
+    // not on a missing hold. 2 ms covers that plus one tick; do not tighten it.
+    assert.ok(seen[0]!.wallMs >= HOLD_MS - HOLD_TOLERANCE_MS, `level ${requested} held its candidates for the hold`);
   }
 });
 
