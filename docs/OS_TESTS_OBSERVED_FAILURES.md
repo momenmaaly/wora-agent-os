@@ -50,7 +50,33 @@ Main at bac7d6d (the merge of the results docs, 9 December 2026):
 - `ci.yml` run 48269369410, attempt 1: failed, job `api (24)`, step `Run npm test`. This is a different workflow from the rows above. The log names the test: `the ladder above the dial: every rung held at once, three repeats`, in `api-server/src/os/parallel-candidates-ladder.test.ts`, assertion at line 86, message `level 5 held its candidates for the hold` (`actual: false, expected: true`). The same log prints `LADDER level=5 repeat=1 ... wallMs=24`, and the assertion compares that first repeat's wall time against a 25 ms hold (`HOLD_MS = 25`). The other repeats printed 25 or 26. That test was added on 9 December 2026 (commit 073be60). Earlier `ci.yml` runs on main that day passed.
 - The 1b8ad8c red is not resolved by the green `os-tests.yml` run on bac7d6d. A passing run does not show the earlier failure was harmless. Its test name was never recorded.
 
-Recurring, cause unknown, not classified as a flake: `src/os/process-recovery.test.ts` failed on shard os (7) in two runs (48256205456 and 48272554277). This is recorded as a pattern still to be investigated. It is not recorded as noise, and no cause is claimed.
+Recurring, cause unknown, not classified as a flake: `src/os/process-recovery.test.ts` failed on shard os (7) in two runs (48256205456 and 48272554277). This is recorded as a pattern still to be investigated. It is not recorded as noise, and no cause is claimed. These are the first two rows of the class recorded under "One class: process-survival tests" below, which adds a third red in a second file.
+
+## One class: process-survival tests, three reds in one day, cause unknown
+
+Three red runs on 9 December 2026 sit in the tests that guard one property: a
+process survives a restart and a SIGKILL without duplicating work. They are
+recorded as one class, not as three incidents.
+
+| Run | Branch | Commit | Shard | File and assertion | Duration |
+|---|---|---|---|---|---|
+| 48256205456 | docs/results-e7 | 349a928 | os (7) | src/os/process-recovery.test.ts, test name not recorded (the log shows FAIL and no `not ok` line) | 8s |
+| 48272554277 | docs/os-tests-observed-failures | 1e3a9a1 | os (7) | src/os/process-recovery.test.ts, test name not recorded (the branch predates the workflow change, so no log tail was printed) | 9s |
+| 48283765705 | docs/observed-failures-research-isolation | 560c89c | api (22) | src/os/mission-runtime-process.test.ts:230, `worker process continues a master mission, survives API restart and SIGKILL without duplicate work`: AssertionError, `the recovered attempt completed`, expected true, actual false | 16.4s |
+
+One earlier instance of the same file is already on record: attempt 1 of ci.yml run
+48062624529 (8 December 2026) failed on `mission-runtime-process.test.ts` and
+passed on a rerun with no code change (`WORA_EXECUTION_RECOVERY_REPORT.md`).
+
+Established: three reds in one day, two files, one subject, all three on branches
+whose diff touches only documentation, and the third names its test and assertion
+because the workflow change described under "Change to make the next failure name
+itself" had merged by then. Not established: a cause, or that the three share one.
+None of them is classified as a flake here.
+
+After the third red, ci.yml run 48283765705 attempt 2 passed with no code change,
+on a rerun the owner authorised. A green rerun does not show the earlier red was
+harmless and does not close this class.
 
 ## A failure in an assertion, not a flake: the ladder test
 
