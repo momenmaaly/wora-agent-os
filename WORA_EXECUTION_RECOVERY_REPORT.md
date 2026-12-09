@@ -469,12 +469,21 @@ That change is not written yet.
 1. **Quota.** The free Gemini tier allows 20 requests per project per day. A second
    model-driven run, such as the structurally different defect in EXPERIMENTAL 1,
    needs quota that may not be available inside a day.
-2. **A GitHub schedule that fires on its slots.** The 10:40 UTC slot of the
-   Mission window workflow (444403256, cron added in `7aa0ec3`) passed with no
-   run: the only `event=schedule` run in this repository is 48039972041 on the
-   Wora block workflow at 10:27:58Z, and no run of 444403256 has that event. That
-   is stated as fact, not as a late run. The scheduler cannot be relied on to
-   exercise the repair loop unattended.
+2. **A GitHub schedule that fires on its slots.** Settled on 2026-12-09 at
+   01:05:32Z, and the answer is that this repository's scheduled events are not
+   being delivered at all. Measured: the Wora block hourly cron (`0 * * * *`, on
+   main since 2026-12-08T16:16:30Z) has nine elapsed slots, 17:00Z through
+   01:00Z, and zero runs for any of them. A probe workflow at a different minute
+   (`23 * * * *`, added for exactly this test) has nine elapsed slots, 16:23Z
+   through 00:23Z, and zero runs under any event. That is 18 elapsed slots across
+   two workflows at two different minutes of the hour, and zero fires. The
+   repository has produced exactly two `event=schedule` runs in its whole
+   history, both hours late: 48039972041 at 10:27:58Z, 4h28m late, and
+   48172070564 at 22:03:16Z, 11h23m late. The minute of the hour is therefore not
+   the cause, because the probe sits at minute 23 and never fired either. GitHub's
+   status page showed Actions operational with no incidents at 00:35:03Z, so this
+   is not an announced outage. The scheduler cannot be relied on to exercise the
+   repair loop unattended, and no change inside this repository can fix it.
 3. **An unattended trigger that does not depend on GitHub's scheduler.** Prepared,
    not deployed, waiting on the owner's decision. Shape: an external cron on the
    same 00/06/12/18 UTC slots calls the workflow-dispatch endpoint
@@ -510,12 +519,24 @@ That change is not written yet.
    slot of that cron. So the repository has produced a scheduled run once, for a
    reason not identified. Whether the 12:00 and 18:00 UTC slots, or the Mission
    window cron added in `7aa0ec3` (`40 10 * * *`), fire on their own at their own
-   times is not known. These are findings about this repository as observed, not
+   times is not known. **Answered on 2026-12-09 at 01:05:32Z: they do not fire.**
+   Nine elapsed hourly slots on the block and nine on a probe at minute 23, zero
+   runs from either, and two scheduled runs in the repository's entire history,
+   both hours late. These are findings about this repository as observed, not
    claims about GitHub.
 2. **Repeatability of state restore across scheduled runs.** Restore and
    continuation are observed once on a scheduled run (VERIFIED 9) and once on a
    manual one (47957862563). Several unattended blocks in a row, each restoring the
-   last, have not been observed.
+   last, have not been observed. What is proven without the scheduler, on
+   2026-12-09: two separate `block-run.ts` processes against one state directory.
+   Block 1 proves the defect "add" and writes the state file; block 2, a fresh
+   process told only where the state came from, prints `already done: add`, runs
+   "clamp" instead of repeating it, and the record ends with both blocks and both
+   defects. It is pinned by `api-server/src/os/block-continuation.test.ts`, which
+   fails when `loadState` is made to ignore the state file, verified by reverting
+   it. So "state survives between runs and the next run continues from it" is
+   proven independently of any scheduler; what stays unproven is that GitHub fires
+   the runs at all.
 3. **The six dead task inputs.** Their content is unrecoverable, so the three
    `code.repair` attempts in that window cannot be audited from what the model was
    asked to do, only from what the runs reported.
