@@ -227,7 +227,7 @@ test('worker process continues a master mission, survives API restart and SIGKIL
     const slowMission = backlog.find((item) => item.title === 'Slow research item')!.mission_id!;
     const runs = dbQuery<{ status: string }>('SELECT status FROM os_runs WHERE mission_id = ? ORDER BY started_at', slowMission);
     assert.ok(runs.some((run) => ['interrupted', 'failed', 'retrying'].includes(run.status)), 'the killed attempt is recorded honestly');
-    assert.ok(runs.some((run) => run.status === 'completed'), 'the recovered attempt completed');
+    assert.ok(runs.some((run) => run.status === 'completed'), `the recovered attempt completed; runs for ${slowMission}: ${JSON.stringify(runs)}`);
 
     const events = dbQuery<{ event: string; n: number }>(
       'SELECT event, COUNT(*) AS n FROM os_master_mission_events WHERE master_id = ? GROUP BY event', masterId,
