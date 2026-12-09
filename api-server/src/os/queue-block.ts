@@ -1,0 +1,185 @@
+/**
+ * The mission queue, read and drained by a runner instead of a person.
+ *
+ * `missionRuntimeTick` already knows how to claim a ready backlog item, create a
+ * mission for it, execute it and record the item's evidence. What no runner path
+ * did was call it with `execute: true`: the worker loop ticks with `execute:
+ * false` (worker.ts:135), so it reconciles and never drains, and the block runner
+ * works from a fixture list rather than the backlog.
+ *
+ * This module is that drain, and nothing else. It reads the queue, prints it,
+ * ticks until the queue stops moving or the budget runs out, and prints it again.
+ * The caller owns persistence (the sealed store is checkpointed outside this
+ * module) and the caller owns what may be printed: the summaries here carry ids,
+ * statuses and counts, never task output or a mission's reason text.
+ */
+import { getOsDb } from './db.js';
+import {
+  addBacklogItem, getActiveMasterMission, listBacklog, listMasterMissions, missionRuntimeTick,
+  registerMasterMission, type BacklogItem,
+} from './mission-runtime.js';
+import { inspectWorkerWorkspace } from './worker-workspace.js';
+
+export interface QueueEntry {
+  id: string;
+  title: string;
+  kind: string;
+  status: string;
+  missionId: string | null;
+  attempts: number;
+  maxAttempts: number;
+  requiresModel: boolean;
+  blockerReason: string;
+}
+
+export interface QueueMission {
+  id: string;
+  status: string;
+  artifactId: string | null;
+  outcomeStatus: string;
+}
+
+export interface QueueSnapshot {
+  workspaceId: string;
+  masterId: string | null;
+  masterStatus: string | null;
+  knownWorkspaces: string[];
+  items: QueueEntry[];
+  missions: QueueMission[];
+}
+
+export interface QueueTick {
+  tick: number;
+  action: string;
+  reason: string;
+  backlogId: string | null;
+  missionId: string | null;
+  reconciled: Record<string, number>;
+}
+
+export interface DrainResult {
+  before: QueueSnapshot;
+  after: QueueSnapshot;
+  ticks: QueueTick[];
+  drained: boolean;
+  stoppedBecause: string;
+}
+
+const OPEN_STATUSES = new Set(['pending', 'ready', 'running']);
+
+const entry = (item: BacklogItem): QueueEntry => ({
+  id: item.id,
+  title: item.title,
+  kind: item.kind,
+  status: item.status,
+  missionId: item.missionId,
+  attempts: item.attempts,
+  maxAttempts: item.maxAttempts,
+  requiresModel: item.requiresModel,
+  blockerReason: item.blockerReason,
+});
+
+function missionsOf(workspaceId: string, missionIds: string[]): QueueMission[] {
+  if (!missionIds.length) return [];
+  const db = getOsDb();
+  const statement = db.prepare('SELECT id, status, artifact_id, outcome_status FROM os_missions WHERE workspace_id = ? AND id = ?');
+  const rows: QueueMission[] = [];
+  for (const id of missionIds) {
+    const row = statement.get(workspaceId, id) as { id?: string; status?: string; artifact_id?: string | null; outcome_status?: string | null } | undefined;
+    if (row?.id) rows.push({ id: row.id, status: String(row.status ?? 'unknown'), artifactId: row.artifact_id ?? null, outcomeStatus: String(row.outcome_status ?? 'unverified') });
+  }
+  return rows;
+}
+
+/** The queue as it stands, before anything is touched. */
+export function readQueue(workspaceId: string): QueueSnapshot {
+  const master = getActiveMasterMission(workspaceId) ?? listMasterMissions(workspaceId, 1)[0] ?? null;
+  const items = master ? listBacklog(workspaceId, master.id).map(entry) : [];
+  const missionIds = [...new Set(items.map((item) => item.missionId).filter((id): id is string => Boolean(id)))];
+  return {
+    workspaceId,
+    masterId: master?.id ?? null,
+    masterStatus: master?.status ?? null,
+    knownWorkspaces: inspectWorkerWorkspace({ workspaceId, allowForeign: true }).knownWorkspaces,
+    items,
+    missions: missionsOf(workspaceId, missionIds),
+  };
+}
+
+/**
+ * Queue one item that needs no model and no network, so a run proves the queue
+ * path and nothing else. Returns the item it created, ready to be picked up by a
+ * later run.
+ */
+export function seedQueueItem(input: { workspaceId: string; actor: string; key?: string }): { masterId: string; item: QueueEntry } {
+  const key = input.key ?? 'queue-block';
+  const master = getActiveMasterMission(input.workspaceId) ?? registerMasterMission(input.workspaceId, {
+    key,
+    title: 'Mission queue',
+    objective: 'Keep one queue of work that a runner picks up and executes without a person.',
+    objectives: [{
+      title: 'Queue drain',
+      priority: 100,
+      milestones: [{ title: 'One queued item executes', acceptance: ['The item has a mission and evidence'] }],
+      backlog: [],
+    }],
+  }, input.actor);
+  const item = addBacklogItem(input.workspaceId, master.id, {
+    title: 'Queued item for the runner',
+    objective: 'Summarize the queued item that a runner must pick up and execute without a person.',
+    kind: 'verification',
+    track: 'generic',
+    priority: 100,
+    requiresModel: false,
+    status: 'ready',
+  }, input.actor);
+  return { masterId: master.id, item: entry(item) };
+}
+
+/**
+ * Drain the queue the way a runner should: read it, tick with execution on until
+ * nothing is ready or running, then read it again. `execute: false` exists so a
+ * test can measure the worker's current behaviour against this one; the script
+ * never passes it.
+ */
+export async function drainQueue(input: {
+  workspaceId: string; actor: string; maxTicks?: number; budgetMs?: number; execute?: boolean;
+}): Promise<DrainResult> {
+  const maxTicks = Math.max(1, input.maxTicks ?? 5);
+  const budgetMs = Math.max(1_000, input.budgetMs ?? 180_000);
+  const execute = input.execute ?? true;
+  const startedAt = Date.now();
+  const before = readQueue(input.workspaceId);
+  const ticks: QueueTick[] = [];
+  let stoppedBecause = 'nothing left to do';
+  for (let tick = 1; tick <= maxTicks; tick += 1) {
+    const queue = readQueue(input.workspaceId);
+    if (!queue.items.some((item) => OPEN_STATUSES.has(item.status))) { stoppedBecause = 'the queue has nothing pending, ready or running'; break; }
+    if (Date.now() - startedAt > budgetMs) { stoppedBecause = `budget of ${budgetMs} ms spent`; break; }
+    const result = await missionRuntimeTick({ workspaceId: input.workspaceId, masterId: queue.masterId ?? undefined, actor: input.actor, execute });
+    ticks.push({
+      tick,
+      action: result.action,
+      reason: result.reason,
+      backlogId: result.backlogId,
+      missionId: result.missionId,
+      reconciled: { ...result.reconciled },
+    });
+    if (tick === maxTicks) stoppedBecause = `tick cap of ${maxTicks} reached`;
+  }
+  const after = readQueue(input.workspaceId);
+  const wasOpen = before.items.some((item) => OPEN_STATUSES.has(item.status));
+  const stillOpen = after.items.some((item) => OPEN_STATUSES.has(item.status));
+  return { before, after, ticks, drained: wasOpen && !stillOpen, stoppedBecause };
+}
+
+/** The counts a log may carry: ids, statuses, counts. Never output or reasons. */
+export function summarizeQueue(snapshot: QueueSnapshot): Record<string, unknown> {
+  return {
+    workspaceId: snapshot.workspaceId,
+    masterId: snapshot.masterId,
+    masterStatus: snapshot.masterStatus,
+    items: snapshot.items.map((item) => ({ id: item.id, status: item.status, missionId: item.missionId, attempts: item.attempts, requiresModel: item.requiresModel })),
+    missions: snapshot.missions.map((mission) => ({ id: mission.id, status: mission.status, artifactId: mission.artifactId, outcomeStatus: mission.outcomeStatus })),
+  };
+}

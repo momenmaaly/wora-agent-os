@@ -11,8 +11,8 @@
 # dispatch, never as a scheduled run. Each block:
 #   - restores wora-os.db and block-state.json from the last checkpoint,
 #   - runs missions until its own time budget, not a mission count,
-#   - snapshots both files every few minutes to the `wora-state` release, so a
-#     killed runner loses at most the checkpoint interval,
+#   - snapshots both files every few minutes to this repository's `wora-state`
+#     release, sealed, so a killed runner loses at most the checkpoint interval,
 #   - ends by printing the three counts and the commit it ran on.
 #
 # Concurrency is a single group with cancel-in-progress off: a block that is
@@ -23,6 +23,14 @@
 # The checkpoint store is a release asset rather than an artifact because the
 # public artifacts API cannot be written in the middle of a job
 # (actions/upload-artifact is a step, and checkpoints happen inside one step).
+#
+# The store lives in this repository and is reached with the per-job workflow
+# token: scoped to this repo, dead when the job ends, no personal credential. It
+# used to live in a separate private repository behind WORA_STATE_TOKEN; that
+# path is gone, and checkpoint-store.mjs now refuses to run if either the old
+# repository or its token is still set. The seal protects the bytes either way:
+# what an unauthenticated download returns is ciphertext, and the verify step
+# below proves it on every run.
 #
 # Narrowed on 2026-12-09: the statement above is true for the window it measured,
 # which ends at 2026-12-09T01:05:32Z. A scheduled run of this workflow, 48212083374,
@@ -61,7 +69,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: wora-block
+  # Shared with queue-block.yml: both workflows read and write the one store, so
+  # the lock is named for the store rather than for the workflow.
+  group: wora-state-store
   cancel-in-progress: false
 
 jobs:
@@ -90,10 +100,6 @@ jobs:
           # The store is sealed with the deployment keyring; without it a sealed
           # checkpoint cannot be opened and the block correctly starts fresh.
           WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
-          # Set these two to move the store into a private repository. Unset, the
-          # store stays in this repository with the workflow's own token.
-          WORA_STATE_REPOSITORY: ${{ vars.WORA_STATE_REPOSITORY }}
-          WORA_STATE_TOKEN: ${{ secrets.WORA_STATE_TOKEN }}
         run: |
           set -u
           mkdir -p "${RUNNER_TEMP}/wora-block"
@@ -137,8 +143,6 @@ jobs:
           # sealed task fields in the database decrypt with it, so a restored
           # checkpoint is usable instead of a database of unreadable fields.
           WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
-          WORA_STATE_REPOSITORY: ${{ vars.WORA_STATE_REPOSITORY }}
-          WORA_STATE_TOKEN: ${{ secrets.WORA_STATE_TOKEN }}
           WORA_PLANNER_PROVIDER: google
           WORA_PLANNER_MODEL: gemini-2.5-flash
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -167,8 +171,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
-          WORA_STATE_REPOSITORY: ${{ vars.WORA_STATE_REPOSITORY }}
-          WORA_STATE_TOKEN: ${{ secrets.WORA_STATE_TOKEN }}
         run: |
           set -u
           out=$(node src/scripts/checkpoint-store.mjs verify "${RUNNER_TEMP}/wora-verify" 2>&1)

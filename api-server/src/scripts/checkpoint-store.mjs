@@ -20,12 +20,19 @@ import { openSealed, sealBuffer, sealedName } from '../security/store-seal.mjs';
 
 const api = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/u, '');
 const uploads = api === 'https://api.github.com' ? 'https://uploads.github.com' : api.replace('://api.', '://uploads.');
-// The store can live in its own repository. A release asset in a public
-// repository is downloadable by anyone, so the sealed bytes belong in a private
-// one; the code repository stays public and the store moves behind a token that
-// can only reach it.
-const repo = process.env.WORA_STATE_REPOSITORY || process.env.GITHUB_REPOSITORY || '';
-const token = process.env.WORA_STATE_TOKEN || process.env.GITHUB_TOKEN || '';
+// The store lives in this repository's own release, sealed, and is reached with
+// the per-job workflow token. That token is scoped to this repository, issued for
+// one job and dead when the job ends, so no personal credential is involved. The
+// seal, not the URL, is what protects the bytes: a release asset on a public
+// repository is downloadable by anyone, and what comes back is ciphertext.
+//
+// A state repository elsewhere is no longer supported from this path. It needed a
+// token that could reach another repository, and that is a personal credential
+// with write access held by an agent, which the owner forbade. If
+// WORA_STATE_REPOSITORY or WORA_STATE_TOKEN is still set, this refuses to run
+// rather than quietly using one.
+const repo = process.env.GITHUB_REPOSITORY || '';
+const token = process.env.GITHUB_TOKEN || '';
 const tag = process.env.WORA_STATE_TAG || 'wora-state';
 const MANAGED = /^(wora-os\.db|block-state\.json)$/u;
 const isManaged = (name) => MANAGED.test(name) || (name.endsWith('.sealed') && MANAGED.test(name.slice(0, -'.sealed'.length)));
@@ -34,6 +41,13 @@ function fail(message, code = 1) {
   console.error(`checkpoint-store: ${message}`);
   process.exit(code);
 }
+
+if (process.env.WORA_STATE_REPOSITORY || process.env.WORA_STATE_TOKEN) {
+  fail('the store now lives in this repository (GITHUB_REPOSITORY) and uses the per-job GITHUB_TOKEN; '
+    + 'unset WORA_STATE_REPOSITORY and WORA_STATE_TOKEN so no personal credential stays in this path');
+}
+if (!repo) fail('GITHUB_REPOSITORY is required');
+if (!token) fail('GITHUB_TOKEN is required');
 
 function headers(extra = {}) {
   return {

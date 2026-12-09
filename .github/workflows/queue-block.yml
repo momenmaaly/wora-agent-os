@@ -1,0 +1,216 @@
+# The mission queue, drained by a dispatched run instead of a person.
+#
+# A GitHub-hosted runner keeps nothing, so this workflow restores the sealed store
+# from this repository's `wora-state` release, runs the queue block against it, and
+# checkpoints it back. It shares that store, and the store's lock, with `wora-block`:
+# one store, one writer at a time.
+#
+# The queue is the durable master-mission backlog (`os_master_mission_backlog`),
+# and the block drains it with `missionRuntimeTick({ execute: true })`, the same
+# call the HTTP route uses. Two modes:
+#   drain  reads the queue, executes what is ready, reads it again
+#   seed   queues one item that needs no model and no network, so a later drain has
+#          something real to pick up
+#
+# Every run prints the queue BEFORE and AFTER whether or not anything happens: a
+# run that finds an empty queue is evidence, not silence. Logs and the artifact
+# carry ids, statuses and counts only, never task output or a mission's reason.
+#
+# Dispatch it by hand: Actions -> Mission queue -> Run workflow. There is no
+# schedule on purpose; a schedule that fires is not yet a thing this repository
+# can rely on, and a dispatch is what stage 3 is proving.
+name: Mission queue
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: seed queues one item; drain executes what is queued
+        required: false
+        type: choice
+        options: [drain, seed]
+        default: drain
+      ticks:
+        description: Runaway guard on ticks (1-12); the queue emptying normally stops the block first
+        required: false
+        default: '5'
+      minutes:
+        description: The block's own budget in minutes
+        required: false
+        default: '3'
+
+permissions:
+  # The state snapshot lives in this repository's release. Nothing else.
+  contents: write
+
+concurrency:
+  # The same group as wora-block: both write the one store, so neither may run
+  # while the other holds it.
+  group: wora-state-store
+  cancel-in-progress: false
+
+jobs:
+  queue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+
+      - name: Install api-server dependencies
+        working-directory: api-server
+        run: npm ci
+
+      - name: Restore the last checkpoint
+        id: restore
+        working-directory: api-server
+        env:
+          # The store is sealed with the deployment keyring; without it a sealed
+          # checkpoint cannot be opened and the block correctly starts fresh.
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          mkdir -p "${RUNNER_TEMP}/wora-queue"
+          set +e
+          output=$(node src/scripts/checkpoint-store.mjs download "${RUNNER_TEMP}/wora-queue" 2>&1)
+          code=$?
+          set -e
+          echo "$output"
+          restored=$(printf '%s\n' "$output" | sed -n 's/^restored-from=//p' | head -1)
+          if [ "$code" -ne 0 ]; then restored=""; fi
+          echo "RESTORED_FROM=$restored" >> "$GITHUB_OUTPUT"
+          if [ -f "${RUNNER_TEMP}/wora-queue/wora-os.db" ]; then
+            echo "restored a store from ${restored:-an unnamed checkpoint}"
+          else
+            echo "no store restored: this is a fresh start"
+          fi
+          echo "- restored from: \`${restored:-nothing (fresh start)}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run the queue
+        id: queue
+        working-directory: api-server
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/wora-queue/wora-os.db
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+          WORA_OS_ROLE: worker
+          WORA_QUEUE_MODE: ${{ inputs.mode || 'drain' }}
+          WORA_QUEUE_MAX_TICKS: ${{ inputs.ticks || '5' }}
+          WORA_QUEUE_BUDGET_MS: ${{ fromJSON(inputs.minutes || '3') * 60000 }}
+          WORA_QUEUE_SUMMARY: ${{ runner.temp }}/wora-queue/queue-summary.json
+          # One keyring for the whole run: the restored store's sealed task fields
+          # decrypt with it. No planner key is passed: the seeded item needs no
+          # model, and a run that needed one would report it blocked instead of
+          # spending quota.
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: npx tsx src/scripts/queue-block.ts
+
+      - name: Checkpoint the store
+        id: checkpoint
+        working-directory: api-server
+        env:
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          files="${RUNNER_TEMP}/wora-queue/wora-os.db"
+          if [ ! -f "$files" ]; then
+            echo "::error::there is no store to checkpoint"
+            exit 1
+          fi
+          if [ -f "${RUNNER_TEMP}/wora-queue/block-state.json" ]; then
+            files="$files ${RUNNER_TEMP}/wora-queue/block-state.json"
+          fi
+          node src/scripts/checkpoint-store.mjs upload $files
+
+      - name: Read the checkpoint back and prove what is stored
+        if: always()
+        working-directory: api-server
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          out=$(node src/scripts/checkpoint-store.mjs verify "${RUNNER_TEMP}/wora-verify" 2>&1)
+          code=$?
+          echo "$out"
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the checkpoint could not be read back and verified"
+            exit "$code"
+          fi
+          line=$(printf '%s\n' "$out" | sed -n 's/^VERIFY //p' | head -1)
+          integrity=$(printf '%s' "$line" | jq -r '.integrity // "none"')
+          db=$(printf '%s' "$line" | jq -r '[.assets[] | select(.name == "wora-os.db.sealed")][0] | "\(.size) bytes, sealed=\(.sealed)"')
+          {
+            echo ""
+            echo "## The checkpoint, read back"
+            echo ""
+            echo "- integrity: \`$integrity\`"
+            echo "- wora-os.db.sealed: \`$db\`"
+            echo "- every asset sealed: $(printf '%s' "$line" | jq -r 'if ([.assets[].sealed] | all) then "yes" else "no" end')"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$integrity" != "ok" ]; then
+            echo "::error::the restored checkpoint failed SQLite's integrity check"
+            exit 1
+          fi
+          # The seal, not the URL, is what protects the bytes: a release asset on a
+          # public repository answers 200 without a token, so prove what comes back
+          # is ciphertext.
+          url=$(curl -s -H "authorization: Bearer ${GITHUB_TOKEN}" -H 'accept: application/vnd.github+json' \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/releases/tags/${WORA_STATE_TAG:-wora-state}" \
+            | jq -r '.assets[] | select(.name == "wora-os.db.sealed") | .browser_download_url' | head -1)
+          if [ -n "$url" ] && [ "$url" != "null" ]; then
+            code=$(curl -sL -o "${RUNNER_TEMP}/anon.bin" -w '%{http_code}' --max-time 60 "$url" || true)
+            if [ "$code" = "200" ]; then
+              magic=$(head -c 5 "${RUNNER_TEMP}/anon.bin")
+              echo "- an unauthenticated download begins with: \`$magic\`" >> "$GITHUB_STEP_SUMMARY"
+              if [ "$magic" != "WORA1" ]; then
+                echo "::error::the database asset is readable without a token and is not a sealed frame"
+                exit 1
+              fi
+            else
+              echo "- an unauthenticated download of the database asset: HTTP $code (not readable)" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            rm -f "${RUNNER_TEMP}/anon.bin"
+          fi
+
+      - name: Record the result
+        if: always()
+        run: |
+          summary="${RUNNER_TEMP}/wora-queue/queue-summary.json"
+          {
+            echo ""
+            echo "## Mission queue"
+            echo ""
+            echo "- mode: \`${{ inputs.mode || 'drain' }}\`"
+            echo "- commit: \`${GITHUB_SHA::7}\`"
+            echo "- drained: $(jq -r '.drained // "n/a (seed)"' "$summary" 2>/dev/null || echo '?')"
+            echo "- stopped because: $(jq -r '.stoppedBecause // "n/a (seed)"' "$summary" 2>/dev/null || echo '?')"
+            echo ""
+            echo "Before:"
+            echo '```json'
+            jq '.before.items' "$summary" 2>/dev/null || echo '[]'
+            echo '```'
+            echo "After:"
+            echo '```json'
+            jq '.after.items' "$summary" 2>/dev/null || echo '[]'
+            echo '```'
+            echo "Missions after:"
+            echo '```json'
+            jq '.after.missions' "$summary" 2>/dev/null || echo '[]'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the queue evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mission-queue-${{ github.run_id }}-${{ inputs.mode || 'drain' }}
+          # The summary only. The database is operational data and lives in the
+          # release checkpoint, not in an artifact.
+          path: ${{ runner.temp }}/wora-queue/queue-summary.json
+          if-no-files-found: warn
+          retention-days: 14
