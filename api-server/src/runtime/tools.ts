@@ -273,10 +273,17 @@ const stopTool: ToolDefinition = {
 const openTool: ToolDefinition = {
   id: 'browser.open', name: 'Open Browser Page', description: 'Opens an authorized http(s) URL in a real Chromium child process and returns the actual title, URL, navigation, headings and visible text.',
   inputSchema: { type: 'object', properties: { url: { type: 'string' }, sessionId: { type: 'string' } }, required: ['url'], additionalProperties: false },
-  schema: openSchema, permission: 'browser:read', risk: 'medium', environment: 'host', timeoutMs: 55_000,
+  /* 150s, not 55s. On a GitHub runner the whole test that opens a browser and
+     takes a screenshot measured 19.3s warm and 43.9s slow, and a 55s limit left
+     eleven seconds of margin over the slowest full test with the launch being one
+     step inside it, so cold runners timed out on a launch that had not failed. A
+     browser that never opens still fails here: this is a longer wait, not a
+     relaxed assertion, and a call that reaches this limit is a hang to investigate
+     rather than a number to raise again. */
+  schema: openSchema, permission: 'browser:read', risk: 'medium', environment: 'host', timeoutMs: 150_000,
   async execute(input: z.infer<typeof openSchema>, ctx) {
     if (await browserRouteLocal(ctx, input.target, input.requiredCapabilities)) {
-      const local = await runLocalBrowserTool(ctx, 'browser.open', { url: input.url, sessionId: input.sessionId, timeoutMs: 20_000 }, 55_000);
+      const local = await runLocalBrowserTool(ctx, 'browser.open', { url: input.url, sessionId: input.sessionId, timeoutMs: 20_000 }, 150_000);
       return { ...(local.output as Record<string, unknown>), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, isolated: false };
     }
     assertSafeOutboundUrl(input.url);
