@@ -1,8 +1,8 @@
-# E7 pre-registration, v2. Selection under genuine ambiguity, and carrying evidence across a task switch.
+# E7 pre-registration, v3. Selection under genuine ambiguity, and carrying evidence across a task switch.
 
 v1 was read and approved by the lead at sha256 5b954c036e073444ea41ea6245cccd0d254e2d986e48cc3a06e8e089b2053495, 9,904 bytes. v2 adds the lead's four clauses and changes no design element: attribution of a miss in arm (a), the mechanical-consequence disclosure, independent re-verification of the union column, and the expected shape for arm (g).
 
-Status: draft for the lead's approval. No code written, nothing sent to Muse.
+Status: approved. v2 is the governing pre-registration; this v3 appends the approval block below and corrects this line only.
 
 ## Hypothesis
 
@@ -116,3 +116,7 @@ D7, recorded above: E6's exact-fit counts were counts of descriptions, and the d
 Before any arm runs, the union-leaves-one column of the family table is re-verified independently from this document itself: the family definitions, the block points and the space definition are extracted from the prereg text and the column recomputed, the way clause 4 of E6 Amendment 3 was extracted and executed rather than trusted from the track's own script. The whole design rests on that column and it is the one number a reader cannot check.
 
 Every file transferred in 500-byte base64 pieces with per-piece hashes, reassembled and re-run in the track's own environment, with the two-line label: the pre-registered claim, then the claim the code supports, with any gap leading.
+
+## Approval
+
+Approval block, 2026-12-09 09:29. The lead read v1 in full at sha256 5b954c036e073444ea41ea6245cccd0d254e2d986e48cc3a06e8e089b2053495, 9,904 bytes, and read v2 as a diff against it: four hunks, additions only, no design element touched. The four clauses are approved as written, namely attribution of a miss in arm (a), the mechanical-consequence disclosure for arm (a) reaching 5 of 5, independent re-verification of the union column, and the expected shape for arm (g). v2 at sha256 779fe7e5f93c00611891816f6e8deb219e081843e35763758714ff8a6d5dfec2, 12,269 bytes, is the governing pre-registration for E7. This v3 changes no design element: it appends this block and corrects the status line, and it is the document landed at docs/E7_PREREG.md.
