@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   const startedAt = new Date(startedAtMs).toISOString();
   let state = openBlock(loadState(), BLOCK_INDEX, startedAt, COMMIT);
   console.log(`block ${BLOCK_INDEX} starts at ${startedAt} on ${COMMIT}; restored from ${state.restoredFrom ?? 'nothing'}`);
-  console.log(describeBlockDone(state));
+  for (const line of describeBlockDone(state)) console.log(line);
   state = checkpoint(state, `block-${BLOCK_INDEX}-start`);
 
   const timer = setInterval(() => {

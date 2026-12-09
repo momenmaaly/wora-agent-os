@@ -97,19 +97,23 @@ export function nextDefect(state: BlockState, defectIds: readonly string[]): str
 }
 
 /**
- * What the state remembers, in words that do not confuse "has a verdict" with
- * "is finished". A defect whose last run passed is spent; one that is degraded or
- * stalled is retried once every defect has run, so listing it as "done" made a
- * correct retry look like a repeated run.
+ * What the state remembers, as two lines that do not confuse "has a verdict" with
+ * "is finished". "already done" lists only defects whose last run passed: those
+ * are spent and never run again. A defect that is degraded or stalled is not
+ * done; it is retried once every defect has run, and is listed on its own line,
+ * so a correct retry no longer reads as a repeated run of finished work.
  */
-export function describeBlockDone(state: BlockState): string {
+export function describeBlockDone(state: BlockState): string[] {
   const passed: string[] = [];
-  const notPassed: string[] = [];
+  const retry: string[] = [];
   for (const [defect, entry] of Object.entries(state.done)) {
     if (entry.verdict === 'passed') passed.push(defect);
-    else notPassed.push(`${defect} (${entry.verdict})`);
+    else retry.push(`${defect} (${entry.verdict})`);
   }
-  return `passed, not run again: ${passed.join(', ') || 'none'}; ran but did not pass, retried once every defect has run: ${notPassed.join(', ') || 'none'}`;
+  return [
+    `already done: ${passed.join(', ') || 'none'}`,
+    `ran but did not pass, retried once every defect has run: ${retry.join(', ') || 'none'}`,
+  ];
 }
 
 /** Records a mission against its defect. A defect is never counted twice. */
