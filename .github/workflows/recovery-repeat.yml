@@ -47,12 +47,19 @@ jobs:
       - run: npm ci
       - name: Run the recovery test repeatedly
         env:
-          REPEATS: ${{ inputs.repeats }}
+          REPEATS: ${{ inputs.repeats || '10' }}
         run: |
           set -u
           out="$RUNNER_TEMP/recovery-repeat"
           mkdir -p "$out"
           : > "$out/summary.txt"
+          # A push-triggered run has no inputs, and an empty count ran zero repeats and
+          # reported green once. A count that is not a positive integer is a failure of
+          # the harness, not a pass.
+          case "${REPEATS:-}" in
+            ''|*[!0-9]*) printf 'REPEATS must be a positive integer, got "%s"\n' "${REPEATS:-}"; exit 1 ;;
+          esac
+          if [ "$REPEATS" -lt 1 ]; then printf 'REPEATS must be at least 1\n'; exit 1; fi
           failed=0
           for i in $(seq 1 "$REPEATS"); do
             dump="$out/repeat-$i.json"
