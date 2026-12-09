@@ -55,6 +55,6 @@
     "attempts_per_problem": 1,
     "end": "one pass, no retries, no rerolls"
   },
-  "baseline_sha256": null,
+  "baseline_sha256": "b69ecf486c3b6868544196979376ee1d514e869883a613646b53a7c6e53639f0",
   "revisions": []
 }
