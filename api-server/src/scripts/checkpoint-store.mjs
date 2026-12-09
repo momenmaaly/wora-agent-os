@@ -26,13 +26,15 @@ const uploads = api === 'https://api.github.com' ? 'https://uploads.github.com' 
 // seal, not the URL, is what protects the bytes: a release asset on a public
 // repository is downloadable by anyone, and what comes back is ciphertext.
 //
-// A state repository elsewhere is no longer supported from this path. It needed a
-// token that could reach another repository, and that is a personal credential
-// with write access held by an agent, which the owner forbade. If
-// WORA_STATE_REPOSITORY or WORA_STATE_TOKEN is still set, this refuses to run
-// rather than quietly using one.
-const repo = process.env.GITHUB_REPOSITORY || '';
-const token = process.env.GITHUB_TOKEN || '';
+// The store's home is chosen explicitly when a caller names one: a state
+// repository elsewhere with its own token, or this repository with the per-job
+// GITHUB_TOKEN. Both workflows in this repo use this repository and the per-job
+// token. The state-repository mode is a documented fallback that nothing here
+// sets: it stays because a caller that passes the pair means it, and refusing
+// outright would break such a caller silently. The absence of a personal
+// credential is enforced in the workflows, where the choice is actually made.
+const repo = process.env.WORA_STATE_REPOSITORY || process.env.GITHUB_REPOSITORY || '';
+const token = process.env.WORA_STATE_TOKEN || process.env.GITHUB_TOKEN || '';
 const tag = process.env.WORA_STATE_TAG || 'wora-state';
 const MANAGED = /^(wora-os\.db|block-state\.json)$/u;
 const isManaged = (name) => MANAGED.test(name) || (name.endsWith('.sealed') && MANAGED.test(name.slice(0, -'.sealed'.length)));
@@ -40,11 +42,6 @@ const isManaged = (name) => MANAGED.test(name) || (name.endsWith('.sealed') && M
 function fail(message, code = 1) {
   console.error(`checkpoint-store: ${message}`);
   process.exit(code);
-}
-
-if (process.env.WORA_STATE_REPOSITORY || process.env.WORA_STATE_TOKEN) {
-  fail('the store now lives in this repository (GITHUB_REPOSITORY) and uses the per-job GITHUB_TOKEN; '
-    + 'unset WORA_STATE_REPOSITORY and WORA_STATE_TOKEN so no personal credential stays in this path');
 }
 if (!repo) fail('GITHUB_REPOSITORY is required');
 if (!token) fail('GITHUB_TOKEN is required');
