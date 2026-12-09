@@ -8,7 +8,12 @@
 # of every failing repeat. The test file itself is untouched.
 name: Recovery repeat
 
+# workflow_dispatch needs the file on the default branch before the API will accept
+# a dispatch, so this branch fires on push instead. A push to this one branch is the
+# trigger; nothing else in the pipeline calls it.
 on:
+  push:
+    branches: ['ci/recovery-repeat']
   workflow_dispatch:
     inputs:
       repeats:
