@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  blockStopReason, blockTimeExhausted, closeBlock, countVerdicts, emptyBlockState, nextDefect, normaliseVerdict,
+  blockStopReason, blockTimeExhausted, closeBlock, countVerdicts, describeBlockDone, emptyBlockState, nextDefect, normaliseVerdict,
   openBlock, parseBlockState, recordMission, type BlockMissionRow,
 } from './block-state.js';
 
@@ -124,4 +124,21 @@ test('the time budget, not the mission count, stops a block', () => {
   assert.equal(stop({ maxMissions: 2 }), 'mission cap reached');
   // Nothing left to run ends the block honestly, before either limit.
   assert.equal(stop({ nextDefect: null }), 'every defect has run or passed');
+});
+
+test('the restored-state lines separate passed defects from ones that will be retried', () => {
+  let state = openBlock(emptyBlockState(), 1, 'now', 'abc1234');
+  state = recordMission(state, 'add', row());
+  state = recordMission(state, 'slug', row({ missionId: 'm2', verdict: 'degraded' }));
+  state = recordMission(state, 'parse', row({ missionId: 'm3', verdict: 'stalled' }));
+  const [done, retry] = describeBlockDone(state);
+  // "already done" now means passed, and only passed: a degraded defect is not done
+  assert.equal(done, 'already done: add');
+  assert.equal(retry, 'ran but did not pass, retried once every defect has run: slug (degraded), parse (stalled)');
+  // and what it says is what nextDefect does: slug is chosen again, add is not
+  assert.equal(nextDefect(state, ['add', 'slug', 'parse']), 'slug');
+  assert.deepEqual(describeBlockDone(emptyBlockState()), [
+    'already done: none',
+    'ran but did not pass, retried once every defect has run: none',
+  ]);
 });

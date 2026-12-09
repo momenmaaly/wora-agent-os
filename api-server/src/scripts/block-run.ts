@@ -29,7 +29,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  blockStopReason, closeBlock, countVerdicts, nextDefect, openBlock,
+  blockStopReason, closeBlock, countVerdicts, describeBlockDone, nextDefect, openBlock,
   parseBlockState, recordMission, type BlockMissionRow, type BlockState,
 } from '../os/block-state.js';
 
@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   const startedAt = new Date(startedAtMs).toISOString();
   let state = openBlock(loadState(), BLOCK_INDEX, startedAt, COMMIT);
   console.log(`block ${BLOCK_INDEX} starts at ${startedAt} on ${COMMIT}; restored from ${state.restoredFrom ?? 'nothing'}`);
-  console.log(`already done: ${Object.keys(state.done).join(', ') || 'none'}`);
+  for (const line of describeBlockDone(state)) console.log(line);
   state = checkpoint(state, `block-${BLOCK_INDEX}-start`);
 
   const timer = setInterval(() => {
