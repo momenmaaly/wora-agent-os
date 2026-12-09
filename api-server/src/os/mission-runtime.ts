@@ -152,7 +152,7 @@ export interface MissionRuntimeTickResult {
   nextBacklogId: string | null;
   budget: Pick<ExecutionBudgetSnapshot, 'allowed' | 'stopReason' | 'usage' | 'limits'> | null;
   model: ModelReadiness;
-  reconciled: { expiredTaskLeases: number; expiredMissionLeases: number; completed: number; failed: number; retried: number; recovered: number };
+  reconciled: { expiredTaskLeases: number; expiredMissionLeases: number; completed: number; failed: number; retried: number; recovered: number; resumed: number };
 }
 
 const TERMINAL: BacklogStatus[] = ['completed', 'failed', 'blocked', 'cancelled'];
@@ -493,11 +493,32 @@ function createRecoveryItem(item: BacklogItem, reason: string): void {
   recordMasterEvent(item.masterId, item.workspaceId, 'backlog.recovery_created', { original: item.id, recovery: id, reason: reason.slice(0, 500) }, id);
 }
 
+/**
+ * The text a failed mission leaves behind: its summary plus every task's detail.
+ * Recovery reads this, so it is built in exactly one place.
+ */
+function failureMessage(detail: ReturnType<typeof getMissionDetail>): string {
+  return `${detail?.summary ?? ''} ${(detail?.tasks ?? []).map((task) => `${task.status}: ${task.detail}`).join('; ')}`.slice(0, 2_000);
+}
+
+/**
+ * A mission the process killed is not a mission that failed on its own merits.
+ * Boot recovery (orchestrator.ts markInterruptedMissions) stamps such a mission
+ * 'failed' and leaves this marker in its summary and in its task details; it is
+ * the only thing that separates a restart from a real failure, so it alone
+ * decides which recovery path runs.
+ */
+const INTERRUPTED_MARKER = /interrupted|process restart|lease_expired|orphaned_assignment/iu;
+
+function interruptedByRestart(message: string): boolean {
+  return INTERRUPTED_MARKER.test(message);
+}
+
 function failBacklogItem(item: BacklogItem, detail: ReturnType<typeof getMissionDetail>, actor: string): 'retried' | 'recovered' | 'blocked' {
   const db = getOsDb();
-  const message = `${detail?.summary ?? ''} ${(detail?.tasks ?? []).map((task) => `${task.status}: ${task.detail}`).join('; ')}`.slice(0, 2_000);
+  const message = failureMessage(detail);
   const classification = classifyFailure(message).classification;
-  const interrupted = /interrupted|process restart|lease_expired|orphaned_assignment/iu.test(message);
+  const interrupted = interruptedByRestart(message);
   const retryable = interrupted || classification === 'infrastructure' || classification === 'model';
   const evidence = { missionId: item.missionId, missionStatus: detail?.status ?? 'missing', classification, message, failedAt: nowIso() };
   if (retryable && item.attempts < item.maxAttempts) {
@@ -520,9 +541,9 @@ function failBacklogItem(item: BacklogItem, detail: ReturnType<typeof getMission
   return 'blocked';
 }
 
-function reconcileMaster(workspaceId: string, master: MasterMission, actor: string): { completed: number; failed: number; retried: number; recovered: number } {
+function reconcileMaster(workspaceId: string, master: MasterMission, actor: string): { completed: number; failed: number; retried: number; recovered: number; resumed: number } {
   const db = getOsDb();
-  let completed = 0, failed = 0, retried = 0, recovered = 0;
+  let completed = 0, failed = 0, retried = 0, recovered = 0, resumed = 0;
   let items = recomputeBacklogStatuses(workspaceId, master.id);
   for (const item of items) {
     if (item.status !== 'running' || !item.missionId) continue;
@@ -543,6 +564,15 @@ function reconcileMaster(workspaceId: string, master: MasterMission, actor: stri
       continue;
     }
     if (detail.status === 'failed') {
+      // A restart resumes the mission it killed, in place: the tasks it had
+      // already completed keep their checkpoints and only the unfinished ones
+      // run again. Replacing the mission re-plans the item and redoes work that
+      // was already finished, which is duplicated work, not a retry.
+      if (interruptedByRestart(failureMessage(detail)) && resumeMission(workspaceId, item.missionId, actor)) {
+        recordMasterEvent(master.id, workspaceId, 'backlog.resumed', { missionId: item.missionId, reason: 'interrupted_by_process_restart' }, item.id);
+        resumed += 1;
+        continue;
+      }
       const outcome = failBacklogItem(item, detail, actor);
       if (outcome === 'retried') retried += 1;
       else if (outcome === 'recovered') recovered += 1;
@@ -566,7 +596,7 @@ function reconcileMaster(workspaceId: string, master: MasterMission, actor: stri
   } else if (!items.some((item) => ['pending', 'ready', 'running'].includes(item.status)) && !hasLiveObjective) {
     db.prepare("UPDATE os_master_missions SET status = 'blocked', updated_at = ? WHERE id = ? AND status = 'active'").run(nowIso(), master.id);
   }
-  return { completed, failed, retried, recovered };
+  return { completed, failed, retried, recovered, resumed };
 }
 
 function claimBacklogItem(workspaceId: string, itemId: string): BacklogItem | null {
@@ -654,7 +684,7 @@ export async function missionRuntimeTick(input: {
   const base: MissionRuntimeTickResult = {
     schemaVersion: MISSION_RUNTIME_SCHEMA_VERSION, generatedAt: nowIso(), workspaceId, masterId: master?.id ?? null,
     acted: false, action: 'none', reason: 'no active master mission', backlogId: null, missionId: null, nextBacklogId: null,
-    budget: null, model, reconciled: { expiredTaskLeases: 0, expiredMissionLeases: 0, completed: 0, failed: 0, retried: 0, recovered: 0 },
+    budget: null, model, reconciled: { expiredTaskLeases: 0, expiredMissionLeases: 0, completed: 0, failed: 0, retried: 0, recovered: 0, resumed: 0 },
   };
   if (!master) return base;
   if (master.status !== 'active') return { ...base, reason: `master mission is ${master.status}` };
@@ -665,9 +695,10 @@ export async function missionRuntimeTick(input: {
   const pressure = resourcePressure(workspaceId);
   const refreshed = getMasterMission(workspaceId, master.id)!;
   const next = nextReadyBacklog(workspaceId, master.id);
+  const reconciledActions = reconciled.completed + reconciled.failed + reconciled.retried + reconciled.recovered + reconciled.resumed;
   const result: MissionRuntimeTickResult = {
-    ...base, masterId: master.id, acted: reconciled.completed + reconciled.failed + reconciled.retried + reconciled.recovered > 0,
-    action: reconciled.completed + reconciled.failed + reconciled.retried + reconciled.recovered > 0 ? 'reconciled' : 'none',
+    ...base, masterId: master.id, acted: reconciledActions > 0,
+    action: reconciledActions > 0 ? 'reconciled' : 'none',
     reason: reconciled.completed ? `${reconciled.completed} backlog item(s) completed` : 'reconciled persisted mission state',
     nextBacklogId: next?.id ?? null, budget: { allowed: budget.allowed, stopReason: budget.stopReason, usage: budget.usage, limits: budget.limits }, reconciled,
   };
