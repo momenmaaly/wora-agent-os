@@ -23,6 +23,14 @@
 # The checkpoint store is a release asset rather than an artifact because the
 # public artifacts API cannot be written in the middle of a job
 # (actions/upload-artifact is a step, and checkpoints happen inside one step).
+#
+# Narrowed on 2026-12-09: the statement above is true for the window it measured,
+# which ends at 2026-12-09T01:05:32Z. A scheduled run of this workflow, 48212083374,
+# then started at 02:19:08Z, 19 minutes after the 02:00Z slot, and succeeded. This
+# workflow has two scheduled runs (48039972041 and 48212083374); mission-window.yml
+# has one (48172070564). No scheduled run exists after 48212083374 as of 12:40 EET.
+# The cron line is unchanged and the workflow is active; the cause of the missing
+# fires is not known.
 name: Wora block
 
 on:
