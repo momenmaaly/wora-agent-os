@@ -212,7 +212,7 @@ test('owner financial and model restrictions cannot be bypassed by the runtime',
   assert.equal(listBacklog(ws, modelItem.id).find((item) => item.title === 'CPU-compatible item')!.status, 'running');
 });
 
-test('an interrupted linked mission is reconciled after restart and retried without duplicate work', async () => {
+test('an interrupted linked mission is resumed in place after a restart, not replaced', async () => {
   const ws = workspace();
   const master = registerMasterMission(ws, masterSpec('restart', [
     {
@@ -226,11 +226,12 @@ test('an interrupted linked mission is reconciled after restart and retried with
   getOsDb().prepare("UPDATE os_tasks SET status = 'blocked', detail = 'interrupted_by_restart', updated_at = ? WHERE mission_id = ?").run(nowIso(), first.missionId);
   resetOsDbForTests();
   const reconciled = await missionRuntimeTick({ workspaceId: ws, masterId: master.id, actor: 'test', execute: false });
-  assert.ok(reconciled.reconciled.retried >= 1, JSON.stringify(reconciled.reconciled));
+  assert.ok(reconciled.reconciled.resumed >= 1, JSON.stringify(reconciled.reconciled));
+  assert.equal(reconciled.reconciled.retried, 0, JSON.stringify(reconciled.reconciled));
   const item = listBacklog(ws, master.id)[0]!;
   assert.equal(item.status, 'running');
-  assert.notEqual(item.missionId, first.missionId, 'restart recovery must create a fresh mission, not re-use the interrupted one');
-  assert.equal(Number((getOsDb().prepare('SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ?').get(ws) as { n: number }).n), 2);
+  assert.equal(item.missionId, first.missionId, 'restart recovery must resume the interrupted mission, not replace it');
+  assert.equal(Number((getOsDb().prepare('SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ?').get(ws) as { n: number }).n), 1);
 });
 
 test('owner operations pause and resume the durable master mission', async () => {

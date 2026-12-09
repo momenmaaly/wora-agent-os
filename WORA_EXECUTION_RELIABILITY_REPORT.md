@@ -324,6 +324,15 @@ the one to check first.
    Cause unknown. These guard the exact property this report calls proven, so the
    green paths above are not the whole picture: the guards are intermittently red
    and the property's protection is therefore weaker than its evidence.
+   Root cause of the third red, read off the code path rather than a rerun, and
+   fixed in this commit: on the mission-runtime path a restart could replace the
+   mission it killed and redo the work that mission had already finished, which it
+   did. `reconcileMaster` (`os/mission-runtime.ts`) now resumes a mission carrying
+   boot recovery's restart marker in place, so its completed task checkpoints are
+   kept and only the unfinished tasks run again; retry-and-replace stays for
+   missions that failed on their own merits. `mission-restart-resume.test.ts` fails
+   before that change, with reconciliation reporting `retried: 1`, `resumed: 0` and
+   a replacement mission, and passes after it.
 3. **Quota.** The free Gemini tier allows 20 requests per project per day, which is
    the limit on any further model-driven run today.
 4. **Token accounting.** `os_ai_usage` records input and output tokens per call
