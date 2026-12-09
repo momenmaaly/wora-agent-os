@@ -172,3 +172,27 @@ test.
 The condition that keeps this from becoming a way to hide a hang: if it fails again
 after this change, the message must show how long it actually waited, and a 150 s
 wait is a real defect that gets an investigation rather than another increase.
+
+## A green that ran nothing: the repeat harness (9 December 2026)
+
+Run **48365296796**, workflow `Recovery repeat` on branch `ci/recovery-repeat`,
+commit `7471e4f`: conclusion success, and zero iterations executed.
+
+The count of repeats came from a `workflow_dispatch` input
+(`REPEATS: ${{ inputs.repeats }}`). A run started by a push has no inputs, so the
+value was empty, the loop's `seq 1 "$REPEATS"` produced nothing, the loop body
+never ran, and the step exited 0. The log says it plainly, which is the only reason
+it was caught:
+
+```
+REPEAT-SUMMARY repeats= failed=0 passed=0
+```
+
+Fixed in `3827e32`: the count defaults to ten, and a count that is not a positive
+integer fails the step. The harness is diagnostic and lives only on
+`ci/recovery-repeat`; it is not part of the pipeline.
+
+The lesson is the one the queue workflow's skipped assertion already taught, in a
+different shape: a pass condition has to assert that the work happened, not that
+nothing errored. A loop that runs zero times must fail. Read the count, not the
+green check.
