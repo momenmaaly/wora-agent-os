@@ -60,6 +60,16 @@ jobs:
           echo "shard $SHARD of $SHARDS: ${#mine[@]} of ${#all[@]} files"
           failed=()
           timed_out=()
+          mkdir -p /tmp/os-failed-logs
+          # On a FAIL or TIMEOUT, show the end of that file's own log in the job output
+          # and keep a capped copy (last 200000 bytes) for the artifact step below.
+          show_log() {
+            local lf="/tmp/$(basename "$1").log"
+            echo "::group::last 80 lines of $1"
+            tail -n 80 "$lf" || true
+            echo "::endgroup::"
+            tail -c 200000 "$lf" > "/tmp/os-failed-logs/$(basename "$1").log" || true
+          }
           for f in "${mine[@]}"; do
             start=$SECONDS
             # `|| code=$?` rather than a bare `$?`: the step shell runs with -e, so a
@@ -73,9 +83,11 @@ jobs:
               echo "ok      ${took}s  $f"
             elif [ "$code" -eq 124 ]; then
               echo "TIMEOUT ${took}s  $f"; timed_out+=("$f")
+              show_log "$f"
             else
               echo "FAIL    ${took}s  $f"; failed+=("$f")
               grep -E '^not ok|^# (pass|fail)' "/tmp/$(basename "$f").log" | head -12 | sed 's/^/        /'
+              show_log "$f"
             fi
           done
           {
@@ -88,3 +100,11 @@ jobs:
             for f in "${timed_out[@]}"; do echo "  - TIMEOUT \`$f\`"; done
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "${#failed[@]}" -ne 0 ] || [ "${#timed_out[@]}" -ne 0 ]; then exit 1; fi
+      - name: Upload logs of failed files
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: os-failed-logs-shard-${{ matrix.shard }}
+          path: /tmp/os-failed-logs
+          retention-days: 7
+          if-no-files-found: ignore
