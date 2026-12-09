@@ -156,6 +156,17 @@ export function landingGap(candidates: { used: boolean; verified: boolean; recor
 /** How far a `code.repair` run got, used only to choose which failure to keep. */
 const STAGE_RANK: Record<string, number> = { validation: 1, reproduce: 2, apply: 3, test: 4, regression: 5, verify: 6, complete: 7 };
 
+/**
+ * How many candidates may be in flight at once. Separate from the candidate count:
+ * five candidates at three at a time is a valid run, and the ladder measures each
+ * level rather than assuming more candidates means more concurrency.
+ */
+export function candidateConcurrency(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env['WORA_REPAIR_CONCURRENCY'] ?? '3');
+  if (!Number.isFinite(raw)) return 3;
+  return Math.min(Math.max(Math.floor(raw), 1), 5);
+}
+
 export function candidateCount(env: NodeJS.ProcessEnv = process.env): number {
   const raw = Number(env['WORA_REPAIR_CANDIDATES'] ?? '3');
   if (!Number.isFinite(raw)) return 3;
@@ -247,7 +258,7 @@ export async function runMissionCandidates(request: MissionCandidateRequest): Pr
   try {
     const run = await runParallelCandidates({
       candidates: generated.candidates,
-      concurrency: Math.min(Math.max(request.concurrency ?? 3, 1), 5),
+      concurrency: Math.min(Math.max(request.concurrency ?? candidateConcurrency(), 1), 5),
       // The copy each candidate writes to is the isolation, so two candidates for
       // one defect run at the same time instead of queueing behind one path.
       isolation: (spec) => copies.get(spec.id) ?? 'default',
