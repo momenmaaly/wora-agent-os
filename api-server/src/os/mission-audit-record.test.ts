@@ -101,24 +101,24 @@ test('a mission waiting at the gate must name the approval it is waiting for', (
 /* Stage 5: an item that took more than one attempt has to say so. */
 test('an item that succeeded on a different plan than its first attempt must say so', () => {
   const record = { ...complete(), attempts: [
-    { missionId: 'msn_one', tools: ['web.fetch_read'], status: 'failed', reason: 'UNSAFE_PORT', differedFromFirst: false },
-    { missionId: 'msn_two', tools: ['text.extract_summary'], status: 'completed', reason: '', differedFromFirst: false },
+    { missionId: 'msn_one', tools: ['web.fetch_read'], status: 'failed', reason: 'UNSAFE_PORT', attempts: 1, differedFromFirst: false },
+    { missionId: 'msn_two', tools: ['text.extract_summary'], status: 'completed', reason: '', attempts: 1, differedFromFirst: false },
   ] };
   assert.match(assertEvidenceRecord(record).join(' '), /succeeded on a different plan/u);
 });
 
 test('an item that names the difference between attempts is accepted', () => {
   const record = { ...complete(), attempts: [
-    { missionId: 'msn_one', tools: ['web.fetch_read'], status: 'failed', reason: 'UNSAFE_PORT', differedFromFirst: false },
-    { missionId: 'msn_two', tools: ['text.extract_summary'], status: 'completed', reason: '', differedFromFirst: true },
+    { missionId: 'msn_one', tools: ['web.fetch_read'], status: 'failed', reason: 'UNSAFE_PORT', attempts: 1, differedFromFirst: false },
+    { missionId: 'msn_two', tools: ['text.extract_summary'], status: 'completed', reason: '', attempts: 1, differedFromFirst: true },
   ] };
   assert.deepEqual(assertEvidenceRecord(record), []);
 });
 
 test('an attempt that does not say what ran is refused', () => {
   const record = { ...complete(), attempts: [
-    { missionId: 'msn_one', tools: [], status: 'failed', reason: 'UNSAFE_PORT', differedFromFirst: false },
-    { missionId: 'msn_two', tools: ['text.extract_summary'], status: 'completed', reason: '', differedFromFirst: true },
+    { missionId: 'msn_one', tools: [], status: 'failed', reason: 'UNSAFE_PORT', attempts: 1, differedFromFirst: false },
+    { missionId: 'msn_two', tools: ['text.extract_summary'], status: 'completed', reason: '', attempts: 1, differedFromFirst: true },
   ] };
   assert.match(assertEvidenceRecord(record).join(' '), /attempt msn_one does not say what ran/u);
 });

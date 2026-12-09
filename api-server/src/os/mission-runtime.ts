@@ -753,7 +753,13 @@ export async function missionRuntimeTick(input: {
     recordMasterEvent(master.id, workspaceId, 'runtime.resource_blocked', { reasons: pressure.reasons }, null);
     return { ...result, action: 'blocked', reason: `resource pressure: ${pressure.reasons.join('; ')}` };
   }
-  const activeItem = listBacklog(workspaceId, master.id).find((item) => item.status === 'running' && item.missionId);
+  /* An item whose mission stopped at the gate is waiting on a person, not on a
+     worker: executing it again every tick spends ticks to change nothing. It is
+     set aside here and named in the result, and an approval decision resumes the
+     mission through its own path. */
+  const running = listBacklog(workspaceId, master.id).filter((item) => item.status === 'running' && item.missionId);
+  const awaitingItem = running.find((item) => getMissionDetail(workspaceId, item.missionId!)?.status === 'awaiting_approval') ?? null;
+  const activeItem = running.find((item) => item.id !== awaitingItem?.id) ?? null;
   if (activeItem) {
     if (input.execute) {
       const detail = getMissionDetail(workspaceId, activeItem.missionId!);
@@ -771,6 +777,13 @@ export async function missionRuntimeTick(input: {
     return { ...result, acted: false, action: 'none', backlogId: activeItem.id, missionId: activeItem.missionId, reason: 'an active mission is already running' };
   }
   if (!next) {
+    if (awaitingItem) {
+      return {
+        ...result, acted: false, action: 'none', backlogId: awaitingItem.id, missionId: awaitingItem.missionId,
+        reason: `item is waiting on an owner approval: ${awaitingItem.title}`,
+        nextBacklogId: null,
+      };
+    }
     const items = listBacklog(workspaceId, master.id);
     const blocked = items.filter((item) => item.status === 'blocked');
     const liveObjective = listMasterObjectives(workspaceId, master.id).some((objective) => objective.status === 'active' || objective.status === 'pending');

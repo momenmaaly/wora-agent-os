@@ -76,3 +76,22 @@ test('a prescribed plan that cannot run ends the item failed, not retried into a
     .get(`mission-runtime:${master.master_id}:${itemId}`) as { n: number };
   assert.equal(Number(missions.n), 1, 'no second mission may be created for a binding plan');
 });
+
+test('an item waiting on an owner approval is not executed again by a later tick', async () => {
+  const ws = 'queue-failure-parked';
+  const itemId = seedPrescribedItem(ws);
+  /* Create the mission without running it, then put it where the gate leaves a
+     mission: awaiting approval, its task blocked on the approval id. */
+  await missionRuntimeTick({ workspaceId: ws, execute: false });
+  const row = getOsDb().prepare('SELECT mission_id FROM os_master_mission_backlog WHERE id = ?').get(itemId) as { mission_id: string };
+  getOsDb().prepare("UPDATE os_missions SET status = 'awaiting_approval' WHERE id = ?").run(row.mission_id);
+  getOsDb().prepare("UPDATE os_tasks SET status = 'blocked', detail = 'awaiting_approval:apr_test' WHERE mission_id = ?").run(row.mission_id);
+  const runsBefore = (getOsDb().prepare('SELECT count(*) AS n FROM os_runs WHERE mission_id = ?').get(row.mission_id) as { n: number }).n;
+  const tick = await missionRuntimeTick({ workspaceId: ws, execute: true });
+  assert.equal(tick.action, 'none', `a parked item was acted on: ${tick.action} ${tick.reason}`);
+  assert.match(String(tick.reason), /owner approval/);
+  const runsAfter = (getOsDb().prepare('SELECT count(*) AS n FROM os_runs WHERE mission_id = ?').get(row.mission_id) as { n: number }).n;
+  assert.equal(runsAfter, runsBefore, 'a parked mission must not run again');
+  const mission = getOsDb().prepare('SELECT status FROM os_missions WHERE id = ?').get(row.mission_id) as { status: string };
+  assert.equal(mission.status, 'awaiting_approval', 'the parked mission keeps its status until a decision');
+});

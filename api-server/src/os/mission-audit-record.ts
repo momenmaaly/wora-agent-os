@@ -61,6 +61,8 @@ export interface EvidenceAttempt {
   reason: string;
   /** True when this attempt ran a different plan than the item's first attempt. */
   differedFromFirst: boolean;
+  /** How many times this mission ran its plan, so the list and failure.attempts agree. */
+  attempts: number;
 }
 
 export interface MissionAuditRecord {
@@ -174,9 +176,13 @@ export function buildEvidenceRecord(workspaceId: string, missionId: string): Mis
   const toolsOf = (id: string): string[] => (db.prepare('SELECT tool FROM os_tasks WHERE mission_id = ? ORDER BY order_index').all(id) as Array<{ tool: string | null }>)
     .map((row) => text(row.tool)).filter(Boolean);
   const firstTools = attemptRows.length ? toolsOf(attemptRows[0]!.id) : [];
+  const attemptCountOf = (id: string): number => {
+    const row = db.prepare('SELECT MAX(attempt) AS a FROM os_runs WHERE mission_id = ?').get(id) as { a?: number | null } | undefined;
+    return Math.max(1, Number(row?.a ?? 1));
+  };
   const attempts: EvidenceAttempt[] = attemptRows.map((row) => {
     const tools = toolsOf(row.id);
-    return { missionId: row.id, tools, status: text(row.status), reason: readableFailure(row.summary), differedFromFirst: tools.join(',') !== firstTools.join(',') };
+    return { missionId: row.id, tools, status: text(row.status), reason: readableFailure(row.summary), differedFromFirst: tools.join(',') !== firstTools.join(','), attempts: attemptCountOf(row.id) };
   });
 
   const content = String(artifact?.content ?? '');
@@ -224,6 +230,15 @@ export function assertEvidenceRecord(record: MissionAuditRecord | null): string[
     if (!record.failure) problems.push('the mission failed and the record carries no failure block');
     else if (!record.failure.reason.trim()) problems.push('the mission failed and the record does not say why: the failure reason is empty');
     else if (record.failure.attempts < 1) problems.push('the mission failed and the record does not say how many attempts it took');
+    /* The list and the failure have to agree: a reader who sees one attempt in the
+       list next to "2 of 2" in the failure will trust neither number. */
+    const failure = record.failure;
+    if (failure) {
+      const listedAttempts = record.attempts.reduce((sum, attempt) => sum + attempt.attempts, 0);
+      if (record.attempts.length && listedAttempts !== failure.attempts) {
+        problems.push(`the attempt list adds up to ${listedAttempts} attempts but the failure says ${failure.attempts}`);
+      }
+    }
   }
   if (status === 'awaiting_approval' && !record.approval) {
     problems.push('the mission is awaiting_approval and the record does not name the approval it is waiting for');

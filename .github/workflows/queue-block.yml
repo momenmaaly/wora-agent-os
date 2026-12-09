@@ -295,8 +295,9 @@ jobs:
           echo "- checkpoint assertion: \`$out\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Assert the evidence records from the restored store
-        # Drain only: a seed run executes nothing and has no evidence to assert.
-        if: ${{ (inputs.mode || 'drain') == 'drain' }}
+        # Every mode that executes asserts: drain, and gate and fail, which seed
+        # one item and then drain it. Only seed executes nothing.
+        if: ${{ (inputs.mode || 'drain') != 'seed' }}
         working-directory: api-server
         run: |
           set -u
