@@ -100,7 +100,7 @@ jobs:
           state="${RUNNER_TEMP}/wora-block/block-state.json"
           if [ -f "$state" ]; then
             index=$(node -e 'const s=require(process.argv[1]);process.stdout.write(String((s.blocks||[]).length+1))' "$state" 2>/dev/null || echo 1)
-            echo "already done: $(node -e 'const s=require(process.argv[1]);process.stdout.write(Object.keys(s.done||{}).join(", ")||"none")' "$state" 2>/dev/null || echo unknown)"
+            node -e 'const s=require(process.argv[1]);const d=Object.entries(s.done||{});const ok=d.filter(([,e])=>e.verdict==="passed").map(([k])=>k);const re=d.filter(([,e])=>e.verdict!=="passed").map(([k,e])=>k+" ("+e.verdict+")");console.log("already done: "+(ok.join(", ")||"none"));console.log("ran but did not pass, retried once every defect has run: "+(re.join(", ")||"none"))' "$state" 2>/dev/null || echo "already done: unknown"
           else
             index=1
             echo "no checkpoint yet: this is a fresh start"
