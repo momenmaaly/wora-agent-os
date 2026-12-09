@@ -134,3 +134,41 @@ the restart fix, that is a finding about the lease itself and it goes to the own
 ## Change to make the next failure name itself
 
 `os-tests.yml` (merged to main as 2734518 from branch `ci/os-tests-name-the-failure`) prints the last 80 lines of a failing file's log and uploads capped logs of failed files. It was checked only by running the changed step locally against one passing and one failing test file, and two green CI runs of the branch (8 shard jobs each). It has not been exercised by a real red run in CI, so it is unproven until one happens. The next red `os-tests.yml` run should record the test name and assertion, and this document can be updated with them. Until then, a red run on a file with no `not ok` line has no recorded test name, which is the gap this change targets, not an explanation of any failure above.
+
+## The browser-open timeouts: diagnosed by configuration, not a flake (9 December 2026)
+
+Three reds in two days pointed at the same place, and the numbers settle what they
+were. The test is `the actual local worker executes real browser actions and stores
+a screenshot artifact` (`api-server/src/os/local-worker-process.test.ts`).
+
+- run **48356048829** (commit `d76778a`): `browser.open` returned nothing for
+  55,002 ms and the tool gave up at its 55,000 ms limit; the assertion at line 150
+  read `expected true, actual false`.
+- run **48303756885**: red on its first attempt, green on attempt 2.
+- run **48194184608**: red on its first two attempts, green on attempt 3.
+
+The first two are confirmed only as rerun histories. Their attempt logs are no
+longer downloadable (the archive holds only the job system logs, no step output),
+so whether their reds were this same test is not established, and it is not
+claimed here. The pattern stands at one confirmed red and two rerun histories.
+
+What decides it is the timing of the same test on this runner when it passes:
+
+- run **48352088545** (commit `7ee7df5`): 19,316.8 ms for the whole test;
+- run **48346359127** (commit `2de55fd`): 43,879.0 ms for the whole test.
+
+So the whole test, browser launch included, takes between about 19 and about 44
+seconds, and the per-call limit was 55 seconds: eleven seconds of margin over the
+slowest full test, with the launch being one step inside it. That is a timeout
+sized for the best case, and on a cold runner it expires on a launch that had not
+failed yet.
+
+The fix is configuration, not a test change: `browser.open`'s timeout is now
+150,000 ms in `api-server/src/runtime/tools.ts`, and the test's own budget is
+240,000 ms in `local-worker-process.test.ts`, each with a comment carrying these
+numbers. No assertion was relaxed; a browser that does not open still fails the
+test.
+
+The condition that keeps this from becoming a way to hide a hang: if it fails again
+after this change, the message must show how long it actually waited, and a 150 s
+wait is a real defect that gets an investigation rather than another increase.

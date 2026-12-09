@@ -132,7 +132,11 @@ test('the actual local-worker process executes a routed job and returns a persis
   assert.equal(artifact.body['content'], 'process-worker-ok');
 });
 
-test('the actual local worker executes real browser actions and stores a screenshot artifact', { timeout: 90_000 }, async (t) => {
+/* 240s, not 90s, to match the browser.open tool's own 150s limit. Observed on a
+   GitHub runner: 19.3s warm, 43.9s slow for this whole test, so a 90s test budget
+   could expire while a launch was still inside its own timeout and report the
+   budget instead of the cause. */
+test('the actual local worker executes real browser actions and stores a screenshot artifact', { timeout: 240_000 }, async (t) => {
   // This test drives a real Chromium. A machine without one is an environment
   // fact, not a defect in the worker, so it reports a skip with the reason
   // browser.ts already computed instead of a failure.
