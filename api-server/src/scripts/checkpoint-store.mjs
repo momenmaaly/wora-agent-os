@@ -20,10 +20,19 @@ import { openSealed, sealBuffer, sealedName } from '../security/store-seal.mjs';
 
 const api = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/u, '');
 const uploads = api === 'https://api.github.com' ? 'https://uploads.github.com' : api.replace('://api.', '://uploads.');
-// The store can live in its own repository. A release asset in a public
-// repository is downloadable by anyone, so the sealed bytes belong in a private
-// one; the code repository stays public and the store moves behind a token that
-// can only reach it.
+// The store lives in this repository's own release, sealed, and is reached with
+// the per-job workflow token. That token is scoped to this repository, issued for
+// one job and dead when the job ends, so no personal credential is involved. The
+// seal, not the URL, is what protects the bytes: a release asset on a public
+// repository is downloadable by anyone, and what comes back is ciphertext.
+//
+// The store's home is chosen explicitly when a caller names one: a state
+// repository elsewhere with its own token, or this repository with the per-job
+// GITHUB_TOKEN. Both workflows in this repo use this repository and the per-job
+// token. The state-repository mode is a documented fallback that nothing here
+// sets: it stays because a caller that passes the pair means it, and refusing
+// outright would break such a caller silently. The absence of a personal
+// credential is enforced in the workflows, where the choice is actually made.
 const repo = process.env.WORA_STATE_REPOSITORY || process.env.GITHUB_REPOSITORY || '';
 const token = process.env.WORA_STATE_TOKEN || process.env.GITHUB_TOKEN || '';
 const tag = process.env.WORA_STATE_TAG || 'wora-state';
@@ -34,6 +43,8 @@ function fail(message, code = 1) {
   console.error(`checkpoint-store: ${message}`);
   process.exit(code);
 }
+if (!repo) fail('GITHUB_REPOSITORY is required');
+if (!token) fail('GITHUB_TOKEN is required');
 
 function headers(extra = {}) {
   return {

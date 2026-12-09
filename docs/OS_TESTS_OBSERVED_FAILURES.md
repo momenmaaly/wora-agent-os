@@ -98,6 +98,22 @@ Margin: measured locally with an untracked probe copy of the test that printed t
 
 Classification: unresolved intermittent. It is not classified as a flake. Attempt 2 passing is not evidence that the test is safe against timing.
 
+## A red that is not a test: the queue workflow's parse error
+
+`queue-block.yml` was added on 9 December 2026 (commit a6ea101) and GitHub rejected
+the file itself. Run 48316778462, branch `ci/queue-block-stage-3`, completed failure
+with no jobs and one annotation: "(Line: 103, Col: 33): Unexpected symbol: '*'.
+Located at position 33 within expression: fromJSON(inputs.minutes || '3') * 60000".
+Actions expressions support no arithmetic, so a multiplication cannot live in one.
+
+It never reached `WORA CI` or `WORA os tests`: those ran the same commit separately
+and were unaffected. Fixed in 5e9000e by passing the minutes to the script and doing
+the multiplication there.
+
+It is recorded here because it is a red run on the record, not because it is a test
+failure. It is not a flake and not intermittent: the file could not parse, so the
+workflow could not start.
+
 ## Change to make the next failure name itself
 
 `os-tests.yml` (merged to main as 2734518 from branch `ci/os-tests-name-the-failure`) prints the last 80 lines of a failing file's log and uploads capped logs of failed files. It was checked only by running the changed step locally against one passing and one failing test file, and two green CI runs of the branch (8 shard jobs each). It has not been exercised by a real red run in CI, so it is unproven until one happens. The next red `os-tests.yml` run should record the test name and assertion, and this document can be updated with them. Until then, a red run on a file with no `not ok` line has no recorded test name, which is the gap this change targets, not an explanation of any failure above.
