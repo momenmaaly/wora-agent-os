@@ -32,7 +32,10 @@ on:
         description: seed queues one item; drain executes what is queued
         required: false
         type: choice
-        options: [drain, seed]
+        # gate and fail seed one proof item each and then drain it, so the run a
+        # stranger opens is the queue's own path: runtime-created mission, real
+        # tool, real payload.
+        options: [drain, seed, gate, fail]
         default: drain
       ticks:
         description: Runaway guard on ticks (1-12); the queue emptying normally stops the block first
@@ -120,6 +123,37 @@ jobs:
               ;;
           esac
 
+      - name: Prepare the scratch remote
+        if: inputs.mode == 'gate'
+        run: |
+          set -eu
+          base="${RUNNER_TEMP}/wora-gate"
+          mkdir -p "$base/remote/scratch" "$base/src"
+          git init -q --bare "$base/remote/scratch/gate.git"
+          git init -q "$base/src"
+          git -C "$base/src" -c user.email=seed@example.invalid -c user.name=seed commit -q --allow-empty -m "base"
+          git -C "$base/src" push -q "$base/remote/scratch/gate.git" HEAD:refs/heads/main
+          git --git-dir="$base/remote/scratch/gate.git" symbolic-ref HEAD refs/heads/main
+          {
+            echo "WORA_GIT_REMOTE_BASE=$base/remote"
+            echo "WORA_GIT_TOKEN=scratch-token"
+            echo "WORA_GATE_REPO=scratch/gate"
+          } >> "$GITHUB_ENV"
+          echo "REFS BEFORE:"
+          git --git-dir="$base/remote/scratch/gate.git" for-each-ref --format='%(refname)'
+          echo "- scratch remote refs before: \`$(git --git-dir="$base/remote/scratch/gate.git" for-each-ref --format='%(refname)' | tr '\n' ' ')\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Seed the proof item
+        if: inputs.mode == 'gate' || inputs.mode == 'fail'
+        working-directory: api-server
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/wora-queue/wora-os.db
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+          WORA_OS_ROLE: worker
+          WORA_WORKSPACE: ${{ runner.temp }}/wora-queue/workspace
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: npx tsx src/scripts/proof-seed.mjs ${{ inputs.mode }}
+
       - name: Run the queue
         id: queue
         working-directory: api-server
@@ -127,7 +161,9 @@ jobs:
           WORA_OS_DB: ${{ runner.temp }}/wora-queue/wora-os.db
           WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
           WORA_OS_ROLE: worker
-          WORA_QUEUE_MODE: ${{ inputs.mode || 'drain' }}
+          WORA_WORKSPACE: ${{ runner.temp }}/wora-queue/workspace
+          # gate and fail only seed; the queue work itself is a drain.
+          WORA_QUEUE_MODE: ${{ (inputs.mode == 'gate' || inputs.mode == 'fail') && 'drain' || inputs.mode || 'drain' }}
           WORA_QUEUE_MAX_TICKS: ${{ inputs.ticks || '5' }}
           # Actions expressions have no arithmetic, so the minutes are passed
           # through and the script does the multiplication.
@@ -174,6 +210,15 @@ jobs:
             exit "$code"
           fi
           echo "- checkpoint: written to the \`wora-state\` release in this repository" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: List the scratch remote refs after the run
+        if: always() && inputs.mode == 'gate'
+        run: |
+          set -eu
+          base="${RUNNER_TEMP}/wora-gate/remote/scratch/gate.git"
+          echo "REFS AFTER:"
+          git --git-dir="$base" for-each-ref --format='%(refname)'
+          echo "- scratch remote refs after: \`$(git --git-dir="$base" for-each-ref --format='%(refname)' | tr '\n' ' ')\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Read the checkpoint back and prove what is stored
         if: always()
