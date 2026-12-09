@@ -14,7 +14,8 @@
  *   WORA_OS_WORKSPACE_ID      the workspace whose queue is read
  *   WORA_QUEUE_MODE           seed | drain (default drain)
  *   WORA_QUEUE_MAX_TICKS      the runaway guard (default 5)
- *   WORA_QUEUE_BUDGET_MS      the block's own budget (default 180000)
+ *   WORA_QUEUE_BUDGET_MINUTES the block's own budget in minutes (preferred)
+ *   WORA_QUEUE_BUDGET_MS      the block's own budget in milliseconds (default 180000)
  *   WORA_QUEUE_SUMMARY        write the summary here as JSON
  *
  * The queue is printed whether or not anything happens: a run that finds it empty
@@ -39,7 +40,12 @@ if (process.env['WORA_OS_DB'] === ':memory:') {
 const mode = process.env['WORA_QUEUE_MODE'] ?? (process.argv.includes('--seed') ? 'seed' : 'drain');
 const summaryPath = process.env['WORA_QUEUE_SUMMARY'] ?? '';
 const maxTicks = Math.max(1, Number(process.env['WORA_QUEUE_MAX_TICKS'] ?? '5') || 5);
-const budgetMs = Math.max(1_000, Number(process.env['WORA_QUEUE_BUDGET_MS'] ?? '180000') || 180_000);
+// Minutes or milliseconds: an Actions expression cannot multiply, so the
+// workflow passes minutes and this is where they become a budget.
+const budgetMinutes = Number(process.env['WORA_QUEUE_BUDGET_MINUTES'] ?? '');
+const budgetMs = Number.isFinite(budgetMinutes) && budgetMinutes > 0
+  ? Math.max(1_000, Math.round(budgetMinutes * 60_000))
+  : Math.max(1_000, Number(process.env['WORA_QUEUE_BUDGET_MS'] ?? '180000') || 180_000);
 
 const { readQueue, seedQueueItem, drainQueue, summarizeQueue } = await import('../os/queue-block.js');
 type QueueSnapshot = Awaited<ReturnType<typeof readQueue>>;
