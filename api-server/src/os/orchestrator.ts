@@ -34,6 +34,7 @@ import { missingComponents as convergenceMissingComponents } from './chain-dista
 import { openTaskToolInput, sealTaskToolInput } from '../security/task-fields.js';
 import { collectCandidateLessons } from './lessons.js';
 import { comparePlans, savePlanVersion, listPlanVersions, verifyPlanExecution, replanMission, type PlanProvenance } from './planning.js';
+import { decideToolGate } from './tool-gate.js';
 import { compareSolutionStrategies, saveDecisionRecord, listDecisionRecords, assessReplan } from './decision.js';
 import { applyAdaptiveReplan, alternativeForTask, planAdaptation, assignmentToLp, employeeScheduleToLp } from './adaptive-replan.js';
 import { replanTaskInput } from './task-replan.js';
@@ -1269,17 +1270,23 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
     }
     const scope = toolDef ? actionScope(missionId, task.id, toolDef.id) : actionScope(missionId, task.id, null);
     const amountUsd = extractAmount(taskInput);
+    /* One decision point, shared with the structural test: a tool the registry
+       cannot classify is refused here rather than falling through to execution. */
+    const gateDecision = decideToolGate({
+      tool: toolDef, toolId: task.tool, payload: taskInput, workspaceId: mission.workspace_id,
+      action: task.title, scope, amountUsd: amountUsd ?? null,
+    });
+    if (gateDecision.decision === 'refuse') {
+      db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?')
+        .run('failed', `gate_refused: ${gateDecision.reason}`.slice(0, 500), nowIso(), task.id);
+      audit(db, { workspaceId: mission.workspace_id, actor: agent.name, action: 'gate.refused', subject: task.id, detail: { missionId, tool: task.tool, reason: gateDecision.reason } });
+      failed = true;
+      continue;
+    }
+    const effectiveRisk = gateDecision.risk;
     const riskRefinement = toolDef ? effectiveToolRisk(toolDef, taskInput) : null;
-    const effectiveRisk = riskRefinement?.risk ?? toolDef?.risk;
-    const actionClass = toolDef && effectiveRisk
-      ? classifyAction({ action: task.title, risk: effectiveRisk, reversible: effectiveRisk !== 'high', scope, amountUsd: amountUsd ?? riskRefinement?.amountUsd, spendsMoney: riskRefinement?.spendsMoney === true })
-      : null;
-    const approvalRequired = Boolean(toolDef && effectiveRisk && (
-      actionClass?.requiresApproval === true ||
-      requiresHumanApproval(mission.workspace_id, effectiveRisk, {
-        action: task.title, reversible: effectiveRisk !== 'high', scope, amountUsd: amountUsd ?? riskRefinement?.amountUsd, spendsMoney: riskRefinement?.spendsMoney === true,
-      })
-    ));
+    const actionClass = classifyAction({ action: task.title, risk: effectiveRisk, reversible: effectiveRisk !== 'high', scope, amountUsd: amountUsd ?? riskRefinement?.amountUsd, spendsMoney: riskRefinement?.spendsMoney === true });
+    const approvalRequired = gateDecision.decision === 'approval';
     let approvedAction: ToolContext['approvedAction'] | undefined;
     if (approvalRequired && toolDef && effectiveRisk) {
       const previous = getTaskApproval(mission.workspace_id, task.id);
@@ -1321,12 +1328,16 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
           const reason = err instanceof Error ? err.message : 'Approval could not be created';
           db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?')
             .run('failed', `Approval blocked: ${reason}`.slice(0, 500), nowIso(), task.id);
-          audit(db, { workspaceId: mission.workspace_id, actor: agent.name, action: 'approval.blocked', subject: task.id, detail: { missionId, reason, scope } });
+          audit(db, { workspaceId: mission.workspace_id, actor: agent.name, action: 'approval.blocked', subject: task.id, detail: { missionId, reason, scope, payloadDigest: currentDigest } });
           failed = true;
           continue;
         }
         db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?')
           .run('blocked', `awaiting_approval:${approval.id}`, nowIso(), task.id);
+        /* The gate's own record of stopping this task: the task id it held and the
+           payload digest the pending approval binds to, so a reader of the audit
+           trail can see the block without joining the approval row. */
+        if (!existing) audit(db, { workspaceId: mission.workspace_id, actor: agent.name, action: 'approval.blocked', subject: task.id, detail: { missionId, approvalId: approval.id, tool: task.tool, scope, payloadDigest: currentDigest } });
         maybeTestStage('after-approval-wait');
         continue;
       }

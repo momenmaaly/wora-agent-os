@@ -7,7 +7,7 @@
  * existing orchestrator under the existing task/mission leases.
  */
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
-import { createMission, executeMission, getMissionDetail, pauseMission, resumeMission, cancelMission } from './orchestrator.js';
+import { createMission, executeMission, getMissionDetail, pauseMission, resumeMission, cancelMission, type PlanTask } from './orchestrator.js';
 import { claimMissionLease, releaseMissionLease, recoverExpiredTaskLeases, recoverExpiredMissionLeases, getExecutionLimits } from './task-queue.js';
 import { executionBudgetSnapshot, type ExecutionBudgetSnapshot, chainBudgetStatus } from './execution-budget.js';
 import { resourcePressure } from './scheduler-ticks.js';
@@ -514,14 +514,35 @@ function interruptedByRestart(message: string): boolean {
   return INTERRUPTED_MARKER.test(message);
 }
 
-function failBacklogItem(item: BacklogItem, detail: ReturnType<typeof getMissionDetail>, actor: string): 'retried' | 'recovered' | 'blocked' {
+function failBacklogItem(item: BacklogItem, detail: ReturnType<typeof getMissionDetail>, actor: string): 'retried' | 'recovered' | 'blocked' | 'failed' {
   const db = getOsDb();
   const message = failureMessage(detail);
   const classification = classifyFailure(message).classification;
   const interrupted = interruptedByRestart(message);
   const retryable = interrupted || classification === 'infrastructure' || classification === 'model';
-  const evidence = { missionId: item.missionId, missionStatus: detail?.status ?? 'missing', classification, message, failedAt: nowIso() };
-  if (retryable && item.attempts < item.maxAttempts) {
+  /* A prescribed plan survives the retry: an item seeded with one keeps it, so a
+     second attempt is the same real action rather than a different plan that
+     happens to succeed and hides the failure. */
+  /* The attempt count comes from the store, not from the snapshot the tick began
+     with: a limit read from a stale row is not a limit. */
+  const stored = db.prepare('SELECT attempts, max_attempts FROM os_master_mission_backlog WHERE id = ?')
+    .get(item.id) as { attempts?: number; max_attempts?: number } | undefined;
+  const attempts = Number(stored?.attempts ?? item.attempts);
+  const maxAttempts = Number(stored?.max_attempts ?? item.maxAttempts);
+  const carriedPlan = prescribedPlan(item);
+  const evidence = { missionId: item.missionId, missionStatus: detail?.status ?? 'missing', classification, message, failedAt: nowIso(), attempts, maxAttempts, ...(carriedPlan ? { plan: carriedPlan } : {}) };
+  /* A prescribed plan is binding. An item that carries one fails with the
+     mission's reason instead of being retried into a different plan that then
+     reports success: a proof item that passes by doing something else proves
+     nothing. */
+  if (carriedPlan) {
+    db.prepare("UPDATE os_master_mission_backlog SET status = 'failed', blocker_reason = ?, evidence = ?, updated_at = ? WHERE id = ?")
+      .run(`prescribed_plan_failed: ${message}`.slice(0, 500), JSON.stringify({ ...evidence, prescribedPlanFailed: true }), nowIso(), item.id);
+    recordMasterEvent(item.masterId, item.workspaceId, 'backlog.failed', { classification, missionId: item.missionId, reason: 'prescribed_plan_failed', attempts, maxAttempts }, item.id);
+    audit(db, { workspaceId: item.workspaceId, actor, action: 'mission_runtime.backlog.failed', subject: item.id, detail: { missionId: item.missionId, classification, prescribedPlan: true } });
+    return 'failed';
+  }
+  if (retryable && attempts < maxAttempts) {
     db.prepare("UPDATE os_master_mission_backlog SET status = 'ready', mission_id = NULL, blocker_reason = ?, evidence = ?, updated_at = ? WHERE id = ?")
       .run(`retryable_${classification}: ${message}`.slice(0, 500), JSON.stringify(evidence), nowIso(), item.id);
     recordMasterEvent(item.masterId, item.workspaceId, 'backlog.retry', { classification, attempts: item.attempts, maxAttempts: item.maxAttempts }, item.id);
@@ -608,6 +629,21 @@ function claimBacklogItem(workspaceId: string, itemId: string): BacklogItem | nu
   return backlogView(row);
 }
 
+/**
+ * A plan the queue item was seeded with, if any. Stage 5's two proof items carry
+ * one so the tool that runs is the tool under test, not whatever the deterministic
+ * planner makes of the objective text.
+ */
+function prescribedPlan(item: BacklogItem): PlanTask[] | null {
+  const row = getOsDb().prepare('SELECT evidence FROM os_master_mission_backlog WHERE id = ?').get(item.id) as { evidence?: string | null } | undefined;
+  try {
+    const parsed = JSON.parse(String(row?.evidence ?? '{}')) as { plan?: unknown };
+    return Array.isArray(parsed.plan) && parsed.plan.length ? parsed.plan as PlanTask[] : null;
+  } catch {
+    return null;
+  }
+}
+
 function createMissionForItem(item: BacklogItem, actor: string): string | null {
   const budget = executionBudgetSnapshot(item.workspaceId);
   if (!budget.allowed) {
@@ -645,14 +681,20 @@ function createMissionForItem(item: BacklogItem, actor: string): string | null {
       return null;
     }
   }
+  /* The plan travels with the item into the mission and stays in the item's
+     evidence: failBacklogItem reads it back to decide that a prescribed plan
+     binds the item, and a plan erased here would let the retry path substitute
+     a different one. */
+  const plan = prescribedPlan(item);
   const missionId = createMission({
     workspaceId: item.workspaceId, objective: item.objective, actor,
     requestedBy: 'mission-runtime', track: item.track ?? undefined,
     correlationId: `mission-runtime:${item.masterId}:${item.id}`,
     chainId,
+    ...(plan ? { plan } : {}),
   });
   getOsDb().prepare('UPDATE os_master_mission_backlog SET mission_id = ?, status = ?, evidence = ?, updated_at = ? WHERE id = ?')
-    .run(missionId, 'running', JSON.stringify({ missionId, createdAt: nowIso() }), nowIso(), item.id);
+    .run(missionId, 'running', JSON.stringify({ ...(plan ? { plan } : {}), missionId, createdAt: nowIso() }), nowIso(), item.id);
   recordMasterEvent(item.masterId, item.workspaceId, 'mission.created', { missionId, backlogId: item.id, objective: item.objective.slice(0, 500) }, item.id);
   audit(getOsDb(), { workspaceId: item.workspaceId, actor, action: 'mission_runtime.mission.create', subject: missionId, detail: { masterId: item.masterId, backlogId: item.id } });
   return missionId;

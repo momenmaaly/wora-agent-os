@@ -44,16 +44,55 @@ for (const file of files) {
     : null;
   if (!item) problems.push(`${where}: the queue item the record names is not in the restored store`);
   else if (String(item.mission_id) !== record.missionId) problems.push(`${where}: queue item ${item.id} points at ${item.mission_id}, not at this mission`);
+  const status = String(record.missionStatus ?? '');
+  const claimsOutput = status === 'completed' || status === 'partial';
   const artifact = record.artifact
     ? db.prepare('SELECT id, mission_id, name, content FROM os_artifacts WHERE id = ?').get(record.artifact.id)
     : null;
-  if (!record.artifact) problems.push(`${where}: the record names no artifact`);
-  else if (!artifact) problems.push(`${where}: artifact ${record.artifact.id} is not in the restored store`);
-  else {
+  if (claimsOutput && !record.artifact) problems.push(`${where}: the mission is ${status} and the record names no artifact`);
+  if (record.artifact && !artifact) problems.push(`${where}: artifact ${record.artifact.id} is not in the restored store`);
+  if (record.artifact && artifact) {
     if (String(artifact.mission_id) !== record.missionId) problems.push(`${where}: artifact ${artifact.id} belongs to ${artifact.mission_id}`);
     if (String(artifact.name) !== record.artifact.name) problems.push(`${where}: artifact name is ${artifact.name} in the store and ${record.artifact.name} in the record`);
     const sha = createHash('sha256').update(String(artifact.content ?? '')).digest('hex');
     if (sha !== record.artifact.sha256) problems.push(`${where}: artifact bytes differ from the sha256 in the record`);
+  }
+  if (status === 'failed') {
+    const failure = record.failure;
+    if (!failure) problems.push(`${where}: the mission failed and the record carries no failure block`);
+    else if (!String(failure.reason ?? '').trim()) problems.push(`${where}: the mission failed and the record does not say why`);
+    else if (!(Number(failure.attempts) >= 1)) problems.push(`${where}: the record does not say how many attempts the mission took`);
+    if (failure?.lastRunId) {
+      const run = db.prepare('SELECT id, mission_id, status FROM os_runs WHERE id = ?').get(failure.lastRunId);
+      if (!run) problems.push(`${where}: run ${failure.lastRunId} the record names is not in the restored store`);
+      else if (String(run.mission_id) !== record.missionId) problems.push(`${where}: run ${run.id} belongs to ${run.mission_id}`);
+      else if (String(run.status) !== String(failure.lastRunStatus)) problems.push(`${where}: run ${run.id} is ${run.status} in the store and ${failure.lastRunStatus} in the record`);
+    }
+  }
+  if (status === 'awaiting_approval') {
+    if (!record.approval?.id) problems.push(`${where}: the mission is awaiting_approval and the record names no approval`);
+    else {
+      const approval = db.prepare('SELECT id, mission_id, status, payload_digest FROM os_approvals WHERE id = ?').get(record.approval.id);
+      if (!approval) problems.push(`${where}: approval ${record.approval.id} is not in the restored store`);
+      else {
+        if (String(approval.mission_id) !== record.missionId) problems.push(`${where}: approval ${approval.id} belongs to ${approval.mission_id}`);
+        if (String(approval.status) !== String(record.approval.status)) problems.push(`${where}: approval ${approval.id} is ${approval.status} in the store and ${record.approval.status} in the record`);
+        if (String(approval.payload_digest) !== String(record.approval.payloadDigest)) problems.push(`${where}: approval ${approval.id} carries a different payload digest in the store`);
+      }
+    }
+  }
+  if (status === 'awaiting_approval' && record.approval?.taskId) {
+    /* The gate's own audit row, from the restored store: it must name the task and
+       carry the same payload digest as the pending approval. */
+    const row = db.prepare("SELECT detail FROM os_audit WHERE action = 'approval.blocked' AND subject = ? ORDER BY created_at DESC LIMIT 1").get(record.approval.taskId);
+    if (!row) problems.push(`${where}: the restored store has no approval.blocked audit row for task ${record.approval.taskId}`);
+    else {
+      let detail = {};
+      try { detail = JSON.parse(String(row.detail ?? '{}')); } catch { detail = {}; }
+      if (String(detail.payloadDigest ?? '') !== String(record.approval.payloadDigest)) {
+        problems.push(`${where}: the approval.blocked audit row carries a different payload digest than the pending approval`);
+      }
+    }
   }
   if (record.outcomeStatus === 'partially_verified' && !(record.outcomeGap || []).length) {
     problems.push(`${where}: partially_verified and the record does not say what part was not verified`);

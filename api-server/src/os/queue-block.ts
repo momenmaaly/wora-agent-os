@@ -179,7 +179,12 @@ export function summarizeQueue(snapshot: QueueSnapshot): Record<string, unknown>
     workspaceId: snapshot.workspaceId,
     masterId: snapshot.masterId,
     masterStatus: snapshot.masterStatus,
-    items: snapshot.items.map((item) => ({ id: item.id, status: item.status, missionId: item.missionId, attempts: item.attempts, requiresModel: item.requiresModel })),
+    /* The same rule as the log: an item at the gate is awaiting approval, not running. */
+    items: snapshot.items.map((item) => ({
+      id: item.id,
+      status: item.missionId && snapshot.missions.some((mission) => mission.id === item.missionId && mission.status === 'awaiting_approval') ? 'awaiting_approval' : item.status,
+      missionId: item.missionId, attempts: item.attempts, requiresModel: item.requiresModel,
+    })),
     missions: snapshot.missions.map((mission) => ({ id: mission.id, status: mission.status, artifactId: mission.artifactId, outcomeStatus: mission.outcomeStatus })),
   };
 }
