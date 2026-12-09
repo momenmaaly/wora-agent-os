@@ -70,6 +70,10 @@ jobs:
         id: restore
         working-directory: api-server
         env:
+          # The release lives in this repository, so reading it needs the per-job
+          # token. It is not in the environment unless a step asks for it, and
+          # without it this step cannot even see whether a checkpoint exists.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # The store is sealed with the deployment keyring; without it a sealed
           # checkpoint cannot be opened and the block correctly starts fresh.
           WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
@@ -115,6 +119,9 @@ jobs:
         id: checkpoint
         working-directory: api-server
         env:
+          # Same token, writing: the per-job token with contents: write, dead when
+          # the job ends.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
         run: |
           set -u
