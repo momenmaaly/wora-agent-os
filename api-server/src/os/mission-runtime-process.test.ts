@@ -27,6 +27,13 @@ const API_BASE = `http://127.0.0.1:${API_PORT}`;
 let slowServer: Server | null = null;
 let slowPort = 0;
 
+/* How long the test gives the restart to finish the killed item's mission. The dump
+   records this deadline next to the recovered attempt's own timestamps, so a red says
+   whether the attempt completed after the deadline or never completed at all. Those
+   are different faults: the first is this wait against this load, the second is the
+   resume. */
+const RECOVERY_WAIT_MS = 60_000;
+
 function childEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   return {
     ...process.env,
@@ -127,7 +134,7 @@ function dbQuery<T>(sql: string, ...params: Array<string | number>): T[] {
  * job, so without this a red arrives with its reason already erased and costs a
  * rerun and a guess every time.
  */
-function dumpRecovery(masterId: string, missionId: string): { runs: Array<Record<string, unknown>>; tasks: Array<Record<string, unknown>>; mission: Record<string, unknown> | undefined } {
+function dumpRecovery(masterId: string, missionId: string, killedAt: number, waitMs: number): { runs: Array<Record<string, unknown>>; tasks: Array<Record<string, unknown>>; mission: Record<string, unknown> | undefined; completionVsDeadline: string } {
   const runs = dbQuery<Record<string, unknown>>('SELECT id, task_id, status, attempt, summary, issues, started_at, finished_at FROM os_runs WHERE mission_id = ? ORDER BY started_at', missionId);
   const tasks = dbQuery<Record<string, unknown>>('SELECT id, tool, status, detail FROM os_tasks WHERE mission_id = ? ORDER BY order_index', missionId);
   const mission = dbQuery<Record<string, unknown>>('SELECT id, status, outcome_status, summary FROM os_missions WHERE id = ?', missionId)[0];
@@ -137,7 +144,30 @@ function dumpRecovery(masterId: string, missionId: string): { runs: Array<Record
   } catch (err) {
     events = [{ event: 'events-unreadable', detail: err instanceof Error ? err.message : String(err) }];
   }
-  const payload = { masterId, missionId, mission, tasks, runs, events };
+  /* Which side of the deadline the recovered attempt's completion fell on. A run row
+     that finished before killedAt + waitMs means the resume worked and the wait was
+     too tight for this load; no finished row means it never completed. */
+  const deadlineAt = killedAt + waitMs;
+  const finished = runs
+    .map((run) => (typeof run['finished_at'] === 'string' ? Date.parse(run['finished_at'] as string) : Number.NaN))
+    .filter((at) => Number.isFinite(at));
+  const completedAt = finished.length > 0 ? Math.max(...finished) : null;
+  const completionVsDeadline = completedAt === null
+    ? 'never-completed'
+    : completedAt <= deadlineAt ? 'completed-before-deadline' : 'completed-after-deadline';
+  const payload = {
+    masterId,
+    missionId,
+    killedAt: new Date(killedAt).toISOString(),
+    deadlineAt: new Date(deadlineAt).toISOString(),
+    recoveryWaitMs: waitMs,
+    completionVsDeadline,
+    completedAt: completedAt === null ? null : new Date(completedAt).toISOString(),
+    mission,
+    tasks,
+    runs,
+    events,
+  };
   const file = process.env['WORA_RECOVERY_DUMP'] ?? path.join(TMP, 'recovery-dump.json');
   try {
     mkdirSync(path.dirname(file), { recursive: true });
@@ -146,7 +176,7 @@ function dumpRecovery(masterId: string, missionId: string): { runs: Array<Record
     console.error(`recovery dump could not be written to ${file}: ${err instanceof Error ? err.message : String(err)}`);
   }
   console.log(`RECOVERY-DUMP ${JSON.stringify(payload)}`);
-  return { runs, tasks, mission };
+  return { runs, tasks, mission, completionVsDeadline };
 }
 
 function dbRun(sql: string, ...params: Array<string | number>): void {
@@ -237,7 +267,7 @@ test('worker process continues a master mission, survives API restart and SIGKIL
     await waitFor('master mission completed after recovery', async () => {
       const rows = dbQuery<{ status: string }>('SELECT status FROM os_master_missions WHERE id = ?', masterId);
       return rows[0]?.status === 'completed' ? true : null;
-    }, 60_000);
+    }, RECOVERY_WAIT_MS);
     const recoveryMs = Date.now() - killStartedAt;
 
     const backlog = dbQuery<{ title: string; status: string; mission_id: string | null }>(
@@ -254,13 +284,13 @@ test('worker process continues a master mission, survives API restart and SIGKIL
 
     const slowMission = backlog.find((item) => item.title === 'Slow research item')!.mission_id!;
     /* Printed before the assertions so a red carries the reason, not just a status. */
-    const recovery = dumpRecovery(masterId, slowMission);
+    const recovery = dumpRecovery(masterId, slowMission, killStartedAt, RECOVERY_WAIT_MS);
     const runs = recovery.runs.map((run) => ({ status: String(run['status']), attempt: run['attempt'], summary: run['summary'] }));
     const taskDetail = recovery.tasks.map((task) => ({ tool: task['tool'], status: task['status'], detail: task['detail'] }));
     assert.ok(runs.some((run) => ['interrupted', 'failed', 'retrying'].includes(run.status)), `the killed attempt is recorded honestly; runs for ${slowMission}: ${JSON.stringify(runs)} task: ${JSON.stringify(taskDetail)}`);
     /* The expectation below is unchanged: the recovered attempt must complete. The
        message only says why it did not, so a red is diagnosable after the fact. */
-    assert.ok(runs.some((run) => run.status === 'completed'), `the recovered attempt completed; runs for ${slowMission}: ${JSON.stringify(runs)} task: ${JSON.stringify(taskDetail)} mission: ${JSON.stringify(recovery.mission)}`);
+    assert.ok(runs.some((run) => run.status === 'completed'), `the recovered attempt completed; runs for ${slowMission}: ${JSON.stringify(runs)} task: ${JSON.stringify(taskDetail)} mission: ${JSON.stringify(recovery.mission)} killed at ${new Date(killStartedAt).toISOString()}, deadline ${new Date(killStartedAt + RECOVERY_WAIT_MS).toISOString()} (${RECOVERY_WAIT_MS} ms), verdict ${recovery.completionVsDeadline}`);
 
     const events = dbQuery<{ event: string; n: number }>(
       'SELECT event, COUNT(*) AS n FROM os_master_mission_events WHERE master_id = ? GROUP BY event', masterId,
