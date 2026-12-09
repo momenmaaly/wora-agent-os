@@ -97,6 +97,9 @@ jobs:
         id: restore
         working-directory: api-server
         env:
+          # The release lives in this repository, so reading it needs the per-job
+          # token. It is not in the environment unless a step asks for it.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # The store is sealed with the deployment keyring; without it a sealed
           # checkpoint cannot be opened and the block correctly starts fresh.
           WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
@@ -108,16 +111,38 @@ jobs:
           code=$?
           set -e
           echo "$output"
-          restored=$(printf '%s\n' "$output" | sed -n 's/^restored-from=//p' | head -1)
-          if [ "$code" -ne 0 ]; then restored=""; fi
-          echo "RESTORED_FROM=$restored" >> "$GITHUB_OUTPUT"
           state="${RUNNER_TEMP}/wora-block/block-state.json"
+          # Three states, never one: exit 2 is a genuine fresh start, exit 3 is a
+          # credential that is missing or was rejected, anything else is a failed
+          # read. Only the first may carry on as a first block.
+          case "$code" in
+            0)
+              restored=$(printf '%s\n' "$output" | sed -n 's/^restored-from=//p' | head -1)
+              echo "RESTORED_FROM=$restored" >> "$GITHUB_OUTPUT"
+              echo "- restored from: \`${restored:-an unnamed checkpoint}\`" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            2)
+              echo "RESTORED_FROM=" >> "$GITHUB_OUTPUT"
+              echo "no checkpoint exists yet: this is a fresh start"
+              echo "- restored from: \`nothing (fresh start: no checkpoint exists yet)\`" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            3)
+              echo "::error::the store could not be read: the credential is missing or was rejected. This is not a fresh start."
+              echo "- restored from: **nothing, and that is a failure, not a fresh start** (credential missing or rejected)" >> "$GITHUB_STEP_SUMMARY"
+              exit 3
+              ;;
+            *)
+              echo "::error::the store could not be read (exit $code). This is not a fresh start."
+              echo "- restored from: **nothing, and that is a failure, not a fresh start** (exit $code)" >> "$GITHUB_STEP_SUMMARY"
+              exit "$code"
+              ;;
+          esac
           if [ -f "$state" ]; then
             index=$(node -e 'const s=require(process.argv[1]);process.stdout.write(String((s.blocks||[]).length+1))' "$state" 2>/dev/null || echo 1)
             node -e 'const s=require(process.argv[1]);const d=Object.entries(s.done||{});const ok=d.filter(([,e])=>e.verdict==="passed").map(([k])=>k);const re=d.filter(([,e])=>e.verdict!=="passed").map(([k,e])=>k+" ("+e.verdict+")");console.log("already done: "+(ok.join(", ")||"none"));console.log("ran but did not pass, retried once every defect has run: "+(re.join(", ")||"none"))' "$state" 2>/dev/null || echo "already done: unknown"
           else
             index=1
-            echo "no checkpoint yet: this is a fresh start"
+            echo "no block state in the restored store: starting at block 1"
           fi
           echo "BLOCK_INDEX=$index" >> "$GITHUB_OUTPUT"
           echo "this is block $index" >> "$GITHUB_STEP_SUMMARY"
@@ -217,6 +242,29 @@ jobs:
             fi
             rm -f "${RUNNER_TEMP}/anon.bin"
           fi
+
+      - name: Assert the checkpoint holds what this run wrote
+        working-directory: api-server
+        run: |
+          set -u
+          # Compared from the destination, not from the process that wrote it: the
+          # database this job read back from the release, against the database the run
+          # wrote and the state it reported. An integrity check alone passes on an
+          # empty store, and on 9 December 2026 it did.
+          set +e
+          out=$(node src/scripts/assert-checkpoint.mjs \
+            "${RUNNER_TEMP}/wora-verify/wora-os.db" \
+            "${RUNNER_TEMP}/wora-block/wora-os.db" \
+            "${RUNNER_TEMP}/wora-block/block-summary.json" 2>&1)
+          code=$?
+          set -e
+          echo "$out"
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the checkpoint does not contain the state this run reported"
+            echo "- checkpoint assertion: **failed**, the run's own state is not in the stored checkpoint" >> "$GITHUB_STEP_SUMMARY"
+            exit "$code"
+          fi
+          echo "- checkpoint assertion: \`$out\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record the result
         if: always()
