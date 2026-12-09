@@ -484,6 +484,22 @@ That change is not written yet.
    status page showed Actions operational with no incidents at 00:35:03Z, so this
    is not an announced outage. The scheduler cannot be relied on to exercise the
    repair loop unattended, and no change inside this repository can fix it.
+   **Narrowed on 2026-12-09 (after 12:40 EET).** The statements above were true
+   for the window they measured, which ends at 01:05:32Z. They are too wide for
+   the repository's full history, because a third scheduled run exists. Observed
+   through the Actions API: `event=schedule` runs now total three. In
+   `wora-block.yml`: 48039972041 (2026-12-08T10:27:58Z) and 48212083374
+   (2026-12-09T02:19:08Z, commit `b5fa268`, attempt 1, conclusion success, job
+   `block` 2026-12-09T02:19:11Z to 02:19:56Z). In `mission-window.yml`: 48172070564
+   (2026-12-08T22:03:16Z). Run 48212083374 started 19 minutes after the 02:00Z
+   hourly slot. It restored the checkpoint, ran two missions with the Gemini
+   planner (`parse`: degraded, task-completion 0/2; `slug`: verified, with
+   proof), stored 11 checkpoints with 0 failures, and its read-back printed
+   `integrity=ok tables=5`. No `event=schedule` run exists after it; the hourly
+   slots from 03:00Z to 10:00Z produced none that the API lists. The cron line
+   `0 * * * *` is still on main and unchanged since `e87b7b3` (2026-12-08 18:16);
+   the workflow state is `active`. The cause of the missing fires is still not
+   known.
 3. **An unattended trigger that does not depend on GitHub's scheduler.** Prepared,
    not deployed, waiting on the owner's decision. Shape: an external cron on the
    same 00/06/12/18 UTC slots calls the workflow-dispatch endpoint
@@ -524,6 +540,13 @@ That change is not written yet.
    runs from either, and two scheduled runs in the repository's entire history,
    both hours late. These are findings about this repository as observed, not
    claims about GitHub.
+
+   **Narrowed on 2026-12-09 (after 12:40 EET).** "Two scheduled runs in the
+   repository's entire history" was true at 01:05:32Z and is not true now. See
+   BLOCKED 2: there are three, one of them 19 minutes after its slot (run
+   48212083374, `wora-block.yml`, 2026-12-09T02:19:08Z, success). "They do not
+   fire" is narrowed to: since that run, the hourly slots up to 10:00Z on
+   2026-12-09 produced none.
 2. **Repeatability of state restore across scheduled runs.** Restore and
    continuation are observed once on a scheduled run (VERIFIED 9) and once on a
    manual one (47957862563). Several unattended blocks in a row, each restoring the
