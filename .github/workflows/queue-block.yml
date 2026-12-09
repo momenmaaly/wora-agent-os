@@ -133,6 +133,9 @@ jobs:
           # through and the script does the multiplication.
           WORA_QUEUE_BUDGET_MINUTES: ${{ inputs.minutes || '3' }}
           WORA_QUEUE_SUMMARY: ${{ runner.temp }}/wora-queue/queue-summary.json
+          # One evidence record per mission this run executed, written here and read
+          # back from the restored store by the assertion step below.
+          WORA_QUEUE_EVIDENCE_DIR: ${{ runner.temp }}/wora-queue/evidence
           # One keyring for the whole run: the restored store's sealed task fields
           # decrypt with it. No planner key is passed: the seeded item needs no
           # model, and a run that needed one would report it blocked instead of
@@ -246,6 +249,25 @@ jobs:
           fi
           echo "- checkpoint assertion: \`$out\`" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Assert the evidence records from the restored store
+        # Drain only: a seed run executes nothing and has no evidence to assert.
+        if: ${{ (inputs.mode || 'drain') == 'drain' }}
+        working-directory: api-server
+        run: |
+          set -u
+          dir="${RUNNER_TEMP}/wora-queue/evidence"
+          set +e
+          out=$(node src/scripts/assert-evidence.mjs "$dir" "${RUNNER_TEMP}/wora-verify/wora-os.db" 2>&1)
+          code=$?
+          set -e
+          echo "$out"
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the evidence records do not match the mission state in the stored checkpoint"
+            echo "- evidence: **failed**, the record and the stored mission state disagree" >> "$GITHUB_STEP_SUMMARY"
+            exit "$code"
+          fi
+          echo "- evidence: \`$out\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Record the result
         if: always()
         run: |
@@ -278,8 +300,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mission-queue-${{ github.run_id }}-${{ inputs.mode || 'drain' }}
-          # The summary only. The database is operational data and lives in the
-          # release checkpoint, not in an artifact.
-          path: ${{ runner.temp }}/wora-queue/queue-summary.json
+          # The summary and the evidence records. The database is operational data
+          # and lives in the release checkpoint, not in an artifact.
+          path: |
+            ${{ runner.temp }}/wora-queue/queue-summary.json
+            ${{ runner.temp }}/wora-queue/evidence/
           if-no-files-found: warn
           retention-days: 14

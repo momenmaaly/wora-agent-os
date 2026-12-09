@@ -17,6 +17,8 @@
  *   WORA_QUEUE_BUDGET_MINUTES the block's own budget in minutes (preferred)
  *   WORA_QUEUE_BUDGET_MS      the block's own budget in milliseconds (default 180000)
  *   WORA_QUEUE_SUMMARY        write the summary here as JSON
+ *   WORA_QUEUE_EVIDENCE_DIR   write one evidence record per executed mission here
+ *                             (default: an `evidence` directory beside the summary)
  *
  * The queue is printed whether or not anything happens: a run that finds it empty
  * is evidence, not silence. Only ids, statuses and counts are printed, never task
@@ -91,9 +93,45 @@ for (const tick of result.ticks) {
 }
 printQueue('AFTER', result.after);
 console.log(`drained=${result.drained} stopped=${result.stoppedBecause}`);
+
+/**
+ * The evidence record for every mission this run executed: what was attempted, what
+ * ran, what came out, where the artifact is, joined by id. A mission that cannot
+ * produce a complete record fails the run instead of being reported as completed,
+ * and the workflow reads these back from the store it stored, not from here.
+ */
+const { buildEvidenceRecord, assertEvidenceRecord } = await import('../os/mission-audit-record.js');
+const evidenceDir = process.env['WORA_QUEUE_EVIDENCE_DIR']
+  ?? (summaryPath ? path.join(path.dirname(summaryPath), 'evidence') : '');
+const executed = [...new Set(result.ticks.map((tick) => tick.missionId).filter((id): id is string => Boolean(id)))];
+const evidence: Array<Record<string, unknown>> = [];
+const problems: string[] = [];
+for (const missionId of executed) {
+  const record = buildEvidenceRecord(workspaceId, missionId);
+  const found = assertEvidenceRecord(record);
+  if (record && evidenceDir) {
+    mkdirSync(evidenceDir, { recursive: true });
+    writeFileSync(path.join(evidenceDir, `evidence-${missionId}.json`), `${JSON.stringify(record, null, 2)}\n`);
+  }
+  evidence.push({
+    missionId, backlogId: record?.backlogId ?? null, artifactId: record?.artifact?.id ?? null,
+    artifactSha256: record?.artifact?.sha256 ?? null, outcomeStatus: record?.outcomeStatus ?? null,
+    outcomeGapCount: record?.outcomeGap.length ?? 0, problems: found,
+  });
+  console.log(`evidence ${missionId} artifact=${record?.artifact?.id ?? 'none'} outcome=${record?.outcomeStatus ?? 'none'} gap=${record?.outcomeGap.length ?? 0} problems=${found.length}`);
+  for (const problem of found) problems.push(`${missionId}: ${problem}`);
+}
+
 writeSummary({
   mode, workspaceId, startedAt, commit: process.env['GITHUB_SHA'] ?? null,
   drained: result.drained, stoppedBecause: result.stoppedBecause, ticks: result.ticks,
   before: summarizeQueue(result.before), after: summarizeQueue(result.after),
+  evidence,
 });
+
+if (problems.length) {
+  for (const problem of problems) console.error(`evidence: ${problem}`);
+  console.error('a mission was reported completed without an auditable evidence record');
+  process.exit(4);
+}
 process.exit(0);
