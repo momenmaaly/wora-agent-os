@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  blockStopReason, blockTimeExhausted, closeBlock, countVerdicts, emptyBlockState, nextDefect, normaliseVerdict,
+  blockStopReason, blockTimeExhausted, closeBlock, countVerdicts, describeBlockDone, emptyBlockState, nextDefect, normaliseVerdict,
   openBlock, parseBlockState, recordMission, type BlockMissionRow,
 } from './block-state.js';
 
@@ -124,4 +124,18 @@ test('the time budget, not the mission count, stops a block', () => {
   assert.equal(stop({ maxMissions: 2 }), 'mission cap reached');
   // Nothing left to run ends the block honestly, before either limit.
   assert.equal(stop({ nextDefect: null }), 'every defect has run or passed');
+});
+
+test('the restored-state line separates passed defects from ones that will be retried', () => {
+  let state = openBlock(emptyBlockState(), 1, 'now', 'abc1234');
+  state = recordMission(state, 'add', row());
+  state = recordMission(state, 'slug', row({ missionId: 'm2', verdict: 'degraded' }));
+  state = recordMission(state, 'parse', row({ missionId: 'm3', verdict: 'stalled' }));
+  const line = describeBlockDone(state);
+  assert.match(line, /passed, not run again: add;/);
+  assert.match(line, /did not pass, retried once every defect has run: slug \(degraded\), parse \(stalled\)/);
+  assert.ok(!/already done/.test(line), 'the old label is gone');
+  // and what it says is what nextDefect does: slug is chosen again, add is not
+  assert.equal(nextDefect(state, ['add', 'slug', 'parse']), 'slug');
+  assert.equal(describeBlockDone(emptyBlockState()), 'passed, not run again: none; ran but did not pass, retried once every defect has run: none');
 });
