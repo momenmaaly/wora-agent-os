@@ -22,6 +22,7 @@
  */
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { openSealed, sealBuffer, sealedName } from '../security/store-seal.mjs';
 
 const api = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/u, '');
@@ -141,6 +142,34 @@ async function download(dir) {
   console.log(`restored-from=release:${tag}@${assets.map((a) => `${a.name}:${a.updated_at}`).join(',')}`);
 }
 
+/**
+ * Fold the write-ahead log into the database file before it is sealed.
+ *
+ * The OS database runs in WAL mode (db.ts sets journal_mode = WAL), so a run's
+ * committed rows sit in `<db>-wal` until a checkpoint folds them in. Uploading the
+ * database file alone therefore uploads a database that has not yet received any of
+ * the run's writes: the seed run of 9 December 2026 did exactly that, reported
+ * success, and the next run restored an empty queue. A copy of the .db alone answered
+ * "no such table" where the row should have been.
+ *
+ * TRUNCATE folds and empties the log. If it still holds bytes afterwards the upload
+ * is refused rather than publishing a database that is missing its newest writes.
+ */
+function foldWriteAheadLog(file) {
+  const head = readFileSync(file).subarray(0, 16).toString('latin1');
+  if (head !== 'SQLite format 3\0') return;
+  const wal = `${file}-wal`;
+  const before = existsSync(wal) ? statSync(wal).size : 0;
+  const db = new DatabaseSync(file);
+  try { db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get(); } finally { db.close(); }
+  const after = existsSync(wal) ? statSync(wal).size : 0;
+  if (after > 0) {
+    fail(`${path.basename(file)} still has ${after} bytes in its write-ahead log after a checkpoint; `
+      + 'refusing to upload a database that is missing the newest writes');
+  }
+  if (before > 0) console.log(`folded ${before} bytes of write-ahead log into ${path.basename(file)}`);
+}
+
 async function upload(files, options = {}) {
   if (!token || !repo) credential('GITHUB_TOKEN and GITHUB_REPOSITORY are required to checkpoint the store');
   const rel = await ensureRelease();
@@ -148,6 +177,7 @@ async function upload(files, options = {}) {
     // The database does not exist until the block's first mission has written
     // it, so an early checkpoint legitimately has only the state file.
     if (!existsSync(file)) { console.log(`skipping ${path.basename(file)}: not written yet`); continue; }
+    foldWriteAheadLog(file);
     const name = path.basename(file);
     // Sealed before it leaves the machine: the release is on a public
     // repository and this file holds mission objectives, task inputs and audit

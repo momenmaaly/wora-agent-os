@@ -91,3 +91,54 @@ not a new one.
 Add the new key id to `keys`, switch `active` to it, run a checkpoint, read it back
 with the verify step, and only then remove the old key. Removing the old key before a
 green checkpoint under the new one exists makes the current asset unreadable.
+
+## What a checkpoint has to prove
+
+A step whose job is to move state must assert the state moved, from the destination.
+Two failures on 9 December 2026 came from steps that reported success without looking:
+
+1. The restore step could not tell an absent store from a missing credential, so a run
+   with no token started from an empty database and called it a fresh start.
+2. The checkpoint step uploaded `wora-os.db` without folding its write-ahead log. The
+   database runs in WAL mode, so the run's committed rows were still in
+   `wora-os.db-wal` and the uploaded file held none of them. The read-back step
+   downloaded it, opened it and passed SQLite's integrity check, because an empty
+   database passes an integrity check too.
+
+So the workflow now does three things it did not do before:
+
+- The restore names what it restored, and branches on the script's exit code: only a
+  genuine absence continues as a fresh start, and a missing or rejected credential
+  fails the run.
+- The checkpoint folds the write-ahead log into the database file before sealing it
+  (`PRAGMA wal_checkpoint(TRUNCATE)`) and refuses to upload if the log still holds
+  bytes.
+- `assert-checkpoint.mjs` compares the store that was read back from the release with
+  the database the run wrote and the state it reported: every backlog item id and
+  mission id the run listed must be present, and the row counts must match table for
+  table. It prints a verdict, and the workflow fails if the verdict is not there.
+
+A step that cannot verify now says so and fails, rather than passing because it did
+not look.
+
+## Carry-over was not proven before 9 December 2026
+
+Nothing written before that date, in this repository's documents, its reports or in
+messages about them, should be read as evidence that state carried from one block to
+the next. What had been observed was that a restored store opened and passed
+integrity; nobody compared its rows with what the previous run wrote, and with the
+checkpoint uploading an unfolded write-ahead log it could not have been assumed. The
+12-block soak premise rests on carry-over, so it does not stand on that evidence.
+
+## Green that proved nothing
+
+Two runs on 9 December 2026 completed with every step green and proved nothing about
+carry-over:
+
+| Run | Workflow | Mode | Result | Why it proves nothing |
+| --- | --- | --- | --- | --- |
+| 48332860455 | Mission queue | seed | success | It queued an item and checkpointed a database whose rows were still in the write-ahead log, so the stored checkpoint did not contain the item. |
+| 48333043699 | Mission queue | drain | success | It restored that checkpoint, found an empty queue, did nothing, and reported success. |
+
+They are recorded here because a green run that proves nothing is the thing most
+likely to be quoted later as success.

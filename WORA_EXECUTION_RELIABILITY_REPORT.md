@@ -232,6 +232,18 @@ State persists and restores between runs: observed once, in 48212083374, which
 restored the previous day's checkpoint and continued. Two consecutive scheduled
 blocks, each restoring the last, have not been observed.
 
+**Correction, 9 December 2026: that observation is weaker than it reads.** The
+read-back step it rested on checked that the restored file opened and passed SQLite's
+integrity check. It did not compare the restored rows with the rows the previous run
+wrote. The checkpoint also uploaded `wora-os.db` without folding its write-ahead log,
+so the uploaded file could be missing the newest writes of the run that produced it.
+What was observed is that a block restored a database that opened; whether it held
+what the previous block wrote was never checked, and with the code in place at the
+time it could not have been assumed. The 12-block soak premise rests on carry-over, so
+it does not stand on this evidence. `docs/STATE_STORE_AND_SEAL.md` records the fix:
+the log is folded before upload, and the checkpoint is compared from the destination
+against what the run reported.
+
 The one route that does not depend on GitHub's scheduler is an external cron that
 calls the dispatch endpoint, and it needs a write credential to Actions held
 outside the repository. That route is not open: the owner closed it on 2026-12-08

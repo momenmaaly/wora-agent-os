@@ -223,6 +223,29 @@ jobs:
             rm -f "${RUNNER_TEMP}/anon.bin"
           fi
 
+      - name: Assert the checkpoint holds what this run wrote
+        working-directory: api-server
+        run: |
+          set -u
+          # Compared from the destination, not from the process that wrote it: the
+          # database this job read back from the release, against the database the run
+          # wrote and the state it reported. An integrity check alone passes on an
+          # empty store, and on 9 December 2026 it did.
+          set +e
+          out=$(node src/scripts/assert-checkpoint.mjs \
+            "${RUNNER_TEMP}/wora-verify/wora-os.db" \
+            "${RUNNER_TEMP}/wora-queue/wora-os.db" \
+            "${RUNNER_TEMP}/wora-queue/queue-summary.json" 2>&1)
+          code=$?
+          set -e
+          echo "$out"
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the checkpoint does not contain the state this run reported"
+            echo "- checkpoint assertion: **failed**, the run's own state is not in the stored checkpoint" >> "$GITHUB_STEP_SUMMARY"
+            exit "$code"
+          fi
+          echo "- checkpoint assertion: \`$out\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Record the result
         if: always()
         run: |
