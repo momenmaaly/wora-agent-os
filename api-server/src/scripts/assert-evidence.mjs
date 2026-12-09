@@ -81,6 +81,19 @@ for (const file of files) {
       }
     }
   }
+  if (status === 'awaiting_approval' && record.approval?.taskId) {
+    /* The gate's own audit row, from the restored store: it must name the task and
+       carry the same payload digest as the pending approval. */
+    const row = db.prepare("SELECT detail FROM os_audit WHERE action = 'approval.blocked' AND subject = ? ORDER BY created_at DESC LIMIT 1").get(record.approval.taskId);
+    if (!row) problems.push(`${where}: the restored store has no approval.blocked audit row for task ${record.approval.taskId}`);
+    else {
+      let detail = {};
+      try { detail = JSON.parse(String(row.detail ?? '{}')); } catch { detail = {}; }
+      if (String(detail.payloadDigest ?? '') !== String(record.approval.payloadDigest)) {
+        problems.push(`${where}: the approval.blocked audit row carries a different payload digest than the pending approval`);
+      }
+    }
+  }
   if (record.outcomeStatus === 'partially_verified' && !(record.outcomeGap || []).length) {
     problems.push(`${where}: partially_verified and the record does not say what part was not verified`);
   }
