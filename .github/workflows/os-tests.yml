@@ -4,7 +4,12 @@
 # and never src/os, so the planner, repair, convergence and replan tests were only
 # ever run by hand. WORA CI being green says nothing about them.
 #
-# The 160 files are split across shards (round robin over the sorted list) so no one
+# src/os/eval is included too. Its tests sit one directory down, so the glob that
+# built this list never saw them, and no workflow had ever run them: the field 2
+# generator and checker tests were green only in the sense that nothing looked.
+# A test that never executes is not a test.
+#
+# The files are split across shards (round robin over the sorted list) so no one
 # job has to run them all. Each file runs on its own, with its own timeout, so one
 # slow or hung file cannot hide the result of the others. The timeout is 600s: on a
 # GitHub runner continual-lab.test.ts (216s locally) went past 300s and the shard
@@ -52,7 +57,7 @@ jobs:
           PER_FILE_SECONDS: '600'
         run: |
           set -u
-          mapfile -t all < <(ls src/os/*.test.ts | sort)
+          mapfile -t all < <(ls src/os/*.test.ts src/os/eval/*.test.ts | sort)
           mine=()
           for i in "${!all[@]}"; do
             if [ $((i % SHARDS)) -eq "$SHARD" ]; then mine+=("${all[$i]}"); fi
