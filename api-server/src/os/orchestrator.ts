@@ -1334,6 +1334,10 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
         }
         db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?')
           .run('blocked', `awaiting_approval:${approval.id}`, nowIso(), task.id);
+        /* The gate's own record of stopping this task: the task id it held and the
+           payload digest the pending approval binds to, so a reader of the audit
+           trail can see the block without joining the approval row. */
+        if (!existing) audit(db, { workspaceId: mission.workspace_id, actor: agent.name, action: 'approval.blocked', subject: task.id, detail: { missionId, approvalId: approval.id, tool: task.tool, scope, payloadDigest: currentDigest } });
         maybeTestStage('after-approval-wait');
         continue;
       }

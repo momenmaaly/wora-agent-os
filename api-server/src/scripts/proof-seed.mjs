@@ -12,8 +12,7 @@
  * Env:   WORA_OS_WORKSPACE_ID, WORA_OS_DB, WORA_GATE_REPO (gate only)
  */
 import { getOsDb } from '../os/db.js';
-import { addBacklogItem, getActiveMasterMission, registerMasterMission } from '../os/mission-runtime.js';
-import { createMission } from '../os/orchestrator.js';
+import { addBacklogItem, getActiveMasterMission, missionRuntimeTick, registerMasterMission } from '../os/mission-runtime.js';
 import { acquireCheckout, listCheckouts, releaseCheckout } from '../os/repo-checkout.js';
 import { patchFingerprint, syncMirror } from '../os/repo-sync.js';
 import { openTaskToolInput, sealTaskToolInput } from '../security/task-fields.js';
@@ -67,7 +66,16 @@ const plan = gate
     detail: 'The port refuses every connection, so this fails for a real reason.',
   }];
 
-const missionId = createMission({ workspaceId, objective: item.objective, actor, requestedBy: 'proof-seed', track: 'generic', plan });
+/* The plan goes into the item and the runtime creates the mission, the same path
+   production uses: a proof that builds its own mission proves the proof. */
+getOsDb().prepare('UPDATE os_master_mission_backlog SET evidence = ?, updated_at = ? WHERE id = ?')
+  .run(JSON.stringify({ plan }), new Date().toISOString(), item.id);
+const created = await missionRuntimeTick({ workspaceId, execute: false });
+const missionId = (getOsDb().prepare('SELECT mission_id FROM os_master_mission_backlog WHERE id = ?').get(item.id)?.mission_id) ?? null;
+if (!missionId || created.backlogId !== item.id) {
+  console.error(`runtime did not create a mission for item ${item.id}: ${JSON.stringify(created)}`);
+  process.exit(1);
+}
 
 if (gate) {
   /* The gate can only stop an action an agent is authorized to take. Without an
@@ -87,6 +95,4 @@ if (gate) {
   console.log(`checkout ${checkout.id} kind=${checkout.kind} patch=${fingerprint.patchDigest.slice(0, 12)}... files=${fingerprint.files}`);
 }
 
-getOsDb().prepare("UPDATE os_master_mission_backlog SET mission_id = ?, status = 'running', evidence = ?, updated_at = ? WHERE id = ?")
-  .run(missionId, JSON.stringify({ missionId, seededBy: 'proof-seed', mode, plan }), new Date().toISOString(), item.id);
 console.log(`seeded ${mode} item ${item.id} mission ${missionId} master ${master.id}`);
