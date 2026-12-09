@@ -24,6 +24,7 @@ const complete = (): MissionAuditRecord => ({
   failure: null,
   approval: null,
   authorization: null,
+  attempts: [],
   generatedAt: '2026-12-09T00:00:00.000Z',
 });
 
@@ -95,4 +96,29 @@ test('a mission waiting at the gate must name the approval it is waiting for', (
   assert.match(assertEvidenceRecord(waiting).join(' '), /does not name the approval/u);
   const named = { ...waiting, approval: { id: 'apr_one', status: 'pending', toolId: 'code.push', actionClass: 'C', payloadDigest: 'b'.repeat(64), taskId: 'tsk_one' }, authorization: { agentId: 'agt_one', agentName: 'Release Engineer', tools: ['code.push'], permissions: ['workspace:write'] } } as MissionAuditRecord;
   assert.deepEqual(assertEvidenceRecord(named), []);
+});
+
+/* Stage 5: an item that took more than one attempt has to say so. */
+test('an item that succeeded on a different plan than its first attempt must say so', () => {
+  const record = { ...complete(), attempts: [
+    { missionId: 'msn_one', tools: ['web.fetch_read'], status: 'failed', reason: 'UNSAFE_PORT', differedFromFirst: false },
+    { missionId: 'msn_two', tools: ['text.extract_summary'], status: 'completed', reason: '', differedFromFirst: false },
+  ] };
+  assert.match(assertEvidenceRecord(record).join(' '), /succeeded on a different plan/u);
+});
+
+test('an item that names the difference between attempts is accepted', () => {
+  const record = { ...complete(), attempts: [
+    { missionId: 'msn_one', tools: ['web.fetch_read'], status: 'failed', reason: 'UNSAFE_PORT', differedFromFirst: false },
+    { missionId: 'msn_two', tools: ['text.extract_summary'], status: 'completed', reason: '', differedFromFirst: true },
+  ] };
+  assert.deepEqual(assertEvidenceRecord(record), []);
+});
+
+test('an attempt that does not say what ran is refused', () => {
+  const record = { ...complete(), attempts: [
+    { missionId: 'msn_one', tools: [], status: 'failed', reason: 'UNSAFE_PORT', differedFromFirst: false },
+    { missionId: 'msn_two', tools: ['text.extract_summary'], status: 'completed', reason: '', differedFromFirst: true },
+  ] };
+  assert.match(assertEvidenceRecord(record).join(' '), /attempt msn_one does not say what ran/u);
 });

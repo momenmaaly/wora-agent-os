@@ -53,6 +53,16 @@ export interface EvidenceAuthorization {
   permissions: string[];
 }
 
+/** One mission the queue item went through, so a reader sees every attempt. */
+export interface EvidenceAttempt {
+  missionId: string;
+  tools: string[];
+  status: string;
+  reason: string;
+  /** True when this attempt ran a different plan than the item's first attempt. */
+  differedFromFirst: boolean;
+}
+
 export interface MissionAuditRecord {
   version: 1;
   workspaceId: string;
@@ -77,6 +87,8 @@ export interface MissionAuditRecord {
   approval: EvidenceApproval | null;
   /** The agent that held the capability, named next to the approval. */
   authorization: EvidenceAuthorization | null;
+  /** Every mission this queue item went through, in order. */
+  attempts: EvidenceAttempt[];
   generatedAt: string;
 }
 
@@ -124,12 +136,12 @@ export function buildEvidenceRecord(workspaceId: string, missionId: string): Mis
   /* The run's own issues are the failure; the task detail can be the plan's text. */
   const failureReason = readableFailure(lastRun?.issues) || readableFailure(lastRun?.summary) || readableFailure(failedTask?.detail) || readableFailure(backlog?.blocker_reason);
   const taskRuns = runs.filter((run) => run.task_id === failedTask?.id);
-  const attempts = taskRuns.length ? Math.max(...taskRuns.map((run) => Number(run.attempt ?? 1))) : Number(backlog?.attempts ?? 0);
+  const attemptCount = taskRuns.length ? Math.max(...taskRuns.map((run) => Number(run.attempt ?? 1))) : Number(backlog?.attempts ?? 0);
   const failure: EvidenceFailure | null = String(mission.status) === 'failed'
     ? {
       reason: failureReason,
-      attempts: Number.isFinite(attempts) ? attempts : 0,
-      maxAttempts: Number(backlog?.max_attempts ?? 0) > 0 ? Number(backlog?.max_attempts) : attempts,
+      attempts: Number.isFinite(attemptCount) ? attemptCount : 0,
+      maxAttempts: Number(backlog?.max_attempts ?? 0) > 0 ? Number(backlog?.max_attempts) : attemptCount,
       lastRunId: lastRun?.id ?? null,
       lastRunStatus: lastRun?.status ?? null,
       failedTaskId: failedTask?.id ?? null,
@@ -153,6 +165,20 @@ export function buildEvidenceRecord(workspaceId: string, missionId: string): Mis
     ? { agentId: agentRow.id, agentName: text(agentRow.name), tools: parseList(agentRow.tools), permissions: parseList(agentRow.permissions) }
     : null;
 
+  /* Every mission this queue item went through, so a reader sees that a later
+     attempt ran a different plan rather than having to infer it. */
+  const attemptRows = backlog?.master_id && backlog?.id
+    ? db.prepare('SELECT id, status, summary FROM os_missions WHERE correlation_id = ? ORDER BY created_at')
+      .all(`mission-runtime:${backlog.master_id}:${backlog.id}`) as Array<{ id: string; status: string; summary: string | null }>
+    : [];
+  const toolsOf = (id: string): string[] => (db.prepare('SELECT tool FROM os_tasks WHERE mission_id = ? ORDER BY order_index').all(id) as Array<{ tool: string | null }>)
+    .map((row) => text(row.tool)).filter(Boolean);
+  const firstTools = attemptRows.length ? toolsOf(attemptRows[0]!.id) : [];
+  const attempts: EvidenceAttempt[] = attemptRows.map((row) => {
+    const tools = toolsOf(row.id);
+    return { missionId: row.id, tools, status: text(row.status), reason: readableFailure(row.summary), differedFromFirst: tools.join(',') !== firstTools.join(',') };
+  });
+
   const content = String(artifact?.content ?? '');
   return {
     version: 1,
@@ -173,6 +199,7 @@ export function buildEvidenceRecord(workspaceId: string, missionId: string): Mis
     failure,
     approval,
     authorization,
+    attempts,
     generatedAt: new Date().toISOString(),
   };
 }
@@ -200,6 +227,19 @@ export function assertEvidenceRecord(record: MissionAuditRecord | null): string[
   }
   if (status === 'awaiting_approval' && !record.approval) {
     problems.push('the mission is awaiting_approval and the record does not name the approval it is waiting for');
+  }
+  /* An item that took more than one attempt must say what each attempt ran, and
+     when the successful attempt was a different plan the record has to say so. */
+  if (record.attempts.length > 1) {
+    for (const attempt of record.attempts) {
+      if (!attempt.tools.length) problems.push(`attempt ${attempt.missionId} does not say what ran`);
+      if (!attempt.status.trim()) problems.push(`attempt ${attempt.missionId} does not say how it ended`);
+    }
+    const completedAttempt = record.attempts.find((attempt) => attempt.status === 'completed');
+    const firstTools = record.attempts[0]?.tools.join(',') ?? '';
+    if (completedAttempt && completedAttempt.tools.join(',') !== firstTools && completedAttempt.differedFromFirst !== true) {
+      problems.push('the item succeeded on a different plan than its first attempt and the record does not say so');
+    }
   }
   if (record.outcomeStatus === 'partially_verified' && record.outcomeGap.length === 0) {
     problems.push('the outcome is partially_verified and the record does not say what part was not verified');
