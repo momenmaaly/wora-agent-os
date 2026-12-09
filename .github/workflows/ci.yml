@@ -36,6 +36,18 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+        env:
+          # A red in the process-boundary tests prints and writes its own reason here;
+          # the job's store is a temp file that dies with the job, so this is the only
+          # copy that outlives it.
+          WORA_RECOVERY_DUMP: ${{ runner.temp }}/wora-recovery-dump.json
+      - name: Keep the recovery dump when the tests fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovery-dump-node${{ matrix.node }}
+          path: ${{ runner.temp }}/wora-recovery-dump.json
+          if-no-files-found: warn
       - run: npm run build
 
   client:
