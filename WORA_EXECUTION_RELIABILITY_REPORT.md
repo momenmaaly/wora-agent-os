@@ -332,8 +332,20 @@ the one to check first.
    therefore a join, not a schema change: `os_ai_usage.audit_id =
    'plan:' || json_extract(os_plan_versions.planner, '$.promptHash')`. Two limits:
    the token figures are estimates when a provider returns no usage (characters
-   divided by four), and the join has not been run against the sealed store yet.
-   Wall clock alone cannot price a 2.2 candidate run.
+   divided by four).
+
+   Run once against the sealed store, read-only, one push and one run, branch
+   deleted afterwards (run 48288552496, `integrity: ok`). Each mission of the
+   02:19Z block joined to exactly one planner call: `msn_431f4592e6f44fa5` 9,407
+   input and 655 output tokens, `msn_06f56093cf1148c4` 9,403 input and 581 output.
+   The window total, 2 calls, 18,810 input and 1,236 output, is exactly their sum,
+   so no planner call in that window belongs to a mission other than these two.
+   **Every one of those figures is an estimate**, not a measurement: they are
+   `input_tokens_est` and `output_tokens_est`, which are characters/4 when the
+   provider returned no usage. A 2.2 candidate run of 30 problems, one attempt
+   each, is therefore on the order of 282,000 input and 19,000 output tokens by
+   this estimate, before any retry. That projection is an estimate built on an
+   estimate and is not a quote.
 5. **`src/os/eval` in CI.** Branch `ci/os-eval-in-shards` adds it to the shard
    selection. Whatever it shows is reported and merged only when green; a test that
    was never executed is not a test that passed.
