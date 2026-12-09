@@ -681,15 +681,20 @@ function createMissionForItem(item: BacklogItem, actor: string): string | null {
       return null;
     }
   }
+  /* The plan travels with the item into the mission and stays in the item's
+     evidence: failBacklogItem reads it back to decide that a prescribed plan
+     binds the item, and a plan erased here would let the retry path substitute
+     a different one. */
+  const plan = prescribedPlan(item);
   const missionId = createMission({
     workspaceId: item.workspaceId, objective: item.objective, actor,
     requestedBy: 'mission-runtime', track: item.track ?? undefined,
     correlationId: `mission-runtime:${item.masterId}:${item.id}`,
     chainId,
-    ...(prescribedPlan(item) ? { plan: prescribedPlan(item)! } : {}),
+    ...(plan ? { plan } : {}),
   });
   getOsDb().prepare('UPDATE os_master_mission_backlog SET mission_id = ?, status = ?, evidence = ?, updated_at = ? WHERE id = ?')
-    .run(missionId, 'running', JSON.stringify({ missionId, createdAt: nowIso() }), nowIso(), item.id);
+    .run(missionId, 'running', JSON.stringify({ ...(plan ? { plan } : {}), missionId, createdAt: nowIso() }), nowIso(), item.id);
   recordMasterEvent(item.masterId, item.workspaceId, 'mission.created', { missionId, backlogId: item.id, objective: item.objective.slice(0, 500) }, item.id);
   audit(getOsDb(), { workspaceId: item.workspaceId, actor, action: 'mission_runtime.mission.create', subject: missionId, detail: { masterId: item.masterId, backlogId: item.id } });
   return missionId;
