@@ -8,7 +8,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
@@ -215,4 +215,42 @@ test('a rejected credential fails the checkpoint instead of publishing nothing',
     assert.equal(result.status, 3, result.stderr || result.stdout);
     assert.match(result.stderr, /credential/u);
   } finally { server.close(); }
+});
+
+/**
+ * The OS database runs in WAL mode, so a run's committed rows live in <db>-wal
+ * until a checkpoint folds them in. The seed run of 9 December 2026 uploaded the
+ * .db alone, which held none of the run's writes, and every step still went green.
+ */
+test('a checkpoint folds the write-ahead log in, so the stored database holds the newest rows', async () => {
+  const dir = path.join(TMP, 'wal');
+  const dbFile = path.join(dir, 'wora-os.db');
+  mkdirSync(dir, { recursive: true });
+  const db = new DatabaseSync(dbFile);
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA wal_autocheckpoint = 0;');
+  db.exec('CREATE TABLE os_missions (id TEXT PRIMARY KEY, objective TEXT);');
+  db.prepare('INSERT INTO os_missions (id, objective) VALUES (?, ?)').run('msn_wal', 'only in the log');
+  // Copy the files while the connection is open: this is what the runner's directory
+  // looks like when the block exits without closing its handle.
+  const snapshot = path.join(TMP, 'wal-snapshot');
+  mkdirSync(snapshot, { recursive: true });
+  for (const suffix of ['', '-wal', '-shm']) {
+    if (existsSync(`${dbFile}${suffix}`)) copyFileSync(`${dbFile}${suffix}`, path.join(snapshot, `wora-os.db${suffix}`));
+  }
+  db.close();
+  assert.ok(existsSync(path.join(snapshot, 'wora-os.db-wal')), 'the fixture needs a write-ahead log to fold');
+
+  const upload = await run(['upload', path.join(snapshot, 'wora-os.db')], { WORA_SECRET_KEYS: ENV_KEYS });
+  assert.equal(upload.status, 0, upload.stderr || upload.stdout);
+  assert.match(upload.stdout, /folded \d+ bytes of write-ahead log/u);
+
+  const asset = api.state.assets.find((candidate) => candidate.name === 'wora-os.db.sealed');
+  assert.ok(asset, 'the checkpoint must have uploaded a sealed database');
+  const restoredFile = path.join(TMP, 'wal-restored.db');
+  writeFileSync(restoredFile, openSealed(asset.body, { WORA_SECRET_KEYS: ENV_KEYS }));
+  const check = new DatabaseSync(restoredFile, { readOnly: true });
+  const row = check.prepare('SELECT id FROM os_missions WHERE id = ?').get('msn_wal');
+  check.close();
+  assert.equal(row?.id, 'msn_wal', 'the stored database must contain the row that was only in the log');
 });
