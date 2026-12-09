@@ -60,6 +60,16 @@ Evidence for the cause, measured on one sandbox with Node 22.23.5: 3000 sequenti
 
 Fix: commit 1b794b4 on branch `fix/ladder-hold-tolerance`, merged to main as 5426f75. It changes only the lower bound to `HOLD_MS - 2` (`HOLD_TOLERANCE_MS = 2`) and adds a comment giving the reason. Local revert checks on that file: serialising the fan-out (`concurrency: 1`) made 2 of 4 tests fail, with `level 3 measured 1`; setting the candidates' timer to 0 while leaving the bound at 25 made 2 of 4 fail, with `level 3 held its candidates for the hold`. Branch CI was green on `ci.yml` (48273120522) and `os-tests.yml` (48273120619).
 
+## A red in ci.yml: the research-isolation test
+
+This one is in `ci.yml`, not `os-tests.yml`. Run 48276458412 (branch `docs/e11-claim-block-v4`, commit 14e0064, a change to one markdown file), attempt 1, job `api (24)`, step `Run npm test`: 970 of 971 tests passed. The failing test was `a research evaluation does not take the operational thread` in `api-server/src/os/research-isolation.test.ts`, assertion at line 115 (`gap < 1_000`), message: `event loop was blocked for 3516ms out of a 16700ms evaluation`. The threshold is 1000 ms. Attempt 2 of the same job passed. The test file was last changed in commit a559b46.
+
+History before it, from the logs of every `api` job in `ci.yml`: 141 passes out of 142 job instances over 71 runs, from 08 December 07:32Z to 09 December 09:59Z. One red is not a rate, and it does not separate a regression from a first occurrence.
+
+Margin: measured locally with an untracked probe copy of the test that printed the gap (not committed): 44 ms when idle and 59 ms with a CPU-bound process competing on a single vCPU. The margin on the CI runner is unmeasured: passing runs print no blocked-ms. The failing run's test time of 18.9 s lies inside the 8.7 to 19.8 s range of the passing runs, so test duration does not separate it either.
+
+Classification: unresolved intermittent. It is not classified as a flake. Attempt 2 passing is not evidence that the test is safe against timing.
+
 ## Change to make the next failure name itself
 
 `os-tests.yml` (merged to main as 2734518 from branch `ci/os-tests-name-the-failure`) prints the last 80 lines of a failing file's log and uploads capped logs of failed files. It was checked only by running the changed step locally against one passing and one failing test file, and two green CI runs of the branch (8 shard jobs each). It has not been exercised by a real red run in CI, so it is unproven until one happens. The next red `os-tests.yml` run should record the test name and assertion, and this document can be updated with them. Until then, a red run on a file with no `not ok` line has no recorded test name, which is the gap this change targets, not an explanation of any failure above.
