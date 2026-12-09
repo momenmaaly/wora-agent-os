@@ -1,0 +1,56 @@
+GATE pilot [0.99, 0.988, 0.992] 0.9899999999999999 True
+GATE x%9 surv 59 expected 59 C-correct 1 C exact fits 181 C out-vectors 157 probe∩blocks 0 corr probe differs from pick True joint set==A∩B True
+GATE x%9 k 1 med!=pick False corr in R False padded set-diff n/a
+GATE x%9 k 2 med!=pick False corr in R False padded set-diff 1
+GATE x%9 k 3 med!=pick True corr in R False padded set-diff 2
+GATE x%9 k 5 med!=pick True corr in R False padded set-diff 4
+GATE x%9 k 10 med!=pick True corr in R False padded set-diff 9
+GATE x%9 k N med!=pick True corr in R True padded set-diff n/a
+GATE x%9 joint medoid==clean_N medoid True
+GATE x%7 surv 87 expected 87 C-correct 1 C exact fits 136 C out-vectors 116 probe∩blocks 0 corr probe differs from pick True joint set==A∩B True
+GATE x%7 k 1 med!=pick False corr in R False padded set-diff n/a
+GATE x%7 k 2 med!=pick False corr in R False padded set-diff 1
+GATE x%7 k 3 med!=pick True corr in R False padded set-diff 2
+GATE x%7 k 5 med!=pick True corr in R False padded set-diff 4
+GATE x%7 k 10 med!=pick True corr in R False padded set-diff 9
+GATE x%7 k N med!=pick True corr in R True padded set-diff n/a
+GATE x%7 joint medoid==clean_N medoid True
+GATE x%5 surv 139 expected 139 C-correct 1 C exact fits 194 C out-vectors 182 probe∩blocks 0 corr probe differs from pick True joint set==A∩B True
+GATE x%5 k 1 med!=pick False corr in R False padded set-diff n/a
+GATE x%5 k 2 med!=pick False corr in R False padded set-diff 1
+GATE x%5 k 3 med!=pick True corr in R False padded set-diff 2
+GATE x%5 k 5 med!=pick True corr in R False padded set-diff 4
+GATE x%5 k 10 med!=pick True corr in R False padded set-diff 9
+GATE x%5 k N med!=pick True corr in R True padded set-diff n/a
+GATE x%5 joint medoid==clean_N medoid True
+GATE 2*(x%9)+1 surv 76 expected 76 C-correct 1 C exact fits 240 C out-vectors 196 probe∩blocks 0 corr probe differs from pick True joint set==A∩B True
+GATE 2*(x%9)+1 k 1 med!=pick False corr in R False padded set-diff n/a
+GATE 2*(x%9)+1 k 2 med!=pick False corr in R False padded set-diff 1
+GATE 2*(x%9)+1 k 3 med!=pick True corr in R False padded set-diff 2
+GATE 2*(x%9)+1 k 5 med!=pick True corr in R False padded set-diff 4
+GATE 2*(x%9)+1 k 10 med!=pick True corr in R False padded set-diff 9
+GATE 2*(x%9)+1 k N med!=pick True corr in R True padded set-diff n/a
+GATE 2*(x%9)+1 joint medoid==clean_N medoid True
+GATE 3*(x%9)+2 surv 47 expected 47 C-correct 1 C exact fits 115 C out-vectors 94 probe∩blocks 0 corr probe differs from pick True joint set==A∩B True
+GATE 3*(x%9)+2 k 1 med!=pick False corr in R False padded set-diff n/a
+GATE 3*(x%9)+2 k 2 med!=pick False corr in R False padded set-diff 1
+GATE 3*(x%9)+2 k 3 med!=pick True corr in R False padded set-diff 2
+GATE 3*(x%9)+2 k 5 med!=pick True corr in R False padded set-diff 4
+GATE 3*(x%9)+2 k 10 med!=pick True corr in R False padded set-diff 9
+GATE 3*(x%9)+2 k N med!=pick True corr in R True padded set-diff n/a
+GATE 3*(x%9)+2 joint medoid==clean_N medoid True
+GATE HOLD
+ARMS derived, confirmed by run (harness consistency check, not a measurement)
+clean_k 1 solved 0 of 5; correct in R_k: 0 of 5; pick correct: 0
+clean_k 2 solved 0 of 5; correct in R_k: 0 of 5; pick correct: 0
+clean_k 3 solved 0 of 5; correct in R_k: 0 of 5; pick correct: 0
+clean_k 5 solved 0 of 5; correct in R_k: 0 of 5; pick correct: 0
+clean_k 10 solved 0 of 5; correct in R_k: 0 of 5; pick correct: 0
+clean_k N solved 0 of 5; correct in R_k: 5 of 5; pick correct: 0
+null_k 1 [0.0169, 0.0115, 0.0072, 0.0132, 0.0213]
+null_k 2 [0.0339, 0.023, 0.0144, 0.0263, 0.0426]
+null_k 3 [0.0508, 0.0345, 0.0216, 0.0395, 0.0638]
+null_k 5 [0.0847, 0.0575, 0.036, 0.0658, 0.1064]
+null_k 10 [0.1695, 0.1149, 0.0719, 0.1316, 0.2128]
+null_k N [1.0, 1.0, 1.0, 1.0, 1.0]
+padded: void
