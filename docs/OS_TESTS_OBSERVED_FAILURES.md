@@ -114,6 +114,23 @@ It is recorded here because it is a red run on the record, not because it is a t
 failure. It is not a flake and not intermittent: the file could not parse, so the
 workflow could not start.
 
+## The sqlite-lease test, still open (9 December 2026)
+
+WORA CI on main `acaa07b`, run 48328303346, job 148389401666 (`api (22)`):
+
+- test: `sqlite: an expired owner cannot renew after another process takes over`
+- file and line: `api-server/src/os/sqlite-lease.test.ts:151`
+- assertion: `assert.equal(result.status, 0)` -> `2 !== 0`
+- the run's own message: `DENIED:SQLite writer lease is held by probe:10891 until ...; run a single API replica with this database, or migrate to PostgreSQL before scaling out`
+
+It is the timing-sensitive test already recorded above: it waits 450 ms for another
+process's lease to expire (line 149) and the earlier instance is in the PR20 review
+note, where a rerun passed. On the same afternoon it passed on `096a81e` and on three
+branch heads, and it failed once on main.
+
+It is left open, not called a flake and not edited. If it keeps failing on main after
+the restart fix, that is a finding about the lease itself and it goes to the owner.
+
 ## Change to make the next failure name itself
 
 `os-tests.yml` (merged to main as 2734518 from branch `ci/os-tests-name-the-failure`) prints the last 80 lines of a failing file's log and uploads capped logs of failed files. It was checked only by running the changed step locally against one passing and one failing test file, and two green CI runs of the branch (8 shard jobs each). It has not been exercised by a real red run in CI, so it is unproven until one happens. The next red `os-tests.yml` run should record the test name and assertion, and this document can be updated with them. Until then, a red run on a file with no `not ok` line has no recorded test name, which is the gap this change targets, not an explanation of any failure above.
