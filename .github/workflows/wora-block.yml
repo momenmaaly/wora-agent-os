@@ -221,6 +221,11 @@ jobs:
           WORA_BLOCK_COMMIT: ${{ github.sha }}
           WORA_BLOCK_RESTORED_FROM: ${{ steps.restore.outputs.RESTORED_FROM }}
           WORA_BLOCK_SUMMARY: ${{ runner.temp }}/wora-block/block-summary.json
+          # The same workspace queue-block.yml drains, from the same variable and the
+          # same default: two workflows that disagreed here would leave the block
+          # draining nothing while the real queue filled up, and the log would read
+          # "empty queue" either way.
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
           # The store seals before it leaves the runner, and sealing refuses
           # without a configured key, so this command publishes ciphertext or
           # nothing. A missing key therefore fails the checkpoint loudly instead

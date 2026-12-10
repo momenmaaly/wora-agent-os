@@ -19,6 +19,30 @@ export interface BlockMissionRow {
   at: string;
 }
 
+/**
+ * What the block's queue step did, kept apart from its fixture missions.
+ *
+ * A queued mission is work that was waiting in the backlog; a fixture mission is a
+ * self-test that proves the runtime works. They are two lists because a block that
+ * ran only self-tests has to be readable as such, and because a drain that failed
+ * must not be able to look like a block with nothing to do.
+ */
+export interface BlockQueueRun {
+  /** The drain exited 0 and printed a result. */
+  ok: boolean;
+  /** Items the tick actually executed, and their backlog ids. */
+  executed: number;
+  items: string[];
+  /** The queue was open when the drain started and empty when it stopped. */
+  drained: boolean;
+  /** Items still pending, ready or running when the drain stopped. */
+  openAfter: number;
+  itemsBefore: number;
+  failure: string | null;
+  budgetMs: number;
+  spentMs: number;
+}
+
 export interface BlockRecord {
   block: number;
   startedAt: string;
@@ -28,6 +52,8 @@ export interface BlockRecord {
   stalled: number;
   degraded: number;
   missions: BlockMissionRow[];
+  /** Null when the block skipped its queue step, which only the self-test does. */
+  queue: BlockQueueRun | null;
 }
 
 export interface BlockState {
@@ -147,7 +173,7 @@ export function countVerdicts(rows: readonly BlockMissionRow[]): { passed: numbe
 }
 
 export function openBlock(state: BlockState, block: number, startedAt: string, commit: string): BlockState {
-  const record: BlockRecord = { block, startedAt, finishedAt: null, commit, passed: 0, stalled: 0, degraded: 0, missions: [] };
+  const record: BlockRecord = { block, startedAt, finishedAt: null, commit, passed: 0, stalled: 0, degraded: 0, missions: [], queue: null };
   // The failure count is per block: a checkpoint that failed yesterday says
   // nothing about whether today's work is safe, and a count that never resets
   // would make every later block report itself broken.
@@ -163,7 +189,12 @@ export function closeBlock(state: BlockState, finishedAt: string): BlockState {
 }
 
 /** A block stops at its own time budget, before the runner's job cap can kill it. */
-export type BlockStopReason = 'budget spent' | 'mission cap reached' | 'every defect has run or passed';
+export type BlockStopReason =
+  | 'budget spent'
+  | 'mission cap reached'
+  | 'every defect has run or passed'
+  | 'queue failed'
+  | 'queue still has work';
 
 /**
  * Why a block should stop before its next mission, or null to keep going.
@@ -185,4 +216,56 @@ export function blockStopReason(input: {
 export function blockTimeExhausted(startedAtMs: number, budgetMinutes: number, nowMs: number): boolean {
   const budget = Math.max(1, budgetMinutes);
   return nowMs - startedAtMs >= budget * 60_000;
+}
+
+/** The queue step's outcome lands on the block that ran it, not on an earlier one. */
+export function recordQueueRun(state: BlockState, run: BlockQueueRun): BlockState {
+  const blocks = [...state.blocks];
+  const current = blocks[blocks.length - 1];
+  if (!current) return state;
+  blocks[blocks.length - 1] = { ...current, queue: run };
+  return { ...state, blocks };
+}
+
+export type BlockQueueDecision = 'queue-failed' | 'queue-still-has-work' | 'run-fixtures';
+
+/**
+ * What a block does after its queue step, in one place so the rule can be tested
+ * without a runner.
+ *
+ * A drain that failed is never a reason to run a fixture: the self-test would turn
+ * a broken queue into a green block with a mission count, which is the same vacuous
+ * green one level down. A drain that left work open is not a reason either: the
+ * block's budget belongs to the queue, not to a self-test. Fixtures are the
+ * fallback for a queue with nothing takeable in it, and for a block whose queue
+ * step was skipped.
+ */
+export function blockQueueDecision(run: BlockQueueRun | null): BlockQueueDecision {
+  if (!run) return 'run-fixtures';
+  if (!run.ok) return 'queue-failed';
+  if (run.openAfter > 0) return 'queue-still-has-work';
+  return 'run-fixtures';
+}
+
+/**
+ * The budget arithmetic, printed rather than implied: how much of the block the
+ * drain used, how much is left, and what the block does next. A block that spent
+ * its whole budget draining and then reported that the fixture was skipped reads
+ * exactly like a block with nothing to do, so the numbers are in the log.
+ */
+export function describeBudgetArithmetic(input: {
+  budgetMinutes: number; startedAtMs: number; nowMs: number; queue: BlockQueueRun | null;
+}): string {
+  const budgetMs = Math.max(1, input.budgetMinutes) * 60_000;
+  const elapsedMs = Math.max(0, input.nowMs - input.startedAtMs);
+  const leftMs = Math.max(0, budgetMs - elapsedMs);
+  const pct = (ms: number): number => Math.round((ms / budgetMs) * 10_000) / 100;
+  const minutes = (ms: number): number => Math.round((ms / 60_000) * 100) / 100;
+  const drain = input.queue;
+  if (!drain) {
+    return `budget: ${minutes(budgetMs)} min, ${minutes(elapsedMs)} min used (${pct(elapsedMs)}%), ${minutes(leftMs)} min left; the queue step was skipped`;
+  }
+  const head = `budget: ${minutes(budgetMs)} min, the drain used ${minutes(drain.spentMs)} min (${pct(drain.spentMs)}% of the block, its own cap ${minutes(drain.budgetMs)} min), ${minutes(leftMs)} min left after ${minutes(elapsedMs)} min`;
+  if (!drain.ok) return `${head}; the drain failed: ${drain.failure ?? 'no reason recorded'}; no fixture runs in this slot`;
+  return `${head}; the drain executed ${drain.executed} item(s) and left ${drain.openAfter} open`;
 }

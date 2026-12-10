@@ -23,14 +23,21 @@
  *   WORA_BLOCK_COMMIT            the commit this block runs on
  *   WORA_BLOCK_SUMMARY           write the block summary here as JSON
  *   WORA_BLOCK_RESTORED_FROM     what the restore step reported, recorded as-is
+ *   WORA_OS_WORKSPACE_ID         the workspace whose queue this block drains first
+ *
+ * A block drains os_master_mission_backlog before anything else, in a short-lived
+ * child that holds the store's writer lease on its own. The fixture loop is the
+ * liveness check for a queue with nothing takeable in it, and it never stands in
+ * for a drain that failed.
  */
 import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  blockStopReason, closeBlock, countVerdicts, describeBlockDone, nextDefect, openBlock,
-  parseBlockState, recordMission, type BlockMissionRow, type BlockState,
+  blockQueueDecision, blockStopReason, closeBlock, countVerdicts, describeBlockDone, describeBudgetArithmetic,
+  nextDefect, openBlock, parseBlockState, recordMission, recordQueueRun,
+  type BlockMissionRow, type BlockQueueRun, type BlockState, type BlockStopReason,
 } from '../os/block-state.js';
 
 const selfTest = process.argv.includes('--self-test');
@@ -45,6 +52,15 @@ const COMMIT = (process.env['WORA_BLOCK_COMMIT'] ?? '').trim() || 'unknown';
 const CHECKPOINT_CMD = (process.env['WORA_BLOCK_CHECKPOINT_CMD'] ?? '').trim();
 // Read from the fixture, never kept as a second copy here.
 const DEFECTS = JSON.parse(execFileSync('npx', ['tsx', 'src/scripts/window-run.ts', '--list-defects'], { encoding: 'utf8' }).trim()) as string[];
+
+/**
+ * The drain's own cap: two percent of the block, floored at 30 seconds and capped
+ * at two minutes. The fixture fallback needs room inside the block's budget, and a
+ * drain that can eat the whole block makes a skipped fixture indistinguishable
+ * from a block with nothing to do.
+ */
+const DRAIN_BUDGET_MS = Math.min(120_000, Math.max(30_000, Math.round(BUDGET_MINUTES * 60_000 * 0.02)));
+const DRAIN_MAX_TICKS = 3;
 
 mkdirSync(DIR, { recursive: true });
 
@@ -114,6 +130,57 @@ function runOne(defect: string): { row: ChildRow | null; crash: string | null } 
   return { row: rows[0] ?? null, crash: rows.length ? null : 'the mission run wrote no row' };
 }
 
+/**
+ * Run the queue step. It is a child process, so the writer lease is held only for
+ * the length of the drain and is free again before the first fixture mission needs
+ * it. Every way this can go wrong becomes a recorded failure: a non-zero exit, a
+ * missing line, a line that will not parse.
+ */
+function runQueueDrain(): BlockQueueRun {
+  const startedAtMs = Date.now();
+  const env = {
+    ...process.env,
+    WORA_BLOCK_DB: DB,
+    WORA_QUEUE_MAX_TICKS: String(DRAIN_MAX_TICKS),
+    WORA_QUEUE_BUDGET_MS: String(DRAIN_BUDGET_MS),
+  };
+  const failed = (failure: string): BlockQueueRun => ({
+    ok: false, executed: 0, items: [], drained: false, openAfter: 0, itemsBefore: 0,
+    failure, budgetMs: DRAIN_BUDGET_MS, spentMs: Date.now() - startedAtMs,
+  });
+  let output = '';
+  try {
+    output = execFileSync('npx', ['tsx', 'src/scripts/block-queue-drain.ts'], { encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'pipe'] });
+    if (output.trim()) process.stdout.write(output);
+  } catch (error) {
+    const caught = error as { stdout?: string; stderr?: string; message?: string };
+    if (caught.stdout?.trim()) process.stdout.write(caught.stdout);
+    if (caught.stderr?.trim()) process.stderr.write(caught.stderr);
+    const line = String(caught.stdout ?? '').split('\n').reverse().find((row) => row.startsWith('QUEUE_DRAIN_FAILED '));
+    const reason = line ? (JSON.parse(line.slice('QUEUE_DRAIN_FAILED '.length)) as { failure?: string }).failure : undefined;
+    return failed((reason ?? caught.message ?? 'the drain child failed').slice(0, 300));
+  }
+  const line = output.split('\n').reverse().find((row) => row.startsWith('QUEUE_DRAIN '));
+  if (!line) return failed('the drain child printed no QUEUE_DRAIN line');
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(line.slice('QUEUE_DRAIN '.length)) as Record<string, unknown>;
+  } catch {
+    return failed('the QUEUE_DRAIN line did not parse');
+  }
+  return {
+    ok: true,
+    executed: Number(parsed['executed'] ?? 0) || 0,
+    items: Array.isArray(parsed['items']) ? (parsed['items'] as unknown[]).map(String) : [],
+    drained: Boolean(parsed['drained']),
+    openAfter: Number(parsed['openAfter'] ?? 0) || 0,
+    itemsBefore: Number(parsed['itemsBefore'] ?? 0) || 0,
+    failure: null,
+    budgetMs: DRAIN_BUDGET_MS,
+    spentMs: Number(parsed['spentMs'] ?? Date.now() - startedAtMs) || Date.now() - startedAtMs,
+  };
+}
+
 async function main(): Promise<void> {
   const startedAtMs = Date.now();
   const startedAt = new Date(startedAtMs).toISOString();
@@ -122,6 +189,25 @@ async function main(): Promise<void> {
   for (const line of describeBlockDone(state)) console.log(line);
   state = checkpoint(state, `block-${BLOCK_INDEX}-start`);
 
+  /* The queue first: a block's job is the work that is waiting. The fixture loop
+     below is a liveness check for a queue with nothing takeable in it. */
+  const queueRun = selfTest ? null : runQueueDrain();
+  if (queueRun) state = recordQueueRun(state, queueRun);
+  state = checkpoint(state, `block-${BLOCK_INDEX}-queue`);
+  const decision = blockQueueDecision(queueRun);
+  console.log(describeBudgetArithmetic({ budgetMinutes: BUDGET_MINUTES, startedAtMs, nowMs: Date.now(), queue: queueRun }));
+  if (decision === 'run-fixtures') {
+    const what = queueRun ? (queueRun.executed ? `${queueRun.executed} item(s) drained first` : 'nothing takeable') : 'step skipped (self-test)';
+    console.log(`queue: ${what}; running the fixture loop as a liveness check`);
+  } else if (decision === 'queue-failed') {
+    console.log(`queue: the drain failed (${queueRun?.failure ?? 'no reason recorded'}); no fixture runs in this slot`);
+  } else {
+    console.log(`queue: ${queueRun?.openAfter ?? 0} item(s) still open after the drain; the block's budget stays on the queue`);
+  }
+  let stopReason: BlockStopReason = decision === 'queue-failed'
+    ? 'queue failed'
+    : decision === 'queue-still-has-work' ? 'queue still has work' : 'budget';
+
   const timer = setInterval(() => {
     state = checkpoint(state, `block-${BLOCK_INDEX}-interval-${state.checkpoints + 1}`);
   }, CHECKPOINT_MS);
@@ -129,9 +215,8 @@ async function main(): Promise<void> {
 
   const ran: BlockMissionRow[] = [];
   const attempted = new Set<string>();
-  let stopReason = 'budget';
   try {
-    for (;;) {
+    if (decision === 'run-fixtures') for (;;) {
       // A defect that failed inside this block is left for the next block, not
       // retried immediately: one block should not spend itself on one fixture.
       const defect = nextDefect(state, DEFECTS.filter((id) => !attempted.has(id)));
@@ -187,6 +272,11 @@ async function main(): Promise<void> {
     startedAt,
     finishedAt: state.blocks[state.blocks.length - 1]?.finishedAt ?? null,
     stopReason,
+    queue: queueRun ? {
+      ok: queueRun.ok, executed: queueRun.executed, items: queueRun.items, drained: queueRun.drained,
+      openAfter: queueRun.openAfter, itemsBefore: queueRun.itemsBefore, failure: queueRun.failure,
+      budgetMs: queueRun.budgetMs, spentMs: queueRun.spentMs,
+    } : null,
     passed: counts.passed,
     stalled: counts.stalled,
     degraded: counts.degraded,
@@ -199,12 +289,21 @@ async function main(): Promise<void> {
   const text = JSON.stringify(summary, null, 2);
   // The summary file is the record and it is uploaded with the run; the log says
   // what happened in one bounded line instead of echoing mission rows.
-  console.log(`block ${BLOCK_INDEX} summary: ${counts.passed} passed, ${counts.stalled} stalled, ${counts.degraded} degraded, ${state.checkpoints} checkpoints; written to ${process.env['WORA_BLOCK_SUMMARY'] ?? 'stdout only'}`);
+  // Fixture missions and queued work are counted apart, always: a fixture is a
+  // self-test, and a total that mixes them says the block did work it did not do.
+  const fixtureMissions = counts.passed + counts.stalled + counts.degraded;
+  const queueLine = queueRun
+    ? `${queueRun.ok ? `queue executed ${queueRun.executed} item(s)${queueRun.items.length ? ` (${queueRun.items.join(', ')})` : ''}` : `queue FAILED: ${queueRun.failure ?? 'no reason recorded'}`}, ${queueRun.openAfter} open after`
+    : 'queue step skipped (self-test)';
+  console.log(`block ${BLOCK_INDEX} summary: ${fixtureMissions} fixture mission(s) - ${counts.passed} passed, ${counts.stalled} stalled, ${counts.degraded} degraded; ${queueLine}; ${state.checkpoints} checkpoints; written to ${process.env['WORA_BLOCK_SUMMARY'] ?? 'stdout only'}`);
   if (process.env['WORA_BLOCK_SUMMARY']) writeFileSync(process.env['WORA_BLOCK_SUMMARY'], `${text}\n`);
-  console.log(`BLOCK_RESULT ${JSON.stringify({ block: BLOCK_INDEX, commit: COMMIT, passed: counts.passed, stalled: counts.stalled, degraded: counts.degraded, stopReason, checkpoints: state.checkpoints, checkpointFailures: state.checkpointFailures })}`);
+  console.log(`BLOCK_RESULT ${JSON.stringify({ block: BLOCK_INDEX, commit: COMMIT, passed: counts.passed, stalled: counts.stalled, degraded: counts.degraded, fixtureMissions, queueExecuted: queueRun?.executed ?? 0, queueItems: queueRun?.items ?? [], queueOpenAfter: queueRun?.openAfter ?? null, queueOk: queueRun ? queueRun.ok : null, queueFailure: queueRun?.failure ?? null, stopReason, checkpoints: state.checkpoints, checkpointFailures: state.checkpointFailures })}`);
   // A block that could not checkpoint is a block whose work is not safe; say so
   // in the exit code so the workflow fails visibly instead of reporting green.
   if (state.checkpointFailures > 0) process.exitCode = 1;
+  // A block whose queue step failed is a block that did not do the work it exists
+  // to do. It fails visibly instead of reporting a green fixture run.
+  if (queueRun && !queueRun.ok) process.exitCode = 1;
 }
 
 await main();
