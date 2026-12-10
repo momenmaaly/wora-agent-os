@@ -67,6 +67,14 @@ on:
         description: The run that dispatched this block, recorded so the chain can be read back
         required: false
         default: ''
+      seed_start:
+        description: One-off. An ISO instant to record as the last block start, for a store that predates the gate
+        required: false
+        default: ''
+      seed_source:
+        description: One-off. Where that instant came from, recorded with the row, e.g. "run 48488565729"
+        required: false
+        default: ''
 
 permissions:
   # The state snapshot lives in a release, so the job needs to write releases.
@@ -166,6 +174,27 @@ jobs:
       # not due, so a fire that arrives early has to cost seconds rather than a block.
       # A store the gate cannot read is a no: a gate that cannot read its own record
       # does not let work start.
+      # One-off, and only when someone types an instant: the store that predates the gate
+      # records no block start, and the gate will not start a block without one, so a
+      # store like that can never start its own clock. This writes the instant and
+      # publishes the store again before the gate reads it. It never overwrites a start
+      # that already exists.
+      - name: Seed the block clock, when asked
+        if: inputs.seed_start != ''
+        working-directory: api-server
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/wora-block/wora-os.db
+          SEED_START: ${{ inputs.seed_start }}
+          SEED_SOURCE: ${{ inputs.seed_source }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          npx tsx src/scripts/seed-block-start.mjs "$SEED_START" "$SEED_SOURCE"
+          node src/scripts/checkpoint-store.mjs upload \
+            "${RUNNER_TEMP}/wora-block/wora-os.db" \
+            "${RUNNER_TEMP}/wora-block/block-state.json"
+
       - name: Is a block due?
         id: gate
         working-directory: api-server

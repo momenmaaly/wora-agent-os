@@ -86,6 +86,56 @@ backlog items, missions and approvals, and has no notion of a block run at all, 
 failed block appears as a recorded start with no failure attached rather than as a
 failure. Closing that is an open item, not a reason to change the retry.
 
+## A store that predates the gate: the bootstrap
+
+A store that predates the gate is inert until it is seeded once, deliberately, with a
+recorded source. That is a property of the design, not an incident.
+
+The gate refuses to start a block when the store records no block start, because absence
+is not a boundary. The rule is right: it is what stops a fresh store from inventing a
+boundary. But it also means a store written before the gate existed can never start its
+own clock, because no block may run and so no start is ever written. Nothing recovers
+from that by itself.
+
+The exception is one place, and a person has to type it. `wora-block.yml` takes
+`seed_start` (an ISO instant) and `seed_source` (where the instant came from, for example
+`run 48488565729`). A step runs only when `seed_start` is set: it records the instant
+with its source, publishes the store again, and the gate reads that store and decides.
+Nothing else about a block run changes, and `isBlockDue` is untouched, so a run without
+the input behaves exactly as before, including refusing.
+
+Three properties the step has to keep, and the tests that hold them:
+
+- Idempotent. The start timestamp is the primary key and the insert ignores a duplicate,
+  so a second seed writes no row, keeps the first provenance, and cannot move the clock.
+- Provenance in the row, not in a commit message. `os_block_starts` carries a `source`
+  column, so the row itself says where the instant came from. A store written before that
+  column existed gains it in place, and its old rows read as `null` rather than as an
+  invented source.
+- Read back before the gate. The seed prints the row as the store returns it, not the
+  write it attempted, and the gate then reads the same file the seed wrote.
+
+Why the seed does not take the store's writer lease. The lease is an application-level row
+that `getOsDb` enforces; the seed writes with a raw `DatabaseSync`, exactly as
+`block-gate.mjs` already does, so the lease is not what protects this path. The seed and
+the gate are consecutive steps in the same job against the same file, and the seed
+publishes that file with `checkpoint-store upload` before the gate reads it, so there is
+nothing to serialise. Taking a lease in the seed that the gate does not take would make
+the two steps disagree about who owns the store, which would be a worse bug than the one
+the lease exists to prevent. The migration follows the same principle: a guarded
+`ALTER TABLE ADD COLUMN` and nothing else, no rebuild and no backfill, so a second run
+does nothing and says so, and rows from before the column keep a null source rather than
+an invented one.
+
+Measured on 10 December 2026 against a scratch store: the gate refused with
+`GATE due=no reason=no block start is recorded yet`; the seed printed
+`SEED recorded=yes block_start_at=2026-12-10T06:35:17Z source=run 48488565729`; a second
+seed printed `SEED skipped`; a seed with no source was refused with exit 2; and the gate
+then measured from the seeded instant (`4.77 hours since the last block start is before
+the 5-hour boundary`). The first real use of it was the store that produced this section:
+it recorded no start at all, so both the gate and the pacer correctly refused to act
+until it was seeded.
+
 ## What counts as a block
 
 A block is a run that passed the gate and recorded a start. A run whose gate printed
