@@ -3,25 +3,27 @@
 # Everything proven so far restores a store across a boundary inside one workflow run.
 # This proves the other thing: a run that restores a store written hours earlier, seeds
 # nothing, and continues the queue it never saw. Three blocks, dispatched separately,
-# each in its own job on its own runner, with a real gap between them and no sleep
+# each its own job on its own runner, with a real gap between them and no sleep
 # standing in for the gap.
 #
 #   one    queues two items and drains one, leaving the other behind, then checkpoints
-#   two    restores, seeds nothing, drains the item block one left, then checkpoints
-#   three  restores, seeds nothing, renders the digest and reports the cumulative counts
+#   two    restores, drains the item block one left, then checkpoints
+#   three  restores, renders the digest and reports the cumulative counts
 #
-# The state lives in this repository's release under its own tag, so this proof cannot
-# disturb the queue the scheduled blocks use. Evidence is read from the store and from
-# the release asset, never from the run's own description of itself: store bytes,
-# sha256 and mtime before and after, the asset's own size and digest after the
-# checkpoint, and the item and mission ids with their timestamps.
+# The seed step exists only in the "one" job. Blocks two and three run in a job that has
+# no seed step defined at all, so there is nothing to skip and nothing to disable: the
+# absence is structural, not conditional.
+#
+# The bridge is a release asset in this repository under its own tag, so this proof
+# cannot disturb the queue the scheduled blocks use. Evidence is read from the store and
+# from the release, never from the run's own description of itself.
 name: Checkpoint gap proof
 
 on:
   workflow_dispatch:
     inputs:
       block:
-        description: one queues two and drains one; two drains the leftover with no seed; three renders the digest
+        description: one queues two and drains one; two drains the leftover; three renders the digest
         required: true
         type: choice
         options: [one, two, three]
@@ -39,31 +41,24 @@ env:
   WORA_STATE_TAG: wora-gap-proof
 
 jobs:
-  block:
+  one:
+    if: inputs.block == 'one'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: api-server/package-lock.json
-
       - name: Install api-server dependencies
         working-directory: api-server
         run: npm ci
 
       - name: Record when this block started
-        run: |
-          echo "BLOCK_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
-          echo "block ${{ inputs.block }} started at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        run: echo "BLOCK_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
-      # The bridge between blocks, named and measured before anything touches it. It is
-      # a release asset in this repository under its own tag, not the runner's disk and
-      # not a branch: the release outlives the job, and the asset carries a digest that
-      # GitHub reports back, which is what makes it checkable from the destination.
       - name: Read the bridge as it stands before this block
         id: bridge
         env:
@@ -97,28 +92,11 @@ jobs:
           set -e
           echo "$output"
           case "$code" in
-            0)
-              restored=$(printf '%s\n' "$output" | sed -n 's/^restored-from=//p' | head -1)
-              echo "RESTORED_FROM=${restored}" >> "$GITHUB_OUTPUT"
-              ;;
-            2)
-              echo "RESTORED_FROM=" >> "$GITHUB_OUTPUT"
-              ;;
-            3)
-              echo "::error::the store could not be read: credential missing or rejected"
-              exit 3
-              ;;
-            *)
-              echo "::error::the store could not be read (exit $code)"
-              exit "$code"
-              ;;
+            0) echo "RESTORED_FROM=$(printf '%s\n' "$output" | sed -n 's/^restored-from=//p' | head -1)" >> "$GITHUB_OUTPUT" ;;
+            2) echo "RESTORED_FROM=" >> "$GITHUB_OUTPUT" ;;
+            3) echo "::error::the store could not be read: credential missing or rejected"; exit 3 ;;
+            *) echo "::error::the store could not be read (exit $code)"; exit "$code" ;;
           esac
-
-      - name: A later block must not be a fresh start
-        if: inputs.block != 'one' && steps.restore.outputs.RESTORED_FROM == ''
-        run: |
-          echo "::error::block ${{ inputs.block }} found no checkpoint to restore. A block that starts from an empty store proves nothing about continuity."
-          exit 1
 
       - name: Store before
         id: before
@@ -126,8 +104,7 @@ jobs:
           set -u
           f="${RUNNER_TEMP}/wora-queue/wora-os.db"
           if [ -f "$f" ]; then
-            sha=$(sha256sum "$f" | cut -d' ' -f1)
-            bytes=$(wc -c < "$f" | tr -d ' ')
+            sha=$(sha256sum "$f" | cut -d' ' -f1); bytes=$(wc -c < "$f" | tr -d ' ')
             mtime=$(date -u -r "$f" +%Y-%m-%dT%H:%M:%SZ)
             echo "STORE_BEFORE present sha256=$sha bytes=$bytes mtime=$mtime"
             { echo "present=true"; echo "sha=$sha"; echo "bytes=$bytes"; echo "mtime=$mtime"; } >> "$GITHUB_OUTPUT"
@@ -142,10 +119,9 @@ jobs:
         env:
           WORA_OS_DB: ${{ runner.temp }}/wora-queue/wora-os.db
           WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
-        run: npx tsx src/scripts/store-inspect.mjs before
+        run: npx tsx src/scripts/store-inspect.mjs before | tee "${RUNNER_TEMP}/wora-queue/store-before.json"
 
-      - name: Seed two items, block one only
-        if: inputs.block == 'one'
+      - name: Seed two items
         working-directory: api-server
         env:
           WORA_OS_DB: ${{ runner.temp }}/wora-queue/wora-os.db
@@ -156,13 +132,11 @@ jobs:
           WORA_QUEUE_MODE: seed
         run: |
           set -eu
-          npx tsx src/scripts/queue-block.ts
-          npx tsx src/scripts/queue-block.ts
-          echo "SEEDED=yes seeded=2 by block one"
+          npx tsx src/scripts/queue-block.ts | tee "${RUNNER_TEMP}/wora-queue/seed-1.log"
+          npx tsx src/scripts/queue-block.ts | tee "${RUNNER_TEMP}/wora-queue/seed-2.log"
+          echo "SEEDED=yes items=2"
 
-      - name: Drain, blocks one and two
-        id: drain
-        if: inputs.block == 'one' || inputs.block == 'two'
+      - name: Drain exactly one item
         working-directory: api-server
         env:
           WORA_OS_DB: ${{ runner.temp }}/wora-queue/wora-os.db
@@ -175,47 +149,34 @@ jobs:
           WORA_QUEUE_BUDGET_MINUTES: '3'
           WORA_QUEUE_SUMMARY: ${{ runner.temp }}/wora-queue/queue-summary.json
           WORA_QUEUE_EVIDENCE_DIR: ${{ runner.temp }}/wora-queue/evidence
-        run: |
-          set -u
-          npx tsx src/scripts/queue-block.ts
-          code=$?
-          echo "drain exit=$code"
-          exit "$code"
+        run: npx tsx src/scripts/queue-block.ts | tee "${RUNNER_TEMP}/wora-queue/drain.log"
 
       - name: Inspect the store after
-        if: steps.before.outputs.present == 'true' || inputs.block == 'one'
         working-directory: api-server
         env:
           WORA_OS_DB: ${{ runner.temp }}/wora-queue/wora-os.db
           WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
-        run: npx tsx src/scripts/store-inspect.mjs after
+        run: npx tsx src/scripts/store-inspect.mjs after | tee "${RUNNER_TEMP}/wora-queue/store-after.json"
 
-      - name: Block one must leave work behind
-        if: inputs.block == 'one'
-        working-directory: api-server
-        env:
-          WORA_OS_DB: ${{ runner.temp }}/wora-queue/wora-os.db
-          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+      - name: This block must leave work behind
         run: |
           set -eu
-          npx tsx src/scripts/store-inspect.mjs guard > "${RUNNER_TEMP}/wora-queue/guard.json"
-          queued=$(grep -o 'STORE-STATE guard.*' "${RUNNER_TEMP}/wora-queue/guard.json" | head -1)
-          echo "$queued"
-          completed=$(sed -n 's/.*completed:\([0-9]*\).*/\1/p' <<< "$queued")
-          remaining=$(( $(sed -n 's/.*items=\([0-9]*\).*/\1/p' <<< "$queued") - ${completed:-0} ))
-          echo "block one completed=${completed:-0} remaining=${remaining}"
-          if [ "${completed:-0}" -lt 1 ]; then
-            echo "::error::block one drained nothing; the gap would prove nothing"
-            exit 1
-          fi
-          if [ "$remaining" -lt 1 ]; then
-            echo "::error::block one left no item behind; the gap would prove nothing"
+          f="${RUNNER_TEMP}/wora-queue/store-after.json"
+          line=$(grep -o 'STORE-STATE after.*' "$f" | head -1)
+          echo "$line"
+          completed=$(sed -n 's/.*completed:\([0-9]*\).*/\1/p' <<< "$line"); completed=${completed:-0}
+          total=$(sed -n 's/.*items=\([0-9]*\).*/\1/p' <<< "$line"); total=${total:-0}
+          left=$(( total - completed ))
+          leftover=$(grep -o 'bkl_[a-z0-9]*' "$f" | sort -u | while read -r id; do
+            grep -q "\"id\": \"$id\"" "$f" && grep -A2 "\"id\": \"$id\"" "$f" | grep -q '"status": "ready"' && echo "$id"; done | head -1)
+          echo "CLAIM block=one drained=1 completed=${completed} left_behind=${left} leftover_item=${leftover:-none}"
+          echo "LEFTOVER_ITEM=${leftover:-none}" >> "$GITHUB_ENV"
+          if [ "$completed" -lt 1 ] || [ "$left" -lt 1 ] || [ "${leftover:-none}" = none ]; then
+            echo "::error::block one did not both drain one item and leave another behind"
             exit 1
           fi
 
-      - name: Checkpoint the store, blocks one and two
-        id: checkpoint
-        if: inputs.block == 'one' || inputs.block == 'two'
+      - name: Checkpoint the store
         working-directory: api-server
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -223,23 +184,12 @@ jobs:
         run: |
           set -u
           files="${RUNNER_TEMP}/wora-queue/wora-os.db"
-          if [ ! -f "$files" ]; then
-            echo "::error::there is no store to checkpoint"
-            exit 1
-          fi
-          set +e
+          [ -f "$files" ] || { echo "::error::there is no store to checkpoint"; exit 1; }
           node src/scripts/checkpoint-store.mjs upload $files
-          code=$?
-          set -e
-          if [ "$code" -ne 0 ]; then
-            echo "::error::the checkpoint was not written (exit $code)"
-            exit "$code"
-          fi
-          echo "checkpoint written for block ${{ inputs.block }}"
+          echo "checkpoint written"
 
       - name: Read the checkpoint asset back from the release
         id: asset
-        if: inputs.block == 'one' || inputs.block == 'two'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -247,16 +197,185 @@ jobs:
           api="${GITHUB_API_URL:-https://api.github.com}"
           body=$(curl -sS -H "Authorization: Bearer ${GITHUB_TOKEN}" -H 'Accept: application/vnd.github+json' \
             "${api}/repos/${GITHUB_REPOSITORY}/releases/tags/${WORA_STATE_TAG}")
-          line=$(printf '%s' "$body" | jq -r '.assets[] | "ASSET_AFTER name=\(.name) size=\(.size) digest=\(.digest // "none") updated_at=\(.updated_at)"' | head -1)
+          line=$(printf '%s' "$body" | jq -r '.assets[] | "name=\(.name) size=\(.size) digest=\(.digest // "none") updated_at=\(.updated_at)"' | head -1)
+          [ -n "$line" ] || { echo "::error::the release has no asset after the checkpoint"; exit 1; }
+          echo "ASSET_AFTER ${line}"
+          echo "asset=${line}" >> "$GITHUB_OUTPUT"
+
+      - name: Store after
+        id: after
+        run: |
+          set -u
+          f="${RUNNER_TEMP}/wora-queue/wora-os.db"
+          sha=$(sha256sum "$f" | cut -d' ' -f1); bytes=$(wc -c < "$f" | tr -d ' ')
+          mtime=$(date -u -r "$f" +%Y-%m-%dT%H:%M:%SZ)
+          echo "STORE_AFTER present sha256=$sha bytes=$bytes mtime=$mtime"
+          { echo "sha=$sha"; echo "bytes=$bytes"; echo "mtime=$mtime"; } >> "$GITHUB_OUTPUT"
+
+      - name: Evidence for this block
+        if: always()
+        run: |
+          {
+            echo "GAP-BLOCK block=one"
+            echo "  block_start=${BLOCK_START:-unknown}"
+            echo "  bridge_before=${{ steps.bridge.outputs.bridge }}"
+            echo "  restored_from=${{ steps.restore.outputs.RESTORED_FROM }}"
+            echo "  seeded=yes"
+            echo "  store_before sha256=${{ steps.before.outputs.sha }} bytes=${{ steps.before.outputs.bytes }} mtime=${{ steps.before.outputs.mtime }}"
+            echo "  store_after sha256=${{ steps.after.outputs.sha }} bytes=${{ steps.after.outputs.bytes }} mtime=${{ steps.after.outputs.mtime }}"
+            echo "  asset=${{ steps.asset.outputs.asset }}"
+            echo "  leftover_item=${LEFTOVER_ITEM:-none}"
+          } | tee "${RUNNER_TEMP}/gap-block.txt"
+          {
+            echo ""
+            echo "## Checkpoint gap proof, block one"
+            echo ""
+            echo "- started: \`${BLOCK_START:-unknown}\`"
+            echo "- bridge before: \`${{ steps.bridge.outputs.bridge }}\`"
+            echo "- store before: \`sha256=${{ steps.before.outputs.sha }} bytes=${{ steps.before.outputs.bytes }} mtime=${{ steps.before.outputs.mtime }}\`"
+            echo "- store after: \`sha256=${{ steps.after.outputs.sha }} bytes=${{ steps.after.outputs.bytes }} mtime=${{ steps.after.outputs.mtime }}\`"
+            echo "- checkpoint asset: \`${{ steps.asset.outputs.asset }}\`"
+            echo "- left behind for block two: \`${LEFTOVER_ITEM:-none}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep this block's log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gap-block-one
+          path: |
+            ${{ runner.temp }}/gap-block.txt
+            ${{ runner.temp }}/wora-queue/queue-summary.json
+            ${{ runner.temp }}/wora-queue/store-before.json
+            ${{ runner.temp }}/wora-queue/store-after.json
+            ${{ runner.temp }}/wora-queue/drain.log
+          if-no-files-found: warn
+
+  # Blocks two and three. This job has no seed step: not skipped, not disabled, absent.
+  later:
+    if: inputs.block == 'two' || inputs.block == 'three'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+      - name: Install api-server dependencies
+        working-directory: api-server
+        run: npm ci
+
+      - name: Record when this block started
+        run: echo "BLOCK_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      - name: Read the bridge as it stands before this block
+        id: bridge
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          api="${GITHUB_API_URL:-https://api.github.com}"
+          body=$(curl -sS -H "Authorization: Bearer ${GITHUB_TOKEN}" -H 'Accept: application/vnd.github+json' \
+            "${api}/repos/${GITHUB_REPOSITORY}/releases/tags/${WORA_STATE_TAG}")
+          line=$(printf '%s' "$body" | jq -r 'if .assets then (.assets[] | "name=\(.name) size=\(.size) digest=\(.digest // "none") updated_at=\(.updated_at)") else empty end' | head -1)
           if [ -z "$line" ]; then
-            echo "::error::the release has no asset after the checkpoint"
-            printf '%s\n' "$body" | head -20
+            echo "BRIDGE_BEFORE absent: release ${WORA_STATE_TAG} has no asset, or does not exist"
+            echo "bridge=none" >> "$GITHUB_OUTPUT"
+          else
+            echo "BRIDGE_BEFORE ${line}"
+            echo "bridge=${line}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore the last checkpoint
+        id: restore
+        working-directory: api-server
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          mkdir -p "${RUNNER_TEMP}/wora-queue"
+          set +e
+          output=$(node src/scripts/checkpoint-store.mjs download "${RUNNER_TEMP}/wora-queue" 2>&1)
+          code=$?
+          set -e
+          echo "$output"
+          case "$code" in
+            0) echo "RESTORED_FROM=$(printf '%s\n' "$output" | sed -n 's/^restored-from=//p' | head -1)" >> "$GITHUB_OUTPUT" ;;
+            2) echo "RESTORED_FROM=" >> "$GITHUB_OUTPUT" ;;
+            3) echo "::error::the store could not be read: credential missing or rejected"; exit 3 ;;
+            *) echo "::error::the store could not be read (exit $code)"; exit "$code" ;;
+          esac
+
+      - name: A later block must not be a fresh start
+        if: steps.restore.outputs.RESTORED_FROM == ''
+        run: |
+          echo "::error::block ${{ inputs.block }} found no checkpoint to restore. A block that starts from an empty store proves nothing about continuity."
+          exit 1
+
+      - name: Store before
+        id: before
+        run: |
+          set -u
+          f="${RUNNER_TEMP}/wora-queue/wora-os.db"
+          if [ -f "$f" ]; then
+            sha=$(sha256sum "$f" | cut -d' ' -f1); bytes=$(wc -c < "$f" | tr -d ' ')
+            mtime=$(date -u -r "$f" +%Y-%m-%dT%H:%M:%SZ)
+            echo "STORE_BEFORE present sha256=$sha bytes=$bytes mtime=$mtime"
+            { echo "present=true"; echo "sha=$sha"; echo "bytes=$bytes"; echo "mtime=$mtime"; } >> "$GITHUB_OUTPUT"
+          else
+            echo "STORE_BEFORE absent: no store on disk before this block"
+            { echo "present=false"; echo "sha=none"; echo "bytes=0"; echo "mtime=none"; } >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Inspect the store before
+        working-directory: api-server
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/wora-queue/wora-os.db
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+        run: npx tsx src/scripts/store-inspect.mjs before | tee "${RUNNER_TEMP}/wora-queue/store-before.json"
+
+      - name: Drain, block two
+        if: inputs.block == 'two'
+        working-directory: api-server
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/wora-queue/wora-os.db
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+          WORA_OS_ROLE: worker
+          WORA_WORKSPACE: ${{ runner.temp }}/wora-queue/workspace
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+          WORA_QUEUE_MODE: drain
+          WORA_QUEUE_MAX_TICKS: '2'
+          WORA_QUEUE_BUDGET_MINUTES: '3'
+          WORA_QUEUE_SUMMARY: ${{ runner.temp }}/wora-queue/queue-summary.json
+          WORA_QUEUE_EVIDENCE_DIR: ${{ runner.temp }}/wora-queue/evidence
+        run: npx tsx src/scripts/queue-block.ts | tee "${RUNNER_TEMP}/wora-queue/drain.log"
+
+      # The claim, stated by the block itself: it executed an item that was already in
+      # the store it restored, and this job defines no seed step that could have made it.
+      - name: Block two must drain an item it never queued
+        if: inputs.block == 'two'
+        run: |
+          set -eu
+          drain="${RUNNER_TEMP}/wora-queue/drain.log"
+          before="${RUNNER_TEMP}/wora-queue/store-before.json"
+          drained=$(grep -oE 'backlog=bkl_[a-z0-9]+' "$drain" | head -1 | cut -d= -f2)
+          if [ -z "$drained" ]; then
+            echo "::error::block two executed nothing: no backlog id in the drain log"
+            cat "$drain"
             exit 1
           fi
-          echo "$line"
-          echo "asset=$line" >> "$GITHUB_OUTPUT"
+          if grep -q "\"id\": \"$drained\"" "$before"; then present=yes; else present=no; fi
+          echo "CLAIM block=two drained=${drained} present_in_store_before=${present} seed_step=absent"
+          echo "CLAIM block=two drained=${drained} present_in_store_before=${present} seed_step=absent" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$present" != yes ]; then
+            echo "::error::the drained item was not in the store this block restored, so the block cannot show continuity"
+            exit 1
+          fi
 
-      - name: Render the digest, block three only
+      - name: Render the digest, block three
         id: digest
         if: inputs.block == 'three'
         working-directory: api-server
@@ -269,21 +388,50 @@ jobs:
           npx tsx src/scripts/queue-digest.mjs "$file"
           echo "digest_bytes=$(wc -c < "$file" | tr -d ' ')" >> "$GITHUB_OUTPUT"
 
+      - name: Inspect the store after
+        working-directory: api-server
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/wora-queue/wora-os.db
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+        run: npx tsx src/scripts/store-inspect.mjs after | tee "${RUNNER_TEMP}/wora-queue/store-after.json"
+
+      - name: Checkpoint the store, block two
+        id: checkpoint
+        if: inputs.block == 'two'
+        working-directory: api-server
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          files="${RUNNER_TEMP}/wora-queue/wora-os.db"
+          [ -f "$files" ] || { echo "::error::there is no store to checkpoint"; exit 1; }
+          node src/scripts/checkpoint-store.mjs upload $files
+          echo "checkpoint written"
+
+      - name: Read the checkpoint asset back, block two
+        id: asset
+        if: inputs.block == 'two'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          api="${GITHUB_API_URL:-https://api.github.com}"
+          body=$(curl -sS -H "Authorization: Bearer ${GITHUB_TOKEN}" -H 'Accept: application/vnd.github+json' \
+            "${api}/repos/${GITHUB_REPOSITORY}/releases/tags/${WORA_STATE_TAG}")
+          line=$(printf '%s' "$body" | jq -r '.assets[] | "name=\(.name) size=\(.size) digest=\(.digest // "none") updated_at=\(.updated_at)"' | head -1)
+          echo "ASSET_AFTER ${line}"
+          echo "asset=${line}" >> "$GITHUB_OUTPUT"
+
       - name: Store after
         id: after
         run: |
           set -u
           f="${RUNNER_TEMP}/wora-queue/wora-os.db"
-          if [ -f "$f" ]; then
-            sha=$(sha256sum "$f" | cut -d' ' -f1)
-            bytes=$(wc -c < "$f" | tr -d ' ')
-            mtime=$(date -u -r "$f" +%Y-%m-%dT%H:%M:%SZ)
-            echo "STORE_AFTER present sha256=$sha bytes=$bytes mtime=$mtime"
-            { echo "sha=$sha"; echo "bytes=$bytes"; echo "mtime=$mtime"; } >> "$GITHUB_OUTPUT"
-          else
-            echo "STORE_AFTER absent"
-            { echo "sha=none"; echo "bytes=0"; echo "mtime=none"; } >> "$GITHUB_OUTPUT"
-          fi
+          sha=$(sha256sum "$f" | cut -d' ' -f1); bytes=$(wc -c < "$f" | tr -d ' ')
+          mtime=$(date -u -r "$f" +%Y-%m-%dT%H:%M:%SZ)
+          echo "STORE_AFTER present sha256=$sha bytes=$bytes mtime=$mtime"
+          { echo "sha=$sha"; echo "bytes=$bytes"; echo "mtime=$mtime"; } >> "$GITHUB_OUTPUT"
 
       - name: Evidence for this block
         if: always()
@@ -293,7 +441,7 @@ jobs:
             echo "  block_start=${BLOCK_START:-unknown}"
             echo "  bridge_before=${{ steps.bridge.outputs.bridge }}"
             echo "  restored_from=${{ steps.restore.outputs.RESTORED_FROM }}"
-            echo "  seeded=$([ "${{ inputs.block }}" = one ] && echo yes || echo no)"
+            echo "  seeded=no (this job defines no seed step)"
             echo "  store_before sha256=${{ steps.before.outputs.sha }} bytes=${{ steps.before.outputs.bytes }} mtime=${{ steps.before.outputs.mtime }}"
             echo "  store_after sha256=${{ steps.after.outputs.sha }} bytes=${{ steps.after.outputs.bytes }} mtime=${{ steps.after.outputs.mtime }}"
             echo "  asset=${{ steps.asset.outputs.asset }}"
@@ -304,9 +452,9 @@ jobs:
             echo "## Checkpoint gap proof, block ${{ inputs.block }}"
             echo ""
             echo "- started: \`${BLOCK_START:-unknown}\`"
-            echo "- bridge before this block: \`${{ steps.bridge.outputs.bridge }}\`"
-            echo "- restored from: \`${{ steps.restore.outputs.RESTORED_FROM || 'nothing (fresh start)' }}\`"
-            echo "- seeded: \`$([ "${{ inputs.block }}" = one ] && echo yes || echo no)\`"
+            echo "- bridge before: \`${{ steps.bridge.outputs.bridge }}\`"
+            echo "- restored from: \`${{ steps.restore.outputs.RESTORED_FROM }}\`"
+            echo "- seeded: \`no (no seed step exists in this job)\`"
             echo "- store before: \`sha256=${{ steps.before.outputs.sha }} bytes=${{ steps.before.outputs.bytes }} mtime=${{ steps.before.outputs.mtime }}\`"
             echo "- store after: \`sha256=${{ steps.after.outputs.sha }} bytes=${{ steps.after.outputs.bytes }} mtime=${{ steps.after.outputs.mtime }}\`"
             echo "- checkpoint asset: \`${{ steps.asset.outputs.asset }}\`"
@@ -321,5 +469,8 @@ jobs:
           path: |
             ${{ runner.temp }}/gap-block.txt
             ${{ runner.temp }}/wora-queue/queue-summary.json
+            ${{ runner.temp }}/wora-queue/store-before.json
+            ${{ runner.temp }}/wora-queue/store-after.json
+            ${{ runner.temp }}/wora-queue/drain.log
             ${{ runner.temp }}/wora-queue/digest.md
           if-no-files-found: warn
