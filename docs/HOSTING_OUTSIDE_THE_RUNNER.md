@@ -20,6 +20,38 @@ sealed with the deployment keyring, restored at the start of a block and written
 at the end. It costs nothing, needs no account, and no credential beyond the per-job
 token. Its limit is that nothing runs between blocks: the schedule is the workflow's.
 
+## Can a block start the next one itself?
+
+Measured on 10 December 2026, the schedule is not dependable. `wora-block.yml` has an
+hourly cron and recorded four scheduled starts in 41 slots, with gaps of 9h34m, 15h51m,
+13h43m and 14h32m between block starts. So the question worth answering is whether a
+run can start the next one without a personal credential.
+
+Yes, with the per-job token and one declared permission. The probe:
+
+- A workflow whose job declares `permissions: actions: write` can POST to
+  `/repos/{owner}/{repo}/actions/workflows/<file>/dispatches` with its own
+  `GITHUB_TOKEN`.
+- Run 48503820723 (dispatched by hand, `depth` 0) printed
+  `PROBE_DISPATCH_STATUS 204` with an empty body, which is what a successful dispatch
+  returns.
+- The follow-up it started was run 48503834526: event `workflow_dispatch`, actor
+  `github-actions[bot]`, created 2026-12-10T08:21:27Z on ref
+  `ci/self-dispatch-probe`, completed success.
+- 204 is the permission held. An earlier 404 in this repository meant something else:
+  a workflow file that exists only on a branch is not registered, and the dispatch
+  endpoint answers 404 for it until the file is on the default branch. The two answers
+  are not interchangeable, and a 404 is not evidence about permissions.
+- Merging the probe file to main (00b2482) was the only main-side change. The probe
+  touched no store, no release and no mission, and it was removed from main afterwards.
+
+What the probe does not prove is that the cadence is right. A pacer that dispatches the
+next block at the end of every block turns a soak into a loop: blocks end in minutes, so
+twelve blocks would run inside an hour, which is a loop wearing a soak's clothes. The
+six-hour boundary has to be what gates a dispatch. And a sleep, if there is one, belongs
+in a job that does nothing else, so a block's own work is never sitting at the far end
+of a job that can be killed by the runner's timeout.
+
 ## Candidates, as read on 10 December 2026
 
 | Service | Free tier, as documented | Always on | Persistent disk | Verdict |
