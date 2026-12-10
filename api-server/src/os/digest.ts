@@ -10,7 +10,10 @@ import { getOsDb } from './db.js';
  */
 export interface DigestResult {
   text: string;
-  counts: { items: number; completed: number; failed: number; awaiting: number; other: number; unknown: number };
+  counts: {
+    items: number; completed: number; failed: number; awaiting: number; other: number; unknown: number;
+    decided: number; expired: number; missing: number; denied: number;
+  };
 }
 
 const oneLine = (value: unknown, max = 220): string => String(value ?? '').replace(/\s+/gu, ' ').trim().slice(0, max);
@@ -35,7 +38,7 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
   }
 
   const approvalOf = (missionId: unknown) => db.prepare(
-    'SELECT id, status, tool_id, action_class FROM os_approvals WHERE workspace_id = ? AND mission_id = ? ORDER BY created_at DESC LIMIT 1',
+    'SELECT id, status, tool_id, action_class, expires_at, decided_at FROM os_approvals WHERE workspace_id = ? AND mission_id = ? ORDER BY created_at DESC LIMIT 1',
   ).get(workspaceId, String(missionId)) as Record<string, unknown> | undefined;
   /* os_artifacts has no size column, so the size is measured from the content the
      store holds: a number the digest states has to come from something real. */
@@ -47,18 +50,41 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
     return { id: row['id'], name: row['name'], bytes: Buffer.byteLength(String(row['content'] ?? '')) };
   };
 
-  /* The stored status word. An item still running behind a mission that stopped at
-     the gate is waiting on a person, and the digest says that rather than running. */
+  /* The word comes from the approval row, not from the mission status.
+     Deriving it from the mission alone is how this digest told him two things were
+     waiting for his yes when both rows had been dead for a day: the mission status
+     says nothing about the window, so it cannot tell waiting from expired. */
   const statusWord = (item: Record<string, unknown>): string => {
-    if (item['status'] === 'running' && item['mission_status'] === 'awaiting_approval') return 'awaiting_approval';
-    return String(item['status'] ?? 'unknown');
+    if (item['status'] !== 'running' || item['mission_status'] !== 'awaiting_approval') return String(item['status'] ?? 'unknown');
+    const approval = item['mission_id'] ? approvalOf(item['mission_id']) : undefined;
+    if (!approval) return 'approval_missing';
+    const status = String(approval['status'] ?? '');
+    const expires = approval['expires_at'] ? Date.parse(String(approval['expires_at'])) : Number.NaN;
+    const closed = !Number.isFinite(expires) || expires <= Date.now();
+    if (status === 'pending') return closed ? 'approval_expired' : 'awaiting_approval';
+    if (status === 'approved') return closed ? 'approval_expired' : 'approval_decided';
+    if (status === 'expired') return 'approval_expired';
+    return 'approval_denied';
   };
 
-  const bucket = { awaiting_approval: [] as Array<Record<string, unknown>>, failed: [] as Array<Record<string, unknown>>, completed: [] as Array<Record<string, unknown>>, other: [] as Array<Record<string, unknown>> };
+  const bucket = {
+    awaiting_approval: [] as Array<Record<string, unknown>>,
+    approval_decided: [] as Array<Record<string, unknown>>,
+    approval_expired: [] as Array<Record<string, unknown>>,
+    approval_missing: [] as Array<Record<string, unknown>>,
+    approval_denied: [] as Array<Record<string, unknown>>,
+    failed: [] as Array<Record<string, unknown>>,
+    completed: [] as Array<Record<string, unknown>>,
+    other: [] as Array<Record<string, unknown>>,
+  };
   const unknown: string[] = [];
   for (const item of items) {
     const word = statusWord(item);
     if (word === 'awaiting_approval') bucket.awaiting_approval.push(item);
+    else if (word === 'approval_decided') bucket.approval_decided.push(item);
+    else if (word === 'approval_expired') bucket.approval_expired.push(item);
+    else if (word === 'approval_missing') bucket.approval_missing.push(item);
+    else if (word === 'approval_denied') bucket.approval_denied.push(item);
     else if (word === 'failed') bucket.failed.push(item);
     else if (word === 'completed') bucket.completed.push(item);
     else bucket.other.push({ ...item, word });
@@ -129,7 +155,8 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
     ? `Store: last written ${lastWrite} (${storeAge} hours ago).`
     : 'Store: last written at a time the store does not record.';
   lines.push(storeLine, '');
-  lines.push(`Missions: ${items.length} in the queue - ${bucket.completed.length} completed, ${bucket.failed.length} failed, ${bucket.awaiting_approval.length} awaiting your approval, ${bucket.other.length} in progress or pending.`, '');
+  const stuckOnApproval = bucket.approval_expired.length + bucket.approval_missing.length + bucket.approval_denied.length;
+  lines.push(`Missions: ${items.length} in the queue - ${bucket.completed.length} completed, ${bucket.failed.length} failed, ${bucket.awaiting_approval.length} awaiting your approval, ${bucket.approval_decided.length} decided and not yet resumed, ${stuckOnApproval} parked on an approval that cannot be answered, ${bucket.other.length} in progress or pending.`, '');
 
   if (bucket.awaiting_approval.length) {
     lines.push('## Waiting on you');
@@ -139,6 +166,29 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
         ? `approval \`${String(approval['id'])}\` for \`${String(approval['tool_id'])}\` (class ${String(approval['action_class'])})`
         : 'no approval row found for it';
       lines.push(`- \`${String(item['id'])}\` ${oneLine(item['title'], 90)} - awaiting your approval: ${what}`);
+    }
+    lines.push('');
+  }
+  if (bucket.approval_expired.length || bucket.approval_missing.length || bucket.approval_denied.length) {
+    /* These were printed as "awaiting your approval" until the word came from the
+       approval row. They are not waiting on him: they are stuck, and the digest
+       says which kind of stuck so it cannot be mistaken for a live question. */
+    lines.push('## Parked on an approval that cannot be answered');
+    for (const item of bucket.approval_expired) {
+      lines.push(`- \`${String(item['id'])}\` ${oneLine(item['title'], 90)} - the approval expired before a decision, so the work is stopped`);
+    }
+    for (const item of bucket.approval_denied) {
+      lines.push(`- \`${String(item['id'])}\` ${oneLine(item['title'], 90)} - the approval was denied`);
+    }
+    for (const item of bucket.approval_missing) {
+      lines.push(`- \`${String(item['id'])}\` ${oneLine(item['title'], 90)} - the mission is parked and no approval row exists for it`);
+    }
+    lines.push('');
+  }
+  if (bucket.approval_decided.length) {
+    lines.push('## Decided, waiting for the next job to resume them');
+    for (const item of bucket.approval_decided) {
+      lines.push(`- \`${String(item['id'])}\` ${oneLine(item['title'], 90)}`);
     }
     lines.push('');
   }
@@ -182,6 +232,10 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
 
   return {
     text: `${lines.join('\n')}\n`,
-    counts: { items: items.length, completed: bucket.completed.length, failed: bucket.failed.length, awaiting: bucket.awaiting_approval.length, other: bucket.other.length, unknown: unknown.length },
+    counts: {
+      items: items.length, completed: bucket.completed.length, failed: bucket.failed.length, awaiting: bucket.awaiting_approval.length,
+      other: bucket.other.length, unknown: unknown.length, decided: bucket.approval_decided.length,
+      expired: bucket.approval_expired.length, missing: bucket.approval_missing.length, denied: bucket.approval_denied.length,
+    },
   };
 }

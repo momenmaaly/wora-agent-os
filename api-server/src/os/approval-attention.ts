@@ -183,20 +183,19 @@ export function arabicAction(item: { toolId: string; target: string; amountUsd: 
   return { text: 'تنفيذ إجراء محتاج موافقتك', translated: false };
 }
 
-/** Arabic-Indic digits: he types on an Arabic keyboard, so the numbers he sees are the ones he can send back. */
-function ar(value: number | string): string {
-  return String(value).replace(/[0-9]/gu, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]!);
-}
+/* Western digits in the text, because that is what he writes: 24 and 5 and 9,
+   never ٢٤. The parser still accepts Arabic-Indic digits, since his keyboard
+   produces them whether the notice does or not. */
 
 function pendingHeader(count: number): string {
   if (count === 1) return 'وورا عايزة موافقتك: حاجة واحدة مستنية.';
   if (count === 2) return 'وورا عايزة موافقتك: حاجتين مستنيين.';
-  return `وورا عايزة موافقتك: ${ar(count)} حاجات مستنية.`;
+  return `وورا عايزة موافقتك: ${String(count)} حاجات مستنية.`;
 }
 
 function expiredHeader(count: number): string {
   if (count === 1) return 'حاجة واحدة انتهت مدتها من غير رد ومش ممكن الموافقة عليها:';
-  return `${ar(count)} حاجات انتهت مدتها من غير رد ومش ممكن الموافقة عليها:`;
+  return `${String(count)} حاجات انتهت مدتها من غير رد ومش ممكن الموافقة عليها:`;
 }
 
 /**
@@ -208,8 +207,8 @@ function replyHint(count: number): string {
   // Five minutes is the design. A vague interval is the thing that makes him
   // wonder whether his reply was lost.
   return count === 1
-    ? 'رد بـ ١ تمام أو ١ لا. أنا بشيك كل ٥ دقايق.'
-    : 'رد برقم الطلب وبعده تمام أو لا، مثال: ١ تمام. أنا بشيك كل ٥ دقايق.';
+    ? 'رد بـ 1 تمام أو 1 لا. أنا بشيك كل 5 دقايق.'
+    : 'رد برقم الطلب وبعده تمام أو لا، مثال: 1 تمام. أنا بشيك كل 5 دقايق.';
 }
 
 /**
@@ -219,7 +218,7 @@ function replyHint(count: number): string {
 function timeLeft(minutesLeft: number | null): string {
   if (minutesLeft === null) return '';
   if (minutesLeft < 60) return ' (فاضل أقل من ساعة)';
-  return ` (فاضل حوالي ${ar(Math.round(minutesLeft / 60))} ساعة)`;
+  return ` (فاضل حوالي ${String(Math.round(minutesLeft / 60))} ساعة)`;
 }
 
 /**
@@ -249,8 +248,8 @@ export function buildAttentionMessage(input: { pending: PendingApproval[]; expir
   const parts: string[] = [];
   if (input.pending.length > 0) {
     parts.push(pendingHeader(input.pending.length));
-    parts.push(listedPending(input.pending).map((text, index) => `${ar(index + 1)}. ${text}`).join('\n'));
-    if (input.pending.length > MAX_LISTED) parts.push(`وفيه ${ar(input.pending.length - MAX_LISTED)} كمان.`);
+    parts.push(listedPending(input.pending).map((text, index) => `${String(index + 1)}. ${text}`).join('\n'));
+    if (input.pending.length > MAX_LISTED) parts.push(`وفيه ${String(input.pending.length - MAX_LISTED)} كمان.`);
     // The one fact he needs about the system: nothing moves until he answers.
     // No pointer to the app either: nothing runs one, and a notice that sends him
     // to a door that does not open spends the only channel there is.

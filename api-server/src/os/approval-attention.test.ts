@@ -84,10 +84,10 @@ test('a push is described as a change to the repo, and the ref, tool and class s
   assert.ok(!message.includes('scratch/gate'), 'the branch is not the repository, and naming it as one tells him something false');
   assert.ok(!/class C|code\.push/u.test(message), 'the tool and its class stay in the print contract');
   assert.match(message, /الشغل واقف لحد ما ترد/u);
-  assert.match(message, /رد بـ ١ تمام أو ١ لا/u);
-  assert.match(message, /أنا بشيك كل ٥ دقايق/u);
+  assert.match(message, /رد بـ 1 تمام أو 1 لا/u);
+  assert.match(message, /أنا بشيك كل 5 دقايق/u);
   // The window belongs on the item line: he needs to know whether he must decide now.
-  assert.match(message, /\(فاضل حوالي ٢٤ ساعة\)/u);
+  assert.match(message, /\(فاضل حوالي 24 ساعة\)/u);
 });
 
 test('a tool with no Arabic phrase falls back to a generic line and is reported as untranslated', () => {
