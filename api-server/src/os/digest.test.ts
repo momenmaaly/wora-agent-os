@@ -59,3 +59,56 @@ test('the digest shows the parked gate item, the failure with its reason, the co
   assert.ok(text.includes(`- \`${never.id}\` never ran: it has no mission, so its outcome is unknown`), `unknown line wrong: ${text}`);
   assert.deepEqual(counts, { items: 4, completed: 1, failed: 1, awaiting: 1, other: 1, unknown: 1 });
 });
+
+const WS_FRESH = 'digest-freshness';
+const seedFreshnessStore = (): void => {
+  const master = registerMasterMission(WS_FRESH, {
+    key: 'freshness', title: 'Freshness', objective: 'Age the store.',
+    objectives: [{ title: 'Objective', priority: 100, milestones: [{ title: 'Milestone', acceptance: ['Evidence recorded'] }], backlog: [] }],
+  } as never, 'test');
+  addBacklogItem(WS_FRESH, master.id, {
+    title: 'Age me', objective: 'Age me', kind: 'verification', priority: 100, status: 'ready', maxAttempts: 2, requiresModel: false,
+  } as never, 'test');
+};
+
+test('the digest says how old the store is, and warns only past eighteen hours', () => {
+  seedFreshnessStore();
+  const db = getOsDb();
+  const now = new Date('2026-12-10T12:00:00.000Z');
+  const setAge = (hours: number): void => {
+    const at = new Date(now.getTime() - hours * 3_600_000).toISOString();
+    db.prepare('UPDATE os_master_mission_backlog SET updated_at = ? WHERE workspace_id = ?').run(at, WS_FRESH);
+    db.prepare('UPDATE os_missions SET updated_at = ? WHERE workspace_id = ?').run(at, WS_FRESH);
+  };
+
+  setAge(8);
+  const fresh = renderDigest(WS_FRESH, now).text;
+  assert.match(fresh, /Store: last written \S+ \(8 hours ago\)\./u, `the age should be in the header: ${fresh}`);
+  assert.ok(fresh.includes('## Freshness'), 'a freshness section is expected');
+  assert.ok(!fresh.includes('older than 18 hours'), `eight hours is not stale: ${fresh}`);
+
+  setAge(20);
+  const stale = renderDigest(WS_FRESH, now).text;
+  assert.match(stale, /Store: last written \S+ \(20 hours ago\)\./u, `the age should be in the header: ${stale}`);
+  assert.ok(stale.includes('older than 18 hours'), `twenty hours is past the threshold: ${stale}`);
+});
+
+test('a missing block gets its own line, separate from the stale-store line', () => {
+  const db = getOsDb();
+  const now = new Date('2026-12-10T12:00:00.000Z');
+  db.exec('CREATE TABLE IF NOT EXISTS os_block_starts (block_start_at TEXT PRIMARY KEY, recorded_at TEXT NOT NULL)');
+
+  db.prepare('DELETE FROM os_block_starts').run();
+  db.prepare('INSERT INTO os_block_starts (block_start_at, recorded_at) VALUES (?, ?)')
+    .run(new Date(now.getTime() - 2 * 3_600_000).toISOString(), now.toISOString());
+  const recent = renderDigest(WS_FRESH, now).text;
+  assert.match(recent, /the last block started 2 hours ago/u, `the last block start should be named: ${recent}`);
+  assert.ok(!recent.includes('no block has started in more than 8 hours'), `two hours is not a missing block: ${recent}`);
+
+  db.prepare('DELETE FROM os_block_starts').run();
+  db.prepare('INSERT INTO os_block_starts (block_start_at, recorded_at) VALUES (?, ?)')
+    .run(new Date(now.getTime() - 9 * 3_600_000).toISOString(), now.toISOString());
+  const missing = renderDigest(WS_FRESH, now).text;
+  assert.ok(missing.includes('no block has started in more than 8 hours'), `nine hours with no block should warn: ${missing}`);
+  assert.ok(missing.includes('this is a missing block, not merely a quiet one'), `the warning should say which failure it is: ${missing}`);
+});

@@ -81,16 +81,54 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
     .filter((value): value is string => Boolean(value))
     .sort()
     .pop() ?? null;
-  if (lastWrite) {
-    const hours = Math.max(0, Math.round((now.getTime() - new Date(lastWrite).getTime()) / 3_600_000));
-    if (hours >= 24) {
-      unknown.push(`the store itself was last written ${hours} hours ago (${lastWrite}), so if you expected work today, no run touched it`);
+  /* Freshness, said out loud rather than left for the reader to work out. The store is
+     only written when a block runs, and between 8 and 10 December 2026 the gap between
+     block starts was 9h34m, 15h51m, 13h43m and 14h32m, so an untouched store is the
+     normal case rather than an edge case. The threshold is 18 hours: the longest gap
+     this repository has recorded, 15h51m, plus margin. */
+  const STALE_STORE_HOURS = 18;
+  const NO_BLOCK_HOURS = 8;
+  const ageHours = (iso: string): number | null => {
+    const at = Date.parse(iso);
+    if (!Number.isFinite(at)) return null;
+    return Math.max(0, Math.round(((now.getTime() - at) / 3_600_000) * 10) / 10);
+  };
+  const freshness: string[] = [];
+  const storeAge = lastWrite ? ageHours(lastWrite) : null;
+  if (lastWrite && storeAge !== null) {
+    freshness.push(`the store was last written ${storeAge} hours ago (${lastWrite})`);
+    if (storeAge >= STALE_STORE_HOURS) {
+      freshness.push(`that is older than ${STALE_STORE_HOURS} hours, and the longest gap this repository has recorded between block starts is 15h51m, so no run has touched the store for longer than any expected cadence`);
+    }
+  }
+
+  /* A missing block and a stale store are different failures, so they get different
+     lines. The block starts come from the pacer's own table, which exists only once a
+     gated block has run; before that there is nothing to say and nothing is claimed. */
+  let lastBlockStartAt: string | null = null;
+  try {
+    const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'os_block_starts'").get() as { name: string } | undefined;
+    if (table) {
+      const row = db.prepare('SELECT MAX(block_start_at) AS at FROM os_block_starts').get() as { at: string | null } | undefined;
+      lastBlockStartAt = row?.at ?? null;
+    }
+  } catch {
+    lastBlockStartAt = null;
+  }
+  const blockAge = lastBlockStartAt ? ageHours(lastBlockStartAt) : null;
+  if (lastBlockStartAt && blockAge !== null) {
+    freshness.push(`the last block started ${blockAge} hours ago (${lastBlockStartAt})`);
+    if (blockAge >= NO_BLOCK_HOURS) {
+      freshness.push(`no block has started in more than ${NO_BLOCK_HOURS} hours, so nothing is driving the queue: this is a missing block, not merely a quiet one`);
     }
   }
 
   const lines: string[] = [];
   lines.push(`# Wora digest - ${stamp} UTC`, '');
-  lines.push(`Store: last written ${lastWrite ?? 'at a time the store does not record'}.`, '');
+  const storeLine = lastWrite
+    ? `Store: last written ${lastWrite} (${storeAge} hours ago).`
+    : 'Store: last written at a time the store does not record.';
+  lines.push(storeLine, '');
   lines.push(`Missions: ${items.length} in the queue - ${bucket.completed.length} completed, ${bucket.failed.length} failed, ${bucket.awaiting_approval.length} awaiting your approval, ${bucket.other.length} in progress or pending.`, '');
 
   if (bucket.awaiting_approval.length) {
@@ -132,6 +170,12 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
 
   /* What the digest cannot see, in plain words. A digest that silently drops what
      it could not read lies by omission. */
+  if (freshness.length) {
+    lines.push('## Freshness');
+    for (const line of freshness) lines.push(`- ${line}`);
+    lines.push('');
+  }
+
   lines.push('## What this digest cannot see');
   if (unknown.length) for (const line of unknown) lines.push(`- ${line}`);
   else lines.push('- Nothing known to be missing: every item has a mission, every mission has a status, and every pending approval names its mission.');
