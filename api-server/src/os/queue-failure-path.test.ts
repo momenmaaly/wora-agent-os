@@ -86,6 +86,14 @@ test('an item waiting on an owner approval is not executed again by a later tick
   const row = getOsDb().prepare('SELECT mission_id FROM os_master_mission_backlog WHERE id = ?').get(itemId) as { mission_id: string };
   getOsDb().prepare("UPDATE os_missions SET status = 'awaiting_approval' WHERE id = ?").run(row.mission_id);
   getOsDb().prepare("UPDATE os_tasks SET status = 'blocked', detail = 'awaiting_approval:apr_test' WHERE mission_id = ?").run(row.mission_id);
+  /* The approval row is required: the gate writes it before it parks the task, so
+     a park with no row is a state production cannot reach. Without it the
+     reconcile treats the park as a lie and blocks the item, which is correct and
+     is not what this test is about. */
+  const stamp = new Date().toISOString();
+  getOsDb().prepare(`INSERT INTO os_approvals (id, workspace_id, mission_id, tool_id, action_summary, status, payload_digest, created_at, expires_at, requested_by)
+    VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`)
+    .run('apr_test', ws, row.mission_id, 'code.push', 'push a patch', 'digest-x', stamp, new Date(Date.now() + 24 * 60 * 60_000).toISOString(), 'agent-x');
   const runsBefore = (getOsDb().prepare('SELECT count(*) AS n FROM os_runs WHERE mission_id = ?').get(row.mission_id) as { n: number }).n;
   const tick = await missionRuntimeTick({ workspaceId: ws, execute: true });
   assert.equal(tick.action, 'none', `a parked item was acted on: ${tick.action} ${tick.reason}`);
