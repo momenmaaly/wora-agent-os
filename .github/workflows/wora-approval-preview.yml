@@ -19,6 +19,13 @@ name: WORA approval preview
 
 on:
   workflow_dispatch:
+  # Dispatch answers 404 for a workflow file GitHub has not indexed, and a file is
+  # indexed only once it has existed on the default branch. This repository's own
+  # precedent for a hand-run read-only one-off is a push to its own branch
+  # (ledger-count.yml, "started by one push to the branch and by nothing else"), so
+  # this runs the same way: one push to this branch, never on main, never scheduled.
+  push:
+    branches: [ci/approval-store-read]
 
 permissions:
   contents: read
