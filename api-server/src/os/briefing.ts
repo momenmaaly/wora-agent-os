@@ -381,7 +381,7 @@ export async function placeBriefingMessage(input: {
 }): Promise<BriefingMessageResult> {
   const db = getOsDb();
   const stamp = nowIso();
-  const notify = input.notify ?? ((text: string) => sendOwnerMessage(text, { env: input.env }));
+  const notify = input.notify ?? ((text: string) => sendOwnerMessage(text, { env: input.env, caller: 'briefing' }));
   const result = await notify(briefingMessage(input.briefing));
   if (result.delivered) {
     db.prepare(`UPDATE os_briefings SET status = 'delivered', delivery_status = 'delivered', delivered_at = ?, delivery_error = NULL, attempts = attempts + 1, updated_at = ? WHERE id = ?`)

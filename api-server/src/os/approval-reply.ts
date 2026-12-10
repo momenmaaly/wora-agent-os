@@ -126,6 +126,31 @@ export function parseApprovalReply(input: { text: string; mapping: NoticeMapping
   return [{ kind: 'unrecognised', reason: 'I did not read a decision in that. Reply with the number and ok or no, for example 1 ok' }];
 }
 
+/**
+ * The two words the instruction names, and the only ones it may name.
+ *
+ * They are exported so the sentence and the parser are built from one list: a
+ * notice that tells him to reply with something the parser refuses is a question
+ * that cannot be answered, and it is the same class of bug as a notice that
+ * promises an interval the schedule does not keep.
+ */
+export const DECISION_WORDS = { approved: 'تمام', denied: 'لا' } as const;
+
+/**
+ * The instruction line, generated from what the parser actually accepts.
+ *
+ * With one request there is nothing to number: the parser decides a bare word,
+ * and a bare word is what he would type anyway. With more than one the number is
+ * the request, not the answer - `1` selects and `تمام` decides - so the line
+ * shows one example rather than two halves that look like 1-yes and 1-no.
+ */
+export function instructionLine(count: number): string {
+  const yes = DECISION_WORDS.approved;
+  const no = DECISION_WORDS.denied;
+  if (count <= 1) return `رد بـ ${yes} أو ${no}.`;
+  return `رد برقم الطلب وبعده ${yes} أو ${no}، مثال: 1 ${yes}.`;
+}
+
 /** What the confirmation and the correction message say they accept. */
 export function acceptanceLine(count: number): string {
   return count === 1

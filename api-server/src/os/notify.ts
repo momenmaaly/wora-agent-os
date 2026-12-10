@@ -16,6 +16,29 @@
 const DEFAULT_API_BASE = 'https://api.telegram.org';
 const MAX_TEXT = 4_000;
 
+/**
+ * The one switch in front of every outbound owner message.
+ *
+ * It is here, in the transport, rather than at each caller, because a flag per
+ * caller is a flag the next caller forgets: two callers already reached Telegram
+ * without one. Unset is off, so the safe state is the state nothing has to
+ * remember to set.
+ */
+export const SEND_FLAG = 'WORA_TELEGRAM_SEND';
+
+/**
+ * How often the inbound line is read, in minutes. It lives beside the channel
+ * because the notice makes a promise about it: "I check every N minutes" is a
+ * claim about the schedule, and a hardcoded number in the text is a number that
+ * goes wrong the first time the schedule moves.
+ */
+export const POLL_INTERVAL_MINUTES = 15;
+
+/** True only when the flag is exactly 1. Unset, empty and every other value are off. */
+export function ownerSendEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (env[SEND_FLAG] ?? '').trim() === '1';
+}
+
 export interface NotificationStatus {
   configured: boolean;
   provider: 'telegram' | null;
@@ -51,7 +74,7 @@ export function notificationStatus(env: NodeJS.ProcessEnv = process.env): Notifi
 /** Send one plain-text message to the owner. Never throws. */
 export async function sendOwnerMessage(
   text: string,
-  options: { env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch } = {},
+  options: { env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; caller?: string } = {},
 ): Promise<NotifyResult> {
   const env = options.env ?? process.env;
   const status = notificationStatus(env);
@@ -61,6 +84,12 @@ export async function sendOwnerMessage(
   }
   if (!body) {
     return { delivered: false, provider: 'telegram', messageId: null, error: 'empty message', skipped: true };
+  }
+  if (!ownerSendEnabled(env)) {
+    // Suppressed, and said so, once per message and naming who tried: a silently
+    // suppressed notification cannot be told apart from a broken one.
+    console.log(`NOTIFY_SUPPRESSED ${JSON.stringify({ caller: options.caller ?? 'unspecified', reason: `send flag is off (${SEND_FLAG}=1 turns it on)`, bytes: Buffer.byteLength(body) })}`);
+    return { delivered: false, provider: 'telegram', messageId: null, error: `send flag is off (${SEND_FLAG}=1 turns it on)`, skipped: true };
   }
   const base = (env['WORA_TELEGRAM_API_BASE']?.trim().replace(/\/$/u, '') || DEFAULT_API_BASE);
   const token = env['TELEGRAM_BOT_TOKEN']!.trim();

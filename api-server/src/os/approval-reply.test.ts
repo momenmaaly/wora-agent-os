@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const { buildAttentionMessage } = await import('./approval-attention.js');
-const { parseApprovalReply } = await import('./approval-reply.js');
+const { parseApprovalReply, instructionLine, DECISION_WORDS } = await import('./approval-reply.js');
 
 const item = (id: string, mission: string) => ({
   id, actionSummary: `Push scratch/gate#wora/${mission} to the remote.`, target: `scratch/gate#wora/${mission}`,
@@ -97,4 +97,41 @@ test('the numeral in the text is a position, so the same reply on a shorter noti
   // number alone: the same "2 ok" on a one-item notice is out of range.
   const shorter = { messageId: '9003', approvalIds: ['apr_first'] };
   assert.equal(parseApprovalReply({ text: '2 ok', mapping: shorter })[0]!.kind, 'stale');
+});
+
+/*
+ * The instruction line and the parser must not disagree. A notice that tells him
+ * to send something the parser refuses is a question that cannot be answered,
+ * and he has no way to tell that from a bot that is broken.
+ */
+test('every word the instruction line names is a word the parser decides', () => {
+  const mapping = { messageId: 'm1', approvalIds: ['apr_1'] };
+  const yes = parseApprovalReply({ text: DECISION_WORDS.approved, mapping });
+  assert.equal(yes.length, 1);
+  assert.equal(yes[0]!.kind, 'decision');
+  assert.equal(yes[0]!.kind === 'decision' && yes[0]!.decision, 'approved');
+  const no = parseApprovalReply({ text: DECISION_WORDS.denied, mapping });
+  assert.equal(no[0]!.kind, 'decision');
+  assert.equal(no[0]!.kind === 'decision' && no[0]!.decision, 'denied');
+});
+
+test('a one-request instruction carries no number, so there is nothing to get wrong', () => {
+  const line = instructionLine(1);
+  assert.doesNotMatch(line, /\d/u, 'one request needs no position, and a digit is a second way to get it wrong');
+  assert.match(line, new RegExp(DECISION_WORDS.approved, 'u'));
+  assert.match(line, new RegExp(DECISION_WORDS.denied, 'u'));
+});
+
+test('a multi-request instruction shows one example, and that example decides the first request', () => {
+  const line = instructionLine(3);
+  const example = line.match(/مثال: (\d+) (\S+?)\./u);
+  assert.ok(example, 'the line has to show a whole example, not two halves that look like 1-yes and 1-no');
+  const mapping = { messageId: 'm2', approvalIds: ['apr_1', 'apr_2', 'apr_3'] };
+  const parsed = parseApprovalReply({ text: `${example![1]} ${example![2]}`, mapping });
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0]!.kind, 'decision');
+  assert.equal(parsed[0]!.kind === 'decision' && parsed[0]!.approvalId, 'apr_1');
+  assert.equal(parsed[0]!.kind === 'decision' && parsed[0]!.decision, 'approved');
+  // And the number on its own is not an answer: the word decides, the number selects.
+  assert.equal(parseApprovalReply({ text: '1', mapping })[0]!.kind, 'ambiguous');
 });

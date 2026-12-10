@@ -144,6 +144,23 @@ test('a missing block gets its own line, separate from the stale-store line', ()
   assert.ok(missing.includes('this is a missing block, not merely a quiet one'), `the warning should say which failure it is: ${missing}`);
 });
 
+test('the digest says the inbound line has not run, and stops saying it once it has', () => {
+  const db = getOsDb();
+  const now = new Date();
+  // Never polled: the digest must say replies are not being read, not stay quiet.
+  const never = renderDigest(WS, now).text;
+  assert.match(never, /no poll has ever run/u);
+  // A heartbeat older than the staleness window is the same sentence as never,
+  // because a poller that stopped is not healthier than one that never started.
+  db.prepare('INSERT INTO os_settings (workspace_id, key, value, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(workspace_id, key) DO UPDATE SET value = excluded.value')
+    .run(WS, 'approval.telegram.heartbeat', JSON.stringify({ at: new Date(now.getTime() - 3 * 60 * 60_000).toISOString(), offset: 9, updates: 0, handled: 0, sent: 0, error: null }), now.toISOString());
+  assert.match(renderDigest(WS, now).text, /no poll since/u);
+  // A fresh heartbeat: the line goes away, so it can be trusted when it appears.
+  db.prepare('UPDATE os_settings SET value = ? WHERE workspace_id = ? AND key = ?')
+    .run(JSON.stringify({ at: now.toISOString(), offset: 9, updates: 0, handled: 0, sent: 0, error: null }), WS, 'approval.telegram.heartbeat');
+  assert.doesNotMatch(renderDigest(WS, now).text, /no poll/u);
+});
+
 test('a fixture mission is labelled a fixture and never counted as queued work', () => {
   const db = getOsDb();
   const now = new Date().toISOString();

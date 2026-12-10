@@ -18,7 +18,8 @@
  * waits for a cooldown instead of retrying every fifteen seconds.
  */
 import { getOsDb, audit, nowIso } from './db.js';
-import { notificationStatus, sendOwnerMessage, type NotifyResult } from './notify.js';
+import { notificationStatus, sendOwnerMessage, POLL_INTERVAL_MINUTES, type NotifyResult } from './notify.js';
+import { instructionLine } from './approval-reply.js';
 
 /** Where the last notification attempt is recorded, per workspace. */
 const ATTENTION_KEY = 'approval.attention';
@@ -207,11 +208,13 @@ function expiredHeader(count: number): string {
  * older notice cannot land on a newer approval.
  */
 function replyHint(count: number): string {
-  // Five minutes is the design. A vague interval is the thing that makes him
-  // wonder whether his reply was lost.
-  return count === 1
-    ? 'رد بـ 1 تمام أو 1 لا. أنا بشيك كل 5 دقايق.'
-    : 'رد برقم الطلب وبعده تمام أو لا، مثال: 1 تمام. أنا بشيك كل 5 دقايق.';
+  // The interval is the schedule's, taken from one constant. A vague interval is
+  // the thing that makes him wonder whether his reply was lost, and a hardcoded
+  // one is the thing that makes this sentence false the day the schedule moves.
+  // The instruction comes from the parser's own accepted words, so the sentence
+  // cannot tell him to send something the parser would refuse.
+  const every = `أنا بشيك كل ${String(POLL_INTERVAL_MINUTES)} دقيقة.`;
+  return `${instructionLine(count)} ${every}`;
 }
 
 /**
@@ -283,6 +286,13 @@ export interface ApprovalAttentionResult {
   expired: ExpiredApproval[];
   pending: number;
   notified: string[];
+  /**
+   * The approval ids the message actually numbered, in the order it numbered
+   * them. This is the only list a reply's number may be resolved against: the
+   * message numbers at most MAX_LISTED pending rows and lists expired ones
+   * unnumbered, so `notified` is wider than what he can point at.
+   */
+  numbered: string[];
   message: string | null;
   notification: NotifyResult | null;
 }
@@ -413,18 +423,19 @@ export async function approvalAttentionTick(input: {
   // still unannounced, and the row is no longer pending so nothing else reports it.
   const freshExpired = plan.unattended.filter((item) => !state.ids.includes(item.id));
   const result: ApprovalAttentionResult = {
-    acted: expired.length > 0, expired, pending: plan.pending.length, notified: [], message: null, notification: null,
+    acted: expired.length > 0, expired, pending: plan.pending.length, notified: [], numbered: [], message: null, notification: null,
   };
   if (fresh.length === 0 && freshExpired.length === 0) return result;
   if (plan.coolingDown) return result;
 
   const message = plan.message;
-  const notify = input.notify ?? ((text: string) => sendOwnerMessage(text));
+  const notify = input.notify ?? ((text: string) => sendOwnerMessage(text, { caller: 'approval-attention' }));
   const notification = await notify(message);
   result.message = message;
   result.notification = notification;
   if (notification.delivered) {
     result.notified = [...fresh.map((item) => item.id), ...freshExpired.map((item) => item.id)];
+    result.numbered = fresh.slice(0, MAX_LISTED).map((item) => item.id);
     result.acted = true;
     writeState(input.workspaceId, { ids: [...state.ids, ...result.notified], attemptedAt: now.toISOString() });
   } else {
