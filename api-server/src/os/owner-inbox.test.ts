@@ -262,3 +262,32 @@ test('the notice mapping survives a round trip, and an unknown message resolves 
   assert.deepEqual(noticeFor(ws, '900')?.approvalIds, ['apr_a', 'apr_b']);
   assert.equal(noticeFor(ws, '901'), null);
 });
+
+/*
+ * "ماشي" is in the yes set, and in his dialect it is approval most of the time
+ * and a shrug the rest. The thing that keeps a shrug from approving a deploy is
+ * that a word only counts as a reply to a notice we sent: with no notice quoted
+ * there is no request to attach it to, so it is read as text, answered once and
+ * acted on never. This test is that property, not the wording.
+ */
+test('a bare "ماشي" that is not a reply to a notice approves nothing', async () => {
+  const ws = 'wora-inbox-shrug';
+  const { approvalId } = seedParked(ws);
+  const { impl } = fakeFetch([message(70, OWNER_CHAT_ID, 'ماشي')]);
+  await pollOwnerInbox({ workspaceId: ws, env: ENV, fetchImpl: impl });
+  const result = await pollOwnerInbox({ workspaceId: ws, env: ENV, fetchImpl: impl });
+  assert.equal(result.handled[0]?.kind, 'not-a-reply');
+  assert.equal(result.handled[0]?.decisions.length, 0, 'a word with no notice quoted decides nothing');
+  assert.equal(approvalRow(approvalId)?.status, 'pending');
+});
+
+test('the same word does decide when it answers a notice that quotes the request', async () => {
+  const ws = 'wora-inbox-shrug-reply';
+  const { approvalId } = seedParked(ws);
+  recordNotice({ workspaceId: ws, messageId: '950', approvalIds: [approvalId] });
+  const { impl } = fakeFetch([message(71, OWNER_CHAT_ID, 'ماشي', '950')]);
+  await pollOwnerInbox({ workspaceId: ws, env: ENV, fetchImpl: impl });
+  const result = await pollOwnerInbox({ workspaceId: ws, env: ENV, fetchImpl: impl });
+  assert.equal(result.handled[0]?.kind, 'decision');
+  assert.equal(approvalRow(approvalId)?.status, 'approved');
+});
