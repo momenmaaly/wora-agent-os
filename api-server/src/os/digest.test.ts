@@ -57,7 +57,13 @@ test('the digest shows the parked gate item, the failure with its reason, the co
   assert.ok(text.includes(`- \`${done.id}\` Summarize the page - completed with artifact \`art_done\` (11 bytes)`), `completed line wrong: ${text}`);
   assert.ok(text.includes('## What this digest cannot see'), 'no cannot-see section');
   assert.ok(text.includes(`- \`${never.id}\` never ran: it has no mission, so its outcome is unknown`), `unknown line wrong: ${text}`);
-  assert.deepEqual(counts, { items: 4, completed: 1, failed: 1, awaiting: 1, other: 1, unknown: 1, decided: 0, expired: 0, missing: 0, denied: 0 });
+  // Both sets are pinned: the approval buckets come from the approval rows, and
+  // the run counts stay the queue's own figures, never summed into one number.
+  assert.deepEqual(counts, {
+    items: 4, completed: 1, failed: 1, awaiting: 1, other: 1, unknown: 1,
+    decided: 0, expired: 0, missing: 0, denied: 0,
+    runs: 3, queuedRuns: 3, fixtureRuns: 0,
+  });
 });
 
 const WS_FRESH = 'digest-freshness';
@@ -153,4 +159,26 @@ test('the digest says the inbound line has not run, and stops saying it once it 
   db.prepare('UPDATE os_settings SET value = ? WHERE workspace_id = ? AND key = ?')
     .run(JSON.stringify({ at: now.toISOString(), offset: 9, updates: 0, handled: 0, sent: 0, error: null }), WS, 'approval.telegram.heartbeat');
   assert.doesNotMatch(renderDigest(WS, now).text, /no poll/u);
+});
+
+test('a fixture mission is labelled a fixture and never counted as queued work', () => {
+  const db = getOsDb();
+  const now = new Date().toISOString();
+  db.prepare('INSERT INTO os_missions (id, workspace_id, objective, status, outcome_status, summary, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)')
+    .run('msn_fixture', WS, 'fixture defect parse', 'completed', 'verified', 'fixture run', new Date(Date.now() + 60_000).toISOString(), now);
+  const rendered = renderDigest(WS);
+  assert.match(rendered.text, /Runs: \d+ missions in the store - \d+ from the queue, \d+ fixtures \(self-tests that prove the runtime works, not queued work\)\./u);
+  assert.match(rendered.text, /`msn_fixture` \[fixture\] completed \(verified\)/u);
+  const missionsLine = rendered.text.split('\n').find((line) => line.startsWith('Missions: '));
+  assert.ok(missionsLine, 'the digest keeps its queue count line');
+  const shown = Number(/(\d+) in the queue/u.exec(missionsLine ?? '')?.[1]);
+  assert.equal(shown, rendered.counts.items, 'the queue count names queue items only, never fixtures');
+  assert.ok(rendered.counts.fixtureRuns >= 1, 'the fixture mission is counted as a fixture');
+  assert.ok(rendered.counts.queuedRuns >= 1, 'the queued missions keep their own count');
+  // Scoped to the workspace the digest above rendered: an unscoped LIMIT 1 picked
+  // whichever mission the shared test database happened to have first, so the
+  // assertion could name a mission from another workspace's fixture.
+  const queued = db.prepare('SELECT m.id AS id FROM os_missions m JOIN os_master_mission_backlog b ON b.mission_id = m.id AND b.workspace_id = m.workspace_id WHERE m.workspace_id = ? LIMIT 1').get(WS) as { id?: string } | undefined;
+  assert.ok(queued?.id, 'the store has a mission a backlog item names');
+  assert.match(rendered.text, new RegExp(`\`${String(queued?.id)}\` \\[queued\\]`, 'u'));
 });

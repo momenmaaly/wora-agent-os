@@ -26,4 +26,4 @@ if (!rendered.text.trim()) { console.error('the rendered digest is empty: refusi
 writeFileSync(out, rendered.text);
 console.log(rendered.text);
 const c = rendered.counts;
-console.log(`DIGEST_OK bytes=${Buffer.byteLength(rendered.text)} items=${c.items} awaiting=${c.awaiting} failed=${c.failed} completed=${c.completed} unknown=${c.unknown}`);
+console.log(`DIGEST_OK bytes=${Buffer.byteLength(rendered.text)} items=${c.items} awaiting=${c.awaiting} failed=${c.failed} completed=${c.completed} unknown=${c.unknown} runs=${c.runs} queuedRuns=${c.queuedRuns} fixtureRuns=${c.fixtureRuns}`);
