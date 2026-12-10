@@ -1,8 +1,11 @@
-# The src/os test files, which `npm test` in api-server does not run.
+# The src/os test files, run one file per process.
 #
-# `npm test` lists lib, security, studio, director, skills, extensions and runtime
-# and never src/os, so the planner, repair, convergence and replan tests were only
-# ever run by hand. WORA CI being green says nothing about them.
+# `npm test` in api-server does reach src/os, through `node src/scripts/test-safe-os.mjs`,
+# but it runs all 176 of them in a single process. This workflow runs each file on its
+# own, which is a different shape: a file that passes alone and fails among its
+# neighbours, or the reverse, shows up here and not there. The planner, repair,
+# convergence and replan tests were originally run only by hand, which is why this
+# workflow exists at all.
 #
 # src/os/eval is included too. Its tests sit one directory down, so the glob that
 # built this list never saw them, and no workflow had ever run them: the field 2
