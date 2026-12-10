@@ -33,7 +33,8 @@ export const PACER_MAX_SLEEP_SECONDS = 19_800;
 export const PACER_SCHEMA = `
 CREATE TABLE IF NOT EXISTS os_block_starts (
   block_start_at TEXT PRIMARY KEY,
-  recorded_at TEXT NOT NULL
+  recorded_at TEXT NOT NULL,
+  source TEXT
 );
 CREATE TABLE IF NOT EXISTS os_block_boundaries (
   boundary_at TEXT PRIMARY KEY,
@@ -45,6 +46,16 @@ CREATE TABLE IF NOT EXISTS os_block_boundaries (
 
 export function ensurePacerTables(db: DatabaseSync): void {
   db.exec(PACER_SCHEMA);
+  /* A store written before the provenance column existed still has to open. The column
+     is added in place, so an old store keeps its rows and gains the column empty. */
+  if (!hasColumn(db, 'os_block_starts', 'source')) {
+    db.exec('ALTER TABLE os_block_starts ADD COLUMN source TEXT');
+  }
+}
+
+function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
+  const rows = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name?: string }>;
+  return rows.some((row) => row.name === column);
 }
 
 /** Hours between two ISO timestamps, or null when either cannot be read. */
@@ -93,6 +104,26 @@ export function isBlockDue(input: DueInput): DueVerdict {
   return { due: false, reason: `${rounded} hours since the last block start is before the ${boundary}-hour boundary` };
 }
 
+export interface BlockStartRow {
+  block_start_at: string;
+  recorded_at: string;
+  source: string | null;
+}
+
+/**
+ * The newest block start as the store returns it, provenance included.
+ *
+ * A write is not the fact: the caller reads the row back and prints what the store
+ * holds, so a seed or a gate cannot report a start the store does not have.
+ */
+export function latestBlockStartRow(db: DatabaseSync): BlockStartRow | null {
+  ensurePacerTables(db);
+  const row = db.prepare(
+    'SELECT block_start_at, recorded_at, source FROM os_block_starts ORDER BY block_start_at DESC LIMIT 1',
+  ).get() as BlockStartRow | undefined;
+  return row ?? null;
+}
+
 /** The start of the last block that ran, or null. */
 export function lastBlockStart(db: DatabaseSync): string | null {
   ensurePacerTables(db);
@@ -104,13 +135,21 @@ export function lastBlockStart(db: DatabaseSync): string | null {
  * Record a block start. Called only when a block has decided it is due, so the gate
  * always measures from the previous block rather than from itself.
  */
-export function recordBlockStart(db: DatabaseSync, blockStartAt: string, now: Date): void {
+export function recordBlockStart(
+  db: DatabaseSync,
+  blockStartAt: string,
+  now: Date,
+  source: string | null = null,
+): void {
   ensurePacerTables(db);
   if (hoursBetween(blockStartAt, now.toISOString()) === null) {
     throw new Error(`block start is not a time: ${blockStartAt}`);
   }
-  db.prepare('INSERT OR IGNORE INTO os_block_starts (block_start_at, recorded_at) VALUES (?, ?)')
-    .run(blockStartAt, now.toISOString());
+  /* INSERT OR IGNORE is the idempotence: the start is the key, so a second write of the
+     same instant changes no row and cannot move the clock. The source is recorded with
+     the row, so a seeded start says where it came from. */
+  db.prepare('INSERT OR IGNORE INTO os_block_starts (block_start_at, recorded_at, source) VALUES (?, ?, ?)')
+    .run(blockStartAt, now.toISOString(), source);
 }
 
 /** The boundary that follows a block start: start plus the boundary, in ISO form. */

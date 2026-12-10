@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
   BOUNDARY_HOURS, DISPATCH_MARGIN_SECONDS, PACER_MAX_SLEEP_SECONDS, claimBoundary, dispatchAt, hoursBetween,
-  isBlockDue, lastBlockStart, nextBoundary, pacerSleepFits, recordBlockStart,
+  isBlockDue, lastBlockStart, latestBlockStartRow, nextBoundary, pacerSleepFits, recordBlockStart,
 } from './block-pacer.js';
 
 const at = (iso: string): Date => new Date(iso);
@@ -133,4 +133,41 @@ test('a boundary that exactly fills the cap is refused: the fit has to be strict
   const verdict = pacerSleepFits({ boundaryHours: 5.5, marginSeconds: 0, maxSleepSeconds: 19_800 });
   assert.equal(verdict.fits, false);
   assert.match(verdict.reason, /needs 19800 seconds/);
+});
+
+test('a seeded start carries its provenance and becomes the start the gate measures from', () => {
+  const db = fresh();
+  const seeded = '2026-12-10T06:35:17.000Z';
+  recordBlockStart(db, seeded, new Date('2026-12-10T11:20:00.000Z'), 'run 48488565729');
+  const row = latestBlockStartRow(db);
+  assert.equal(row?.block_start_at, seeded);
+  assert.equal(row?.source, 'run 48488565729');
+  assert.equal(lastBlockStart(db), seeded);
+  const before = isBlockDue({ lastBlockStartAt: lastBlockStart(db), now: new Date('2026-12-10T11:30:00.000Z') });
+  const after = isBlockDue({ lastBlockStartAt: lastBlockStart(db), now: new Date('2026-12-10T11:36:00.000Z') });
+  assert.equal(before.due, false, before.reason);
+  assert.equal(after.due, true, after.reason);
+});
+
+test('seeding twice writes one row, keeps the first provenance, and cannot move the clock', () => {
+  const db = fresh();
+  const seeded = '2026-12-10T06:35:17.000Z';
+  recordBlockStart(db, seeded, new Date('2026-12-10T11:20:00.000Z'), 'run 48488565729');
+  recordBlockStart(db, seeded, new Date('2026-12-10T11:25:00.000Z'), 'a second attempt');
+  const rows = db.prepare('SELECT block_start_at, source FROM os_block_starts').all() as Array<{ block_start_at: string; source: string | null }>;
+  assert.equal(rows.length, 1, 'one instant is one row');
+  assert.equal(rows[0]?.source, 'run 48488565729', 'the first provenance is the one kept');
+  assert.equal(lastBlockStart(db), seeded, 'the clock did not move');
+});
+
+test('a store written before the provenance column gains it instead of failing', () => {
+  const db = fresh();
+  db.exec('CREATE TABLE os_block_starts (block_start_at TEXT PRIMARY KEY, recorded_at TEXT NOT NULL)');
+  db.prepare('INSERT INTO os_block_starts (block_start_at, recorded_at) VALUES (?, ?)')
+    .run('2026-12-09T18:00:00.000Z', '2026-12-09T18:00:05.000Z');
+  const old = latestBlockStartRow(db);
+  assert.equal(old?.block_start_at, '2026-12-09T18:00:00.000Z');
+  assert.equal(old?.source, null, 'an old row has no provenance, and that is said rather than invented');
+  recordBlockStart(db, '2026-12-10T06:35:17.000Z', new Date('2026-12-10T11:20:00.000Z'), 'run 48488565729');
+  assert.equal(latestBlockStartRow(db)?.source, 'run 48488565729');
 });
