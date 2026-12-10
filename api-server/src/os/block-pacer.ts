@@ -107,6 +107,22 @@ export function nextBoundary(lastBlockStartAt: string, boundaryHours: number = B
   return new Date(at + boundaryHours * 3_600_000).toISOString();
 }
 
+/**
+ * The instant the pacer dispatches: the boundary plus a margin.
+ *
+ * The gate treats the boundary as inclusive; the pacer dispatches just after it. The
+ * two rules then never depend on agreeing about the same instant to the second, so a
+ * clock that disagrees by a second cannot make the pacer start a block the gate
+ * immediately refuses.
+ */
+export const DISPATCH_MARGIN_SECONDS = 60;
+
+export function dispatchAt(boundaryAt: string, marginSeconds: number = DISPATCH_MARGIN_SECONDS): string | null {
+  const at = Date.parse(boundaryAt);
+  if (!Number.isFinite(at) || !Number.isFinite(marginSeconds) || marginSeconds < 0) return null;
+  return new Date(at + marginSeconds * 1000).toISOString();
+}
+
 export interface ClaimInput {
   boundaryAt: string;
   now: Date;
@@ -141,4 +157,20 @@ export function recordBoundaryDispatch(db: DatabaseSync, boundaryAt: string, dis
   ensurePacerTables(db);
   db.prepare('UPDATE os_block_boundaries SET dispatched_run = ?, note = ? WHERE boundary_at = ?')
     .run(dispatchedRun, note, boundaryAt);
+}
+
+/**
+ * Give a claim back, so a fresh pacer can take the same boundary.
+ *
+ * One runner job cannot sleep a whole six-hour boundary, so a pacer that reaches its
+ * sleep cap before the boundary hands the boundary on: it releases the claim and
+ * dispatches a new pacer, which recomputes the same boundary and takes it. Only the
+ * run that owns the claim may release it, and only while it has dispatched nothing.
+ */
+export function releaseBoundaryClaim(db: DatabaseSync, boundaryAt: string, runId: number): boolean {
+  ensurePacerTables(db);
+  const del = db.prepare(
+    'DELETE FROM os_block_boundaries WHERE boundary_at = ? AND claimed_by_run = ? AND dispatched_run IS NULL',
+  ).run(boundaryAt, runId);
+  return Number(del.changes) === 1;
 }

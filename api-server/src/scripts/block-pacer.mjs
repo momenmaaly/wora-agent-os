@@ -8,8 +8,10 @@
  *
  * The boundary is the claim key. It reads the last block start from the store, adds
  * the boundary, and tries to claim that instant. If another pacer already owns it, this
- * one prints who owns it and exits in seconds. If it owns it, it sleeps until the
- * boundary and dispatches wora-block.yml once, on main.
+ * one prints who owns it and exits in seconds. If it owns it, it sleeps until a minute
+ * past the boundary and dispatches wora-block.yml once, on main. When the sleep cap
+ * arrives first, it releases the claim and dispatches another pacer for the same
+ * boundary, so a six-hour boundary still fits inside a six-hour job.
  *
  * Usage: node src/scripts/block-pacer.mjs
  * Env:   WORA_OS_DB, GITHUB_RUN_ID, GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL,
@@ -18,7 +20,9 @@
  *        WORA_PACER_DRY_RUN=1 to claim without sleeping or dispatching.
  */
 import { DatabaseSync } from 'node:sqlite';
-import { claimBoundary, lastBlockStart, nextBoundary, recordBoundaryDispatch } from '../os/block-pacer.js';
+import {
+  claimBoundary, dispatchAt, lastBlockStart, nextBoundary, recordBoundaryDispatch, releaseBoundaryClaim,
+} from '../os/block-pacer.js';
 
 const dbPath = process.env['WORA_OS_DB'] ?? '';
 const runId = Number(process.env['GITHUB_RUN_ID'] ?? '0') || 0;
@@ -62,9 +66,17 @@ if (!claim.claimed) {
   process.exit(0);
 }
 
-const waitMs = Date.parse(boundary) - now.getTime();
+// The boundary is the claim; the dispatch happens a margin after it.
+const fireAt = dispatchAt(boundary);
+if (!fireAt) {
+  console.log(`PACER dispatch=no reason=the dispatch instant could not be computed from ${boundary}`);
+  recordBoundaryDispatch(db, boundary, null, 'no dispatch instant');
+  db.close();
+  process.exit(0);
+}
+const waitMs = Date.parse(fireAt) - now.getTime();
 const sleepMs = Math.max(0, Math.min(waitMs, maxSleep * 1000));
-console.log(`PACER waiting_seconds=${Math.round(sleepMs / 1000)} boundary_in_seconds=${Math.round(waitMs / 1000)} cap_seconds=${maxSleep}`);
+console.log(`PACER boundary=${boundary} fire_at=${fireAt} waiting_seconds=${Math.round(sleepMs / 1000)} until_fire_in_seconds=${Math.round(waitMs / 1000)} cap_seconds=${maxSleep}`);
 if (dryRun) {
   console.log('PACER dispatch=no reason=WORA_PACER_DRY_RUN is set, so the boundary was claimed and nothing was sent');
   recordBoundaryDispatch(db, boundary, null, 'dry run');
@@ -72,6 +84,40 @@ if (dryRun) {
   process.exit(0);
 }
 if (sleepMs > 0) await new Promise((resolve) => setTimeout(resolve, sleepMs));
+
+// One job cannot sleep a whole boundary inside the runner's six-hour limit. When the
+// cap ended the sleep rather than the boundary, hand the boundary to a fresh pacer:
+// release the claim, then dispatch, so the new pacer recomputes the same boundary and
+// takes it. The chain of hops always ends at the boundary, never past it.
+const remainingMs = Date.parse(fireAt) - Date.now();
+if (remainingMs > 0) {
+  const released = releaseBoundaryClaim(db, boundary, runId);
+  console.log(`PACER_CAP remaining_seconds=${Math.round(remainingMs / 1000)} released_claim=${released ? 'yes' : 'no'}`);
+  if (!released) {
+    console.log('PACER dispatch=no reason=another run owns this boundary now, so this one hands nothing on');
+    db.close();
+    process.exit(0);
+  }
+  if (!repo || !token) {
+    console.log('PACER dispatch=no reason=GITHUB_REPOSITORY or GITHUB_TOKEN is not set');
+    db.close();
+    process.exit(0);
+  }
+  const handoff = await fetch(`${api}/repos/${repo}/actions/workflows/wora-pacer.yml/dispatches`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      accept: 'application/vnd.github+json',
+      'x-github-api-version': '2022-11-28',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ ref: 'main', inputs: { dispatched_by: String(runId) } }),
+  });
+  const handoffText = await handoff.text();
+  console.log(`PACER_HANDOFF status=${handoff.status} body=${handoffText || '(empty)'}`);
+  db.close();
+  process.exit(0);
+}
 
 if (!repo || !token) {
   console.log('PACER dispatch=no reason=GITHUB_REPOSITORY or GITHUB_TOKEN is not set');

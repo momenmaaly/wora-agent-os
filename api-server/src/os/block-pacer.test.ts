@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  claimBoundary, hoursBetween, isBlockDue, lastBlockStart, nextBoundary, recordBlockStart,
+  claimBoundary, dispatchAt, hoursBetween, isBlockDue, lastBlockStart, nextBoundary, recordBlockStart,
+  recordBoundaryDispatch, releaseBoundaryClaim,
 } from './block-pacer.js';
 
 const at = (iso: string): Date => new Date(iso);
@@ -88,4 +89,39 @@ test('a boundary that is not a time is not claimed', () => {
 test('hoursBetween refuses what it cannot read instead of returning a number', () => {
   assert.equal(hoursBetween('not a time', '2026-12-10T12:00:00.000Z'), null);
   assert.equal(hoursBetween('2026-12-10T06:00:00.000Z', '2026-12-10T12:00:00.000Z'), 6);
+});
+
+test('the pacer dispatches a minute after the boundary, so the gate is never asked about the same instant twice', () => {
+  assert.equal(dispatchAt('2026-12-10T12:00:00.000Z'), '2026-12-10T12:01:00.000Z');
+  assert.equal(dispatchAt('2026-12-10T12:00:00.000Z', 0), '2026-12-10T12:00:00.000Z');
+  assert.equal(dispatchAt('2026-12-10T12:00:00.000Z', 90), '2026-12-10T12:01:30.000Z');
+  assert.equal(dispatchAt('not a time'), null);
+  assert.equal(dispatchAt('2026-12-10T12:00:00.000Z', -1), null);
+});
+
+test('the dispatch instant is past the boundary, so the gate agrees with the pacer', () => {
+  const boundary = nextBoundary('2026-12-10T06:35:00.000Z') as string;
+  const at = dispatchAt(boundary) as string;
+  assert.equal(boundary, '2026-12-10T12:35:00.000Z');
+  const verdict = isBlockDue({ lastBlockStartAt: '2026-12-10T06:35:00.000Z', now: new Date(at) });
+  assert.equal(verdict.due, true, `the dispatch instant must be due by the gate rule: ${verdict.reason}`);
+});
+
+test('a pacer that reaches its sleep cap gives the boundary back, so the next pacer can take it', () => {
+  const db = new DatabaseSync(':memory:');
+  const boundary = nextBoundary('2026-12-10T06:35:00.000Z') as string;
+  assert.equal(claimBoundary(db, { boundaryAt: boundary, now: new Date('2026-12-10T06:36:00.000Z'), claimedByRun: 100 }).claimed, true);
+  assert.equal(releaseBoundaryClaim(db, boundary, 100), true);
+  assert.equal(claimBoundary(db, { boundaryAt: boundary, now: new Date('2026-12-10T11:06:00.000Z'), claimedByRun: 200 }).claimed, true);
+  db.close();
+});
+
+test('only the run that owns a boundary may release it, and not once it has dispatched', () => {
+  const db = new DatabaseSync(':memory:');
+  const boundary = nextBoundary('2026-12-10T06:35:00.000Z') as string;
+  claimBoundary(db, { boundaryAt: boundary, now: new Date('2026-12-10T06:36:00.000Z'), claimedByRun: 100 });
+  assert.equal(releaseBoundaryClaim(db, boundary, 999), false, 'a run that does not own the claim must not release it');
+  recordBoundaryDispatch(db, boundary, 100, 'dispatched');
+  assert.equal(releaseBoundaryClaim(db, boundary, 100), false, 'a pacer that already dispatched must not release the claim');
+  db.close();
 });

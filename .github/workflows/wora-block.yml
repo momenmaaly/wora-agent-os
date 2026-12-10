@@ -330,12 +330,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      # The chain: a block that did its work hands the clock to the pacer, which sleeps
-      # until the next boundary and then starts one block. On success only, so a failing
-      # block does not keep starting more work, and only when this block was due, so an
-      # early cron fire that did nothing does not start a chain either.
+      # The chain, re-armed on every exit path: a block dispatches a pacer whether it ran
+      # its work, whether the gate said due=no and it exited in seconds, or whether it
+      # failed. That is what keeps the chain from dying quietly, and it costs nothing:
+      # the pacer's claim is keyed on the boundary, so a pacer for a boundary already
+      # owned exits in seconds, and the hourly cron becomes a re-arming signal rather
+      # than a second hope. A failed block does not start more work through this: the
+      # pacer it dispatches still waits for the boundary before it starts anything.
       - name: Pace the next block
-        if: success() && steps.gate.outputs.due == 'true'
+        if: always()
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
