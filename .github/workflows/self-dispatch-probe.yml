@@ -1,0 +1,56 @@
+# Probe: can a job's own GITHUB_TOKEN dispatch a workflow when the job declares
+# `permissions: actions: write`?
+#
+# This file exists only to answer that question. It touches no store, no release
+# and no mission. depth 0 dispatches exactly one follow-up of itself at the ref in
+# the input and prints the HTTP status and the response body; depth 1 only echoes
+# and stops, so there is no recursion.
+name: Self-dispatch probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      depth:
+        description: 0 dispatches one follow-up, 1 only echoes
+        required: false
+        default: '0'
+      ref:
+        description: The ref the follow-up runs on
+        required: false
+        default: ''
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Echo the depth
+        run: |
+          echo "PROBE depth=${{ inputs.depth }} ref=${{ inputs.ref }} run=${{ github.run_id }} attempt=${{ github.run_attempt }} actor=${{ github.actor }}"
+      - name: Dispatch one follow-up, depth 0 only
+        if: inputs.depth == '0'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_REF: ${{ inputs.ref }}
+        run: |
+          set -u
+          repo="${GITHUB_REPOSITORY}"
+          ref="${TARGET_REF:-${GITHUB_REF_NAME}}"
+          body=$(printf '{"ref":"%s","inputs":{"depth":"1","ref":"%s"}}' "$ref" "$ref")
+          echo "PROBE dispatching workflow=self-dispatch-probe.yml ref=${ref}"
+          code=$(curl -s -o /tmp/dispatch-body.json -w '%{http_code}' -X POST \
+            -H "authorization: Bearer ${GITHUB_TOKEN}" \
+            -H 'accept: application/vnd.github+json' \
+            -H 'x-github-api-version: 2022-11-28' \
+            "https://api.github.com/repos/${repo}/actions/workflows/self-dispatch-probe.yml/dispatches" \
+            -d "$body")
+          echo "PROBE_DISPATCH_STATUS ${code}"
+          echo "PROBE_DISPATCH_BODY $(cat /tmp/dispatch-body.json)"
+          if [ "${code}" != "204" ]; then
+            echo "::error::the job token could not dispatch: HTTP ${code}"
+            exit 1
+          fi
