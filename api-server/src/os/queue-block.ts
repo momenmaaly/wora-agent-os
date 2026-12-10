@@ -65,7 +65,8 @@ export interface DrainResult {
   stoppedBecause: string;
 }
 
-const OPEN_STATUSES = new Set(['pending', 'ready', 'running']);
+/** The statuses a drain can still act on. Exported so a caller measures the queue the same way this does. */
+export const OPEN_STATUSES = new Set(['pending', 'ready', 'running']);
 
 const entry = (item: BacklogItem): QueueEntry => ({
   id: item.id,
