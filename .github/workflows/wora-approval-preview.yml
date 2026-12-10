@@ -1,0 +1,69 @@
+# Read the approvals in the published store, without the app's open path.
+#
+# The store is a release asset, sealed with the deployment keyring, and it holds
+# private work. This workflow exists to answer one question by hand - which
+# approvals exist, whether they can still be decided, and what is parked behind
+# them - and it answers it without changing anything.
+#
+# Two deliberate choices:
+#
+#   * It restores the asset to a runner-local file and reads that file with
+#     SQLite's read-only flag (`approval-store-read.mjs`). It never opens the store
+#     through the app's `getOsDb`, because that path runs versioned migrations and
+#     two of them (`migrations.ts` versions 15 and 17) expire pending approvals
+#     whose time has passed. A report that expires the rows it reports is not a
+#     report.
+#   * Nothing here writes, uploads, merges or spends. `contents: read` is the whole
+#     permission set, and the job prints no key, no token and no path.
+name: WORA approval preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      # No npm ci: the reader uses node:sqlite and the downloader imports only node
+      # builtins and one relative module, so there is nothing to install.
+      - name: Restore the published store to a local file
+        id: restore
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          mkdir -p "${RUNNER_TEMP}/wora-read"
+          set +e
+          output=$(node src/scripts/checkpoint-store.mjs download "${RUNNER_TEMP}/wora-read" 2>&1)
+          code=$?
+          set -e
+          echo "$output"
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the store could not be restored (exit $code). A read with nothing to read is a failure, not an empty result."
+            exit "$code"
+          fi
+          test -f "${RUNNER_TEMP}/wora-read/wora-os.db" || { echo "::error::the restore reported success and left no database"; exit 1; }
+      - name: Read the approvals straight out of the file
+        run: |
+          set -u
+          node src/scripts/approval-store-read.mjs "${RUNNER_TEMP}/wora-read/wora-os.db" | tee "${RUNNER_TEMP}/approvals.json"
+      - name: Upload the read
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wora-approvals-read
+          path: ${{ runner.temp }}/approvals.json
+          if-no-files-found: warn
+          retention-days: 7
