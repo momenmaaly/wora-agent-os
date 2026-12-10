@@ -173,6 +173,7 @@ async function main(): Promise<void> {
   const { classifyWindowRow, readPlannerFallback } = await import('../os/window-classification.js');
   const { getOsDb } = await import('../os/db.js');
   const { parseJson } = await import('../os/db.js');
+  const { formatMissionTaskTrace, readMissionTaskTrace } = await import('../os/mission-plan-trace.js');
 
   const wanted = Math.max(1, Math.min(Number(process.env['WORA_WINDOW_MISSIONS'] ?? '5') || 5, DEFECTS.length));
   // A block picks one defect by id: the block state decides which defect has not
@@ -231,6 +232,10 @@ async function main(): Promise<void> {
       .get(missionId) as { planner?: string } | undefined;
     const plannerFallback = readPlannerFallback(parseJson<Record<string, unknown> | null>(plannerRow?.planner ?? 'null', null));
     const verdict = classifyWindowRow({ status: outcome.status, proof: Boolean(assessment.proof), plannerFallback }, reason);
+    // What the plan was, and what each task did, before the block exits. A
+    // degraded mission is otherwise a count and nothing else: block 8 of
+    // 2026-12-10 recorded 0/2 and no reader could say which task failed.
+    for (const line of formatMissionTaskTrace(missionId, readMissionTaskTrace(missionId, WORKSPACE_ID))) console.log(line);
     results.push({ id: missionId, missionId, defect: defect.id, status: outcome.status, outcome: outcome.status, proof: Boolean(assessment.proof), verdict: verdict.verdict, reason: verdict.reason });
   }
 
