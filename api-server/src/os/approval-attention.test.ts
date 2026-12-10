@@ -84,7 +84,7 @@ test('a push is described as a change to the repo, and the ref, tool and class s
   assert.ok(!message.includes('scratch/gate'), 'the branch is not the repository, and naming it as one tells him something false');
   assert.ok(!/class C|code\.push/u.test(message), 'the tool and its class stay in the print contract');
   assert.match(message, /الشغل واقف لحد ما ترد/u);
-  assert.match(message, /رد بـ 1 تمام أو 1 لا/u);
+  assert.match(message, /رد بـ تمام أو لا/u);
   assert.match(message, /أنا بشيك كل 15 دقيقة/u);
   // The window belongs on the item line: he needs to know whether he must decide now.
   assert.match(message, /\(فاضل حوالي 24 ساعة\)/u);

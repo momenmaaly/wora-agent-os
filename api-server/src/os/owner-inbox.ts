@@ -38,7 +38,7 @@
 import { getOsDb, audit, nowIso } from './db.js';
 import { decideApproval } from './governance.js';
 import { reconcileApprovals, type ReconcileOutcome } from './approval-reconcile.js';
-import { parseApprovalReply, acceptanceLine, type NoticeMapping, type ReplyIntent } from './approval-reply.js';
+import { parseApprovalReply, acceptanceLine, DECISION_WORDS, type NoticeMapping, type ReplyIntent } from './approval-reply.js';
 import { notificationStatus, sendOwnerMessage, ownerSendEnabled, SEND_FLAG, type NotifyResult } from './notify.js';
 
 /** The owner's private chat with the bot, and the only sender that is ever read. */
@@ -286,8 +286,12 @@ export function decisionConfirmation(decisions: InboxDecision[]): string {
   return lines.join('\n');
 }
 
-/** What a message that is not a reply to a notice gets. One line, and it does not invite requests. */
-export const NOT_A_REPLY_LINE = 'لسه مش باخد طلبات من هنا. للرد على موافقة: 1 تمام أو 1 لا.';
+/**
+ * What a message that is not a reply to a notice gets. One line, it does not
+ * invite requests, and the words it names are the parser's own: the same
+ * generation the notice's instruction line uses, so the two cannot disagree.
+ */
+export const NOT_A_REPLY_LINE = `لسه مش باخد طلبات من هنا. للرد على موافقة: ${DECISION_WORDS.approved} أو ${DECISION_WORDS.denied}.`;
 
 function refusalLine(intent: ReplyIntent): string | null {
   switch (intent.kind) {

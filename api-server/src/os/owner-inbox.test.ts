@@ -166,6 +166,7 @@ test('a message that is not a reply decides nothing and gets one line', async ()
   assert.equal(approvalRow(approvalId)?.status, 'pending', 'a bare number is not a decision without a notice to attach it to');
   assert.equal(sends().length, 1);
   assert.equal(sends()[0]?.body?.['text'], NOT_A_REPLY_LINE);
+  assert.match(NOT_A_REPLY_LINE, /تمام أو لا/u);
   assert.match(NOT_A_REPLY_LINE, /لسه مش باخد طلبات/u, 'the line must not invite requests, and must not say the door is closed for good');
 });
 

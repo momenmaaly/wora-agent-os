@@ -19,6 +19,7 @@
  */
 import { getOsDb, audit, nowIso } from './db.js';
 import { notificationStatus, sendOwnerMessage, POLL_INTERVAL_MINUTES, type NotifyResult } from './notify.js';
+import { instructionLine } from './approval-reply.js';
 
 /** Where the last notification attempt is recorded, per workspace. */
 const ATTENTION_KEY = 'approval.attention';
@@ -210,10 +211,10 @@ function replyHint(count: number): string {
   // The interval is the schedule's, taken from one constant. A vague interval is
   // the thing that makes him wonder whether his reply was lost, and a hardcoded
   // one is the thing that makes this sentence false the day the schedule moves.
+  // The instruction comes from the parser's own accepted words, so the sentence
+  // cannot tell him to send something the parser would refuse.
   const every = `أنا بشيك كل ${String(POLL_INTERVAL_MINUTES)} دقيقة.`;
-  return count === 1
-    ? `رد بـ 1 تمام أو 1 لا. ${every}`
-    : `رد برقم الطلب وبعده تمام أو لا، مثال: 1 تمام. ${every}`;
+  return `${instructionLine(count)} ${every}`;
 }
 
 /**
