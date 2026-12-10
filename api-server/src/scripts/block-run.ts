@@ -204,7 +204,9 @@ async function main(): Promise<void> {
   } else {
     console.log(`queue: ${queueRun?.openAfter ?? 0} item(s) still open after the drain; the block's budget stays on the queue`);
   }
-  let stopReason: BlockStopReason = decision === 'queue-failed'
+  // 'budget' is this script's own initial value, not a reason the clock returns:
+  // it is what the summary says if the loop never reached a stop decision at all.
+  let stopReason: BlockStopReason | 'budget' = decision === 'queue-failed'
     ? 'queue failed'
     : decision === 'queue-still-has-work' ? 'queue still has work' : 'budget';
 
