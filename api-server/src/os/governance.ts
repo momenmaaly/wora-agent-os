@@ -37,6 +37,19 @@ const DEFAULT_ACTION_BUDGET: ActionBudget = {
   approvalTtlMinutes: 60,
 };
 
+/**
+ * Class C approvals push to a remote or spend, so the answer has to come from a
+ * person. Their reply time, not the tool's, is the constraint: at 60 minutes the
+ * notice and the reply could not both fit inside one window, which is how the two
+ * approvals from 9 December died without anyone ever being told about them.
+ */
+const CLASS_C_TTL_MINUTES = 1_440;
+
+/** A workspace may widen a class C window; it may not narrow it back below a day. */
+function ttlMinutesFor(budget: ActionBudget, actionClass: ActionClass): number {
+  return actionClass === 'C' ? Math.max(budget.approvalTtlMinutes, CLASS_C_TTL_MINUTES) : budget.approvalTtlMinutes;
+}
+
 /** Stable canonical JSON so a payload digest does not depend on key order. */
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
@@ -186,11 +199,12 @@ export function createApproval(input: {
     resourceImpact: review.resourceImpact, summaryVersion: review.summaryVersion, payloadDigest: digest,
   });
   if (input.payloadDigest && input.payloadDigest !== digest) throw new Error('Provided payload digest does not match the canonical tool input');
-  const expiresAt = input.expiresAt ?? new Date(Date.now() + budget.approvalTtlMinutes * 60_000).toISOString();
+  const ttlMinutes = ttlMinutesFor(budget, actionClass);
+  const expiresAt = input.expiresAt ?? new Date(Date.now() + ttlMinutes * 60_000).toISOString();
   if (Number.isNaN(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now()) {
     throw new Error('Approval expiry must be a valid future ISO timestamp');
   }
-  if (Date.parse(expiresAt) > Date.now() + budget.approvalTtlMinutes * 60_000 + 1_000) {
+  if (Date.parse(expiresAt) > Date.now() + ttlMinutes * 60_000 + 1_000) {
     throw new Error('Approval expiry exceeds the workspace approval TTL');
   }
   db.exec('BEGIN IMMEDIATE');

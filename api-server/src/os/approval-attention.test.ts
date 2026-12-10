@@ -30,7 +30,7 @@ const ok = (sent: string[]) => async (text: string): Promise<Result> => {
 };
 const fails = async (): Promise<Result> => ({ delivered: false, provider: 'telegram', messageId: null, error: 'boom', skipped: false });
 
-function request(workspaceId: string) {
+function request(workspaceId: string, expiresInMinutes?: number) {
   // The default action budget allows no spend at all, so a high-risk money
   // request cannot even be raised until the owner sets a limit.
   setActionBudget(workspaceId, { maxAmountUsd: 500 }, 'test');
@@ -42,14 +42,40 @@ function request(workspaceId: string) {
     toolDescription: 'Charge a customer card',
     toolInput: { target: 'cus_1', amountUsd: 40 },
     missionId: null,
+    // The expiry tests state their own window instead of leaning on the default,
+    // so changing a TTL cannot quietly turn an expiry test into a waiting test.
+    ...(expiresInMinutes === undefined ? {} : { expiresAt: new Date(Date.now() + expiresInMinutes * 60_000).toISOString() }),
   });
 }
+
+test('a class C approval gets a day, not an hour, so the reply has room to arrive', () => {
+  const ws = 'wora-attn-ttl';
+  const approval = request(ws);
+  const created = Date.parse(approval.createdAt);
+  const expires = Date.parse(String(approval.expiresAt));
+  assert.equal(Math.round((expires - created) / 60_000), 1_440);
+});
+
+test('an expiry whose notice failed to send is still announced on a later cycle', async () => {
+  const ws = 'wora-attn-expiry-retry';
+  request(ws, 5);
+  const later = new Date(Date.now() + 2 * 60 * 60_000);
+  const failed = await approvalAttentionTick({ workspaceId: ws, now: later, notify: fails });
+  assert.equal(failed.expired.length, 1);
+  assert.equal(failed.notification?.delivered, false);
+  const sent: string[] = [];
+  const retry = await approvalAttentionTick({ workspaceId: ws, now: new Date(later.getTime() + 31 * 60_000), notify: ok(sent) });
+  assert.equal(sent.length, 1);
+  assert.match(sent[0]!, /expired unanswered/u);
+  const again = await approvalAttentionTick({ workspaceId: ws, now: new Date(later.getTime() + 60 * 60_000), notify: ok(sent) });
+  assert.equal(sent.length, 1);
+});
 
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 test('an approval past its expiry is retired instead of waiting forever', () => {
   const ws = 'wora-attn-expire';
-  const approval = request(ws);
+  const approval = request(ws, 5);
   const later = new Date(Date.now() + 2 * 60 * 60_000);
   const expired = expireStaleApprovals({ workspaceId: ws, now: later });
   assert.equal(expired.length, 1);
@@ -102,7 +128,7 @@ test('a failed notification waits for the cooldown instead of retrying every cyc
 
 test('an expiry is announced once and names the blocked mission consequence', async () => {
   const ws = 'wora-attn-expired-notice';
-  request(ws);
+  request(ws, 5);
   const sent: string[] = [];
   const later = new Date(Date.now() + 2 * 60 * 60_000);
   const first = await approvalAttentionTick({ workspaceId: ws, now: later, notify: ok(sent) });
