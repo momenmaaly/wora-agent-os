@@ -275,6 +275,38 @@ export function decideApproval(workspaceId: string, approvalId: string, decision
 }
 
 /**
+ * Raise one fresh request for the same action after the first window closed
+ * unanswered. This re-asks; it does not approve, and the action still waits for
+ * the owner. Everything that binds the original (payload digest, scope, review
+ * digest, amount, requested_by) is copied, so the renewed request covers exactly
+ * the same action and nothing wider.
+ */
+export function renewApproval(workspaceId: string, approvalId: string, actor: string): ApprovalRecord {
+  const db = getOsDb();
+  const row = db.prepare('SELECT * FROM os_approvals WHERE workspace_id = ? AND id = ?').get(workspaceId, approvalId) as Record<string, string> | undefined;
+  if (!row) throw new Error('Approval not found');
+  if (row['status'] !== 'expired') throw new Error(`Approval is ${row['status']}, not expired`);
+  const budget = getActionBudget(workspaceId);
+  const actionClass = String(row['action_class'] ?? 'C') as ActionClass;
+  const ttlMinutes = ttlMinutesFor(budget, actionClass);
+  const id = newId('apr');
+  const createdAt = nowIso();
+  const expiresAt = new Date(Date.now() + ttlMinutes * 60_000).toISOString();
+  const toolInput = openJson<Record<string, unknown>>(row['tool_input'], fieldAad('approval-tool-input', workspaceId, approvalId), {});
+  db.prepare(`INSERT INTO os_approvals
+    (id, workspace_id, kind, mission_id, task_id, tool_id, action_summary, target, consequences, resource_impact, summary_version, review_digest, risk, action_class, scope, payload_digest, expires_at, amount_usd, tool_input, requested_by, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`)
+    .run(id, workspaceId, String(row['kind'] ?? 'tool-execution'), row['mission_id'] ?? null, row['task_id'] ?? null, row['tool_id'] ?? null,
+      String(row['action_summary'] ?? ''), String(row['target'] ?? ''), String(row['consequences'] ?? ''), String(row['resource_impact'] ?? ''),
+      String(row['summary_version'] ?? ''), String(row['review_digest'] ?? ''), String(row['risk'] ?? 'high'), actionClass,
+      String(row['scope'] ?? ''), String(row['payload_digest'] ?? ''), expiresAt,
+      row['amount_usd'] === null || row['amount_usd'] === undefined ? null : Number(row['amount_usd']),
+      sealJson(toolInput, fieldAad('approval-tool-input', workspaceId, id)), String(row['requested_by'] ?? 'orchestrator'), createdAt);
+  audit(db, { workspaceId, actor, action: 'approval.renew', subject: id, detail: { renewedFrom: approvalId, missionId: row['mission_id'] ?? null, expiresAt } });
+  return approvalView(db.prepare('SELECT * FROM os_approvals WHERE workspace_id = ? AND id = ?').get(workspaceId, id) as Record<string, string>);
+}
+
+/**
  * Consume an approved action exactly once. The approval is bound to the exact
  * canonical payload, scope, mission/task and action class. Any mismatch or an
  * expired/consumed approval fails closed.
