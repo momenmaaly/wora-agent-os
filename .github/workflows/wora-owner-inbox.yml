@@ -1,0 +1,142 @@
+# The owner's inbound line, read by a job that holds the store.
+#
+# One poll per run: restore the sealed store, ask Telegram for what arrived since
+# the stored offset, decide the approvals he answered, checkpoint, exit. There is
+# no loop and no long-running process, so the schedule (when one is added) is the
+# only thing that decides how often he is read.
+#
+# Two things are deliberate and must not be "simplified":
+#
+#   * No schedule yet, and the send side is off unless WORA_TELEGRAM_SEND is set
+#     to 1 as a repository variable. This workflow can be dispatched today and it
+#     reads and records without messaging anyone; a schedule added by accident
+#     cannot turn into messages he did not ask for.
+#   * The concurrency group is `wora-state-store`, the same one the block and the
+#     queue use, and not something of this workflow's own. The store's internal
+#     lease is written inside the database, and every job works on its own copy of
+#     that database: two jobs in different groups would each take the lease in
+#     their own copy and both upload, and the later upload would erase the
+#     earlier one's writes. The group is what actually serialises them, so do not
+#     remove it as noise.
+name: WORA owner inbox
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wora-state-store
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+
+      - name: Install api-server dependencies
+        working-directory: api-server
+        run: npm ci
+
+      - name: Restore the last checkpoint
+        id: restore
+        working-directory: api-server
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          mkdir -p "${RUNNER_TEMP}/wora-inbox"
+          set +e
+          output=$(node src/scripts/checkpoint-store.mjs download "${RUNNER_TEMP}/wora-inbox" 2>&1)
+          code=$?
+          set -e
+          echo "$output"
+          # Three states, never one. Exit 2 is a genuine fresh start; 3 is a
+          # missing or rejected credential; anything else is a read that failed.
+          # A poller that starts fresh would replay history as instructions, so it
+          # only carries on for the state that means there is genuinely nothing.
+          case "$code" in
+            0) echo "restored a store from the last checkpoint" ;;
+            2) echo "no checkpoint exists yet: a fresh start, and a poll with no store is a failure, not an empty result"; exit 2 ;;
+            3) echo "::error::the store could not be read: the credential is missing or was rejected. This is not a fresh start."; exit 3 ;;
+            *) echo "::error::the store could not be read (exit $code). This is not a fresh start."; exit "$code" ;;
+          esac
+
+      - name: One poll
+        id: poll
+        working-directory: api-server
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/wora-inbox/wora-os.db
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Off unless the repository variable says 1. Unset is off, and a value
+          # that is not exactly 1 is off too.
+          WORA_TELEGRAM_SEND: ${{ vars.WORA_TELEGRAM_SEND || '0' }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          set +e
+          npx tsx src/scripts/owner-inbox.ts | tee "${RUNNER_TEMP}/wora-inbox/poll.txt"
+          code=${PIPESTATUS[0]}
+          set -e
+          {
+            echo ""
+            echo "## Poll"
+            echo ""
+            echo '```'
+            cat "${RUNNER_TEMP}/wora-inbox/poll.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the poll failed (exit $code). A poll that did not run is not a quiet inbox."
+          fi
+          exit "$code"
+
+      # The offset moves inside the poll, per update, after that update's work is
+      # committed. So the checkpoint is the whole durable effect of this run, and a
+      # run that fails before this step leaves the offset where it was: the same
+      # messages come back and the handlers run again, which is why they are
+      # idempotent.
+      - name: Checkpoint the store
+        if: always() && steps.poll.outcome != 'skipped'
+        id: checkpoint
+        working-directory: api-server
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          file="${RUNNER_TEMP}/wora-inbox/wora-os.db"
+          if [ ! -f "$file" ]; then
+            echo "::error::there is no store to checkpoint"
+            exit 1
+          fi
+          set +e
+          node src/scripts/checkpoint-store.mjs upload "$file"
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the checkpoint was not written (exit $code). The decisions this run made are not durable until it is."
+            exit "$code"
+          fi
+          echo "- checkpoint: written to the \`wora-state\` release in this repository" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the poll line
+        if: always() && steps.poll.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wora-owner-inbox-poll
+          path: ${{ runner.temp }}/wora-inbox/poll.txt
+          if-no-files-found: warn
+          retention-days: 7

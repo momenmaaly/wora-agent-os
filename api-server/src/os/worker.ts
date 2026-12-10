@@ -14,6 +14,7 @@ import { recoveryReport } from './recovery.js';
 import { autonomyTick, getAutonomyState } from './autonomy.js';
 import { briefingTick } from './briefing.js';
 import { approvalAttentionTick } from './approval-attention.js';
+import { noteDeliveredNotice } from './owner-inbox.js';
 import { continuousTestStatus, heartbeatContinuousTest, touchContinuousTest } from './operations.js';
 import { experimentTick } from './experiment.js';
 import { asiExperimentTick } from './asi-experiments.js';
@@ -160,6 +161,12 @@ async function runWorkerCycle(options: { workspaceId?: string | null; actor?: st
     try {
       const approvals = await withProgressHeartbeat(workspaceId, () => approvalAttentionTick({ workspaceId, actor: options.actor ?? 'os-worker' }));
       work.approvalAttentionActed = approvals.acted;
+      // A notice he can answer is only answerable if the reply can be resolved
+      // back to the rows it numbered. Record that mapping when the message was
+      // delivered, in the same store the reply is read from.
+      if (approvals.notification?.delivered && approvals.numbered.length) {
+        noteDeliveredNotice({ workspaceId, notification: approvals.notification, approvalIds: approvals.numbered });
+      }
     } catch { /* approval notification must not stop recovery work */ }
     try {
       const experiment = await withProgressHeartbeat(workspaceId, () => experimentTick({ workspaceId, actor: options.actor ?? 'os-worker' }));

@@ -1,4 +1,5 @@
 import { getOsDb } from './db.js';
+import { ownerInboxHealth } from './owner-inbox.js';
 
 /**
  * The daily digest, read from the store as it is now.
@@ -155,6 +156,18 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
     ? `Store: last written ${lastWrite} (${storeAge} hours ago).`
     : 'Store: last written at a time the store does not record.';
   lines.push(storeLine, '');
+  /* The inbound line is a job, not a process. When it stops running, the only
+     thing that says so is the heartbeat it leaves behind, so a reader that hears
+     nothing from it says that rather than assuming it is fine. */
+  const inbox = ownerInboxHealth({ workspaceId, now });
+  if (inbox.stale) {
+    lines.push(inbox.lastPollAt
+      ? `Inbound: no poll since ${inbox.lastPollAt} (${inbox.minutesSince} minutes ago), so a reply to a notice is not being read.`
+      : 'Inbound: no poll has ever run, so a reply to a notice is not being read.', '');
+  }
+  if (inbox.deadLetters) {
+    lines.push(`Inbound: ${inbox.deadLetters} message(s) could not be handled and were recorded instead of retried.`, '');
+  }
   const stuckOnApproval = bucket.approval_expired.length + bucket.approval_missing.length + bucket.approval_denied.length;
   lines.push(`Missions: ${items.length} in the queue - ${bucket.completed.length} completed, ${bucket.failed.length} failed, ${bucket.awaiting_approval.length} awaiting your approval, ${bucket.approval_decided.length} decided and not yet resumed, ${stuckOnApproval} parked on an approval that cannot be answered, ${bucket.other.length} in progress or pending.`, '');
 

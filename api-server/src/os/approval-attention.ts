@@ -283,6 +283,13 @@ export interface ApprovalAttentionResult {
   expired: ExpiredApproval[];
   pending: number;
   notified: string[];
+  /**
+   * The approval ids the message actually numbered, in the order it numbered
+   * them. This is the only list a reply's number may be resolved against: the
+   * message numbers at most MAX_LISTED pending rows and lists expired ones
+   * unnumbered, so `notified` is wider than what he can point at.
+   */
+  numbered: string[];
   message: string | null;
   notification: NotifyResult | null;
 }
@@ -413,7 +420,7 @@ export async function approvalAttentionTick(input: {
   // still unannounced, and the row is no longer pending so nothing else reports it.
   const freshExpired = plan.unattended.filter((item) => !state.ids.includes(item.id));
   const result: ApprovalAttentionResult = {
-    acted: expired.length > 0, expired, pending: plan.pending.length, notified: [], message: null, notification: null,
+    acted: expired.length > 0, expired, pending: plan.pending.length, notified: [], numbered: [], message: null, notification: null,
   };
   if (fresh.length === 0 && freshExpired.length === 0) return result;
   if (plan.coolingDown) return result;
@@ -425,6 +432,7 @@ export async function approvalAttentionTick(input: {
   result.notification = notification;
   if (notification.delivered) {
     result.notified = [...fresh.map((item) => item.id), ...freshExpired.map((item) => item.id)];
+    result.numbered = fresh.slice(0, MAX_LISTED).map((item) => item.id);
     result.acted = true;
     writeState(input.workspaceId, { ids: [...state.ids, ...result.notified], attemptedAt: now.toISOString() });
   } else {
