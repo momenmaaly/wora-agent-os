@@ -18,6 +18,13 @@
  *   3  the credential is missing or was rejected: never a fresh start
  *   4  anything else that failed: network, seal, an unexpected HTTP status
  *
+ * A store hash is not a freshness signal and not a within-block assertion. Opening
+ * the database read-write takes the writer lease, so any open rewrites the
+ * os_runtime_leases row: same file size, different sha256, nothing done. Compare
+ * hashes across blocks (this block's before against the previous block's after),
+ * never within one block. docs/STATE_STORE_AND_SEAL.md has the measurement and the
+ * alternatives: a readOnly open, excluding the lease row, or comparing counts.
+ *
  * Environment: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, WORA_STATE_TAG.
  */
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
