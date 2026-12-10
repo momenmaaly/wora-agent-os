@@ -1,33 +1,36 @@
 import type { DatabaseSync } from 'node:sqlite';
 
 /**
- * The block pacer: the one place that decides whether a block is due, and claims
- * the right to dispatch it in the same statement that records the claim.
+ * The block pacer: when a block is due, and who owns the boundary.
  *
- * It exists because the hourly cron cannot be relied on. Between 8 and 10 December
- * 2026 wora-block.yml recorded four scheduled starts in 41 hourly slots, with gaps
- * of 9h34m, 15h51m, 13h43m and 14h32m between block starts. A block that ends can
- * therefore not assume the next slot will arrive.
+ * Two workflows use this. The block workflow asks `isBlockDue` at its first step and
+ * exits in seconds when the answer is no, so a cron fire that arrives early costs
+ * nothing. The pacer workflow claims the next boundary, sleeps until it, and dispatches
+ * the block. The claim is keyed on the boundary itself, so two pacers cannot both own
+ * one boundary: the second insert changes no row and that pacer exits.
  *
- * The rule is deliberately not "dispatch the next block because this one ended":
- * a block that finishes in minutes would then start another immediately, and the
- * twelve blocks of a soak would run inside an hour. The gate is the six-hour
- * boundary, and nothing else.
+ * Why the boundary is the gate and not "the block ended": blocks end in minutes, so a
+ * pacer that dispatched at every block's end would run twelve blocks inside an hour.
+ * That is a loop, not a soak. Measured on 10 December 2026, the hourly cron produced
+ * four scheduled starts in 41 slots, with gaps of 9h34m, 15h51m, 13h43m and 14h32m
+ * between block starts, which is why a second, self-driven mechanism is wanted at all.
  */
-export const PACER_ID = 'pacer';
+export const BOUNDARY_HOURS = 6;
 
-/** The pacer's single row. One table, one row, so the claim is one statement. */
 export const PACER_SCHEMA = `
-CREATE TABLE IF NOT EXISTS os_block_pacer (
-  id TEXT PRIMARY KEY,
-  last_block_start_at TEXT NOT NULL,
-  last_dispatch_at TEXT,
+CREATE TABLE IF NOT EXISTS os_block_starts (
+  block_start_at TEXT PRIMARY KEY,
+  recorded_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS os_block_boundaries (
+  boundary_at TEXT PRIMARY KEY,
+  claimed_at TEXT NOT NULL,
+  claimed_by_run INTEGER,
   dispatched_run INTEGER,
-  dispatched_by_run INTEGER,
-  updated_at TEXT NOT NULL
+  note TEXT
 )`;
 
-export function ensurePacerTable(db: DatabaseSync): void {
+export function ensurePacerTables(db: DatabaseSync): void {
   db.exec(PACER_SCHEMA);
 }
 
@@ -40,11 +43,10 @@ export function hoursBetween(earlier: string, later: string): number | null {
 }
 
 export interface DueInput {
-  /** The start of the last block this pacer knows about, or null when none is recorded. */
+  /** The start of the last block that ran, or null when none is recorded. */
   lastBlockStartAt: string | null;
   now: Date;
-  /** The boundary in hours. Six is the soak boundary: four blocks a day. */
-  dueAfterHours: number;
+  dueAfterHours?: number;
 }
 
 export interface DueVerdict {
@@ -53,26 +55,23 @@ export interface DueVerdict {
 }
 
 /**
- * Is a block due now? An unreadable or future timestamp is never due: a pacer that
- * cannot read its own record dispatches nothing rather than guessing.
+ * Is a block due now? An unreadable or future timestamp is never due, and neither is a
+ * store with no recorded block start: absence is not a due block.
  */
 export function isBlockDue(input: DueInput): DueVerdict {
-  const boundary = input.dueAfterHours;
+  const boundary = input.dueAfterHours ?? BOUNDARY_HOURS;
   if (!Number.isFinite(boundary) || boundary <= 0) {
-    return { due: false, reason: `the boundary of ${String(boundary)} hours is not a usable number, so nothing is dispatched` };
+    return { due: false, reason: `the boundary of ${String(boundary)} hours is not a usable number, so nothing runs` };
   }
   if (!input.lastBlockStartAt) {
-    // An empty store is not the same as a due block. With no recorded history the
-    // pacer cannot know whether a boundary has passed, so it records one and
-    // dispatches nothing rather than starting a chain on the strength of absence.
-    return { due: false, reason: 'no block start is recorded yet, so this run records one and dispatches nothing' };
+    return { due: false, reason: 'no block start is recorded yet, so nothing shows that a boundary has passed' };
   }
   const hours = hoursBetween(input.lastBlockStartAt, input.now.toISOString());
   if (hours === null) {
-    return { due: false, reason: `the recorded block start (${input.lastBlockStartAt}) cannot be read as a time, so nothing is dispatched` };
+    return { due: false, reason: `the recorded block start (${input.lastBlockStartAt}) cannot be read as a time` };
   }
   if (hours < 0) {
-    return { due: false, reason: `the recorded block start (${input.lastBlockStartAt}) is in the future, so nothing is dispatched` };
+    return { due: false, reason: `the recorded block start (${input.lastBlockStartAt}) is in the future` };
   }
   const rounded = hours.toFixed(2);
   if (hours >= boundary) {
@@ -81,56 +80,65 @@ export function isBlockDue(input: DueInput): DueVerdict {
   return { due: false, reason: `${rounded} hours since the last block start is before the ${boundary}-hour boundary` };
 }
 
+/** The start of the last block that ran, or null. */
+export function lastBlockStart(db: DatabaseSync): string | null {
+  ensurePacerTables(db);
+  const row = db.prepare('SELECT MAX(block_start_at) AS at FROM os_block_starts').get() as { at: string | null } | undefined;
+  return row?.at ?? null;
+}
+
+/**
+ * Record a block start. Called only when a block has decided it is due, so the gate
+ * always measures from the previous block rather than from itself.
+ */
+export function recordBlockStart(db: DatabaseSync, blockStartAt: string, now: Date): void {
+  ensurePacerTables(db);
+  if (hoursBetween(blockStartAt, now.toISOString()) === null) {
+    throw new Error(`block start is not a time: ${blockStartAt}`);
+  }
+  db.prepare('INSERT OR IGNORE INTO os_block_starts (block_start_at, recorded_at) VALUES (?, ?)')
+    .run(blockStartAt, now.toISOString());
+}
+
+/** The boundary that follows a block start: start plus the boundary, in ISO form. */
+export function nextBoundary(lastBlockStartAt: string, boundaryHours: number = BOUNDARY_HOURS): string | null {
+  const at = Date.parse(lastBlockStartAt);
+  if (!Number.isFinite(at) || !Number.isFinite(boundaryHours) || boundaryHours <= 0) return null;
+  return new Date(at + boundaryHours * 3_600_000).toISOString();
+}
+
 export interface ClaimInput {
+  boundaryAt: string;
   now: Date;
-  /** The run that would dispatch, recorded so the chain can be read back later. */
-  dispatchedByRun: number;
-  dueAfterHours: number;
+  claimedByRun: number;
 }
 
 export interface ClaimResult {
   claimed: boolean;
   reason: string;
-  lastBlockStartAt: string | null;
 }
 
 /**
- * Decide and claim in one place. The decision is read from the row, and the claim
- * is a single conditional UPDATE, so two runs that reach this at the same moment
- * cannot both win: exactly one sees a row change, the other sees none.
+ * Claim one boundary. The insert is the claim: the primary key is the boundary, so the
+ * first pacer to insert owns it and every other pacer's insert changes no row.
  */
-export function claimDispatch(db: DatabaseSync, input: ClaimInput): ClaimResult {
-  ensurePacerTable(db);
-  const now = input.now.toISOString();
-  db.prepare('INSERT OR IGNORE INTO os_block_pacer (id, last_block_start_at, updated_at) VALUES (?, ?, ?)')
-    .run(PACER_ID, now, now);
-  const row = db.prepare('SELECT last_block_start_at FROM os_block_pacer WHERE id = ?').get(PACER_ID) as { last_block_start_at: string } | undefined;
-  const lastBlockStartAt = row?.last_block_start_at ?? null;
-  const verdict = isBlockDue({ lastBlockStartAt, now: input.now, dueAfterHours: input.dueAfterHours });
-  if (!verdict.due) {
-    return { claimed: false, reason: verdict.reason, lastBlockStartAt };
+export function claimBoundary(db: DatabaseSync, input: ClaimInput): ClaimResult {
+  ensurePacerTables(db);
+  if (!Number.isFinite(Date.parse(input.boundaryAt))) {
+    return { claimed: false, reason: `the boundary (${input.boundaryAt}) is not a time, so nothing is claimed` };
   }
-  const update = db.prepare(
-    'UPDATE os_block_pacer SET last_dispatch_at = ?, dispatched_by_run = ?, updated_at = ? WHERE id = ? AND last_dispatch_at IS NULL',
-  ).run(now, input.dispatchedByRun, now, PACER_ID);
-  if (Number(update.changes) !== 1) {
-    return { claimed: false, reason: 'another run claimed the dispatch first, so this one dispatches nothing', lastBlockStartAt };
+  const insert = db.prepare('INSERT OR IGNORE INTO os_block_boundaries (boundary_at, claimed_at, claimed_by_run) VALUES (?, ?, ?)')
+    .run(input.boundaryAt, input.now.toISOString(), input.claimedByRun);
+  if (Number(insert.changes) !== 1) {
+    const owner = db.prepare('SELECT claimed_by_run, claimed_at FROM os_block_boundaries WHERE boundary_at = ?').get(input.boundaryAt) as { claimed_by_run: number | null; claimed_at: string } | undefined;
+    return { claimed: false, reason: `the boundary ${input.boundaryAt} is already owned by run ${owner?.claimed_by_run ?? 'unknown'} since ${owner?.claimed_at ?? 'an unrecorded time'}` };
   }
-  return { claimed: true, reason: verdict.reason, lastBlockStartAt };
+  return { claimed: true, reason: `claimed the boundary ${input.boundaryAt}` };
 }
 
-/** Record the start of the block that just ran, so the next pacer measures from it. */
-export function recordBlockStart(db: DatabaseSync, blockStartAt: string, now: Date): void {
-  ensurePacerTable(db);
-  const at = now.toISOString();
-  db.prepare('INSERT OR IGNORE INTO os_block_pacer (id, last_block_start_at, updated_at) VALUES (?, ?, ?)')
-    .run(PACER_ID, blockStartAt, at);
-  db.prepare('UPDATE os_block_pacer SET last_block_start_at = ?, updated_at = ? WHERE id = ?')
-    .run(blockStartAt, at, PACER_ID);
-}
-
-/** Record the dispatched run once the API has accepted the dispatch. */
-export function recordDispatch(db: DatabaseSync, dispatchedRun: number, now: Date): void {
-  db.prepare('UPDATE os_block_pacer SET dispatched_run = ?, updated_at = ? WHERE id = ?')
-    .run(dispatchedRun, now.toISOString(), PACER_ID);
+/** Record the run a pacer dispatched for its boundary, once the API accepted it. */
+export function recordBoundaryDispatch(db: DatabaseSync, boundaryAt: string, dispatchedRun: number | null, note: string): void {
+  ensurePacerTables(db);
+  db.prepare('UPDATE os_block_boundaries SET dispatched_run = ?, note = ? WHERE boundary_at = ?')
+    .run(dispatchedRun, note, boundaryAt);
 }

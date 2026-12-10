@@ -1,38 +1,35 @@
 #!/usr/bin/env node
 /**
- * The block pacer's command line: decide whether a block is due, and dispatch one
- * if it is.
+ * The pacer: sleep until the next boundary, then start one block.
  *
- * Run at the end of a real block. It does three things and no more:
- *   1. claims the right to dispatch, and records the claim, in one statement;
- *   2. if the claim was won, dispatches wora-block.yml once, on main;
- *   3. records the start of the block that just ran, so the next pacer measures
- *      from it rather than from this moment.
+ * It does nothing else. Its whole job is a sleep and one API call, so the runner's
+ * six-hour limit can never kill a block's work through it: the block runs in its own
+ * job, dispatched from here.
  *
- * It never loops and it dispatches at most one run. A store it cannot read is a
- * reason to dispatch nothing, printed as such.
+ * The boundary is the claim key. It reads the last block start from the store, adds
+ * the boundary, and tries to claim that instant. If another pacer already owns it, this
+ * one prints who owns it and exits in seconds. If it owns it, it sleeps until the
+ * boundary and dispatches wora-block.yml once, on main.
  *
  * Usage: node src/scripts/block-pacer.mjs
- * Env:   WORA_OS_DB, WORA_OS_WORKSPACE_ID, WORA_OS_ROLE, WORA_WORKSPACE,
- *        BLOCK_START (this block's start), GITHUB_RUN_ID, GITHUB_TOKEN,
- *        GITHUB_REPOSITORY, GITHUB_API_URL, WORA_PACER_DUE_AFTER_HOURS (default 6),
- *        WORA_PACER_DRY_RUN=1 to decide without dispatching.
+ * Env:   WORA_OS_DB, GITHUB_RUN_ID, GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL,
+ *        WORA_BOUNDARY_HOURS (default 6), WORA_PACER_MAX_SLEEP_SECONDS (default 19800,
+ *        five and a half hours, so the job stays inside the runner's six-hour limit),
+ *        WORA_PACER_DRY_RUN=1 to claim without sleeping or dispatching.
  */
 import { DatabaseSync } from 'node:sqlite';
-import { claimDispatch, recordBlockStart, recordDispatch } from '../os/block-pacer.js';
+import { claimBoundary, lastBlockStart, nextBoundary, recordBoundaryDispatch } from '../os/block-pacer.js';
 
 const dbPath = process.env['WORA_OS_DB'] ?? '';
-const blockStart = process.env['BLOCK_START'] ?? '';
 const runId = Number(process.env['GITHUB_RUN_ID'] ?? '0') || 0;
-const dueAfterHours = Number(process.env['WORA_PACER_DUE_AFTER_HOURS'] ?? '6') || 6;
+const boundaryHours = Number(process.env['WORA_BOUNDARY_HOURS'] ?? '6') || 6;
+const maxSleep = Number(process.env['WORA_PACER_MAX_SLEEP_SECONDS'] ?? '19800') || 19800;
 const dryRun = process.env['WORA_PACER_DRY_RUN'] === '1';
 const api = (process.env['GITHUB_API_URL'] || 'https://api.github.com').replace(/\/$/u, '');
 const repo = process.env['GITHUB_REPOSITORY'] ?? '';
 const token = process.env['GITHUB_TOKEN'] ?? '';
 
 if (!dbPath) { console.error('WORA_OS_DB is required'); process.exit(2); }
-if (!blockStart) { console.error('BLOCK_START is required'); process.exit(2); }
-if (!Number.isFinite(Date.parse(blockStart))) { console.error(`BLOCK_START is not a time: ${blockStart}`); process.exit(2); }
 
 const now = new Date();
 let db;
@@ -45,24 +42,40 @@ try {
   process.exit(0);
 }
 
-const claim = claimDispatch(db, { now, dispatchedByRun: runId, dueAfterHours });
-console.log(`PACER due=${claim.claimed ? 'yes' : 'no'} last_block_start=${claim.lastBlockStartAt ?? 'none'} reason=${claim.reason}`);
-if (!claim.claimed) {
-  recordBlockStart(db, blockStart, now);
-  console.log('PACER dispatched=nothing');
+const last = lastBlockStart(db);
+if (!last) {
+  console.log('PACER dispatch=no reason=no block start is recorded, so there is no boundary to pace from');
+  db.close();
+  process.exit(0);
+}
+const boundary = nextBoundary(last, boundaryHours);
+if (!boundary) {
+  console.log(`PACER dispatch=no reason=the boundary could not be computed from ${last} at ${boundaryHours} hours`);
   db.close();
   process.exit(0);
 }
 
-if (dryRun) {
-  console.log('PACER dispatched=nothing reason=WORA_PACER_DRY_RUN is set, so the claim was taken and no dispatch was sent');
-  recordBlockStart(db, blockStart, now);
+const claim = claimBoundary(db, { boundaryAt: boundary, now, claimedByRun: runId });
+console.log(`PACER boundary=${boundary} last_block_start=${last} claimed=${claim.claimed ? 'yes' : 'no'} reason=${claim.reason}`);
+if (!claim.claimed) {
   db.close();
   process.exit(0);
 }
+
+const waitMs = Date.parse(boundary) - now.getTime();
+const sleepMs = Math.max(0, Math.min(waitMs, maxSleep * 1000));
+console.log(`PACER waiting_seconds=${Math.round(sleepMs / 1000)} boundary_in_seconds=${Math.round(waitMs / 1000)} cap_seconds=${maxSleep}`);
+if (dryRun) {
+  console.log('PACER dispatch=no reason=WORA_PACER_DRY_RUN is set, so the boundary was claimed and nothing was sent');
+  recordBoundaryDispatch(db, boundary, null, 'dry run');
+  db.close();
+  process.exit(0);
+}
+if (sleepMs > 0) await new Promise((resolve) => setTimeout(resolve, sleepMs));
+
 if (!repo || !token) {
-  console.log('PACER dispatched=nothing reason=GITHUB_REPOSITORY or GITHUB_TOKEN is not set, so the claim was taken and no dispatch was sent');
-  recordBlockStart(db, blockStart, now);
+  console.log('PACER dispatch=no reason=GITHUB_REPOSITORY or GITHUB_TOKEN is not set');
+  recordBoundaryDispatch(db, boundary, null, 'no credential');
   db.close();
   process.exit(0);
 }
@@ -81,10 +94,10 @@ const res = await fetch(`${api}/repos/${repo}/actions/workflows/wora-block.yml/d
 const text = await res.text();
 console.log(`PACER_DISPATCH status=${res.status} body=${text || '(empty)'}`);
 if (res.status === 204) {
-  recordDispatch(db, runId, now);
-  console.log(`PACER dispatched=one by_run=${runId} at=${now.toISOString()}`);
+  recordBoundaryDispatch(db, boundary, runId, 'dispatched');
+  console.log(`PACER dispatch=one boundary=${boundary} by_run=${runId}`);
 } else {
-  console.log('PACER dispatched=nothing reason=the API refused the dispatch');
+  recordBoundaryDispatch(db, boundary, null, `the API refused the dispatch: HTTP ${res.status}`);
+  console.log('PACER dispatch=no reason=the API refused the dispatch');
 }
-recordBlockStart(db, blockStart, now);
 db.close();

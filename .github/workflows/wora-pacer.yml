@@ -1,0 +1,97 @@
+# The pacer: wait for the next boundary, then start one block.
+#
+# It does nothing else, and that is the design. A block's work never sits at the far end
+# of this job, so the runner's six-hour limit cannot kill work through the pacer: the
+# block runs in its own job, dispatched from here.
+#
+# Why a second mechanism at all: the hourly cron in wora-block.yml is not dependable.
+# Between 8 and 10 December 2026 it recorded four scheduled starts in 41 slots, with
+# gaps of 9h34m, 15h51m, 13h43m and 14h32m between block starts. The cron stays exactly
+# as it is, and the gate in wora-block.yml makes a cron fire that arrives early cost
+# seconds. Two mechanisms that can each carry the cadence means a broken pacer is a
+# slower day, not a silent outage.
+#
+# The claim: the boundary instant is the key. This job reads the last block start from
+# the store, adds six hours, and tries to own that instant. A pacer that finds the
+# boundary already owned exits in seconds. The durable claim is the block start the
+# gate records when a block actually runs, so even if two pacers raced and both
+# dispatched, the second block's gate sees the first block's start and exits without
+# doing work.
+name: Wora pacer
+
+on:
+  workflow_dispatch:
+    inputs:
+      dispatched_by:
+        description: The run that dispatched this pacer
+        required: false
+        default: ''
+
+permissions:
+  # Reading the sealed checkpoint from this repository's release needs contents: read.
+  contents: read
+  # Dispatching wora-block.yml at the boundary needs actions: write. Measured on
+  # 10 December 2026: 204 with this permission, and a follow-up run that started.
+  actions: write
+
+concurrency:
+  # Its own group, not the store's: a pacer that sleeps for hours must not hold the lock
+  # that blocks need. It writes nothing to the store or the release.
+  group: wora-pacer
+  cancel-in-progress: false
+
+jobs:
+  pace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+
+      - name: Install api-server dependencies
+        working-directory: api-server
+        run: npm ci
+
+      - name: Read the last checkpoint, read only
+        working-directory: api-server
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          mkdir -p "${RUNNER_TEMP}/wora-pacer"
+          set +e
+          output=$(node src/scripts/checkpoint-store.mjs download "${RUNNER_TEMP}/wora-pacer" 2>&1)
+          code=$?
+          set -e
+          echo "$output"
+          # 2 is a genuine fresh start: there is no checkpoint, so there is no recorded
+          # block start and the pacer has nothing to pace from. Anything else is a real
+          # failure and this job should say so rather than sleep on a store it cannot read.
+          if [ "$code" -eq 2 ]; then
+            echo "no checkpoint exists yet, so there is no boundary to pace from"
+          elif [ "$code" -ne 0 ]; then
+            echo "::error::the checkpoint could not be read (exit $code), so the pacer will not guess"
+            exit "$code"
+          fi
+
+      - name: Sleep to the boundary and start one block
+        working-directory: api-server
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_OS_DB: ${{ runner.temp }}/wora-pacer/wora-os.db
+          WORA_BOUNDARY_HOURS: '6'
+          WORA_PACER_MAX_SLEEP_SECONDS: '19800'
+        run: |
+          set -u
+          if [ ! -f "${WORA_OS_DB}" ]; then
+            echo "PACER dispatch=no reason=no store was restored, so there is no recorded block start"
+            exit 0
+          fi
+          echo "PACER dispatched_by=${{ inputs.dispatched_by || 'nothing: this pacer was not dispatched by a block' }}"
+          node src/scripts/block-pacer.mjs

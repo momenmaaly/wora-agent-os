@@ -63,10 +63,19 @@ on:
         type: choice
         options: [auto, self-test, real]
         default: auto
+      dispatched_by:
+        description: The run that dispatched this block, recorded so the chain can be read back
+        required: false
+        default: ''
 
 permissions:
   # The state snapshot lives in a release, so the job needs to write releases.
   contents: write
+  # The block ends by dispatching the pacer, which is a workflow dispatch with this
+  # job's own token. Measured on 10 December 2026: with this permission the dispatch
+  # returns 204 and the follow-up run starts as github-actions[bot] (runs 48503820723
+  # and 48503834526). Without it the same call is refused.
+  actions: write
 
 concurrency:
   # Shared with queue-block.yml: both workflows read and write the one store, so
@@ -82,6 +91,12 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Record when this block started
+        id: started
+        run: |
+          echo "BLOCK_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "- dispatched by: ${{ inputs.dispatched_by || 'nothing: this run was not dispatched by a pacer' }}" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/setup-node@v4
         with:
@@ -147,7 +162,21 @@ jobs:
           echo "BLOCK_INDEX=$index" >> "$GITHUB_OUTPUT"
           echo "this is block $index" >> "$GITHUB_STEP_SUMMARY"
 
+      # The gate, before any work. The cron fires every hour and most of those fires are
+      # not due, so a fire that arrives early has to cost seconds rather than a block.
+      # A store the gate cannot read is a no: a gate that cannot read its own record
+      # does not let work start.
+      - name: Is a block due?
+        id: gate
+        working-directory: api-server
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/wora-block/wora-os.db
+          BLOCK_START: ${{ steps.started.outputs.BLOCK_START }}
+          WORA_BOUNDARY_HOURS: '6'
+        run: node src/scripts/block-gate.mjs
+
       - name: Run the block
+        if: steps.gate.outputs.due == 'true'
         id: block
         working-directory: api-server
         env:
@@ -191,7 +220,7 @@ jobs:
           fi
 
       - name: Read the checkpoint back and prove what is stored
-        if: always()
+        if: always() && steps.gate.outputs.due == 'true'
         working-directory: api-server
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -244,6 +273,7 @@ jobs:
           fi
 
       - name: Assert the checkpoint holds what this run wrote
+        if: steps.gate.outputs.due == 'true'
         working-directory: api-server
         run: |
           set -u
@@ -267,7 +297,7 @@ jobs:
           echo "- checkpoint assertion: \`$out\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record the result
-        if: always()
+        if: always() && steps.gate.outputs.due == 'true'
         run: |
           summary="${RUNNER_TEMP}/wora-block/block-summary.json"
           {
@@ -288,7 +318,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the block's evidence
-        if: always()
+        if: always() && steps.gate.outputs.due == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: wora-block-${{ github.run_id }}-${{ steps.block.outputs.MODE || 'unknown' }}
@@ -299,3 +329,26 @@ jobs:
             ${{ runner.temp }}/wora-block/block-summary.json
           if-no-files-found: warn
           retention-days: 14
+
+      # The chain: a block that did its work hands the clock to the pacer, which sleeps
+      # until the next boundary and then starts one block. On success only, so a failing
+      # block does not keep starting more work, and only when this block was due, so an
+      # early cron fire that did nothing does not start a chain either.
+      - name: Pace the next block
+        if: success() && steps.gate.outputs.due == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          code=$(curl -s -o /tmp/pacer-body.json -w '%{http_code}' -X POST \
+            -H "authorization: Bearer ${GITHUB_TOKEN}" \
+            -H 'accept: application/vnd.github+json' \
+            -H 'x-github-api-version: 2022-11-28' \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/workflows/wora-pacer.yml/dispatches" \
+            -d "{\"ref\":\"main\",\"inputs\":{\"dispatched_by\":\"${GITHUB_RUN_ID}\"}}")
+          echo "PACER_DISPATCH status=${code} body=$(cat /tmp/pacer-body.json)"
+          echo "- pacer dispatched: HTTP ${code}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${code}" != "204" ]; then
+            echo "::error::the pacer could not be dispatched: HTTP ${code}"
+            exit 1
+          fi
