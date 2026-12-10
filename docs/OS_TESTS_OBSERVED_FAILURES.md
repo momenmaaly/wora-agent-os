@@ -17,6 +17,8 @@ Shard is the matrix job name: `os (N)`, N of 8, in `os-tests.yml`, or `api (N)` 
 | 48057695973 | os tests | fix/repair-dependencies-and-cwd | 2fa210f | os (3) | src/os/planner.test.ts | 1s | Not rerun. This is the only attempt. |
 | 48048617667 | os tests | main | 99d3c64 | os (1) | not named in the log | n/a | Not rerun. This is the only attempt. |
 | 48303756885 | CI | main | 327333e | api (22) | src/os/local-worker-process.test.ts | 55s | Attempt 2, failed job only: passed. |
+| 48508588518 | os tests | ci/block-pacer | dcabd46 | os (5) | src/os/sqlite-lease.test.ts | 7s | Attempt 2, failed jobs only: passed. |
+| 48509142009 | CI | main | fe2e11d | api (24) | src/os/process-faults.test.ts | 285s | Attempt 2, failed job only: passed. |
 
 Notes on the rows:
 
@@ -253,3 +255,61 @@ Until a recurrence lands with its dump, the protection here is weaker than the t
 imply: the suite would catch the failure when it happens, but nothing establishes
 that it happens rarely or under a condition this record has identified, and these
 tests are not claimed to be deterministic.
+
+## Two reds on 10 December 2026, and a structural reason reds land on unrelated diffs
+
+Neither red below is called a flake. Both were rerun with the repository owner's
+explicit authorisation for those two runs, and a green rerun does not close either one.
+
+### os tests on `ci/block-pacer` `dcabd46`, run 48508588518, job 149020804647 (`os (5)`)
+
+- test: `sqlite: an expired owner cannot renew after another process takes over`
+- file and line: `api-server/src/os/sqlite-lease.test.ts:141`, assertion at line 151
+- assertion: `assert.strictEqual(...)` -> `2 !== 0`
+- the run's own message: `DENIED:SQLite writer lease is held by probe:3730 until 2026-12-10T08:52:32.815Z`
+- the file's other six tests passed, and the shard's other files passed.
+- attempt 2, failed jobs only: passed.
+
+This is the same test and the same assertion as the 9 December entry above. The branch
+it failed on touches no file in the lease path. What is new is that it ran in a
+different shard than on main (see below), so the failure is evidence about the
+neighbourhood it ran in, not about the branch's code.
+
+### WORA CI on main `fe2e11d`, run 48509142009, job 149022598090 (`api (24)`)
+
+- test: `kill after handoff recovers the completed checkpoint without a duplicate handoff`
+- file and line: `api-server/src/os/process-faults.test.ts:147`, harness start at line 48
+- the run's own message: `Error: Timed out waiting for API health` after 20005.76 ms,
+  then `Error: listen EADDRINUSE: address already in use 127.0.0.1:45904`
+- 1010 tests passed in that job and this one failed.
+- attempt 2, failed job only: passed.
+
+`fe2e11d` is a merge of a docs-only branch: the only file it changed is
+`docs/HOSTING_OUTSIDE_THE_RUNNER.md`. A documentation change cannot make a test harness
+fail to bind a port, so the red is about the harness and the runner, not about the
+commit. Open item, not built: the harness should ask the operating system for a free
+port and read back what it got, or retry when it gets EADDRINUSE, instead of binding a
+port it chose itself and losing the race.
+
+### Why a red can land on a diff that does not touch the failing file
+
+`os-tests.yml` builds each shard by round robin over the sorted file list:
+
+```
+mapfile -t all < <(ls src/os/*.test.ts src/os/eval/*.test.ts | sort)
+```
+
+So a file's shard depends on how many test files sort before it. Adding one test file
+moves every later file to a different shard. Measured on 10 December 2026, comparing
+main `77021af` with `dcabd46`:
+
+- the list went from 180 files to 181, because the branch adds `src/os/block-pacer.test.ts`;
+- `src/os/sqlite-lease.test.ts` moved from index 164 (shard 4) to index 165 (shard 5);
+- 157 of the 180 shared files also moved to a different shard.
+
+That is why a timing-sensitive test can go red on a branch that never touches it, and it
+will keep happening every time anyone adds a test file. Follow-up, not built before the
+current proof: assign shards by hashing the filename, so a file's shard depends on the
+file and not on how many files sort before it. Until that changes, a red in a
+timing-sensitive file on a branch that adds a test file says something about the shard
+layout first and about the branch second.
