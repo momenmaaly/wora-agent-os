@@ -12,7 +12,7 @@
 # slower day, not a silent outage.
 #
 # The claim: the boundary instant is the key. This job reads the last block start from
-# the store, adds six hours, and tries to own that instant. A pacer that finds the
+# the store, adds five hours, and tries to own that instant. A pacer that finds the
 # boundary already owned exits in seconds. The durable claim is the block start the
 # gate records when a block actually runs, so even if two pacers raced and both
 # dispatched, the second block's gate sees the first block's start and exits without
@@ -85,7 +85,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WORA_OS_DB: ${{ runner.temp }}/wora-pacer/wora-os.db
-          WORA_BOUNDARY_HOURS: '6'
+          # Five hours, and the pacer refuses to run if the boundary plus its one-minute
+          # margin does not fit strictly inside this cap. Both numbers are asserted, so a
+          # boundary that stops fitting fails in seconds rather than at the handover.
+          WORA_BOUNDARY_HOURS: '5'
           WORA_PACER_MAX_SLEEP_SECONDS: '19800'
         run: |
           set -u
@@ -94,4 +97,5 @@ jobs:
             exit 0
           fi
           echo "PACER dispatched_by=${{ inputs.dispatched_by || 'nothing: this pacer was not dispatched by a block' }}"
-          node src/scripts/block-pacer.mjs
+          # tsx, not node: the pacer imports the TypeScript module that holds the rule.
+          npx tsx src/scripts/block-pacer.mjs

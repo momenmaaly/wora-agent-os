@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  claimBoundary, dispatchAt, hoursBetween, isBlockDue, lastBlockStart, nextBoundary, recordBlockStart,
-  recordBoundaryDispatch, releaseBoundaryClaim,
+  BOUNDARY_HOURS, DISPATCH_MARGIN_SECONDS, PACER_MAX_SLEEP_SECONDS, claimBoundary, dispatchAt, hoursBetween,
+  isBlockDue, lastBlockStart, nextBoundary, pacerSleepFits, recordBlockStart,
 } from './block-pacer.js';
 
 const at = (iso: string): Date => new Date(iso);
@@ -19,13 +19,13 @@ test('no recorded block start is not a due block: absence is not a boundary', ()
 test('a block start inside the boundary is not due, and the reason carries the number', () => {
   const verdict = isBlockDue({ lastBlockStartAt: '2026-12-10T09:30:00.000Z', now: NOW });
   assert.equal(verdict.due, false);
-  assert.match(verdict.reason, /2\.50 hours since the last block start is before the 6-hour boundary/u);
+  assert.match(verdict.reason, /2\.50 hours since the last block start is before the 5-hour boundary/u);
 });
 
-test('exactly six hours is due: the boundary is inclusive', () => {
-  const verdict = isBlockDue({ lastBlockStartAt: '2026-12-10T06:00:00.000Z', now: NOW });
+test('exactly five hours is due: the boundary is inclusive', () => {
+  const verdict = isBlockDue({ lastBlockStartAt: '2026-12-10T07:00:00.000Z', now: NOW });
   assert.equal(verdict.due, true);
-  assert.match(verdict.reason, /6\.00 hours have passed/u);
+  assert.match(verdict.reason, /5\.00 hours have passed/u);
 });
 
 test('an unreadable or future block start is never due', () => {
@@ -43,8 +43,8 @@ test('an unusable boundary runs nothing rather than everything', () => {
   assert.match(verdict.reason, /not a usable number/u);
 });
 
-test('the boundary that follows a block start is exactly six hours later', () => {
-  assert.equal(nextBoundary('2026-12-10T06:00:00.000Z'), '2026-12-10T12:00:00.000Z');
+test('the boundary that follows a block start is exactly five hours later', () => {
+  assert.equal(nextBoundary('2026-12-10T06:00:00.000Z'), '2026-12-10T11:00:00.000Z');
   assert.equal(nextBoundary('2026-12-10T06:00:00.000Z', 6), '2026-12-10T12:00:00.000Z');
   assert.equal(nextBoundary('not a time'), null);
   assert.equal(nextBoundary('2026-12-10T06:00:00.000Z', 0), null);
@@ -102,26 +102,35 @@ test('the pacer dispatches a minute after the boundary, so the gate is never ask
 test('the dispatch instant is past the boundary, so the gate agrees with the pacer', () => {
   const boundary = nextBoundary('2026-12-10T06:35:00.000Z') as string;
   const at = dispatchAt(boundary) as string;
-  assert.equal(boundary, '2026-12-10T12:35:00.000Z');
+  assert.equal(boundary, '2026-12-10T11:35:00.000Z');
   const verdict = isBlockDue({ lastBlockStartAt: '2026-12-10T06:35:00.000Z', now: new Date(at) });
   assert.equal(verdict.due, true, `the dispatch instant must be due by the gate rule: ${verdict.reason}`);
 });
 
-test('a pacer that reaches its sleep cap gives the boundary back, so the next pacer can take it', () => {
-  const db = new DatabaseSync(':memory:');
-  const boundary = nextBoundary('2026-12-10T06:35:00.000Z') as string;
-  assert.equal(claimBoundary(db, { boundaryAt: boundary, now: new Date('2026-12-10T06:36:00.000Z'), claimedByRun: 100 }).claimed, true);
-  assert.equal(releaseBoundaryClaim(db, boundary, 100), true);
-  assert.equal(claimBoundary(db, { boundaryAt: boundary, now: new Date('2026-12-10T11:06:00.000Z'), claimedByRun: 200 }).claimed, true);
-  db.close();
+
+test('the shipped boundary plus the margin fits strictly inside the sleep cap', () => {
+  const verdict = pacerSleepFits({
+    boundaryHours: BOUNDARY_HOURS,
+    marginSeconds: DISPATCH_MARGIN_SECONDS,
+    maxSleepSeconds: PACER_MAX_SLEEP_SECONDS,
+  });
+  assert.equal(verdict.fits, true, verdict.reason);
+  assert.equal(verdict.requiredSleepSeconds, 18_060, 'five hours plus a minute of margin');
+  assert.equal(BOUNDARY_HOURS, 5, 'the boundary is five hours: a six-hour boundary cannot be slept inside the cap');
 });
 
-test('only the run that owns a boundary may release it, and not once it has dispatched', () => {
-  const db = new DatabaseSync(':memory:');
-  const boundary = nextBoundary('2026-12-10T06:35:00.000Z') as string;
-  claimBoundary(db, { boundaryAt: boundary, now: new Date('2026-12-10T06:36:00.000Z'), claimedByRun: 100 });
-  assert.equal(releaseBoundaryClaim(db, boundary, 999), false, 'a run that does not own the claim must not release it');
-  recordBoundaryDispatch(db, boundary, 100, 'dispatched');
-  assert.equal(releaseBoundaryClaim(db, boundary, 100), false, 'a pacer that already dispatched must not release the claim');
-  db.close();
+test('a boundary that does not fit is refused, and the refusal names both numbers and which one to change', () => {
+  const verdict = pacerSleepFits({ boundaryHours: 6, marginSeconds: DISPATCH_MARGIN_SECONDS, maxSleepSeconds: PACER_MAX_SLEEP_SECONDS });
+  assert.equal(verdict.fits, false);
+  assert.equal(verdict.requiredSleepSeconds, 21_660);
+  assert.match(verdict.reason, /21660/);
+  assert.match(verdict.reason, /19800/);
+  assert.match(verdict.reason, /WORA_BOUNDARY_HOURS/);
+  assert.match(verdict.reason, /WORA_PACER_MAX_SLEEP_SECONDS/);
+});
+
+test('a boundary that exactly fills the cap is refused: the fit has to be strict', () => {
+  const verdict = pacerSleepFits({ boundaryHours: 5.5, marginSeconds: 0, maxSleepSeconds: 19_800 });
+  assert.equal(verdict.fits, false);
+  assert.match(verdict.reason, /needs 19800 seconds/);
 });

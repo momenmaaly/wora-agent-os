@@ -9,31 +9,45 @@
  * The boundary is the claim key. It reads the last block start from the store, adds
  * the boundary, and tries to claim that instant. If another pacer already owns it, this
  * one prints who owns it and exits in seconds. If it owns it, it sleeps until a minute
- * past the boundary and dispatches wora-block.yml once, on main. When the sleep cap
- * arrives first, it releases the claim and dispatches another pacer for the same
- * boundary, so a six-hour boundary still fits inside a six-hour job.
+ * past the boundary and dispatches wora-block.yml once, on main.
+ *
+ * Before any of that it refuses to run when the boundary plus the margin does not fit
+ * strictly inside the sleep cap, naming both numbers. A misconfigured boundary then
+ * fails in seconds instead of sleeping for hours and discovering the problem at the
+ * moment it has to dispatch.
  *
  * Usage: node src/scripts/block-pacer.mjs
  * Env:   WORA_OS_DB, GITHUB_RUN_ID, GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL,
- *        WORA_BOUNDARY_HOURS (default 6), WORA_PACER_MAX_SLEEP_SECONDS (default 19800,
+ *        WORA_BOUNDARY_HOURS (default 5), WORA_PACER_MAX_SLEEP_SECONDS (default 19800,
  *        five and a half hours, so the job stays inside the runner's six-hour limit),
  *        WORA_PACER_DRY_RUN=1 to claim without sleeping or dispatching.
  */
 import { DatabaseSync } from 'node:sqlite';
 import {
-  claimBoundary, dispatchAt, lastBlockStart, nextBoundary, recordBoundaryDispatch, releaseBoundaryClaim,
+  BOUNDARY_HOURS, DISPATCH_MARGIN_SECONDS, PACER_MAX_SLEEP_SECONDS, claimBoundary, dispatchAt, lastBlockStart,
+  nextBoundary, pacerSleepFits, recordBoundaryDispatch,
 } from '../os/block-pacer.js';
 
 const dbPath = process.env['WORA_OS_DB'] ?? '';
 const runId = Number(process.env['GITHUB_RUN_ID'] ?? '0') || 0;
-const boundaryHours = Number(process.env['WORA_BOUNDARY_HOURS'] ?? '6') || 6;
-const maxSleep = Number(process.env['WORA_PACER_MAX_SLEEP_SECONDS'] ?? '19800') || 19800;
+const boundaryHours = Number(process.env['WORA_BOUNDARY_HOURS'] ?? String(BOUNDARY_HOURS)) || BOUNDARY_HOURS;
+const maxSleep = Number(process.env['WORA_PACER_MAX_SLEEP_SECONDS'] ?? String(PACER_MAX_SLEEP_SECONDS)) || PACER_MAX_SLEEP_SECONDS;
 const dryRun = process.env['WORA_PACER_DRY_RUN'] === '1';
 const api = (process.env['GITHUB_API_URL'] || 'https://api.github.com').replace(/\/$/u, '');
 const repo = process.env['GITHUB_REPOSITORY'] ?? '';
 const token = process.env['GITHUB_TOKEN'] ?? '';
 
 if (!dbPath) { console.error('WORA_OS_DB is required'); process.exit(2); }
+
+// The assertion first, before the store is opened and before anything is claimed: a
+// boundary that cannot be slept to is a configuration failure and must fail here.
+const fit = pacerSleepFits({ boundaryHours, marginSeconds: DISPATCH_MARGIN_SECONDS, maxSleepSeconds: maxSleep });
+if (!fit.fits) {
+  console.log(`PACER dispatch=no reason=${fit.reason}`);
+  console.error(`::error::${fit.reason}`);
+  process.exit(2);
+}
+console.log(`PACER config boundary_hours=${boundaryHours} margin_seconds=${DISPATCH_MARGIN_SECONDS} required_sleep_seconds=${fit.requiredSleepSeconds} cap_seconds=${maxSleep} fits=yes`);
 
 const now = new Date();
 let db;
@@ -84,40 +98,6 @@ if (dryRun) {
   process.exit(0);
 }
 if (sleepMs > 0) await new Promise((resolve) => setTimeout(resolve, sleepMs));
-
-// One job cannot sleep a whole boundary inside the runner's six-hour limit. When the
-// cap ended the sleep rather than the boundary, hand the boundary to a fresh pacer:
-// release the claim, then dispatch, so the new pacer recomputes the same boundary and
-// takes it. The chain of hops always ends at the boundary, never past it.
-const remainingMs = Date.parse(fireAt) - Date.now();
-if (remainingMs > 0) {
-  const released = releaseBoundaryClaim(db, boundary, runId);
-  console.log(`PACER_CAP remaining_seconds=${Math.round(remainingMs / 1000)} released_claim=${released ? 'yes' : 'no'}`);
-  if (!released) {
-    console.log('PACER dispatch=no reason=another run owns this boundary now, so this one hands nothing on');
-    db.close();
-    process.exit(0);
-  }
-  if (!repo || !token) {
-    console.log('PACER dispatch=no reason=GITHUB_REPOSITORY or GITHUB_TOKEN is not set');
-    db.close();
-    process.exit(0);
-  }
-  const handoff = await fetch(`${api}/repos/${repo}/actions/workflows/wora-pacer.yml/dispatches`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${token}`,
-      accept: 'application/vnd.github+json',
-      'x-github-api-version': '2022-11-28',
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({ ref: 'main', inputs: { dispatched_by: String(runId) } }),
-  });
-  const handoffText = await handoff.text();
-  console.log(`PACER_HANDOFF status=${handoff.status} body=${handoffText || '(empty)'}`);
-  db.close();
-  process.exit(0);
-}
 
 if (!repo || !token) {
   console.log('PACER dispatch=no reason=GITHUB_REPOSITORY or GITHUB_TOKEN is not set');

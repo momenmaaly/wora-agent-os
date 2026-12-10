@@ -9,7 +9,7 @@
  * and `due=false`: a gate that cannot read its own record does not let work start.
  *
  * Usage: node src/scripts/block-gate.mjs
- * Env:   WORA_OS_DB, BLOCK_START, GITHUB_OUTPUT, WORA_BOUNDARY_HOURS (default 6)
+ * Env:   WORA_OS_DB, BLOCK_START, GITHUB_OUTPUT, WORA_BOUNDARY_HOURS (default 5)
  */
 import { appendFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -18,7 +18,7 @@ import { isBlockDue, lastBlockStart, recordBlockStart } from '../os/block-pacer.
 const dbPath = process.env['WORA_OS_DB'] ?? '';
 const blockStart = process.env['BLOCK_START'] ?? '';
 const out = process.env['GITHUB_OUTPUT'] ?? '';
-const boundaryHours = Number(process.env['WORA_BOUNDARY_HOURS'] ?? '6') || 6;
+const boundaryHours = Number(process.env['WORA_BOUNDARY_HOURS'] ?? '5') || 5;
 
 const emit = (due, reason) => {
   console.log(`GATE due=${due ? 'yes' : 'no'} reason=${reason}`);

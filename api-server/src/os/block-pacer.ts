@@ -15,7 +15,20 @@ import type { DatabaseSync } from 'node:sqlite';
  * four scheduled starts in 41 slots, with gaps of 9h34m, 15h51m, 13h43m and 14h32m
  * between block starts, which is why a second, self-driven mechanism is wanted at all.
  */
-export const BOUNDARY_HOURS = 6;
+/**
+ * The boundary: five hours.
+ *
+ * Five, not six, because one runner job cannot sleep a six-hour boundary inside its own
+ * six-hour limit: the sleep cap is five and a half hours, so a six-hour boundary would
+ * end the sleep early and hand the boundary on in a second state transition at the
+ * moment the chain is most fragile. `pacerSleepFits` asserts the relationship at startup
+ * instead, so a boundary that stops fitting fails in seconds with both numbers named.
+ * Five hours is also a tighter bound on the gap than six.
+ */
+export const BOUNDARY_HOURS = 5;
+
+/** The pacer's sleep cap: five and a half hours, inside the runner's six-hour limit. */
+export const PACER_MAX_SLEEP_SECONDS = 19_800;
 
 export const PACER_SCHEMA = `
 CREATE TABLE IF NOT EXISTS os_block_starts (
@@ -123,6 +136,51 @@ export function dispatchAt(boundaryAt: string, marginSeconds: number = DISPATCH_
   return new Date(at + marginSeconds * 1000).toISOString();
 }
 
+export interface FitInput {
+  boundaryHours: number;
+  marginSeconds: number;
+  maxSleepSeconds: number;
+}
+
+export interface FitVerdict {
+  fits: boolean;
+  requiredSleepSeconds: number;
+  reason: string;
+}
+
+/**
+ * Does the boundary plus the margin fit strictly inside the sleep cap?
+ *
+ * This is the assertion, not a state machine. A pacer that cannot sleep to its own
+ * dispatch instant has no correct thing to do at the cap: dispatching early makes the
+ * gate refuse the block, and handing the boundary to another pacer adds a second
+ * transition at the worst moment. So the pacer refuses to run at all, in seconds, and
+ * names the two numbers and which one to change.
+ */
+export function pacerSleepFits(input: FitInput): FitVerdict {
+  const required = input.boundaryHours * 3_600 + input.marginSeconds;
+  if (!Number.isFinite(required) || !Number.isFinite(input.maxSleepSeconds)) {
+    return {
+      fits: false,
+      requiredSleepSeconds: Number.NaN,
+      reason: `the boundary (${input.boundaryHours} hours) and the cap (${input.maxSleepSeconds} seconds) cannot be compared as numbers`,
+    };
+  }
+  if (required >= input.maxSleepSeconds) {
+    const highestBoundary = Math.floor((input.maxSleepSeconds - input.marginSeconds) / 3_600 * 100) / 100;
+    return {
+      fits: false,
+      requiredSleepSeconds: required,
+      reason: `a ${input.boundaryHours}-hour boundary plus the ${input.marginSeconds}-second margin needs ${required} seconds of sleep and the cap is ${input.maxSleepSeconds}: set WORA_BOUNDARY_HOURS to ${highestBoundary} or less, or raise WORA_PACER_MAX_SLEEP_SECONDS above ${required}`,
+    };
+  }
+  return {
+    fits: true,
+    requiredSleepSeconds: required,
+    reason: `${required} seconds of sleep fits inside the ${input.maxSleepSeconds}-second cap`,
+  };
+}
+
 export interface ClaimInput {
   boundaryAt: string;
   now: Date;
@@ -159,18 +217,3 @@ export function recordBoundaryDispatch(db: DatabaseSync, boundaryAt: string, dis
     .run(dispatchedRun, note, boundaryAt);
 }
 
-/**
- * Give a claim back, so a fresh pacer can take the same boundary.
- *
- * One runner job cannot sleep a whole six-hour boundary, so a pacer that reaches its
- * sleep cap before the boundary hands the boundary on: it releases the claim and
- * dispatches a new pacer, which recomputes the same boundary and takes it. Only the
- * run that owns the claim may release it, and only while it has dispatched nothing.
- */
-export function releaseBoundaryClaim(db: DatabaseSync, boundaryAt: string, runId: number): boolean {
-  ensurePacerTables(db);
-  const del = db.prepare(
-    'DELETE FROM os_block_boundaries WHERE boundary_at = ? AND claimed_by_run = ? AND dispatched_run IS NULL',
-  ).run(boundaryAt, runId);
-  return Number(del.changes) === 1;
-}
