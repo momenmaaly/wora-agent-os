@@ -4,6 +4,11 @@ The first row of the stage C score series: what the shipped `routing.tsp` solver
 actually achieves, measured before anything is changed, so a later claim has
 something to be better than.
 
+**This is the row the score series starts from.** Measured 2026-12-10 (Cairo) at
+`896f259cc7b9e3a950922fbf3247e9be2af6945e`, on these 40 instances and this seed.
+Every later candidate is scored against this row; a candidate that does not report
+its gap against these instances has not been measured.
+
 ## What was measured
 
 | Field | Value |
@@ -120,3 +125,8 @@ All 40 results came back `method=nearest-neighbor+2-opt`, `status=approximate`,
   another. Four instances are more than 5% off, and 18 are within 0.5%.
 - One seed. These are 40 instances from one seed at one size; nothing here measures how
   the gap moves with `n`, and the next row of the series should.
+- **The solver cannot express an exact answer above 14 points.** `exactLimit` is
+  `min(14, ...)`, so no caller can raise it and any instance above 14 is measured
+  against a heuristic by construction. That ceiling is the argument for the bench's
+  larger instances, each with an independently proven optimum, not for keeping the
+  bench small.
