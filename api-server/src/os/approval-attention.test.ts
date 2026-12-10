@@ -79,11 +79,15 @@ test('a push is described as a change to the repo, and the ref, tool and class s
     }],
     expired: [],
   });
-  assert.match(message, /نشر تعديل على الكود في مستودع scratch\/gate/u);
+  assert.match(message, /نشر تعديل على الكود/u);
   assert.ok(!message.includes('msn_1'), 'the ref is an implementation detail and does not belong in the text');
+  assert.ok(!message.includes('scratch/gate'), 'the branch is not the repository, and naming it as one tells him something false');
   assert.ok(!/class C|code\.push/u.test(message), 'the tool and its class stay in the print contract');
   assert.match(message, /الشغل واقف لحد ما ترد/u);
-  assert.match(message, /للرد: 1 ok/u);
+  assert.match(message, /رد بـ ١ تمام أو ١ لا/u);
+  assert.match(message, /أنا بشيك كل ٥ دقايق/u);
+  // The window belongs on the item line: he needs to know whether he must decide now.
+  assert.match(message, /\(فاضل حوالي ٢٤ ساعة\)/u);
 });
 
 test('a tool with no Arabic phrase falls back to a generic line and is reported as untranslated', () => {
@@ -126,7 +130,7 @@ test('a pending approval is announced once, not on every cycle', async () => {
   const first = await approvalAttentionTick({ workspaceId: ws, notify: ok(sent) });
   assert.equal(sent.length, 1);
   assert.equal(first.acted, true);
-  assert.match(sent[0]!, /وورا محتاجة قرارك/u);
+  assert.match(sent[0]!, /وورا عايزة موافقتك/u);
   assert.match(sent[0]!, /40\.00 دولار/u);
   const second = await approvalAttentionTick({ workspaceId: ws, notify: ok(sent) });
   assert.equal(sent.length, 1);

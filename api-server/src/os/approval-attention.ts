@@ -174,24 +174,29 @@ function expiredView(row: Record<string, string | number | null>): ExpiredApprov
  */
 export function arabicAction(item: { toolId: string; target: string; amountUsd: number | null }): { text: string; translated: boolean } {
   const tool = (item.toolId || '').toLowerCase();
-  const repo = (item.target || '').split('#')[0];
-  if (tool === 'code.push' || tool.startsWith('git.push')) {
-    return { text: repo ? `نشر تعديل على الكود في مستودع ${repo}` : 'نشر تعديل على الكود', translated: true };
-  }
+  // No target and no repo name in the sentence: the ref is a fact about the
+  // implementation, and a branch he cannot evaluate does no work in a line he has
+  // to act on. An amount is different: he can judge money, so it stays.
+  if (tool === 'code.push' || tool.startsWith('git.push')) return { text: 'نشر تعديل على الكود', translated: true };
   if (tool === 'code.repair') return { text: 'إصلاح الكود في نسخة مؤقتة وتشغيل الاختبارات', translated: true };
   if (item.amountUsd !== null && tool) return { text: `تحصيل مبلغ ${item.amountUsd.toFixed(2)} دولار`, translated: true };
   return { text: 'تنفيذ إجراء محتاج موافقتك', translated: false };
 }
 
+/** Arabic-Indic digits: he types on an Arabic keyboard, so the numbers he sees are the ones he can send back. */
+function ar(value: number | string): string {
+  return String(value).replace(/[0-9]/gu, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]!);
+}
+
 function pendingHeader(count: number): string {
-  if (count === 1) return 'وورا محتاجة قرارك: موافقة واحدة في الانتظار.';
-  if (count === 2) return 'وورا محتاجة قرارك: موافقتين في الانتظار.';
-  return `وورا محتاجة قرارك: ${count} موافقات في الانتظار.`;
+  if (count === 1) return 'وورا عايزة موافقتك: حاجة واحدة مستنية.';
+  if (count === 2) return 'وورا عايزة موافقتك: حاجتين مستنيين.';
+  return `وورا عايزة موافقتك: ${ar(count)} حاجات مستنية.`;
 }
 
 function expiredHeader(count: number): string {
-  if (count === 1) return 'طلب واحد انتهت مدته من غير رد ومش ممكن الموافقة عليه:';
-  return `${count} طلبات انتهت مدتها من غير رد ومش ممكن الموافقة عليها:`;
+  if (count === 1) return 'حاجة واحدة انتهت مدتها من غير رد ومش ممكن الموافقة عليها:';
+  return `${ar(count)} حاجات انتهت مدتها من غير رد ومش ممكن الموافقة عليها:`;
 }
 
 /**
@@ -200,18 +205,21 @@ function expiredHeader(count: number): string {
  * older notice cannot land on a newer approval.
  */
 function replyHint(count: number): string {
+  // Five minutes is the design. A vague interval is the thing that makes him
+  // wonder whether his reply was lost.
   return count === 1
-    ? 'للرد: 1 ok موافقة، أو 1 لا رفض. بشوف الرسايل كل كام دقيقة.'
-    : 'للرد: رقم الطلب وبعده ok أو لا، مثال 1 ok. بشوف الرسايل كل كام دقيقة.';
+    ? 'رد بـ ١ تمام أو ١ لا. أنا بشيك كل ٥ دقايق.'
+    : 'رد برقم الطلب وبعده تمام أو لا، مثال: ١ تمام. أنا بشيك كل ٥ دقايق.';
 }
 
-/** The deadline is worth a clause only when it is close enough to change what he does next. */
-function soonestClause(pending: PendingApproval[]): string {
-  const values = pending.map((item) => item.minutesLeft).filter((value): value is number => value !== null);
-  if (!values.length) return '';
-  const soonest = Math.min(...values);
-  if (soonest > 360) return '';
-  return `فاضل ${Math.max(1, Math.round(soonest / 60))} ساعات على انتهاء المدة.`;
+/**
+ * How long is left, on the item line, because he needs to know whether he has to
+ * decide now. Rounded to hours: minutes on a day-long window is false precision.
+ */
+function timeLeft(minutesLeft: number | null): string {
+  if (minutesLeft === null) return '';
+  if (minutesLeft < 60) return ' (فاضل أقل من ساعة)';
+  return ` (فاضل حوالي ${ar(Math.round(minutesLeft / 60))} ساعة)`;
 }
 
 /**
@@ -225,12 +233,14 @@ function listedPending(pending: PendingApproval[]): string[] {
   const texts = pending.slice(0, MAX_LISTED).map((item) => arabicAction(item).text);
   const counts = new Map<string, number>();
   for (const text of texts) counts.set(text, (counts.get(text) ?? 0) + 1);
-  return texts.map((text, index) => {
-    if ((counts.get(text) ?? 0) < 2) return text;
-    // Six characters of the ref: enough to tell two identical actions apart, short
-    // enough not to read as a database key on a phone.
-    const ref = (pending[index]!.target || '').split('#')[1] || '';
-    return ref ? `${text} (#${ref.slice(-6)})` : text;
+  return pending.slice(0, MAX_LISTED).map((item, index) => {
+    const base = texts[index]!;
+    // Two approvals for the same action read identically, so the number would be
+    // the only thing telling them apart. Six characters of the ref appear only
+    // then: enough to separate them, short enough not to read as a database key.
+    const ref = (item.target || '').split('#')[1] || '';
+    const tag = (counts.get(base) ?? 0) > 1 && ref ? ` (#${ref.slice(-6)})` : '';
+    return `${base}${tag}.${timeLeft(item.minutesLeft)}`;
   });
 }
 
@@ -239,10 +249,8 @@ export function buildAttentionMessage(input: { pending: PendingApproval[]; expir
   const parts: string[] = [];
   if (input.pending.length > 0) {
     parts.push(pendingHeader(input.pending.length));
-    parts.push(listedPending(input.pending).map((text, index) => `${index + 1}. ${text}.`).join('\n'));
-    if (input.pending.length > MAX_LISTED) parts.push(`وفيه ${input.pending.length - MAX_LISTED} كمان.`);
-    const soon = soonestClause(input.pending);
-    if (soon) parts.push(soon);
+    parts.push(listedPending(input.pending).map((text, index) => `${ar(index + 1)}. ${text}`).join('\n'));
+    if (input.pending.length > MAX_LISTED) parts.push(`وفيه ${ar(input.pending.length - MAX_LISTED)} كمان.`);
     // The one fact he needs about the system: nothing moves until he answers.
     // No pointer to the app either: nothing runs one, and a notice that sends him
     // to a door that does not open spends the only channel there is.
