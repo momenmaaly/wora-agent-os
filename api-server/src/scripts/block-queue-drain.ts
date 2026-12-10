@@ -17,6 +17,7 @@
  *   WORA_QUEUE_BUDGET_MS   the cap for the whole drain (default 120000)
  */
 import { drainQueue, OPEN_STATUSES, summarizeQueue } from '../os/queue-block.js';
+import { formatMissionTaskTrace, readMissionTaskTrace } from '../os/mission-plan-trace.js';
 
 const startedAtMs = Date.now();
 const workspaceId = (process.env['WORA_OS_WORKSPACE_ID'] ?? '').trim();
@@ -50,6 +51,17 @@ try {
     spentMs: Date.now() - startedAtMs,
     queue: summarizeQueue(result.after),
   })}`);
+  // The same trace the fixture path prints, on the path a block actually uses. A
+  // mission drained from the backlog is the one that can fail in ways nobody can read
+  // afterwards: block 9 of 2026-12-10 executed one, it failed, and the log carried a
+  // count and no task. Printed after the QUEUE_DRAIN line so that line stays where a
+  // reader and the block both expect it.
+  for (const tick of executed) {
+    if (!tick.missionId) continue;
+    for (const line of formatMissionTaskTrace(tick.missionId, readMissionTaskTrace(tick.missionId, workspaceId))) console.log(line);
+    const mission = result.after.missions.find((row) => row.id === tick.missionId);
+    console.log(`mission ${tick.missionId} status=${mission?.status ?? 'unknown'} outcome=${mission?.outcomeStatus ?? 'unknown'} reason=${String(tick.reason ?? 'none').slice(0, 400)}`);
+  }
 } catch (error) {
   const failure = error instanceof Error ? error.message : String(error);
   console.log(`QUEUE_DRAIN_FAILED ${JSON.stringify({ failure: failure.slice(0, 300), spentMs: Date.now() - startedAtMs })}`);
