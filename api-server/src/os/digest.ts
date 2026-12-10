@@ -10,7 +10,11 @@ import { getOsDb } from './db.js';
  */
 export interface DigestResult {
   text: string;
-  counts: { items: number; completed: number; failed: number; awaiting: number; other: number; unknown: number };
+  counts: {
+    items: number; completed: number; failed: number; awaiting: number; other: number; unknown: number;
+    /** Missions in the store, split by where their work came from. Never summed. */
+    runs: number; queuedRuns: number; fixtureRuns: number;
+  };
 }
 
 const oneLine = (value: unknown, max = 220): string => String(value ?? '').replace(/\s+/gu, ' ').trim().slice(0, max);
@@ -33,6 +37,22 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
   if (!items.length && !pendingApprovals.length) {
     throw new Error('the store has no backlog items and no approvals: refusing to render an empty digest');
   }
+
+  /* Every mission in the store, labelled by where its work came from: a mission a
+     backlog item names is queued work, and a mission no backlog item names is a
+     fixture the block ran to prove the runtime works. The label is the store's own
+     fact rather than a run's claim, and the two are counted apart so a self-test
+     can never inflate the queue's figures. */
+  const runs = db.prepare(`
+    SELECT m.id, m.status, m.outcome_status, m.created_at, b.id AS backlog_id
+    FROM os_missions m
+    LEFT JOIN os_master_mission_backlog b ON b.mission_id = m.id AND b.workspace_id = m.workspace_id
+    WHERE m.workspace_id = ?
+    ORDER BY m.created_at DESC
+    LIMIT 50
+  `).all(workspaceId) as Array<Record<string, unknown>>;
+  const queuedRuns = runs.filter((run) => run['backlog_id']);
+  const fixtureRuns = runs.filter((run) => !run['backlog_id']);
 
   const approvalOf = (missionId: unknown) => db.prepare(
     'SELECT id, status, tool_id, action_class FROM os_approvals WHERE workspace_id = ? AND mission_id = ? ORDER BY created_at DESC LIMIT 1',
@@ -131,6 +151,19 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
   lines.push(storeLine, '');
   lines.push(`Missions: ${items.length} in the queue - ${bucket.completed.length} completed, ${bucket.failed.length} failed, ${bucket.awaiting_approval.length} awaiting your approval, ${bucket.other.length} in progress or pending.`, '');
 
+  /* Fixtures are named here rather than folded in: "1 fixture, 0 queued" is the
+     truth on a block that only ran its self-test, and a total that hid the
+     difference would read as a day of queued work that never happened. */
+  if (runs.length) {
+    lines.push(`Runs: ${runs.length} missions in the store - ${queuedRuns.length} from the queue, ${fixtureRuns.length} fixtures (self-tests that prove the runtime works, not queued work).`, '');
+    lines.push('## Runs');
+    for (const run of runs) {
+      const source = run['backlog_id'] ? 'queued' : 'fixture';
+      lines.push(`- \`${String(run['id'])}\` [${source}] ${String(run['status'] ?? 'unknown')} (${String(run['outcome_status'] ?? 'unverified')})`);
+    }
+    lines.push('');
+  }
+
   if (bucket.awaiting_approval.length) {
     lines.push('## Waiting on you');
     for (const item of bucket.awaiting_approval) {
@@ -182,6 +215,10 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
 
   return {
     text: `${lines.join('\n')}\n`,
-    counts: { items: items.length, completed: bucket.completed.length, failed: bucket.failed.length, awaiting: bucket.awaiting_approval.length, other: bucket.other.length, unknown: unknown.length },
+    counts: {
+      items: items.length, completed: bucket.completed.length, failed: bucket.failed.length,
+      awaiting: bucket.awaiting_approval.length, other: bucket.other.length, unknown: unknown.length,
+      runs: runs.length, queuedRuns: queuedRuns.length, fixtureRuns: fixtureRuns.length,
+    },
   };
 }
