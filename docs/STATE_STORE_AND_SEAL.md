@@ -121,6 +121,53 @@ So the workflow now does three things it did not do before:
 A step that cannot verify now says so and fails, rather than passing because it did
 not look.
 
+## A store hash changes when nothing happened
+
+A block that performs no work still changes the store file, so a hash comparison
+inside a single block proves nothing. Opening the store read-write takes the writer
+lease: `src/os/db.ts` writes the `os_runtime_leases` row on open, an insert-or-update
+that bumps `epoch`, `heartbeat_at` and `expires_at`. The row keeps its length, so the
+file keeps its size and changes its sha256.
+
+Measured on 10 December 2026 at 5f43d75, on copies of one seeded store:
+
+| What ran against the copy | sha256 of `wora-os.db` | bytes |
+| --- | --- | --- |
+| untouched copy | `89a2318c…` | 4096, with the write-ahead log alongside |
+| `store-inspect.mjs`, which opens `readOnly: true` | `89a2318c…` unchanged | 4096 |
+| `queue-digest.mjs`, which opens read-write | changed | 1224704, the log folded in on close |
+| the same digest twice more, on the folded file | a different hash each time | 1224704 every time |
+
+`cmp` between two consecutive digest runs found exactly 25 differing bytes, all inside
+the `os_runtime_leases` row: the owner token and the two timestamps. Nothing else in
+the file differed, and the rendered digest named the same counts and the same store
+timestamp both times.
+
+What that means for assertions:
+
+- The valid continuity comparison is across blocks: block N's store hash before it
+  works equals block N-1's store hash after it finished. That held for every boundary
+  in the three-block proof of 10 December 2026.
+- "before equals after, because this block only reads" is invalid for any block that
+  opens the store read-write. It will fail every time, for a reason that has nothing to
+  do with continuity.
+- Three legitimate alternatives if such an assertion is ever wanted: open the store
+  `readOnly`, as `store-inspect.mjs` does; exclude the `os_runtime_leases` row from the
+  comparison; or compare counts and item statuses instead of the file hash.
+
+Freshness is a separate question, and the lease row does not answer it. The digest's
+"last written" line is `MAX(updated_at)` over `os_master_mission_backlog`,
+`os_missions` and `os_approvals`, so it reports when work happened, not when something
+looked at the store. On 10 December block three printed `Store: last written
+2026-12-10T05:00:17.975Z`, which was block two's drain, while block three's own open
+had already renewed the lease.
+
+The lease stays on every open, including a block that does no work. It is what stops
+two processes writing the one store at once, it is taken in the same open path that
+runs migrations, and a read-only open cannot migrate a store older than the code. The
+cost is that a store hash is not a freshness signal, and the digest's own line covers
+that.
+
 ## Carry-over was not proven before 9 December 2026
 
 Nothing written before that date, in this repository's documents, its reports or in
