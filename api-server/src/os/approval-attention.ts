@@ -426,7 +426,7 @@ export async function approvalAttentionTick(input: {
   if (plan.coolingDown) return result;
 
   const message = plan.message;
-  const notify = input.notify ?? ((text: string) => sendOwnerMessage(text));
+  const notify = input.notify ?? ((text: string) => sendOwnerMessage(text, { caller: 'approval-attention' }));
   const notification = await notify(message);
   result.message = message;
   result.notification = notification;

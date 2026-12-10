@@ -39,7 +39,7 @@ import { getOsDb, audit, nowIso } from './db.js';
 import { decideApproval } from './governance.js';
 import { reconcileApprovals, type ReconcileOutcome } from './approval-reconcile.js';
 import { parseApprovalReply, acceptanceLine, type NoticeMapping, type ReplyIntent } from './approval-reply.js';
-import { notificationStatus, sendOwnerMessage, type NotifyResult } from './notify.js';
+import { notificationStatus, sendOwnerMessage, ownerSendEnabled, SEND_FLAG, type NotifyResult } from './notify.js';
 
 /** The owner's private chat with the bot, and the only sender that is ever read. */
 export const OWNER_CHAT_ID = 1439076741;
@@ -56,12 +56,13 @@ const POLL_BUDGET_MS = 45_000;
 export const STALE_AFTER_MS = 45 * 60_000;
 
 const DEFAULT_API_BASE = 'https://api.telegram.org';
-const SEND_FLAG = 'WORA_TELEGRAM_SEND';
 
-/** True only when the flag is set to 1. Anything else, including unset, is off. */
-export function ownerSendEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return (env[SEND_FLAG] ?? '').trim() === '1';
-}
+/**
+ * The send flag lives in the transport, not here: one switch in front of every
+ * outbound message is the only version of it that stays true when a caller is
+ * added. Re-exported so a reader of this module does not have to know that.
+ */
+export { ownerSendEnabled };
 
 /**
  * The bot token is in the request URL, so an error message that carries the URL
@@ -286,7 +287,7 @@ export function decisionConfirmation(decisions: InboxDecision[]): string {
 }
 
 /** What a message that is not a reply to a notice gets. One line, and it does not invite requests. */
-export const NOT_A_REPLY_LINE = 'مش بستقبل طلبات هنا. برد على رسالة الموافقة: 1 تمام أو 1 لا.';
+export const NOT_A_REPLY_LINE = 'لسه مش باخد طلبات من هنا. للرد على موافقة: 1 تمام أو 1 لا.';
 
 function refusalLine(intent: ReplyIntent): string | null {
   switch (intent.kind) {
@@ -369,10 +370,8 @@ async function handleUpdate(update: Record<string, unknown>, context: HandleCont
 }
 
 async function sendOwnerNotice(text: string, context: HandleContext): Promise<NotifyResult> {
-  if (!ownerSendEnabled(context.env)) {
-    return { delivered: false, provider: 'telegram', messageId: null, error: `send flag is off (${SEND_FLAG}=1 turns it on)`, skipped: true };
-  }
-  return sendOwnerMessage(text, { env: context.env, fetchImpl: context.fetchImpl });
+  // The flag is enforced in the transport, for this caller and every other one.
+  return sendOwnerMessage(text, { env: context.env, fetchImpl: context.fetchImpl, caller: 'owner-inbox' });
 }
 
 /* -------------------------------------------------------------- one poll */
