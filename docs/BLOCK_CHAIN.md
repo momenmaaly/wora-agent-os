@@ -115,6 +115,18 @@ Three properties the step has to keep, and the tests that hold them:
 - Read back before the gate. The seed prints the row as the store returns it, not the
   write it attempted, and the gate then reads the same file the seed wrote.
 
+Why the seed does not take the store's writer lease. The lease is an application-level row
+that `getOsDb` enforces; the seed writes with a raw `DatabaseSync`, exactly as
+`block-gate.mjs` already does, so the lease is not what protects this path. The seed and
+the gate are consecutive steps in the same job against the same file, and the seed
+publishes that file with `checkpoint-store upload` before the gate reads it, so there is
+nothing to serialise. Taking a lease in the seed that the gate does not take would make
+the two steps disagree about who owns the store, which would be a worse bug than the one
+the lease exists to prevent. The migration follows the same principle: a guarded
+`ALTER TABLE ADD COLUMN` and nothing else, no rebuild and no backfill, so a second run
+does nothing and says so, and rows from before the column keep a null source rather than
+an invented one.
+
 Measured on 10 December 2026 against a scratch store: the gate refused with
 `GATE due=no reason=no block start is recorded yet`; the seed printed
 `SEED recorded=yes block_start_at=2026-12-10T06:35:17Z source=run 48488565729`; a second

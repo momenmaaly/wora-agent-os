@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
   BOUNDARY_HOURS, DISPATCH_MARGIN_SECONDS, PACER_MAX_SLEEP_SECONDS, claimBoundary, dispatchAt, hoursBetween,
-  isBlockDue, lastBlockStart, latestBlockStartRow, nextBoundary, pacerSleepFits, recordBlockStart,
+  ensurePacerTables, isBlockDue, lastBlockStart, latestBlockStartRow, nextBoundary, pacerSleepFits, recordBlockStart,
 } from './block-pacer.js';
 
 const at = (iso: string): Date => new Date(iso);
@@ -170,4 +170,18 @@ test('a store written before the provenance column gains it instead of failing',
   assert.equal(old?.source, null, 'an old row has no provenance, and that is said rather than invented');
   recordBlockStart(db, '2026-12-10T06:35:17.000Z', new Date('2026-12-10T11:20:00.000Z'), 'run 48488565729');
   assert.equal(latestBlockStartRow(db)?.source, 'run 48488565729');
+});
+
+test('the column migration says whether it added anything, and the second run changes nothing', () => {
+  const db = fresh();
+  db.exec('CREATE TABLE os_block_starts (block_start_at TEXT PRIMARY KEY, recorded_at TEXT NOT NULL)');
+  db.prepare('INSERT INTO os_block_starts (block_start_at, recorded_at) VALUES (?, ?)')
+    .run('2026-12-09T18:00:00.000Z', '2026-12-09T18:00:05.000Z');
+  assert.equal(ensurePacerTables(db).addedSourceColumn, true, 'an old table gains the column, and says so');
+  assert.equal(ensurePacerTables(db).addedSourceColumn, false, 'the second run does nothing and says so');
+  const rows = db.prepare('SELECT block_start_at, source FROM os_block_starts').all() as Array<{ block_start_at: string; source: string | null }>;
+  assert.equal(rows.length, 1, 'no rebuild, no copy, no extra row');
+  assert.equal(rows[0]?.source, null, 'the old row keeps a null source rather than an invented one');
+  const created = fresh();
+  assert.equal(ensurePacerTables(created).addedSourceColumn, false, 'a new table already has the column');
 });

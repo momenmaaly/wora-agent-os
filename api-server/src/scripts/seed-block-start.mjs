@@ -16,7 +16,7 @@
  * Env:   WORA_OS_DB
  */
 import { DatabaseSync } from 'node:sqlite';
-import { latestBlockStartRow, recordBlockStart } from '../os/block-pacer.js';
+import { ensurePacerTables, latestBlockStartRow, recordBlockStart } from '../os/block-pacer.js';
 
 const iso = (process.argv[2] ?? '').trim();
 const source = (process.argv[3] ?? '').trim();
@@ -34,6 +34,10 @@ if (!source) {
 
 const db = new DatabaseSync(dbPath);
 db.exec('PRAGMA busy_timeout = 5000;');
+
+// Say what the schema did, so a reader can tell an old store from a new one.
+const tables = ensurePacerTables(db);
+console.log(`SEED schema source_column=${tables.addedSourceColumn ? 'added to an existing table' : 'already present, nothing changed'}`);
 
 const before = latestBlockStartRow(db);
 if (before) {

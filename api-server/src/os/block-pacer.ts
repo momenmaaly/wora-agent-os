@@ -44,13 +44,26 @@ CREATE TABLE IF NOT EXISTS os_block_boundaries (
   note TEXT
 )`;
 
-export function ensurePacerTables(db: DatabaseSync): void {
+export interface PacerTables {
+  /** True only when this call added the provenance column to an existing table. */
+  addedSourceColumn: boolean;
+}
+
+/**
+ * Create the pacer's tables if they are missing, and add the provenance column in place
+ * if an older store lacks it.
+ *
+ * The migration is a guarded `ALTER TABLE ... ADD COLUMN` and nothing else: no rebuild,
+ * no copy, no backfill. Rows written before the column existed keep a null source, which
+ * is correct rather than incomplete, because those rows genuinely have no provenance and
+ * inventing one would be worse than an empty field. Calling this twice is a no-op the
+ * second time, and the return value says which of the two happened.
+ */
+export function ensurePacerTables(db: DatabaseSync): PacerTables {
   db.exec(PACER_SCHEMA);
-  /* A store written before the provenance column existed still has to open. The column
-     is added in place, so an old store keeps its rows and gains the column empty. */
-  if (!hasColumn(db, 'os_block_starts', 'source')) {
-    db.exec('ALTER TABLE os_block_starts ADD COLUMN source TEXT');
-  }
+  if (hasColumn(db, 'os_block_starts', 'source')) return { addedSourceColumn: false };
+  db.exec('ALTER TABLE os_block_starts ADD COLUMN source TEXT');
+  return { addedSourceColumn: true };
 }
 
 function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
