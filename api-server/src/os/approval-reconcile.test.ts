@@ -24,6 +24,7 @@ mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true });
 const { createApproval, decideApproval, setActionBudget } = await import('./governance.js');
 const { expireStaleApprovals } = await import('./approval-attention.js');
 const { reconcileApprovals } = await import('./approval-reconcile.js');
+const { getOsDb: _db } = await import('./db.js');
 const { getOsDb } = await import('./db.js');
 
 let counter = 0;
@@ -60,6 +61,14 @@ function seed(workspaceId: string, options: { withApproval?: boolean; expiresInM
   return { masterId, missionId, backlogId, taskId, approvalId };
 }
 
+/** Mark an approval as announced, which is what the send path records. */
+function announce(workspaceId: string, approvalId: string) {
+  const row = getOsDb().prepare('SELECT value FROM os_settings WHERE workspace_id = ? AND key = ?').get(workspaceId, 'approval.attention') as { value?: string } | undefined;
+  const ids = row?.value ? (JSON.parse(row.value) as { ids?: string[] }).ids ?? [] : [];
+  getOsDb().prepare('INSERT INTO os_settings (workspace_id, key, value, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(workspace_id, key) DO UPDATE SET value = excluded.value')
+    .run(workspaceId, 'approval.attention', JSON.stringify({ ids: [...ids, approvalId], attemptedAt: new Date().toISOString() }), new Date().toISOString());
+}
+
 const missionStatus = (id: string) => (getOsDb().prepare('SELECT status FROM os_missions WHERE id = ?').get(id) as { status: string }).status;
 const itemStatus = (id: string) => (getOsDb().prepare('SELECT status, blocker_reason FROM os_master_mission_backlog WHERE id = ?').get(id) as { status: string; blocker_reason: string });
 const events = (masterId: string) => (getOsDb().prepare('SELECT event, detail FROM os_master_mission_events WHERE master_id = ? ORDER BY created_at ASC').all(masterId) as Array<{ event: string; detail: string }>);
@@ -88,6 +97,19 @@ test('the tick does not retry an item whose approval was denied', async () => {
   assert.match(item.blocker_reason, /not this patch/u);
   const attempts = (getOsDb().prepare('SELECT attempts FROM os_master_mission_backlog WHERE id = ?').get(seeded.backlogId) as { attempts: number }).attempts;
   assert.equal(attempts, 0, 'a denial is a decision, not a failure to retry');
+});
+
+test('an expiry he was never told about is reported and left alone, not re-asked', () => {
+  const ws = 'wora-reconcile-unannounced';
+  const seeded = seed(ws, { expiresInMinutes: 5 });
+  const later = new Date(Date.now() + 2 * 60 * 60_000);
+  expireStaleApprovals({ workspaceId: ws, now: later });
+  const results = reconcileApprovals({ workspaceId: ws, now: later });
+  assert.equal(results[0]!.outcome, 'waiting');
+  assert.match(results[0]!.reason, /never|no notice|before any notice/u);
+  assert.equal(approvalRows(seeded.missionId).length, 1, 'nothing was raised for a question he never saw');
+  assert.equal(missionStatus(seeded.missionId), 'awaiting_approval');
+  assert.equal(itemStatus(seeded.backlogId).status, 'running');
 });
 
 after(() => rmSync(TMP, { recursive: true, force: true }));
@@ -146,6 +168,7 @@ test('a denied request blocks the item with the decision and records the event',
 test('an expiry raises exactly one fresh request, and the second expiry blocks', () => {
   const ws = 'wora-reconcile-renew';
   const seeded = seed(ws, { expiresInMinutes: 5 });
+  announce(ws, seeded.approvalId!);
   const later = new Date(Date.now() + 2 * 60 * 60_000);
   expireStaleApprovals({ workspaceId: ws, now: later });
   const first = reconcileApprovals({ workspaceId: ws, now: later });
@@ -159,6 +182,7 @@ test('an expiry raises exactly one fresh request, and the second expiry blocks',
   assert.ok(events(seeded.masterId).some((entry) => entry.event === 'approval.renewed'));
 
   // The second window closes unanswered: no third request, and the item is visible.
+  announce(ws, first[0]!.renewedApprovalId!);
   const muchLater = new Date(Date.now() + 48 * 60 * 60_000);
   expireStaleApprovals({ workspaceId: ws, now: muchLater });
   const second = reconcileApprovals({ workspaceId: ws, now: muchLater });

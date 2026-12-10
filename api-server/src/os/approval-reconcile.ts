@@ -27,6 +27,7 @@
  */
 import { getOsDb, audit, newId, nowIso } from './db.js';
 import { listMissionApprovals, renewApproval, type ApprovalRecord } from './governance.js';
+import { announcedApprovalIds } from './approval-attention.js';
 
 /** Where the one permitted renewal per approval is recorded, per workspace. */
 const RENEWAL_KEY = 'approval.renewal';
@@ -150,6 +151,18 @@ export function reconcileApprovals(input: { workspaceId: string; actor?: string;
 
     if (approval.status === 'expired' || closed) {
       const renewals = readRenewals(input.workspaceId);
+      /* Only a request he was actually told about is re-asked. A row that expired
+         before any notice reached him is not revived: raising a fresh request for
+         something he never saw would put a question in front of him that he has
+         no way to understand, and it would do it silently. The two approvals from
+         9 December are exactly this case, and they stay as they are. */
+      if (!announcedApprovalIds(input.workspaceId).includes(approval.id)) {
+        results.push({
+          missionId: mission.id, approvalId: approval.id, backlogId: item?.id ?? null, outcome: 'waiting',
+          reason: 'expired before any notice reached him, so it is reported and left alone rather than re-asked',
+        });
+        continue;
+      }
       // Either this row was already renewed, or this row is itself the renewal:
       // both mean the owner has had two chances and will not be asked a third time.
       const alreadyRenewed = renewals.renewed[approval.id] ?? (Object.values(renewals.renewed).includes(approval.id) ? approval.id : undefined);

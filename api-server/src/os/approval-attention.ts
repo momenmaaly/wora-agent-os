@@ -264,6 +264,11 @@ export function buildAttentionMessage(input: { pending: PendingApproval[]; expir
   return parts.join('\n\n');
 }
 
+/** Approval ids already announced to the owner, so a caller can tell a question he saw from one he did not. */
+export function announcedApprovalIds(workspaceId: string): string[] {
+  return readState(workspaceId).ids;
+}
+
 export interface ApprovalAttentionResult {
   /** Something changed this cycle: an approval was retired or a notice was delivered. */
   acted: boolean;
