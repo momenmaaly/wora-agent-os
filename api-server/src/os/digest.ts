@@ -38,7 +38,7 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
   }
 
   const approvalOf = (missionId: unknown) => db.prepare(
-    'SELECT id, status, tool_id, action_class, expires_at, decided_at FROM os_approvals WHERE workspace_id = ? AND mission_id = ? ORDER BY created_at DESC LIMIT 1',
+    'SELECT id, status, tool_id, action_class, expires_at, decided_at, decided_by FROM os_approvals WHERE workspace_id = ? AND mission_id = ? ORDER BY created_at DESC LIMIT 1',
   ).get(workspaceId, String(missionId)) as Record<string, unknown> | undefined;
   /* os_artifacts has no size column, so the size is measured from the content the
      store holds: a number the digest states has to come from something real. */
@@ -175,7 +175,11 @@ export function renderDigest(workspaceId: string, now = new Date()): DigestResul
        says which kind of stuck so it cannot be mistaken for a live question. */
     lines.push('## Parked on an approval that cannot be answered');
     for (const item of bucket.approval_expired) {
-      lines.push(`- \`${String(item['id'])}\` ${oneLine(item['title'], 90)} - the approval expired before a decision, so the work is stopped`);
+      const approval = item['mission_id'] ? approvalOf(item['mission_id']) : undefined;
+      const cause = String(approval?.['decided_by'] ?? '') === 'system:approval-expiry-migration'
+        ? 'a schema change expired it while it was still pending'
+        : 'the approval expired before a decision';
+      lines.push(`- \`${String(item['id'])}\` ${oneLine(item['title'], 90)} - ${cause}, so the work is stopped`);
     }
     for (const item of bucket.approval_denied) {
       lines.push(`- \`${String(item['id'])}\` ${oneLine(item['title'], 90)} - the approval was denied`);

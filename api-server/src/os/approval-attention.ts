@@ -35,6 +35,8 @@ export interface ExpiredApproval {
   toolId: string;
   actionClass: string;
   missionId: string | null;
+  /** Who retired it: the sweep, or a schema change that had to expire pending rows. */
+  decidedBy: string | null;
 }
 
 export interface PendingApproval {
@@ -83,7 +85,7 @@ export function expireStaleApprovals(input: { workspaceId: string; actor?: strin
   const db = getOsDb();
   const actor = input.actor ?? 'system:approval-expiry';
   const now = (input.now ?? new Date()).toISOString();
-  const rows = db.prepare(`SELECT id, action_summary, target, amount_usd, tool_id, action_class, mission_id FROM os_approvals
+  const rows = db.prepare(`SELECT id, action_summary, target, amount_usd, tool_id, action_class, mission_id, decided_by FROM os_approvals
     WHERE workspace_id = ? AND status = 'pending'
       AND (expires_at IS NULL OR trim(expires_at) = '' OR julianday(expires_at) <= julianday(?))`)
     .all(input.workspaceId, now) as Array<Record<string, string | number | null>>;
@@ -145,7 +147,7 @@ export function stalePendingApprovals(workspaceId: string, now: Date = new Date(
  * pending, so nothing else would ever report it.
  */
 export function expiredApprovalsAwaitingNotice(workspaceId: string, limit = 20): ExpiredApproval[] {
-  const rows = getOsDb().prepare(`SELECT id, action_summary, target, amount_usd, tool_id, action_class, mission_id FROM os_approvals
+  const rows = getOsDb().prepare(`SELECT id, action_summary, target, amount_usd, tool_id, action_class, mission_id, decided_by FROM os_approvals
     WHERE workspace_id = ? AND status = 'expired'
     ORDER BY decided_at DESC LIMIT ?`).all(workspaceId, Math.min(limit, 50)) as Array<Record<string, string | number | null>>;
   return rows.map(expiredView);
@@ -160,6 +162,7 @@ function expiredView(row: Record<string, string | number | null>): ExpiredApprov
     toolId: String(row['tool_id'] ?? ''),
     actionClass: String(row['action_class'] ?? ''),
     missionId: row['mission_id'] === undefined || row['mission_id'] === null ? null : String(row['mission_id']),
+    decidedBy: row['decided_by'] === undefined || row['decided_by'] === null ? null : String(row['decided_by']),
   };
 }
 
@@ -258,7 +261,12 @@ export function buildAttentionMessage(input: { pending: PendingApproval[]; expir
   }
   if (input.expired.length > 0) {
     parts.push(expiredHeader(input.expired.length));
-    parts.push(input.expired.slice(0, MAX_LISTED).map((item) => `- ${arabicAction(item).text}.`).join('\n'));
+    parts.push(input.expired.slice(0, MAX_LISTED).map((item) => {
+      // A schema change that expires pending rows is a different event from a
+      // window nobody answered, and he should be able to tell them apart.
+      const cause = item.decidedBy === 'system:approval-expiry-migration' ? ' (انتهت بسبب تحديث للنظام)' : '';
+      return `- ${arabicAction(item).text}.${cause}`;
+    }).join('\n'));
     parts.push('الشغل اللي كان مستنيها لسه متوقف.');
   }
   return parts.join('\n\n');
@@ -311,7 +319,7 @@ function planAttention(input: { workspaceId: string; now: Date; expired?: Expire
       ? []
       : stale.filter((item) => !state.ids.includes(item.id)).map((item) => ({
         id: item.id, actionSummary: item.actionSummary, target: item.target, amountUsd: item.amountUsd,
-        toolId: item.toolId, actionClass: item.actionClass, missionId: null,
+        toolId: item.toolId, actionClass: item.actionClass, missionId: null, decidedBy: null,
       }))),
     ...retiredEarlier.filter((item) => !seen.has(item.id)),
   ];

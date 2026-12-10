@@ -97,6 +97,25 @@ test('a tool with no Arabic phrase falls back to a generic line and is reported 
   assert.equal(arabicAction({ toolId: 'code.push', target: 'scratch/gate#wora/msn_1', amountUsd: null }).translated, true);
 });
 
+test('an expiry caused by a schema change says so, instead of reading like a window nobody answered', () => {
+  const message = buildAttentionMessage({
+    pending: [],
+    expired: [{
+      id: 'apr_m', actionSummary: 'Push x', target: 'repo#wora/msn_1', amountUsd: null,
+      toolId: 'code.push', actionClass: 'C', missionId: 'msn_1', decidedBy: 'system:approval-expiry-migration',
+    }],
+  });
+  assert.match(message, /انتهت بسبب تحديث للنظام/u);
+  const ordinary = buildAttentionMessage({
+    pending: [],
+    expired: [{
+      id: 'apr_s', actionSummary: 'Push x', target: 'repo#wora/msn_1', amountUsd: null,
+      toolId: 'code.push', actionClass: 'C', missionId: 'msn_1', decidedBy: 'system:approval-expiry',
+    }],
+  });
+  assert.ok(!ordinary.includes('تحديث للنظام'), 'the sweep is not a schema change and must not say it is');
+});
+
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 test('an approval past its expiry is retired instead of waiting forever', () => {
