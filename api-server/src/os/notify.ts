@@ -26,6 +26,14 @@ const MAX_TEXT = 4_000;
  */
 export const SEND_FLAG = 'WORA_TELEGRAM_SEND';
 
+/**
+ * How often the inbound line is read, in minutes. It lives beside the channel
+ * because the notice makes a promise about it: "I check every N minutes" is a
+ * claim about the schedule, and a hardcoded number in the text is a number that
+ * goes wrong the first time the schedule moves.
+ */
+export const POLL_INTERVAL_MINUTES = 15;
+
 /** True only when the flag is exactly 1. Unset, empty and every other value are off. */
 export function ownerSendEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return (env[SEND_FLAG] ?? '').trim() === '1';

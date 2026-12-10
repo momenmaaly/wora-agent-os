@@ -7,10 +7,16 @@
 #
 # Two things are deliberate and must not be "simplified":
 #
-#   * No schedule yet, and the send side is off unless WORA_TELEGRAM_SEND is set
-#     to 1 as a repository variable. This workflow can be dispatched today and it
-#     reads and records without messaging anyone; a schedule added by accident
-#     cannot turn into messages he did not ask for.
+#   * No schedule in this file yet. The cadence is 15 minutes, one constant
+#     (`POLL_INTERVAL_MINUTES` in api-server/src/os/notify.ts, which the notice's
+#     own sentence is built from so the text cannot promise a different interval
+#     than the schedule keeps). The cron is armed when this branch merges, not
+#     before: a branch that can send must not also run itself, and a branch that
+#     runs itself on a schedule is a branch that messages him from CI.
+#   * The send side is off unless WORA_TELEGRAM_SEND is set to 1 as a repository
+#     variable. This workflow can be dispatched today and it reads and records
+#     without messaging anyone; a schedule added by accident cannot turn into
+#     messages he did not ask for.
 #   * The concurrency group is `wora-state-store`, the same one the block and the
 #     queue use, and not something of this workflow's own. The store's internal
 #     lease is written inside the database, and every job works on its own copy of

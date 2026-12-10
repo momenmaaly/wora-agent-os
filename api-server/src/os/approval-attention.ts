@@ -18,7 +18,7 @@
  * waits for a cooldown instead of retrying every fifteen seconds.
  */
 import { getOsDb, audit, nowIso } from './db.js';
-import { notificationStatus, sendOwnerMessage, type NotifyResult } from './notify.js';
+import { notificationStatus, sendOwnerMessage, POLL_INTERVAL_MINUTES, type NotifyResult } from './notify.js';
 
 /** Where the last notification attempt is recorded, per workspace. */
 const ATTENTION_KEY = 'approval.attention';
@@ -207,11 +207,13 @@ function expiredHeader(count: number): string {
  * older notice cannot land on a newer approval.
  */
 function replyHint(count: number): string {
-  // Five minutes is the design. A vague interval is the thing that makes him
-  // wonder whether his reply was lost.
+  // The interval is the schedule's, taken from one constant. A vague interval is
+  // the thing that makes him wonder whether his reply was lost, and a hardcoded
+  // one is the thing that makes this sentence false the day the schedule moves.
+  const every = `أنا بشيك كل ${String(POLL_INTERVAL_MINUTES)} دقيقة.`;
   return count === 1
-    ? 'رد بـ 1 تمام أو 1 لا. أنا بشيك كل 5 دقايق.'
-    : 'رد برقم الطلب وبعده تمام أو لا، مثال: 1 تمام. أنا بشيك كل 5 دقايق.';
+    ? `رد بـ 1 تمام أو 1 لا. ${every}`
+    : `رد برقم الطلب وبعده تمام أو لا، مثال: 1 تمام. ${every}`;
 }
 
 /**
