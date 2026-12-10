@@ -53,6 +53,10 @@ console.log(`APPROVAL_PREVIEW ${JSON.stringify({
   coolingDown: preview.coolingDown,
   wouldSend: preview.wouldSend,
   bytes: Buffer.byteLength(preview.message),
+  // Ids, tool, class, target and expiry live here rather than in the message: the
+  // owner reads what will happen, this line says exactly which rows it came from.
+  details: preview.details,
+  untranslated: [...preview.details.pending, ...preview.details.expired].filter((item) => !item.translated).map((item) => item.toolId),
 })}`);
 if (preview.message) console.log(`\n--- message that would be sent ---\n${preview.message}\n--- end ---`);
 else console.log('\n--- nothing would be sent: no unannounced approval and no unattended expiry ---');

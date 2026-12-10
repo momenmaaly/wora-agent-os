@@ -30,6 +30,10 @@ const MAX_LISTED = 5;
 export interface ExpiredApproval {
   id: string;
   actionSummary: string;
+  target: string;
+  amountUsd: number | null;
+  toolId: string;
+  actionClass: string;
   missionId: string | null;
 }
 
@@ -79,20 +83,20 @@ export function expireStaleApprovals(input: { workspaceId: string; actor?: strin
   const db = getOsDb();
   const actor = input.actor ?? 'system:approval-expiry';
   const now = (input.now ?? new Date()).toISOString();
-  const rows = db.prepare(`SELECT id, action_summary, mission_id FROM os_approvals
+  const rows = db.prepare(`SELECT id, action_summary, target, amount_usd, tool_id, action_class, mission_id FROM os_approvals
     WHERE workspace_id = ? AND status = 'pending'
       AND (expires_at IS NULL OR trim(expires_at) = '' OR julianday(expires_at) <= julianday(?))`)
-    .all(input.workspaceId, now) as Array<{ id: string; action_summary?: string | null; mission_id?: string | null }>;
+    .all(input.workspaceId, now) as Array<Record<string, string | number | null>>;
   const expired: ExpiredApproval[] = [];
   for (const row of rows) {
     const update = db.prepare(`UPDATE os_approvals
       SET status = 'expired',
           decision_note = 'Expired without a decision: the request passed its expiry window',
           decided_by = ?, decided_at = ?
-      WHERE workspace_id = ? AND id = ? AND status = 'pending'`).run(actor, now, input.workspaceId, row.id);
+      WHERE workspace_id = ? AND id = ? AND status = 'pending'`).run(actor, now, input.workspaceId, String(row['id']));
     if (Number(update.changes ?? 0) !== 1) continue;
-    expired.push({ id: row.id, actionSummary: String(row.action_summary ?? ''), missionId: row.mission_id ?? null });
-    audit(db, { workspaceId: input.workspaceId, actor, action: 'approval.expire', subject: row.id, detail: { missionId: row.mission_id ?? null } });
+    expired.push(expiredView(row));
+    audit(db, { workspaceId: input.workspaceId, actor, action: 'approval.expire', subject: String(row['id']), detail: { missionId: row['mission_id'] ?? null } });
   }
   return expired;
 }
@@ -135,62 +139,120 @@ export function stalePendingApprovals(workspaceId: string, now: Date = new Date(
   return rows.map((row) => view(row, now));
 }
 
-function timeLeft(minutes: number | null): string {
-  if (minutes === null) return '';
-  if (minutes < 90) return ` (${minutes} min left)`;
-  return ` (about ${Math.round(minutes / 60)} h left)`;
-}
-
 /**
  * Rows a sweep has already retired that the owner was never told about. Without
  * this an expiry whose notice failed to send is lost: the row is no longer
- * pending, so nothing would ever report it again.
+ * pending, so nothing else would ever report it.
  */
 export function expiredApprovalsAwaitingNotice(workspaceId: string, limit = 20): ExpiredApproval[] {
-  const rows = getOsDb().prepare(`SELECT id, action_summary, mission_id FROM os_approvals
+  const rows = getOsDb().prepare(`SELECT id, action_summary, target, amount_usd, tool_id, action_class, mission_id FROM os_approvals
     WHERE workspace_id = ? AND status = 'expired'
-    ORDER BY decided_at DESC LIMIT ?`).all(workspaceId, Math.min(limit, 50)) as Array<{ id: string; action_summary?: string | null; mission_id?: string | null }>;
-  return rows.map((row) => ({ id: row.id, actionSummary: String(row.action_summary ?? ''), missionId: row.mission_id ?? null }));
+    ORDER BY decided_at DESC LIMIT ?`).all(workspaceId, Math.min(limit, 50)) as Array<Record<string, string | number | null>>;
+  return rows.map(expiredView);
 }
 
-function line(item: PendingApproval, index: number): string {
-  const amount = item.amountUsd === null ? '' : `$${item.amountUsd.toFixed(2)} `;
-  const summary = item.actionSummary || 'approval requested';
-  // The review summary usually already names the target; repeating it reads as noise on a phone.
-  const target = item.target && !summary.includes(item.target) ? ` -> ${item.target}` : '';
-  // The class is the part that says whether this is a push, a spend or a summary,
-  // so it travels with the tool name rather than being left to the app.
-  const kind = item.toolId ? ` [${item.toolId}${item.actionClass ? `, class ${item.actionClass}` : ''}]` : '';
-  return `${index}. ${amount}${summary}${target}${timeLeft(item.minutesLeft)}${kind}`;
+function expiredView(row: Record<string, string | number | null>): ExpiredApproval {
+  return {
+    id: String(row['id']),
+    actionSummary: String(row['action_summary'] ?? ''),
+    target: String(row['target'] ?? ''),
+    amountUsd: row['amount_usd'] === null || row['amount_usd'] === undefined ? null : Number(row['amount_usd']),
+    toolId: String(row['tool_id'] ?? ''),
+    actionClass: String(row['action_class'] ?? ''),
+    missionId: row['mission_id'] === undefined || row['mission_id'] === null ? null : String(row['mission_id']),
+  };
 }
 
 /**
- * How to answer, in one line. The number is the item's position in this notice,
+ * The action in the owner's language and in his terms. The English review
+ * summary names a ref and a tool id, neither of which tells him what will happen
+ * to his repository, and he does not read English at a glance on a phone.
+ *
+ * A tool with no phrase here falls back to a generic line rather than leaking
+ * the English one, and the preview reports it as untranslated so the table gets
+ * extended instead of the fallback being shipped by default.
+ */
+export function arabicAction(item: { toolId: string; target: string; amountUsd: number | null }): { text: string; translated: boolean } {
+  const tool = (item.toolId || '').toLowerCase();
+  const repo = (item.target || '').split('#')[0];
+  if (tool === 'code.push' || tool.startsWith('git.push')) {
+    return { text: repo ? `نشر تعديل على الكود في مستودع ${repo}` : 'نشر تعديل على الكود', translated: true };
+  }
+  if (tool === 'code.repair') return { text: 'إصلاح الكود في نسخة مؤقتة وتشغيل الاختبارات', translated: true };
+  if (item.amountUsd !== null && tool) return { text: `تحصيل مبلغ ${item.amountUsd.toFixed(2)} دولار`, translated: true };
+  return { text: 'تنفيذ إجراء محتاج موافقتك', translated: false };
+}
+
+function pendingHeader(count: number): string {
+  if (count === 1) return 'وورا محتاجة قرارك: موافقة واحدة في الانتظار.';
+  if (count === 2) return 'وورا محتاجة قرارك: موافقتين في الانتظار.';
+  return `وورا محتاجة قرارك: ${count} موافقات في الانتظار.`;
+}
+
+function expiredHeader(count: number): string {
+  if (count === 1) return 'طلب واحد انتهت مدته من غير رد ومش ممكن الموافقة عليه:';
+  return `${count} طلبات انتهت مدتها من غير رد ومش ممكن الموافقة عليها:`;
+}
+
+/**
+ * How to answer, in one line. The number is the item's position in this notice
  * and it is matched back through the message he replied to, so a number from an
  * older notice cannot land on a newer approval.
  */
 function replyHint(count: number): string {
   return count === 1
-    ? 'Reply 1 ok or 1 no. I check every few minutes.'
-    : 'Reply with the number and ok or no. For example 1 ok. I check every few minutes.';
+    ? 'للرد: 1 ok موافقة، أو 1 لا رفض. بشوف الرسايل كل كام دقيقة.'
+    : 'للرد: رقم الطلب وبعده ok أو لا، مثال 1 ok. بشوف الرسايل كل كام دقيقة.';
+}
+
+/** The deadline is worth a clause only when it is close enough to change what he does next. */
+function soonestClause(pending: PendingApproval[]): string {
+  const values = pending.map((item) => item.minutesLeft).filter((value): value is number => value !== null);
+  if (!values.length) return '';
+  const soonest = Math.min(...values);
+  if (soonest > 360) return '';
+  return `فاضل ${Math.max(1, Math.round(soonest / 60))} ساعات على انتهاء المدة.`;
+}
+
+/**
+ * Two approvals for the same action read identically, and then the number is the
+ * only thing telling them apart. When the Arabic line repeats, the shortest
+ * distinguishing fact available is appended: the tail of the ref. That is an id
+ * and it is the one place one appears in the text, because the alternative is a
+ * list where two numbered items look the same and he cannot know which is which.
+ */
+function listedPending(pending: PendingApproval[]): string[] {
+  const texts = pending.slice(0, MAX_LISTED).map((item) => arabicAction(item).text);
+  const counts = new Map<string, number>();
+  for (const text of texts) counts.set(text, (counts.get(text) ?? 0) + 1);
+  return texts.map((text, index) => {
+    if ((counts.get(text) ?? 0) < 2) return text;
+    // Six characters of the ref: enough to tell two identical actions apart, short
+    // enough not to read as a database key on a phone.
+    const ref = (pending[index]!.target || '').split('#')[1] || '';
+    return ref ? `${text} (#${ref.slice(-6)})` : text;
+  });
 }
 
 /** The message the owner receives. Plain text: no markup, no links to break. */
 export function buildAttentionMessage(input: { pending: PendingApproval[]; expired: ExpiredApproval[] }): string {
   const parts: string[] = [];
   if (input.pending.length > 0) {
-    parts.push(`WORA needs a decision: ${input.pending.length} approval${input.pending.length === 1 ? '' : 's'} waiting.`);
-    parts.push(input.pending.slice(0, MAX_LISTED).map((item, index) => line(item, index + 1)).join('\n'));
-    if (input.pending.length > MAX_LISTED) parts.push(`...and ${input.pending.length - MAX_LISTED} more.`);
+    parts.push(pendingHeader(input.pending.length));
+    parts.push(listedPending(input.pending).map((text, index) => `${index + 1}. ${text}.`).join('\n'));
+    if (input.pending.length > MAX_LISTED) parts.push(`وفيه ${input.pending.length - MAX_LISTED} كمان.`);
+    const soon = soonestClause(input.pending);
+    if (soon) parts.push(soon);
+    // The one fact he needs about the system: nothing moves until he answers.
+    // No pointer to the app either: nothing runs one, and a notice that sends him
+    // to a door that does not open spends the only channel there is.
+    parts.push('الشغل واقف لحد ما ترد.');
     parts.push(replyHint(input.pending.length));
-    // No pointer to the app: nothing runs one, and a notice that sends him to a
-    // door that does not open spends the only channel there is.
-    parts.push('These missions stay paused until you answer.');
   }
   if (input.expired.length > 0) {
-    parts.push(`${input.expired.length} request${input.expired.length === 1 ? '' : 's'} expired unanswered and can no longer be approved:`);
-    parts.push(input.expired.slice(0, MAX_LISTED).map((item) => `- ${item.actionSummary || item.id}`).join('\n'));
-    parts.push('The missions that were waiting on them are still blocked.');
+    parts.push(expiredHeader(input.expired.length));
+    parts.push(input.expired.slice(0, MAX_LISTED).map((item) => `- ${arabicAction(item).text}.`).join('\n'));
+    parts.push('الشغل اللي كان مستنيها لسه متوقف.');
   }
   return parts.join('\n\n');
 }
@@ -235,7 +297,10 @@ function planAttention(input: { workspaceId: string; now: Date; expired?: Expire
     ...retired,
     ...(announcedStale.length === stale.length
       ? []
-      : stale.filter((item) => !state.ids.includes(item.id)).map((item) => ({ id: item.id, actionSummary: item.actionSummary, missionId: null }))),
+      : stale.filter((item) => !state.ids.includes(item.id)).map((item) => ({
+        id: item.id, actionSummary: item.actionSummary, target: item.target, amountUsd: item.amountUsd,
+        toolId: item.toolId, actionClass: item.actionClass, missionId: null,
+      }))),
     ...retiredEarlier.filter((item) => !seen.has(item.id)),
   ];
   const attemptedAt = state.attemptedAt ? Date.parse(state.attemptedAt) : Number.NaN;
@@ -263,6 +328,11 @@ export interface ApprovalAttentionPreview {
   coolingDown: boolean;
   wouldSend: boolean;
   message: string;
+  /** Everything the text leaves out on purpose: ids, tool, class, target, expiry. */
+  details: {
+    pending: Array<{ id: string; toolId: string; actionClass: string; target: string; expiresAt: string | null; minutesLeft: number | null; translated: boolean }>;
+    expired: Array<{ id: string; toolId: string; actionClass: string; target: string; translated: boolean }>;
+  };
 }
 
 /**
@@ -291,6 +361,16 @@ export function previewApprovalAttention(input: {
     coolingDown: plan.coolingDown,
     wouldSend: status.configured && plan.message !== '' && !plan.coolingDown,
     message: plan.message,
+    details: {
+      pending: plan.pending.map((item) => ({
+        id: item.id, toolId: item.toolId, actionClass: item.actionClass, target: item.target,
+        expiresAt: item.expiresAt, minutesLeft: item.minutesLeft, translated: arabicAction(item).translated,
+      })),
+      expired: plan.unattended.map((item) => ({
+        id: item.id, toolId: item.toolId, actionClass: item.actionClass, target: item.target,
+        translated: arabicAction(item).translated,
+      })),
+    },
   };
 }
 

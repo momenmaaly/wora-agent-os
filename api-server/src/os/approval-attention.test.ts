@@ -20,7 +20,7 @@ process.env['NODE_ENV'] = 'test';
 mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true });
 
 const { createApproval, setActionBudget } = await import('./governance.js');
-const { approvalAttentionTick, expireStaleApprovals, pendingApprovalQueue } = await import('./approval-attention.js');
+const { approvalAttentionTick, expireStaleApprovals, pendingApprovalQueue, buildAttentionMessage, arabicAction } = await import('./approval-attention.js');
 const { getOsDb } = await import('./db.js');
 
 type Result = { delivered: boolean; provider: 'telegram' | null; messageId: string | null; error: string | null; skipped: boolean };
@@ -66,9 +66,31 @@ test('an expiry whose notice failed to send is still announced on a later cycle'
   const sent: string[] = [];
   const retry = await approvalAttentionTick({ workspaceId: ws, now: new Date(later.getTime() + 31 * 60_000), notify: ok(sent) });
   assert.equal(sent.length, 1);
-  assert.match(sent[0]!, /expired unanswered/u);
+  assert.match(sent[0]!, /انتهت مدت/u);
   const again = await approvalAttentionTick({ workspaceId: ws, now: new Date(later.getTime() + 60 * 60_000), notify: ok(sent) });
   assert.equal(sent.length, 1);
+});
+
+test('a push is described as a change to the repo, and the ref, tool and class stay out of the text', () => {
+  const message = buildAttentionMessage({
+    pending: [{
+      id: 'apr_1', actionSummary: 'Push scratch/gate#wora/msn_1 to the remote.', target: 'scratch/gate#wora/msn_1',
+      amountUsd: null, expiresAt: null, minutesLeft: 1_440, toolId: 'code.push', actionClass: 'C',
+    }],
+    expired: [],
+  });
+  assert.match(message, /نشر تعديل على الكود في مستودع scratch\/gate/u);
+  assert.ok(!message.includes('msn_1'), 'the ref is an implementation detail and does not belong in the text');
+  assert.ok(!/class C|code\.push/u.test(message), 'the tool and its class stay in the print contract');
+  assert.match(message, /الشغل واقف لحد ما ترد/u);
+  assert.match(message, /للرد: 1 ok/u);
+});
+
+test('a tool with no Arabic phrase falls back to a generic line and is reported as untranslated', () => {
+  const action = arabicAction({ toolId: 'weird.tool', target: 'x', amountUsd: null });
+  assert.equal(action.translated, false);
+  assert.match(action.text, /تنفيذ إجراء/u);
+  assert.equal(arabicAction({ toolId: 'code.push', target: 'scratch/gate#wora/msn_1', amountUsd: null }).translated, true);
 });
 
 after(() => rmSync(TMP, { recursive: true, force: true }));
@@ -104,8 +126,8 @@ test('a pending approval is announced once, not on every cycle', async () => {
   const first = await approvalAttentionTick({ workspaceId: ws, notify: ok(sent) });
   assert.equal(sent.length, 1);
   assert.equal(first.acted, true);
-  assert.match(sent[0]!, /needs a decision/u);
-  assert.match(sent[0]!, /\$40\.00/u);
+  assert.match(sent[0]!, /وورا محتاجة قرارك/u);
+  assert.match(sent[0]!, /40\.00 دولار/u);
   const second = await approvalAttentionTick({ workspaceId: ws, notify: ok(sent) });
   assert.equal(sent.length, 1);
   assert.equal(second.acted, false);
@@ -134,8 +156,8 @@ test('an expiry is announced once and names the blocked mission consequence', as
   const first = await approvalAttentionTick({ workspaceId: ws, now: later, notify: ok(sent) });
   assert.equal(first.expired.length, 1);
   assert.equal(sent.length, 1);
-  assert.match(sent[0]!, /expired unanswered/u);
-  assert.match(sent[0]!, /still blocked/u);
+  assert.match(sent[0]!, /انتهت مدت/u);
+  assert.match(sent[0]!, /لسه متوقف/u);
   const second = await approvalAttentionTick({ workspaceId: ws, now: later, notify: ok(sent) });
   assert.equal(sent.length, 1);
   assert.equal(second.expired.length, 0);
