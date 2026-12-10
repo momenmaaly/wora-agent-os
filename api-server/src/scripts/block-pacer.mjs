@@ -9,7 +9,10 @@
  * The boundary is the claim key. It reads the last block start from the store, adds
  * the boundary, and tries to claim that instant. If another pacer already owns it, this
  * one prints who owns it and exits in seconds. If it owns it, it sleeps until a minute
- * past the boundary and dispatches wora-block.yml once, on main.
+ * past the boundary and dispatches two workflows on main: wora-block.yml, and
+ * wora-owner-inbox.yml so the owner's inbox is read at the same instant. The inbox
+ * rides this boundary because the boundary is the mechanism that actually fires; its
+ * own cron stays in place as a fallback and is not relied on.
  *
  * Before any of that it refuses to run when the boundary plus the margin does not fit
  * strictly inside the sleep cap, naming both numbers. A misconfigured boundary then
@@ -126,4 +129,31 @@ if (res.status === 204) {
   recordBoundaryDispatch(db, boundary, null, `the API refused the dispatch: HTTP ${res.status}`);
   console.log('PACER dispatch=no reason=the API refused the dispatch');
 }
+
+// The owner's inbox is dispatched on the same boundary and with the same token,
+// because the boundary that works is this one and the cron is the thing that does
+// not fire. The poll's own workflow keeps concurrency group wora-state-store, the
+// group the block holds: the two share one database in one release asset, so the
+// poll queues behind the block instead of writing a second copy of the store that
+// would erase the block's. It is a queue and not a separate group on purpose.
+//
+// Attempted whether or not the block dispatch was accepted: reading the inbox does
+// not depend on the block starting. A refused poll dispatch is an error, because an
+// unread inbox is exactly the state this boundary exists to prevent.
+const pollRes = await fetch(`${api}/repos/${repo}/actions/workflows/wora-owner-inbox.yml/dispatches`, {
+  method: 'POST',
+  headers: {
+    authorization: `Bearer ${token}`,
+    accept: 'application/vnd.github+json',
+    'x-github-api-version': '2022-11-28',
+    'content-type': 'application/json',
+  },
+  body: JSON.stringify({ ref: 'main' }),
+});
+const pollText = await pollRes.text();
+console.log(`PACER_POLL_DISPATCH status=${pollRes.status} body=${pollText || '(empty)'}`);
 db.close();
+if (pollRes.status !== 204) {
+  console.log('::error::the owner-inbox poll was not dispatched at this boundary, so the inbox is not read');
+  process.exit(1);
+}
