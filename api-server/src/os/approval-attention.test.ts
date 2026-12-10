@@ -20,7 +20,7 @@ process.env['NODE_ENV'] = 'test';
 mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true });
 
 const { createApproval, setActionBudget } = await import('./governance.js');
-const { approvalAttentionTick, expireStaleApprovals, pendingApprovalQueue } = await import('./approval-attention.js');
+const { approvalAttentionTick, expireStaleApprovals, pendingApprovalQueue, buildAttentionMessage, arabicAction } = await import('./approval-attention.js');
 const { getOsDb } = await import('./db.js');
 
 type Result = { delivered: boolean; provider: 'telegram' | null; messageId: string | null; error: string | null; skipped: boolean };
@@ -30,7 +30,7 @@ const ok = (sent: string[]) => async (text: string): Promise<Result> => {
 };
 const fails = async (): Promise<Result> => ({ delivered: false, provider: 'telegram', messageId: null, error: 'boom', skipped: false });
 
-function request(workspaceId: string) {
+function request(workspaceId: string, expiresInMinutes?: number) {
   // The default action budget allows no spend at all, so a high-risk money
   // request cannot even be raised until the owner sets a limit.
   setActionBudget(workspaceId, { maxAmountUsd: 500 }, 'test');
@@ -42,14 +42,85 @@ function request(workspaceId: string) {
     toolDescription: 'Charge a customer card',
     toolInput: { target: 'cus_1', amountUsd: 40 },
     missionId: null,
+    // The expiry tests state their own window instead of leaning on the default,
+    // so changing a TTL cannot quietly turn an expiry test into a waiting test.
+    ...(expiresInMinutes === undefined ? {} : { expiresAt: new Date(Date.now() + expiresInMinutes * 60_000).toISOString() }),
   });
 }
+
+test('a class C approval gets a day, not an hour, so the reply has room to arrive', () => {
+  const ws = 'wora-attn-ttl';
+  const approval = request(ws);
+  const created = Date.parse(approval.createdAt);
+  const expires = Date.parse(String(approval.expiresAt));
+  assert.equal(Math.round((expires - created) / 60_000), 1_440);
+});
+
+test('an expiry whose notice failed to send is still announced on a later cycle', async () => {
+  const ws = 'wora-attn-expiry-retry';
+  request(ws, 5);
+  const later = new Date(Date.now() + 2 * 60 * 60_000);
+  const failed = await approvalAttentionTick({ workspaceId: ws, now: later, notify: fails });
+  assert.equal(failed.expired.length, 1);
+  assert.equal(failed.notification?.delivered, false);
+  const sent: string[] = [];
+  const retry = await approvalAttentionTick({ workspaceId: ws, now: new Date(later.getTime() + 31 * 60_000), notify: ok(sent) });
+  assert.equal(sent.length, 1);
+  assert.match(sent[0]!, /انتهت مدت/u);
+  const again = await approvalAttentionTick({ workspaceId: ws, now: new Date(later.getTime() + 60 * 60_000), notify: ok(sent) });
+  assert.equal(sent.length, 1);
+});
+
+test('a push is described as a change to the repo, and the ref, tool and class stay out of the text', () => {
+  const message = buildAttentionMessage({
+    pending: [{
+      id: 'apr_1', actionSummary: 'Push scratch/gate#wora/msn_1 to the remote.', target: 'scratch/gate#wora/msn_1',
+      amountUsd: null, expiresAt: null, minutesLeft: 1_440, toolId: 'code.push', actionClass: 'C',
+    }],
+    expired: [],
+  });
+  assert.match(message, /نشر تعديل على الكود/u);
+  assert.ok(!message.includes('msn_1'), 'the ref is an implementation detail and does not belong in the text');
+  assert.ok(!message.includes('scratch/gate'), 'the branch is not the repository, and naming it as one tells him something false');
+  assert.ok(!/class C|code\.push/u.test(message), 'the tool and its class stay in the print contract');
+  assert.match(message, /الشغل واقف لحد ما ترد/u);
+  assert.match(message, /رد بـ 1 تمام أو 1 لا/u);
+  assert.match(message, /أنا بشيك كل 5 دقايق/u);
+  // The window belongs on the item line: he needs to know whether he must decide now.
+  assert.match(message, /\(فاضل حوالي 24 ساعة\)/u);
+});
+
+test('a tool with no Arabic phrase falls back to a generic line and is reported as untranslated', () => {
+  const action = arabicAction({ toolId: 'weird.tool', target: 'x', amountUsd: null });
+  assert.equal(action.translated, false);
+  assert.match(action.text, /تنفيذ إجراء/u);
+  assert.equal(arabicAction({ toolId: 'code.push', target: 'scratch/gate#wora/msn_1', amountUsd: null }).translated, true);
+});
+
+test('an expiry caused by a schema change says so, instead of reading like a window nobody answered', () => {
+  const message = buildAttentionMessage({
+    pending: [],
+    expired: [{
+      id: 'apr_m', actionSummary: 'Push x', target: 'repo#wora/msn_1', amountUsd: null,
+      toolId: 'code.push', actionClass: 'C', missionId: 'msn_1', decidedBy: 'system:approval-expiry-migration',
+    }],
+  });
+  assert.match(message, /انتهت بسبب تحديث للنظام/u);
+  const ordinary = buildAttentionMessage({
+    pending: [],
+    expired: [{
+      id: 'apr_s', actionSummary: 'Push x', target: 'repo#wora/msn_1', amountUsd: null,
+      toolId: 'code.push', actionClass: 'C', missionId: 'msn_1', decidedBy: 'system:approval-expiry',
+    }],
+  });
+  assert.ok(!ordinary.includes('تحديث للنظام'), 'the sweep is not a schema change and must not say it is');
+});
 
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 test('an approval past its expiry is retired instead of waiting forever', () => {
   const ws = 'wora-attn-expire';
-  const approval = request(ws);
+  const approval = request(ws, 5);
   const later = new Date(Date.now() + 2 * 60 * 60_000);
   const expired = expireStaleApprovals({ workspaceId: ws, now: later });
   assert.equal(expired.length, 1);
@@ -78,8 +149,8 @@ test('a pending approval is announced once, not on every cycle', async () => {
   const first = await approvalAttentionTick({ workspaceId: ws, notify: ok(sent) });
   assert.equal(sent.length, 1);
   assert.equal(first.acted, true);
-  assert.match(sent[0]!, /needs a decision/u);
-  assert.match(sent[0]!, /\$40\.00/u);
+  assert.match(sent[0]!, /وورا عايزة موافقتك/u);
+  assert.match(sent[0]!, /40\.00 دولار/u);
   const second = await approvalAttentionTick({ workspaceId: ws, notify: ok(sent) });
   assert.equal(sent.length, 1);
   assert.equal(second.acted, false);
@@ -102,14 +173,14 @@ test('a failed notification waits for the cooldown instead of retrying every cyc
 
 test('an expiry is announced once and names the blocked mission consequence', async () => {
   const ws = 'wora-attn-expired-notice';
-  request(ws);
+  request(ws, 5);
   const sent: string[] = [];
   const later = new Date(Date.now() + 2 * 60 * 60_000);
   const first = await approvalAttentionTick({ workspaceId: ws, now: later, notify: ok(sent) });
   assert.equal(first.expired.length, 1);
   assert.equal(sent.length, 1);
-  assert.match(sent[0]!, /expired unanswered/u);
-  assert.match(sent[0]!, /still blocked/u);
+  assert.match(sent[0]!, /انتهت مدت/u);
+  assert.match(sent[0]!, /لسه متوقف/u);
   const second = await approvalAttentionTick({ workspaceId: ws, now: later, notify: ok(sent) });
   assert.equal(sent.length, 1);
   assert.equal(second.expired.length, 0);

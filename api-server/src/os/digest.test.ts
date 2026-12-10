@@ -57,10 +57,11 @@ test('the digest shows the parked gate item, the failure with its reason, the co
   assert.ok(text.includes(`- \`${done.id}\` Summarize the page - completed with artifact \`art_done\` (11 bytes)`), `completed line wrong: ${text}`);
   assert.ok(text.includes('## What this digest cannot see'), 'no cannot-see section');
   assert.ok(text.includes(`- \`${never.id}\` never ran: it has no mission, so its outcome is unknown`), `unknown line wrong: ${text}`);
-  // The three run counts are pinned here as well: the queue's figures stay the
-  // queue's, and this store's three missions all have a backlog item naming them.
+  // Both sets are pinned: the approval buckets come from the approval rows, and
+  // the run counts stay the queue's own figures, never summed into one number.
   assert.deepEqual(counts, {
     items: 4, completed: 1, failed: 1, awaiting: 1, other: 1, unknown: 1,
+    decided: 0, expired: 0, missing: 0, denied: 0,
     runs: 3, queuedRuns: 3, fixtureRuns: 0,
   });
 });
@@ -75,6 +76,31 @@ const seedFreshnessStore = (): void => {
     title: 'Age me', objective: 'Age me', kind: 'verification', priority: 100, status: 'ready', maxAttempts: 2, requiresModel: false,
   } as never, 'test');
 };
+
+test('an item parked behind an expired approval is printed as stuck, not as waiting for him', () => {
+  const db = getOsDb();
+  const now = new Date().toISOString();
+  const ws = 'digest-expired';
+  const master = registerMasterMission(ws, {
+    key: 'digest-expired', title: 'Digest expired', objective: 'Render a digest from the store.',
+    objectives: [{ title: 'Objective', priority: 100, milestones: [{ title: 'Milestone', acceptance: ['Evidence recorded'] }], backlog: [] }],
+  } as never, 'test');
+  const item = addBacklogItem(ws, master.id, {
+    title: 'Push a patch that needs owner approval', objective: 'push', kind: 'verification', priority: 100, status: 'running', maxAttempts: 2, requiresModel: false,
+  } as never, 'test');
+  db.prepare('INSERT INTO os_missions (id, workspace_id, objective, status, outcome_status, summary, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)')
+    .run('msn_expired', ws, 'push a patch', 'awaiting_approval', 'requires_human_review', 'waiting', now, now);
+  db.prepare('INSERT INTO os_approvals (id, workspace_id, mission_id, tool_id, action_class, action_summary, status, payload_digest, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run('apr_expired', ws, 'msn_expired', 'code.push', 'C', 'push a patch', 'expired', 'digest-x', now, new Date(Date.now() - 60_000).toISOString());
+  db.prepare('UPDATE os_master_mission_backlog SET mission_id = ? WHERE id = ?').run('msn_expired', item.id);
+
+  const { text, counts } = renderDigest(ws);
+  assert.equal(counts.awaiting, 0, 'a dead request is not a question waiting for him');
+  assert.equal(counts.expired, 1);
+  assert.ok(!text.includes('## Waiting on you'), 'it must not be listed as waiting on him');
+  assert.ok(text.includes('## Parked on an approval that cannot be answered'), text);
+  assert.ok(text.includes('the approval expired before a decision'), text);
+});
 
 test('the digest says how old the store is, and warns only past eighteen hours', () => {
   seedFreshnessStore();
@@ -132,7 +158,10 @@ test('a fixture mission is labelled a fixture and never counted as queued work',
   assert.equal(shown, rendered.counts.items, 'the queue count names queue items only, never fixtures');
   assert.ok(rendered.counts.fixtureRuns >= 1, 'the fixture mission is counted as a fixture');
   assert.ok(rendered.counts.queuedRuns >= 1, 'the queued missions keep their own count');
-  const queued = db.prepare('SELECT m.id AS id FROM os_missions m JOIN os_master_mission_backlog b ON b.mission_id = m.id AND b.workspace_id = m.workspace_id LIMIT 1').get() as { id?: string } | undefined;
+  // Scoped to the workspace the digest above rendered: an unscoped LIMIT 1 picked
+  // whichever mission the shared test database happened to have first, so the
+  // assertion could name a mission from another workspace's fixture.
+  const queued = db.prepare('SELECT m.id AS id FROM os_missions m JOIN os_master_mission_backlog b ON b.mission_id = m.id AND b.workspace_id = m.workspace_id WHERE m.workspace_id = ? LIMIT 1').get(WS) as { id?: string } | undefined;
   assert.ok(queued?.id, 'the store has a mission a backlog item names');
   assert.match(rendered.text, new RegExp(`\`${String(queued?.id)}\` \\[queued\\]`, 'u'));
 });

@@ -6,6 +6,7 @@
  * scheduler: a backlog item becomes a normal `os_mission`, executed by the
  * existing orchestrator under the existing task/mission leases.
  */
+import { reconcileApprovals } from './approval-reconcile.js';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { createMission, executeMission, getMissionDetail, pauseMission, resumeMission, cancelMission, type PlanTask } from './orchestrator.js';
 import { claimMissionLease, releaseMissionLease, recoverExpiredTaskLeases, recoverExpiredMissionLeases, getExecutionLimits } from './task-queue.js';
@@ -153,6 +154,8 @@ export interface MissionRuntimeTickResult {
   budget: Pick<ExecutionBudgetSnapshot, 'allowed' | 'stopReason' | 'usage' | 'limits'> | null;
   model: ModelReadiness;
   reconciled: { expiredTaskLeases: number; expiredMissionLeases: number; completed: number; failed: number; retried: number; recovered: number; resumed: number };
+  /** What the reconcile did with missions parked on an approval this tick. */
+  approvals: { resumed: number; blocked: number; renewed: number; waiting: number };
 }
 
 const TERMINAL: BacklogStatus[] = ['completed', 'failed', 'blocked', 'cancelled'];
@@ -727,21 +730,36 @@ export async function missionRuntimeTick(input: {
     schemaVersion: MISSION_RUNTIME_SCHEMA_VERSION, generatedAt: nowIso(), workspaceId, masterId: master?.id ?? null,
     acted: false, action: 'none', reason: 'no active master mission', backlogId: null, missionId: null, nextBacklogId: null,
     budget: null, model, reconciled: { expiredTaskLeases: 0, expiredMissionLeases: 0, completed: 0, failed: 0, retried: 0, recovered: 0, resumed: 0 },
+    approvals: { resumed: 0, blocked: 0, renewed: 0, waiting: 0 },
   };
   if (!master) return base;
   if (master.status !== 'active') return { ...base, reason: `master mission is ${master.status}` };
   const expiredTaskLeases = recoverExpiredTaskLeases(workspaceId);
   const expiredMissionLeases = recoverExpiredMissionLeases(workspaceId);
+  /* A decision the owner already made has to reach the mission before anything
+     else reasons about it. Until this ran, a mission parked at awaiting_approval
+     stayed parked whatever he answered, and approving it moved nothing. */
+  const approvalResults = reconcileApprovals({ workspaceId, actor });
+  const approvals = {
+    resumed: approvalResults.filter((entry) => entry.outcome === 'resumed').length,
+    blocked: approvalResults.filter((entry) => entry.outcome === 'blocked').length,
+    renewed: approvalResults.filter((entry) => entry.outcome === 'renewed').length,
+    waiting: approvalResults.filter((entry) => entry.outcome === 'waiting').length,
+  };
   const reconciled = { ...reconcileMaster(workspaceId, master, actor), expiredTaskLeases, expiredMissionLeases };
   const budget = executionBudgetSnapshot(workspaceId);
   const pressure = resourcePressure(workspaceId);
   const refreshed = getMasterMission(workspaceId, master.id)!;
   const next = nextReadyBacklog(workspaceId, master.id);
-  const reconciledActions = reconciled.completed + reconciled.failed + reconciled.retried + reconciled.recovered + reconciled.resumed;
+  const approvalActions = approvals.resumed + approvals.blocked + approvals.renewed;
+  const reconciledActions = reconciled.completed + reconciled.failed + reconciled.retried + reconciled.recovered + reconciled.resumed + approvalActions;
+  const approvalNote = approvals.resumed ? `${approvals.resumed} mission(s) resumed on an approval`
+    : approvals.blocked ? `${approvals.blocked} mission(s) blocked by an approval`
+      : approvals.renewed ? `${approvals.renewed} approval(s) renewed once` : '';
   const result: MissionRuntimeTickResult = {
-    ...base, masterId: master.id, acted: reconciledActions > 0,
+    ...base, masterId: master.id, acted: reconciledActions > 0, approvals,
     action: reconciledActions > 0 ? 'reconciled' : 'none',
-    reason: reconciled.completed ? `${reconciled.completed} backlog item(s) completed` : 'reconciled persisted mission state',
+    reason: approvalNote || (reconciled.completed ? `${reconciled.completed} backlog item(s) completed` : 'reconciled persisted mission state'),
     nextBacklogId: next?.id ?? null, budget: { allowed: budget.allowed, stopReason: budget.stopReason, usage: budget.usage, limits: budget.limits }, reconciled,
   };
   if (refreshed.status !== 'active') return { ...result, action: refreshed.status === 'completed' ? 'completed' : 'blocked', reason: `master mission is ${refreshed.status}` };
