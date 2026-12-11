@@ -368,6 +368,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # The notice cannot wait for the next boundary: a pending approval carries an
+      # hour and a boundary is five. This step runs after the block has checkpointed,
+      # so the poll it dispatches restores a store that already holds the approval.
+      # The decision is in os/owner-poll-dispatch.ts; a dispatch that is refused is a
+      # red step, because a notice nobody sent is the defect this closes.
+      - name: Dispatch the owner poll when a notice is waiting
+        if: always() && steps.gate.outputs.due == 'true'
+        working-directory: api-server
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_BLOCK_DB: ${{ runner.temp }}/wora-block/wora-os.db
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: npx tsx src/scripts/dispatch-owner-poll.ts
+
       # The chain, re-armed on every exit path: a block dispatches a pacer whether it ran
       # its work, whether the gate said due=no and it exited in seconds, or whether it
       # failed. That is what keeps the chain from dying quietly, and it costs nothing:
