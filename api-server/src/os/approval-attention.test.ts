@@ -86,7 +86,12 @@ test('a push is described as a change to the repo, and the ref, tool and class s
   assert.ok(!/class C|code\.push/u.test(message), 'the tool and its class stay in the print contract');
   assert.match(message, /الشغل واقف لحد ما ترد/u);
   assert.match(message, /رد بـ تمام أو لا/u);
-  assert.match(message, /أنا بشيك كل 15 دقيقة/u);
+  // The cadence in the text is the one that actually reads his reply: the poll is
+  // dispatched by a boundary, and a boundary is five hours. The 15-minute schedule
+  // has produced no runs, so promising it would be a false sentence in a message
+  // that asks him to trust it.
+  assert.match(message, /أنا بشيك كل 5 ساعات/u);
+  assert.ok(!message.includes('15 دقيقة'), 'the schedule that never fires does not belong in the promise');
   // The window belongs on the item line: he needs to know whether he must decide now.
   assert.match(message, /\(فاضل حوالي 24 ساعة\)/u);
 });
@@ -106,6 +111,18 @@ test('the notice says what a yes does and what a no does, in the words the parse
   // The instruction line and the consequence line name the same two words: a sentence
   // that promised a word the parser refuses would be a notice he cannot answer.
   assert.ok(message.includes(`رد بـ ${DECISION_WORDS.approved} أو ${DECISION_WORDS.denied}`), 'the answer line uses the parser words');
+});
+
+test('an approval with no expiry gets no window in the text, rather than a default one', () => {
+  const message = buildAttentionMessage({
+    pending: [{
+      id: 'apr_1', actionSummary: 'Push scratch/gate#wora/msn_1 to the remote.', target: 'scratch/gate#wora/msn_1',
+      amountUsd: null, expiresAt: null, minutesLeft: null, toolId: 'code.push', actionClass: 'C',
+    }],
+    expired: [],
+  });
+  assert.match(message, /نشر تعديل على الكود/u);
+  assert.ok(!message.includes('فاضل'), 'a window that was never stored is a number he would plan around');
 });
 
 test('a tool with no Arabic phrase falls back to a generic line and is reported as untranslated', () => {
