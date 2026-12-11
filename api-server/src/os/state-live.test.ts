@@ -52,6 +52,7 @@ test('a running mission whose tasks are all completed is written completed, neve
   assert.ok(written, 'the mission must be in the file');
   assert.equal(written.status, 'completed', 'all tasks completed, so the mission must not be written as running');
   assert.equal(written.tasks.length, 2);
+  assert.equal(written.taskCount, 2);
 });
 
 test('a running mission with a task still going stays running', () => {
@@ -108,10 +109,26 @@ test('the file uses the store\'s own strings and carries the queue and the agent
   assert.equal(state.writtenAt, '2026-12-11T10:00:00.000Z');
   assert.equal(state.runId, 'run-2');
   assert.equal(state.queue.depth, 1);
-  assert.equal(state.queue.front?.title, 'Front of the queue');
   const agent = state.agents.find((entry) => entry.name === 'Scout');
   assert.equal(agent?.status, 'active');
-  assert.equal(agent?.doing, 'A task');
+});
+
+test('the published file carries no prose: no objective, no task detail, no task title', () => {
+  const id = mission('running');
+  const secret = 'private objective only he should see';
+  getOsDb().prepare('UPDATE os_missions SET objective = ? WHERE id = ?').run(secret, id);
+  const detail = 'detail that quotes his own words back';
+  task(id, 'completed', detail);
+
+  const state = buildLiveState(WS, { runId: 'run-3', writtenAt: now });
+  const serialised = JSON.stringify(state);
+  assert.equal(serialised.includes(secret), false, 'the objective must not be published');
+  assert.equal(serialised.includes(detail), false, 'the task detail must not be published');
+  assert.equal(serialised.includes('A task'), false, 'a task title must not be published');
+  const written = state.missions.find((entry) => entry.id === id);
+  assert.ok(written);
+  assert.deepEqual(Object.keys(written).sort(), ['id', 'status', 'taskCount', 'tasks', 'updatedAt']);
+  assert.deepEqual(Object.keys(written.tasks[0]).sort(), ['id', 'status', 'tool']);
 });
 
 test('settledMissionStatus says nothing while a task can still move', () => {
