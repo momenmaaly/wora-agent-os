@@ -23,6 +23,8 @@ const { createApproval, setActionBudget } = await import('./governance.js');
 const { approvalAttentionTick, expireStaleApprovals, pendingApprovalQueue, buildAttentionMessage, arabicAction } = await import('./approval-attention.js');
 const { getOsDb } = await import('./db.js');
 const { DECISION_WORDS } = await import('./approval-reply.js');
+const { PACER_POLL_SLICE_SECONDS } = await import('./block-pacer.js');
+const { CHECK_INTERVAL_MINUTES } = await import('./notify.js');
 
 type Result = { delivered: boolean; provider: 'telegram' | null; messageId: string | null; error: string | null; skipped: boolean };
 const ok = (sent: string[]) => async (text: string): Promise<Result> => {
@@ -86,12 +88,16 @@ test('a push is described as a change to the repo, and the ref, tool and class s
   assert.ok(!/class C|code\.push/u.test(message), 'the tool and its class stay in the print contract');
   assert.match(message, /الشغل واقف لحد ما ترد/u);
   assert.match(message, /رد بـ تمام أو لا/u);
-  // The cadence in the text is the one that actually reads his reply: the poll is
-  // dispatched by a boundary, and a boundary is five hours. The 15-minute schedule
-  // has produced no runs, so promising it would be a false sentence in a message
-  // that asks him to trust it.
-  assert.match(message, /أنا بشيك كل 5 ساعات/u);
-  assert.ok(!message.includes('15 دقيقة'), 'the schedule that never fires does not belong in the promise');
+  // The cadence in the text is the one that actually reads his reply: the pacer
+  // dispatches the poll after each of its fifteen-minute slices. The promise and the
+  // mechanism read the same number, so they cannot drift apart.
+  // The number he is told, stated as a literal so the test can fail: fifteen minutes.
+  assert.match(message, /أنا بشيك كل 15 دقيقة/u);
+  // And the drift guard: that number has to be the pacer's slice, so moving the slice
+  // without moving the sentence fails here rather than in his chat.
+  assert.equal(CHECK_INTERVAL_MINUTES, 15, 'the sentence promises fifteen minutes');
+  assert.equal(CHECK_INTERVAL_MINUTES, Math.round(PACER_POLL_SLICE_SECONDS / 60), 'the promise and the mechanism read the same constant');
+  assert.ok(!message.includes('كل 5 ساعات'), 'the boundary cadence is no longer how a reply is read');
   // The window belongs on the item line: he needs to know whether he must decide now.
   assert.match(message, /\(فاضل حوالي 24 ساعة\)/u);
 });
