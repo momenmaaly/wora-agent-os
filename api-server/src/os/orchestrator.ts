@@ -1988,8 +1988,17 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
 
 async function afterMission(missionId: string, actor: string, mission: { workspace_id: string; objective: string }): Promise<void> {
   recoverExpiredTaskLeases(mission.workspace_id);
-  // Another worker may still hold tasks from this mission; never finalize over it.
-  if (listTaskLeases(mission.workspace_id, missionId).length > 0) return;
+  // Never finalize over work that is still going on, but read that from the tasks
+  // rather than from the lease rows. A lease row outlives the process that took it:
+  // when a worker loses its lease mid-task the row stays behind, and the execution
+  // that could write the verdict then bails out here for ever. That left missions
+  // sitting in running with every task completed. A task that is not completed,
+  // failed, cancelled or blocked is still being worked, and only then is there
+  // nothing to say yet; a blocked task is terminal and finalizeMission is what
+  // turns a blocked-for-approval mission into awaiting_approval.
+  const db = getOsDb();
+  const openTasks = db.prepare("SELECT COUNT(*) AS c FROM os_tasks WHERE mission_id = ? AND status NOT IN ('completed', 'failed', 'cancelled', 'blocked')").get(missionId) as { c: number };
+  if (Number(openTasks.c) > 0) return;
   finalizeMission(missionId, actor);
   try {
     await maybeDistillPlaybook({ workspaceId: mission.workspace_id, missionId, objective: mission.objective, actor });
