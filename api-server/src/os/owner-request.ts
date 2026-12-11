@@ -12,7 +12,7 @@
  * the wrong request. And a greeting or a question about the system is not a
  * mission, so it is answered and nothing is queued.
  */
-import { addBacklogItem, getActiveMasterMission, listMasterMissions, registerMasterMission, type BacklogKind } from './mission-runtime.js';
+import { addBacklogItem, getActiveMasterMission, listBacklog, listMasterMissions, registerMasterMission, type BacklogKind } from './mission-runtime.js';
 import { DECISION_WORDS, YES, NO } from './approval-reply.js';
 
 export type OwnerMessageKind = 'request' | 'greeting' | 'question' | 'decision-like' | 'empty';
@@ -86,9 +86,12 @@ export interface EnqueueResult {
 const KIND: BacklogKind = 'operations';
 
 /**
- * Put the request in the queue. Idempotence is the poll's: the update offset is
- * written after this returns, so a crash before it re-runs this once, and the
- * item is created once per update rather than once per poll.
+ * Put the request in the queue.
+ *
+ * The poll writes its offset after the handling returns, so a crash in between
+ * replays the same update. The same words from the same owner are therefore the
+ * same request: an open item with that objective is returned instead of a second
+ * one being created, so a replay cannot double-queue his work.
  */
 export function enqueueOwnerRequest(input: {
   workspaceId: string;
@@ -106,6 +109,10 @@ export function enqueueOwnerRequest(input: {
         objective: 'Keep one queue of work a runner picks up and executes without a person.',
         objectives: [{ title: 'Owner requests', priority: 100, milestones: [], backlog: [] }],
       }, input.actor);
+    const existing = listBacklog(input.workspaceId, master.id).find((entry) => entry.track === 'owner-request'
+      && entry.objective === request.objective
+      && !['completed', 'failed', 'cancelled'].includes(entry.status));
+    if (existing) return { queued: true, backlogId: existing.id, masterId: master.id, reason: null };
     const item = addBacklogItem(input.workspaceId, master.id, {
       title: request.title,
       objective: request.objective,

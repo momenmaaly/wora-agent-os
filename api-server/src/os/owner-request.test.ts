@@ -48,6 +48,14 @@ test('a request becomes one backlog item, ready, with his text as the objective'
   assert.equal(item!.requiresModel, true);
 });
 
+test('the same request twice is one item, because a replayed update is not a second request', () => {
+  const first = enqueueOwnerRequest({ workspaceId: WS, text: 'اكتب تقرير عن آخر بلوك', actor: 'owner:telegram' });
+  const second = enqueueOwnerRequest({ workspaceId: WS, text: 'اكتب تقرير عن آخر بلوك', actor: 'owner:telegram' });
+  assert.equal(first.queued, true);
+  assert.equal(second.queued, true);
+  assert.equal(second.backlogId, first.backlogId, 'the replay must land on the item the first attempt made');
+});
+
 test('a greeting queues nothing', () => {
   const before = listBacklog(WS, getActiveMasterMission(WS)!.id).length;
   const result = enqueueOwnerRequest({ workspaceId: WS, text: 'ازيك', actor: 'owner:telegram' });
