@@ -8,13 +8,16 @@
 # Two things are deliberate and must not be "simplified":
 #
 #   * The notice's sentence about how often his reply is read is built from one
-#     constant, `CHECK_INTERVAL_MINUTES` in api-server/src/os/notify.ts. That
-#     constant is the boundary cadence (`WORA_BOUNDARY_HOURS`, five hours), not
-#     this file's 15-minute schedule, because a boundary dispatch is the only
-#     thing that has ever run this poll: the schedule below has produced no runs.
-#     If it starts firing, set `WORA_NOTICE_CHECK_MINUTES=15` and the sentence
-#     follows. A promise built from a schedule that does not fire is a false
-#     sentence in a message that asks him to trust it.
+#     constant, `CHECK_INTERVAL_MINUTES` in api-server/src/os/notify.ts, which falls
+#     back to `PACER_POLL_SLICE_SECONDS`: the same number the pacer uses when it
+#     dispatches this workflow after each of its slices. The pacer is what actually
+#     sets the interval, not the cron below. This file's own 15-minute schedule has
+#     produced no runs at all, and GitHub disables schedules on a quiet repository
+#     and drops them under load, which is why the pacer dispatches this workflow
+#     rather than the schedule being relied on. `WORA_NOTICE_CHECK_MINUTES`
+#     overrides the sentence for the day the cron does fire. A promise built from a
+#     mechanism nobody checked is a false sentence in a message that asks him to
+#     trust it.
 #   * The send side is off unless WORA_TELEGRAM_SEND is set to 1 as a repository
 #     variable. This workflow can be dispatched today and it reads and records
 #     without messaging anyone; a schedule added by accident cannot turn into
