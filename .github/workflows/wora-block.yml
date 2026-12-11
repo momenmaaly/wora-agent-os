@@ -368,6 +368,17 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # Why a mission failed, printed from the store this block already holds. Read
+      # only, and after the checkpoint, so it reports the store that just ran. A block
+      # that cannot say why a mission failed sends the next diagnosis back to guessing.
+      - name: Report the missions recorded failed
+        if: always() && steps.gate.outputs.due == 'true'
+        working-directory: api-server
+        env:
+          WORA_BLOCK_DB: ${{ runner.temp }}/wora-block/wora-os.db
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+        run: npx tsx src/scripts/report-failed-missions.ts
+
       # The notice cannot wait for the next boundary: a pending approval carries an
       # hour and a boundary is five. This step runs after the block has checkpointed,
       # so the poll it dispatches restores a store that already holds the approval.
