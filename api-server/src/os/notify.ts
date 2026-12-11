@@ -27,12 +27,24 @@ const MAX_TEXT = 4_000;
 export const SEND_FLAG = 'WORA_TELEGRAM_SEND';
 
 /**
- * How often the inbound line is read, in minutes. It lives beside the channel
- * because the notice makes a promise about it: "I check every N minutes" is a
+ * How often the inbound line is actually read, in minutes. It lives beside the
+ * channel because the notice makes a promise about it: "I check every N" is a
  * claim about the schedule, and a hardcoded number in the text is a number that
  * goes wrong the first time the schedule moves.
+ *
+ * The poll has a 15-minute schedule of its own, and that schedule has produced no
+ * runs: every poll that has ever run was dispatched by a boundary, and a boundary
+ * is WORA_BOUNDARY_HOURS apart (5). So this number is derived from the thing that
+ * actually dispatches the poll, not from the cron the repository hopes fires. Set
+ * WORA_NOTICE_CHECK_MINUTES when the schedule starts firing, and the sentence
+ * follows without a second edit.
  */
-export const POLL_INTERVAL_MINUTES = 15;
+export const CHECK_INTERVAL_MINUTES = ((): number => {
+  const explicit = Number((process.env['WORA_NOTICE_CHECK_MINUTES'] ?? '').trim());
+  if (Number.isFinite(explicit) && explicit > 0) return Math.round(explicit);
+  const hours = Number((process.env['WORA_BOUNDARY_HOURS'] ?? '').trim());
+  return Math.round((Number.isFinite(hours) && hours > 0 ? hours : 5) * 60);
+})();
 
 /** True only when the flag is exactly 1. Unset, empty and every other value are off. */
 export function ownerSendEnabled(env: NodeJS.ProcessEnv = process.env): boolean {

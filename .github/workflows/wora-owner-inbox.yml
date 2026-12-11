@@ -7,11 +7,14 @@
 #
 # Two things are deliberate and must not be "simplified":
 #
-#   * The cadence is 15 minutes, and it is one constant: `POLL_INTERVAL_MINUTES`
-#     in api-server/src/os/notify.ts, which the notice's own sentence is built
-#     from, so the text cannot promise a different interval than the schedule
-#     keeps. Changing the cron without changing that constant makes the notice
-#     lie to him about how often his reply is read.
+#   * The notice's sentence about how often his reply is read is built from one
+#     constant, `CHECK_INTERVAL_MINUTES` in api-server/src/os/notify.ts. That
+#     constant is the boundary cadence (`WORA_BOUNDARY_HOURS`, five hours), not
+#     this file's 15-minute schedule, because a boundary dispatch is the only
+#     thing that has ever run this poll: the schedule below has produced no runs.
+#     If it starts firing, set `WORA_NOTICE_CHECK_MINUTES=15` and the sentence
+#     follows. A promise built from a schedule that does not fire is a false
+#     sentence in a message that asks him to trust it.
 #   * The send side is off unless WORA_TELEGRAM_SEND is set to 1 as a repository
 #     variable. This workflow can be dispatched today and it reads and records
 #     without messaging anyone; a schedule added by accident cannot turn into

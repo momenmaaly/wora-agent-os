@@ -18,8 +18,8 @@
  * waits for a cooldown instead of retrying every fifteen seconds.
  */
 import { getOsDb, audit, nowIso } from './db.js';
-import { notificationStatus, sendOwnerMessage, POLL_INTERVAL_MINUTES, type NotifyResult } from './notify.js';
-import { instructionLine } from './approval-reply.js';
+import { notificationStatus, sendOwnerMessage, CHECK_INTERVAL_MINUTES, type NotifyResult } from './notify.js';
+import { DECISION_WORDS, instructionLine } from './approval-reply.js';
 
 /** Where the last notification attempt is recorded, per workspace. */
 const ATTENTION_KEY = 'approval.attention';
@@ -207,14 +207,30 @@ function expiredHeader(count: number): string {
  * and it is matched back through the message he replied to, so a number from an
  * older notice cannot land on a newer approval.
  */
+function intervalWords(minutes: number): string {
+  if (minutes < 60) return `كل ${String(minutes)} دقيقة`;
+  const hours = Math.round(minutes / 60);
+  return hours === 1 ? 'كل ساعة' : `كل ${String(hours)} ساعات`;
+}
+
 function replyHint(count: number): string {
-  // The interval is the schedule's, taken from one constant. A vague interval is
-  // the thing that makes him wonder whether his reply was lost, and a hardcoded
-  // one is the thing that makes this sentence false the day the schedule moves.
-  // The instruction comes from the parser's own accepted words, so the sentence
-  // cannot tell him to send something the parser would refuse.
-  const every = `أنا بشيك كل ${String(POLL_INTERVAL_MINUTES)} دقيقة.`;
+  // The interval is the one that actually reads his reply, from a single constant.
+  // A vague interval is the thing that makes him wonder whether his reply was lost,
+  // and a number copied from a schedule that does not fire is the thing that makes
+  // this sentence false while it asks him to trust it. The instruction comes from
+  // the parser's own accepted words, so the sentence cannot tell him to send
+  // something the parser would refuse.
+  const every = `أنا بشيك ${intervalWords(CHECK_INTERVAL_MINUTES)}.`;
   return `${instructionLine(count)} ${every}`;
+}
+
+/**
+ * What his answer does, in one line and in his own words. Both decision words come
+ * from the parser's own constant, so this sentence cannot promise a word the parser
+ * would refuse, and it cannot drift from the instruction line above it.
+ */
+function consequenceLine(): string {
+  return `لو قلت ${DECISION_WORDS.approved}: الشغل يكمل. لو قلت ${DECISION_WORDS.denied}: الشغل يفضل واقف ومش هيتنفذ.`;
 }
 
 /**
@@ -260,6 +276,7 @@ export function buildAttentionMessage(input: { pending: PendingApproval[]; expir
     // No pointer to the app either: nothing runs one, and a notice that sends him
     // to a door that does not open spends the only channel there is.
     parts.push('الشغل واقف لحد ما ترد.');
+    parts.push(consequenceLine());
     parts.push(replyHint(input.pending.length));
   }
   if (input.expired.length > 0) {
