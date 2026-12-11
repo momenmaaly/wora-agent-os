@@ -334,6 +334,41 @@ jobs:
           fi
           echo "- checkpoint assertion: \`$out\`" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Write the live state the office page reads
+        # After the read-back, and from the copy the read-back verified: the page
+        # must show what this run actually saw, not what it meant to do. It does
+        # not run when the read-back failed, because a state file written from a
+        # guess is worse than no file at all, and the page works without one.
+        if: steps.gate.outputs.due == 'true'
+        working-directory: api-server
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/wora-verify/wora-os.db
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+          WORA_STATE_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -u
+          if [ ! -f "$WORA_OS_DB" ]; then
+            echo "::error::the verified copy is missing; refusing to write a state file from a guess"
+            exit 1
+          fi
+          out="${RUNNER_TEMP}/live-state.json"
+          npx tsx src/scripts/write-state-live.ts --out "$out"
+          # Build on the current main, not on this job's detached checkout: the
+          # branch moves between checkout and here.
+          git -C .. fetch -q origin main
+          git -C .. checkout -q -B state-live origin/main
+          mkdir -p ../state
+          cp "$out" ../state/live.json
+          git -C .. add state/live.json
+          if git -C .. diff --cached --quiet; then
+            echo "- live state: unchanged since the last block" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git -C .. -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "state: live state from block run ${GITHUB_RUN_ID}"
+          git -C .. push -q origin state-live:main
+          echo "- live state: committed as \`$(git -C .. rev-parse --short HEAD)\` from the verified checkpoint" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Record the result
         if: always() && steps.gate.outputs.due == 'true'
         run: |
