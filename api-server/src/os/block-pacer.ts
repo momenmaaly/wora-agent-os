@@ -297,3 +297,24 @@ export function recordBoundaryDispatch(db: DatabaseSync, boundaryAt: string, dis
     .run(dispatchedRun, note, boundaryAt);
 }
 
+
+/**
+ * The boundary's second dispatch, and the one order that survives the store's
+ * concurrency group.
+ *
+ * The group holds a single pending run: a newer dispatch cancels the older pending
+ * one, whatever `cancel-in-progress` says, because that setting only protects a run
+ * that has already started. So a poll sent one second after the block evicted the
+ * block that was still waiting for a runner - runs 48787007875 and 48787069039 were
+ * cancelled three seconds after they were created, with no job ever made. The block
+ * dispatches the poll itself after its own read-back, so on a dispatched block this
+ * poll is both redundant and the thing that kills the block.
+ */
+export async function dispatchBoundaryPoll(input: {
+  blockDispatched: boolean;
+  dispatchPoll: () => Promise<number>;
+}): Promise<{ dispatched: boolean; status: number | null }> {
+  if (input.blockDispatched) return { dispatched: false, status: null };
+  const status = await input.dispatchPoll();
+  return { dispatched: status === 204, status };
+}

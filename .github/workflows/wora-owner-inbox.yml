@@ -47,6 +47,12 @@ permissions:
 concurrency:
   group: wora-state-store
   cancel-in-progress: false
+  # One pending run is the default, and a newer dispatch cancels the older
+  # pending one whatever cancel-in-progress says. The store group has four
+  # workflows in it, so a poll or a checkpoint run would otherwise evict a block
+  # that was waiting for a runner, which is how the boundary blocks of 11 December
+  # were lost with no job ever created.
+  queue: max
 
 jobs:
   poll:
