@@ -19,7 +19,7 @@
  */
 import { getOsDb, audit, nowIso } from './db.js';
 import { notificationStatus, sendOwnerMessage, POLL_INTERVAL_MINUTES, type NotifyResult } from './notify.js';
-import { instructionLine } from './approval-reply.js';
+import { DECISION_WORDS, instructionLine } from './approval-reply.js';
 
 /** Where the last notification attempt is recorded, per workspace. */
 const ATTENTION_KEY = 'approval.attention';
@@ -218,6 +218,15 @@ function replyHint(count: number): string {
 }
 
 /**
+ * What his answer does, in one line and in his own words. Both decision words come
+ * from the parser's own constant, so this sentence cannot promise a word the parser
+ * would refuse, and it cannot drift from the instruction line above it.
+ */
+function consequenceLine(): string {
+  return `لو قلت ${DECISION_WORDS.approved}: الشغل يكمل. لو قلت ${DECISION_WORDS.denied}: الشغل يفضل واقف ومش هيتنفذ.`;
+}
+
+/**
  * How long is left, on the item line, because he needs to know whether he has to
  * decide now. Rounded to hours: minutes on a day-long window is false precision.
  */
@@ -260,6 +269,7 @@ export function buildAttentionMessage(input: { pending: PendingApproval[]; expir
     // No pointer to the app either: nothing runs one, and a notice that sends him
     // to a door that does not open spends the only channel there is.
     parts.push('الشغل واقف لحد ما ترد.');
+    parts.push(consequenceLine());
     parts.push(replyHint(input.pending.length));
   }
   if (input.expired.length > 0) {

@@ -30,6 +30,8 @@
  *   WORA_TELEGRAM_SEND=1          turns the outbound side on; unset means off
  */
 import { pollOwnerInbox, ownerInboxHealth } from '../os/owner-inbox.js';
+import { approvalAttentionTick } from '../os/approval-attention.js';
+import { recordNotice } from '../os/owner-inbox.js';
 
 const workspaceId = (process.env['WORA_OS_WORKSPACE_ID'] ?? '').trim();
 const dbPath = (process.env['WORA_BLOCK_DB'] ?? '').trim();
@@ -41,6 +43,19 @@ if (!workspaceId) {
 }
 
 const result = await pollOwnerInbox({ workspaceId });
+// The other half of the same channel: a pending approval that nobody hears about is
+// a stall, not a gate. This is the module the API worker runs every cycle, called
+// here because the poll is the only process that runs at all in this deployment and
+// it already holds the store and the channel. It is idempotent: a delivered notice is
+// recorded and never repeated, and a failed one waits out its cooldown.
+const attention = await approvalAttentionTick({ workspaceId, actor: 'owner-inbox' });
+// A notice he can answer is a notice whose message id is recorded against the
+// approvals it numbered: his reply is matched through the message it answers, and a
+// number with no mapping can land on yesterday's row. Recorded only when Telegram
+// accepted the message and returned an id.
+if (attention.notification?.delivered && attention.notification.messageId) {
+  recordNotice({ workspaceId, messageId: attention.notification.messageId, approvalIds: attention.numbered });
+}
 const health = ownerInboxHealth({ workspaceId });
 
 console.log(`OWNER_INBOX ${JSON.stringify({
@@ -70,6 +85,16 @@ console.log(`OWNER_INBOX ${JSON.stringify({
       reason: decision.reason,
     })),
   })),
+  // Counts, ids and outcomes only, same rule as the rest of this line. The text that
+  // left is in the message he received, not here.
+  notices: {
+    delivered: attention.notification?.delivered ?? false,
+    messageId: attention.notification?.messageId ?? null,
+    error: attention.notification?.error ?? null,
+    pending: attention.pending,
+    notified: attention.notified,
+    expired: attention.expired.map((item) => item.id),
+  },
   health: {
     lastPollAt: health.lastPollAt,
     minutesSince: health.minutesSince,
