@@ -31,7 +31,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import {
   BOUNDARY_HOURS, DISPATCH_MARGIN_SECONDS, PACER_MAX_SLEEP_SECONDS, claimBoundary, dispatchAt, lastBlockStart,
-  nextBoundary, pacerPollSlices, pacerSleepFits, recordBoundaryDispatch,
+  dispatchBoundaryPoll, nextBoundary, pacerPollSlices, pacerSleepFits, recordBoundaryDispatch,
 } from '../os/block-pacer.js';
 
 const dbPath = process.env['WORA_OS_DB'] ?? '';
@@ -166,23 +166,37 @@ if (res.status === 204) {
 // poll queues behind the block instead of writing a second copy of the store that
 // would erase the block's. It is a queue and not a separate group on purpose.
 //
-// Attempted whether or not the block dispatch was accepted: reading the inbox does
-// not depend on the block starting. A refused poll dispatch is an error, because an
-// unread inbox is exactly the state this boundary exists to prevent.
-const pollRes = await fetch(`${api}/repos/${repo}/actions/workflows/wora-owner-inbox.yml/dispatches`, {
-  method: 'POST',
-  headers: {
-    authorization: `Bearer ${token}`,
-    accept: 'application/vnd.github+json',
-    'x-github-api-version': '2022-11-28',
-    'content-type': 'application/json',
+// But only when this run did not just dispatch the block. The group holds one
+// pending run and a newer dispatch cancels the older pending one, so a poll sent
+// here, one second after the block, evicted the block this run had just queued:
+// runs 48787007875 and 48787069039 were both cancelled three seconds after they
+// were created, with no job. The block dispatches the poll itself after its own
+// read-back, so on a dispatched block this poll is both redundant and the thing
+// that kills it.
+const blockDispatched = res.status === 204;
+if (blockDispatched) {
+  console.log('PACER_POLL_DISPATCH skipped=block-dispatched reason=the block dispatches the poll after its read-back, and a poll here would evict the pending block');
+}
+const pollOutcome = await dispatchBoundaryPoll({
+  blockDispatched,
+  dispatchPoll: async () => {
+    const pollRes = await fetch(`${api}/repos/${repo}/actions/workflows/wora-owner-inbox.yml/dispatches`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: 'application/vnd.github+json',
+        'x-github-api-version': '2022-11-28',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ ref: 'main' }),
+    });
+    const pollText = await pollRes.text();
+    console.log(`PACER_POLL_DISPATCH status=${pollRes.status} body=${pollText || '(empty)'}`);
+    return pollRes.status;
   },
-  body: JSON.stringify({ ref: 'main' }),
 });
-const pollText = await pollRes.text();
-console.log(`PACER_POLL_DISPATCH status=${pollRes.status} body=${pollText || '(empty)'}`);
 db.close();
-if (pollRes.status !== 204) {
+if (!blockDispatched && !pollOutcome.dispatched) {
   console.log('::error::the owner-inbox poll was not dispatched at this boundary, so the inbox is not read');
   process.exit(1);
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
   BOUNDARY_HOURS, DISPATCH_MARGIN_SECONDS, PACER_MAX_SLEEP_SECONDS, claimBoundary, dispatchAt, hoursBetween,
-  ensurePacerTables, isBlockDue, lastBlockStart, latestBlockStartRow, nextBoundary, pacerPollSlices, pacerSleepFits, recordBlockStart,
+  dispatchBoundaryPoll, ensurePacerTables, isBlockDue, lastBlockStart, latestBlockStartRow, nextBoundary, pacerPollSlices, pacerSleepFits, recordBlockStart,
 } from './block-pacer.js';
 
 const at = (iso: string): Date => new Date(iso);
@@ -201,4 +201,23 @@ test('the wait to the boundary is cut into slices that add up to it', () => {
   assert.deepEqual(pacerPollSlices(0, 900), []);
   // A slice below a minute is refused rather than becoming a tight loop.
   assert.deepEqual(pacerPollSlices(120_000, 1), [60_000, 60_000]);
+});
+
+test('a boundary that dispatched the block sends no poll, because the group would evict the block', async () => {
+  let polled = 0;
+  const outcome = await dispatchBoundaryPoll({ blockDispatched: true, dispatchPoll: async () => { polled += 1; return 204; } });
+  assert.equal(polled, 0, 'a poll dispatched right after the block cancels the pending block in the store group');
+  assert.equal(outcome.dispatched, false);
+  assert.equal(outcome.status, null);
+});
+
+test('a boundary whose block dispatch was refused still sends its poll, and says whether it landed', async () => {
+  let polled = 0;
+  const accepted = await dispatchBoundaryPoll({ blockDispatched: false, dispatchPoll: async () => { polled += 1; return 204; } });
+  assert.equal(polled, 1);
+  assert.equal(accepted.dispatched, true);
+  assert.equal(accepted.status, 204);
+  const refused = await dispatchBoundaryPoll({ blockDispatched: false, dispatchPoll: async () => 500 });
+  assert.equal(refused.dispatched, false);
+  assert.equal(refused.status, 500);
 });
