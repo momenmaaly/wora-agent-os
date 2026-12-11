@@ -128,7 +128,9 @@ test('the published file carries no prose: no objective, no task detail, no task
   const written = state.missions.find((entry) => entry.id === id);
   assert.ok(written);
   assert.deepEqual(Object.keys(written).sort(), ['id', 'status', 'taskCount', 'tasks', 'updatedAt']);
-  assert.deepEqual(Object.keys(written.tasks[0]).sort(), ['id', 'status', 'tool']);
+  const firstTask = written.tasks[0];
+  assert.ok(firstTask, 'the task is in the file');
+  assert.deepEqual(Object.keys(firstTask).sort(), ['id', 'status', 'tool']);
 });
 
 test('settledMissionStatus says nothing while a task can still move', () => {
