@@ -248,6 +248,31 @@ export interface ClaimResult {
  * Claim one boundary. The insert is the claim: the primary key is the boundary, so the
  * first pacer to insert owns it and every other pacer's insert changes no row.
  */
+/**
+ * The wait to the boundary, cut into slices.
+ *
+ * Replies are read by the owner poll, and the poll runs only when something
+ * dispatches it. Sleeping to the boundary in one call meant a reply could sit
+ * unread for five hours, which is longer than the window it answers. The pacer
+ * already holds a runner for the whole wait, so it sleeps in slices and
+ * dispatches the poll after each one.
+ *
+ * The slices sum to the wait, so the boundary itself is unchanged: this changes
+ * what happens while waiting, not when the block starts.
+ */
+export function pacerPollSlices(waitMs: number, sliceSeconds: number = 900): number[] {
+  const total = Math.max(0, Math.floor(waitMs));
+  const slice = Math.max(60, Math.floor(sliceSeconds)) * 1000;
+  const slices: number[] = [];
+  let remaining = total;
+  while (remaining > 0) {
+    const next = Math.min(remaining, slice);
+    slices.push(next);
+    remaining -= next;
+  }
+  return slices;
+}
+
 export function claimBoundary(db: DatabaseSync, input: ClaimInput): ClaimResult {
   ensurePacerTables(db);
   if (!Number.isFinite(Date.parse(input.boundaryAt))) {

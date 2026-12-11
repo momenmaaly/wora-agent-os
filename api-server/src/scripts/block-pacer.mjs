@@ -23,12 +23,15 @@
  * Env:   WORA_OS_DB, GITHUB_RUN_ID, GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL,
  *        WORA_BOUNDARY_HOURS (default 5), WORA_PACER_MAX_SLEEP_SECONDS (default 19800,
  *        five and a half hours, so the job stays inside the runner's six-hour limit),
- *        WORA_PACER_DRY_RUN=1 to claim without sleeping or dispatching.
+ *        WORA_PACER_DRY_RUN=1 to claim without sleeping or dispatching,
+ *        WORA_PACER_POLL_SLICE_SECONDS (default 900) is how often the owner poll is
+ *        dispatched while the pacer waits, because a reply is only read when
+ *        something starts the poll and the boundary is hours away.
  */
 import { DatabaseSync } from 'node:sqlite';
 import {
   BOUNDARY_HOURS, DISPATCH_MARGIN_SECONDS, PACER_MAX_SLEEP_SECONDS, claimBoundary, dispatchAt, lastBlockStart,
-  nextBoundary, pacerSleepFits, recordBoundaryDispatch,
+  nextBoundary, pacerPollSlices, pacerSleepFits, recordBoundaryDispatch,
 } from '../os/block-pacer.js';
 
 const dbPath = process.env['WORA_OS_DB'] ?? '';
@@ -100,7 +103,33 @@ if (dryRun) {
   db.close();
   process.exit(0);
 }
-if (sleepMs > 0) await new Promise((resolve) => setTimeout(resolve, sleepMs));
+// Sleep in slices and dispatch the owner poll after each one: a reply he sends is
+// only read when something starts the poll, and the boundary is hours away. A
+// refused dispatch is a line in the log and never a reason to miss the boundary,
+// which is what this process exists for.
+const pollSliceSeconds = Math.max(60, Number(process.env['WORA_PACER_POLL_SLICE_SECONDS'] ?? '900') || 900);
+const slices = pacerPollSlices(sleepMs, pollSliceSeconds);
+let remainingMs = sleepMs;
+for (const sliceMs of slices) {
+  await new Promise((resolve) => setTimeout(resolve, sliceMs));
+  remainingMs -= sliceMs;
+  if (!repo || !token) break;
+  try {
+    const pollRes = await fetch(`${api}/repos/${repo}/actions/workflows/wora-owner-inbox.yml/dispatches`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: 'application/vnd.github+json',
+        'x-github-api-version': '2022-11-28',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ ref: 'main' }),
+    });
+    console.log(`PACER_POLL_TICK status=${pollRes.status} remaining_seconds=${Math.round(remainingMs / 1000)}`);
+  } catch (err) {
+    console.log(`PACER_POLL_TICK status=none remaining_seconds=${Math.round(remainingMs / 1000)} error=${err instanceof Error ? err.message : String(err)}`);
+  }
+}
 
 if (!repo || !token) {
   console.log('PACER dispatch=no reason=GITHUB_REPOSITORY or GITHUB_TOKEN is not set');
