@@ -6,6 +6,12 @@
  * store's own strings. The one rule that is not the store's own is the one the
  * mission-verdict fix exists for: a mission whose tasks are all terminal must
  * never be written as running, or this file carries the defect to the page.
+ *
+ * This file is published: the repository is public, so anything in it is readable
+ * by anyone, and a commit keeps it in history. So it carries structure, never
+ * prose. A mission objective, a task detail and a task title are all text a person
+ * wrote or a planner derived from it - once he writes a request to the bot, that
+ * is his own words - so none of them appear here. The store keeps them.
  */
 import { getOsDb } from './db.js';
 import { readQueue, OPEN_STATUSES } from './queue-block.js';
@@ -14,28 +20,26 @@ export interface LiveTask {
   id: string;
   tool: string;
   status: string;
-  detail: string;
 }
 
 export interface LiveMission {
   id: string;
-  objective: string;
   status: string;
   updatedAt: string;
+  taskCount: number;
   tasks: LiveTask[];
 }
 
 export interface LiveAgent {
   name: string;
   status: string;
-  doing: string | null;
 }
 
 export interface LiveState {
   writtenAt: string;
   runId: string;
   missions: LiveMission[];
-  queue: { depth: number; front: { id: string; title: string; status: string } | null };
+  queue: { depth: number };
   agents: LiveAgent[];
 }
 
@@ -66,36 +70,32 @@ export function buildLiveState(
   const db = getOsDb();
   const limit = options.missionLimit ?? 12;
   const missionRows = db.prepare(
-    'SELECT id, objective, status, updated_at FROM os_missions WHERE workspace_id = ? ORDER BY updated_at DESC LIMIT ?',
-  ).all(workspaceId, limit) as Array<{ id: string; objective: string; status: string; updated_at: string }>;
+    'SELECT id, status, updated_at FROM os_missions WHERE workspace_id = ? ORDER BY updated_at DESC LIMIT ?',
+  ).all(workspaceId, limit) as Array<{ id: string; status: string; updated_at: string }>;
   const taskStatement = db.prepare('SELECT id, tool, specialization, status, detail FROM os_tasks WHERE mission_id = ? ORDER BY order_index ASC');
 
   const missions: LiveMission[] = missionRows.map((mission) => {
-    const tasks = (taskStatement.all(mission.id) as Array<{ id: string; tool: string | null; specialization: string; status: string; detail: string }>)
-      .map((task) => ({ id: task.id, tool: task.tool ?? task.specialization, status: task.status, detail: task.detail }));
-    /* Only a running mission is corrected: paused and cancelled missions are
-       decisions of their own and finalizeMission leaves them alone. */
-    const settled = mission.status === 'running' ? settledMissionStatus(tasks) : null;
-    return { id: mission.id, objective: mission.objective, status: settled ?? mission.status, updatedAt: mission.updated_at, tasks };
+    const rows = taskStatement.all(mission.id) as Array<{ id: string; tool: string | null; specialization: string; status: string; detail: string }>;
+    /* The settle rule reads status and detail; the file carries neither the detail
+       nor anything else he or the planner wrote. */
+    const settled = mission.status === 'running' ? settledMissionStatus(rows) : null;
+    const tasks: LiveTask[] = rows.map((task) => ({ id: task.id, tool: task.tool ?? task.specialization, status: task.status }));
+    return { id: mission.id, status: settled ?? mission.status, updatedAt: mission.updated_at, taskCount: tasks.length, tasks };
   });
 
   const queue = readQueue(workspaceId);
   const depth = queue.items.filter((item) => OPEN_STATUSES.has(item.status)).length;
-  const next = queue.items.find((item) => item.status === 'ready' || item.status === 'pending') ?? null;
 
-  const agentRows = db.prepare('SELECT id, name, status FROM os_agents WHERE workspace_id = ? ORDER BY name ASC').all(workspaceId) as Array<{ id: string; name: string; status: string }>;
-  const doingStatement = db.prepare("SELECT title FROM os_tasks WHERE workspace_id = ? AND agent_id = ? AND status = 'running' ORDER BY updated_at DESC LIMIT 1");
-  const agents: LiveAgent[] = agentRows.map((agent) => ({
-    name: agent.name,
-    status: agent.status,
-    doing: (doingStatement.get(workspaceId, agent.id) as { title?: string } | undefined)?.title ?? null,
-  }));
+  /* A name and a status: the task each agent is doing is a title, and a title is
+     planner text derived from the objective, so it stays in the store. */
+  const agentRows = db.prepare('SELECT name, status FROM os_agents WHERE workspace_id = ? ORDER BY name ASC').all(workspaceId) as Array<{ name: string; status: string }>;
+  const agents: LiveAgent[] = agentRows.map((agent) => ({ name: agent.name, status: agent.status }));
 
   return {
     writtenAt: options.writtenAt,
     runId: options.runId,
     missions,
-    queue: { depth, front: next ? { id: next.id, title: next.title, status: next.status } : null },
+    queue: { depth },
     agents,
   };
 }
