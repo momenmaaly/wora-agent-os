@@ -36,11 +36,11 @@ export function normaliseDigits(text: string): string {
     .replace(/[\u06f0-\u06f9]/gu, (digit) => String(digit.charCodeAt(0) - 0x06f0));
 }
 
-const YES = new Set([
+export const YES = new Set([
   'ok', 'okay', 'okey', 'approve', 'approved', 'yes', 'y', 'تمام', 'موافق', 'موافقة', 'موافقه', 'نعم',
   'اوك', 'أوك', 'اوكي', 'أوكي', 'ماشي', 'ايوه', 'أيوه', 'اكد', 'أكد',
 ]);
-const NO = new Set([
+export const NO = new Set([
   'no', 'n', 'deny', 'denied', 'reject', 'cancel', 'لا', 'لأ', 'لاء', 'رفض', 'مرفوض', 'ارفض', 'أرفض',
   'الغاء', 'إلغاء', 'الغي', 'ألغي',
 ]);
