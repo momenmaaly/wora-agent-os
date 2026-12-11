@@ -13,6 +13,8 @@
  * Telegram accepted the message and returned a message id; anything else is not
  * proof of delivery.
  */
+import { PACER_POLL_SLICE_SECONDS } from './block-pacer.js';
+
 const DEFAULT_API_BASE = 'https://api.telegram.org';
 const MAX_TEXT = 4_000;
 
@@ -32,18 +34,18 @@ export const SEND_FLAG = 'WORA_TELEGRAM_SEND';
  * claim about the schedule, and a hardcoded number in the text is a number that
  * goes wrong the first time the schedule moves.
  *
- * The poll has a 15-minute schedule of its own, and that schedule has produced no
- * runs: every poll that has ever run was dispatched by a boundary, and a boundary
- * is WORA_BOUNDARY_HOURS apart (5). So this number is derived from the thing that
- * actually dispatches the poll, not from the cron the repository hopes fires. Set
- * WORA_NOTICE_CHECK_MINUTES when the schedule starts firing, and the sentence
- * follows without a second edit.
+ * The number is the cadence a reply is actually read at, and that is the pacer's
+ * slice: the pacer dispatches the poll after each slice while it waits for the
+ * boundary (WORA_PACER_POLL_SLICE_SECONDS, 900). Reading it from the same variable
+ * the pacer uses is what keeps the sentence in the notice from drifting away from
+ * the mechanism that keeps it. WORA_NOTICE_CHECK_MINUTES overrides, for the day the
+ * poll runs on a schedule of its own.
  */
 export const CHECK_INTERVAL_MINUTES = ((): number => {
   const explicit = Number((process.env['WORA_NOTICE_CHECK_MINUTES'] ?? '').trim());
   if (Number.isFinite(explicit) && explicit > 0) return Math.round(explicit);
-  const hours = Number((process.env['WORA_BOUNDARY_HOURS'] ?? '').trim());
-  return Math.round((Number.isFinite(hours) && hours > 0 ? hours : 5) * 60);
+  const sliceSeconds = Number((process.env['WORA_PACER_POLL_SLICE_SECONDS'] ?? '').trim());
+  return Math.round((Number.isFinite(sliceSeconds) && sliceSeconds > 0 ? sliceSeconds : PACER_POLL_SLICE_SECONDS) / 60);
 })();
 
 /** True only when the flag is exactly 1. Unset, empty and every other value are off. */

@@ -260,7 +260,10 @@ export interface ClaimResult {
  * The slices sum to the wait, so the boundary itself is unchanged: this changes
  * what happens while waiting, not when the block starts.
  */
-export function pacerPollSlices(waitMs: number, sliceSeconds: number = 900): number[] {
+/** The default slice between owner-poll dispatches while the pacer waits. */
+export const PACER_POLL_SLICE_SECONDS = 900;
+
+export function pacerPollSlices(waitMs: number, sliceSeconds: number = PACER_POLL_SLICE_SECONDS): number[] {
   const total = Math.max(0, Math.floor(waitMs));
   const slice = Math.max(60, Math.floor(sliceSeconds)) * 1000;
   const slices: number[] = [];
