@@ -1993,10 +1993,11 @@ async function afterMission(missionId: string, actor: string, mission: { workspa
   // when a worker loses its lease mid-task the row stays behind, and the execution
   // that could write the verdict then bails out here for ever. That left missions
   // sitting in running with every task completed. A task that is not completed,
-  // failed or cancelled is either still being worked or waiting on an approval, and
-  // only then is there nothing to say yet.
+  // failed, cancelled or blocked is still being worked, and only then is there
+  // nothing to say yet; a blocked task is terminal and finalizeMission is what
+  // turns a blocked-for-approval mission into awaiting_approval.
   const db = getOsDb();
-  const openTasks = db.prepare("SELECT COUNT(*) AS c FROM os_tasks WHERE mission_id = ? AND status NOT IN ('completed', 'failed', 'cancelled')").get(missionId) as { c: number };
+  const openTasks = db.prepare("SELECT COUNT(*) AS c FROM os_tasks WHERE mission_id = ? AND status NOT IN ('completed', 'failed', 'cancelled', 'blocked')").get(missionId) as { c: number };
   if (Number(openTasks.c) > 0) return;
   finalizeMission(missionId, actor);
   try {
