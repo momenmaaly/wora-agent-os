@@ -39,6 +39,7 @@ import { getOsDb, audit, nowIso } from './db.js';
 import { decideApproval } from './governance.js';
 import { reconcileApprovals, type ReconcileOutcome } from './approval-reconcile.js';
 import { parseApprovalReply, acceptanceLine, DECISION_WORDS, type NoticeMapping, type ReplyIntent } from './approval-reply.js';
+import { classifyOwnerMessage, enqueueOwnerRequest, requestEchoLine, GREETING_LINE } from './owner-request.js';
 import { notificationStatus, sendOwnerMessage, ownerSendEnabled, SEND_FLAG, type NotifyResult } from './notify.js';
 
 /** The owner's private chat with the bot, and the only sender that is ever read. */
@@ -234,7 +235,7 @@ async function callTelegram(method: string, params: Record<string, unknown>, opt
 
 /* ---------------------------------------------------------- the handling */
 
-export type InboxKind = 'decision' | 'refused' | 'not-a-reply' | 'dropped' | 'ignored';
+export type InboxKind = 'decision' | 'request' | 'refused' | 'not-a-reply' | 'dropped' | 'ignored';
 
 export interface InboxDecision {
   index: number;
@@ -339,11 +340,34 @@ async function handleUpdate(update: Record<string, unknown>, context: HandleCont
   const replyTo = (message['reply_to_message'] ?? null) as { message_id?: number | string } | null;
   const mapping = replyTo?.message_id === undefined ? null : noticeFor(context.workspaceId, String(replyTo.message_id));
 
-  // Not a reply to a notice we hold: one line, and nothing else happens. No
-  // parsing, no mission creation, no command path.
+  // Not a reply to a notice we hold. Two cases, and only one of them does work:
+  // a reply to something that is not one of our notices is never a request, because
+  // he may be quoting; a message on its own that reads as a request becomes a queue
+  // item, through the same backlog the drain already executes. A greeting or a
+  // question about the system is answered and queues nothing.
   if (!mapping) {
-    const notification = await sendOwnerNotice(NOT_A_REPLY_LINE, context);
-    return { updateId, kind: 'not-a-reply', reason: replyTo ? 'reply to a message that is not a notice I hold' : 'not a reply to a notice', decisions: [], replied: notification.delivered };
+    if (replyTo) {
+      const notification = await sendOwnerNotice(NOT_A_REPLY_LINE, context);
+      return { updateId, kind: 'not-a-reply', reason: 'reply to a message that is not a notice I hold', decisions: [], replied: notification.delivered };
+    }
+    const request = classifyOwnerMessage(text);
+    if (request.kind !== 'request') {
+      // A decision word with no notice quoted is answered with the line that says
+      // how to answer one; a greeting or a question about the system gets a line
+      // and nothing is queued.
+      const line = request.kind === 'decision-like' ? NOT_A_REPLY_LINE : GREETING_LINE;
+      const notification = await sendOwnerNotice(line, context);
+      return { updateId, kind: 'not-a-reply', reason: `not a request: ${request.kind}`, decisions: [], replied: notification.delivered };
+    }
+    const enqueued = enqueueOwnerRequest({ workspaceId: context.workspaceId, text, actor: 'owner:telegram' });
+    const notification = await sendOwnerNotice(requestEchoLine(request, enqueued.queued, enqueued.reason), context);
+    return {
+      updateId,
+      kind: enqueued.queued ? 'request' : 'refused',
+      reason: enqueued.queued ? `queued ${enqueued.backlogId ?? 'unknown'}` : enqueued.reason,
+      decisions: [],
+      replied: notification.delivered,
+    };
   }
 
   const intents = parseApprovalReply({ text, mapping });
