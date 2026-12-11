@@ -30,7 +30,8 @@
  *   WORA_TELEGRAM_SEND=1          turns the outbound side on; unset means off
  */
 import { pollOwnerInbox, ownerInboxHealth } from '../os/owner-inbox.js';
-import { approvalAttentionTick } from '../os/approval-attention.js';
+import { approvalAttentionTick, pendingApprovalQueue } from '../os/approval-attention.js';
+import { getOsDb } from '../os/db.js';
 import { recordNotice } from '../os/owner-inbox.js';
 
 const workspaceId = (process.env['WORA_OS_WORKSPACE_ID'] ?? '').trim();
@@ -40,6 +41,27 @@ if (dbPath) process.env['WORA_OS_DB'] = dbPath;
 if (!workspaceId) {
   console.log(`OWNER_INBOX_FAILED ${JSON.stringify({ failure: 'WORA_OS_WORKSPACE_ID is required' })}`);
   process.exit(2);
+}
+
+/**
+ * The stored facts behind each pending notice: when the approval was created, when
+ * it expires, and the tool whose Arabic line the notice carries. The notice text
+ * itself does not belong in a log on a public repository; these are the fields it
+ * is built from, so what the notice asked can be read back from the record rather
+ * than from anyone's memory of an earlier message.
+ */
+function pendingFacts(ids: string[]): { id: string; toolId: string; actionClass: string; createdAt: string | null; expiresAt: string | null }[] {
+  if (ids.length === 0) return [];
+  const rows = getOsDb()
+    .prepare(`SELECT id, tool_id, action_class, created_at, expires_at FROM os_approvals WHERE id IN (${ids.map(() => '?').join(',')})`)
+    .all(...ids) as { id?: string; tool_id?: string; action_class?: string; created_at?: string; expires_at?: string }[];
+  return rows.map((row) => ({
+    id: String(row.id ?? ''),
+    toolId: String(row.tool_id ?? ''),
+    actionClass: String(row.action_class ?? ''),
+    createdAt: row.created_at ?? null,
+    expiresAt: row.expires_at ?? null,
+  }));
 }
 
 const result = await pollOwnerInbox({ workspaceId });
@@ -94,6 +116,8 @@ console.log(`OWNER_INBOX ${JSON.stringify({
     pending: attention.pending,
     notified: attention.notified,
     expired: attention.expired.map((item) => item.id),
+    // Measured, not inferred: the creation and expiry the notice was built from.
+    pendingFacts: pendingFacts(pendingApprovalQueue(workspaceId).map((item) => item.id)),
   },
   health: {
     lastPollAt: health.lastPollAt,
