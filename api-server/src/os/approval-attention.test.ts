@@ -91,9 +91,12 @@ test('a push is described as a change to the repo, and the ref, tool and class s
   // The cadence in the text is the one that actually reads his reply: the pacer
   // dispatches the poll after each of its fifteen-minute slices. The promise and the
   // mechanism read the same number, so they cannot drift apart.
-  // One number, two places: the notice's sentence and the pacer's slice.
+  // The number he is told, stated as a literal so the test can fail: fifteen minutes.
+  assert.match(message, /أنا بشيك كل 15 دقيقة/u);
+  // And the drift guard: that number has to be the pacer's slice, so moving the slice
+  // without moving the sentence fails here rather than in his chat.
+  assert.equal(CHECK_INTERVAL_MINUTES, 15, 'the sentence promises fifteen minutes');
   assert.equal(CHECK_INTERVAL_MINUTES, Math.round(PACER_POLL_SLICE_SECONDS / 60), 'the promise and the mechanism read the same constant');
-  assert.match(message, new RegExp(`أنا بشيك كل ${String(CHECK_INTERVAL_MINUTES)} دقيقة`, 'u'));
   assert.ok(!message.includes('كل 5 ساعات'), 'the boundary cadence is no longer how a reply is read');
   // The window belongs on the item line: he needs to know whether he must decide now.
   assert.match(message, /\(فاضل حوالي 24 ساعة\)/u);
