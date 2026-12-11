@@ -372,7 +372,11 @@ jobs:
       # only, and after the checkpoint, so it reports the store that just ran. A block
       # that cannot say why a mission failed sends the next diagnosis back to guessing.
       - name: Report the missions recorded failed
-        if: always() && steps.gate.outputs.due == 'true'
+        # No due condition: this reads the store and needs nothing from the block
+        # body. Gated on due it printed nothing on the runs that gate out, which are
+        # most of them, and a green run that skips every step is not evidence of
+        # anything.
+        if: always()
         working-directory: api-server
         env:
           WORA_BLOCK_DB: ${{ runner.temp }}/wora-block/wora-os.db
@@ -385,7 +389,10 @@ jobs:
       # The decision is in os/owner-poll-dispatch.ts; a dispatch that is refused is a
       # red step, because a notice nobody sent is the defect this closes.
       - name: Dispatch the owner poll when a notice is waiting
-        if: always() && steps.gate.outputs.due == 'true'
+        # Same reason as the report above: the decision is read from the store, and a
+        # dispatch that failed on an earlier run should be retried by the next run
+        # rather than by the next run that happens to be due.
+        if: always()
         working-directory: api-server
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
