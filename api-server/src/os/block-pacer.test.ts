@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
   BOUNDARY_HOURS, DISPATCH_MARGIN_SECONDS, PACER_MAX_SLEEP_SECONDS, claimBoundary, dispatchAt, hoursBetween,
-  ensurePacerTables, isBlockDue, lastBlockStart, latestBlockStartRow, nextBoundary, pacerSleepFits, recordBlockStart,
+  ensurePacerTables, isBlockDue, lastBlockStart, latestBlockStartRow, nextBoundary, pacerPollSlices, pacerSleepFits, recordBlockStart,
 } from './block-pacer.js';
 
 const at = (iso: string): Date => new Date(iso);
@@ -184,4 +184,21 @@ test('the column migration says whether it added anything, and the second run ch
   assert.equal(rows[0]?.source, null, 'the old row keeps a null source rather than an invented one');
   const created = fresh();
   assert.equal(ensurePacerTables(created).addedSourceColumn, false, 'a new table already has the column');
+});
+
+test('the wait to the boundary is cut into slices that add up to it', () => {
+  // A five-hour wait in fifteen-minute slices: twenty of them, and the boundary
+  // itself does not move.
+  const fiveHours = 5 * 60 * 60 * 1000;
+  const slices = pacerPollSlices(fiveHours, 900);
+  assert.equal(slices.length, 20);
+  assert.ok(slices.every((ms) => ms === 900_000), 'every slice is fifteen minutes');
+  assert.equal(slices.reduce((sum, ms) => sum + ms, 0), fiveHours, 'the slices add up to the wait');
+
+  // A wait shorter than a slice is one slice, not a slice plus an overshoot.
+  assert.deepEqual(pacerPollSlices(7 * 60 * 1000, 900), [420_000]);
+  // No wait, no slice, so nothing is dispatched on the way to a boundary already due.
+  assert.deepEqual(pacerPollSlices(0, 900), []);
+  // A slice below a minute is refused rather than becoming a tight loop.
+  assert.deepEqual(pacerPollSlices(120_000, 1), [60_000, 60_000]);
 });
