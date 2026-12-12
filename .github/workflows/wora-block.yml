@@ -63,6 +63,10 @@ on:
         type: choice
         options: [auto, self-test, real]
         default: auto
+      rerun_defect:
+        description: Deliberate re-run of one fixture defect (add, clamp, slug, unique, parse) even if its recorded verdict is passed. The run is not recorded in the block state, so it cannot change a recorded verdict; the result is in the log line RERUN and the summary
+        required: false
+        default: ''
       force:
         description: Deliberate run. Skips the five-hour due check and runs the body; the log and summary say FORCED. The pacer and cron never set it
         required: false
@@ -255,6 +259,7 @@ jobs:
           WORA_PLANNER_MODEL: gemini-2.5-flash
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          WORA_BLOCK_RERUN_DEFECT: ${{ inputs.rerun_defect }}
         run: |
           set -u
           mode='${{ inputs.mode || 'auto' }}'

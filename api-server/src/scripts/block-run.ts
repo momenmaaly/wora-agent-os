@@ -34,6 +34,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { doneFingerprint, resolveRerun } from '../os/block-rerun.js';
 import {
   blockQueueDecision, blockStopReason, closeBlock, countVerdicts, describeBlockDone, describeBudgetArithmetic,
   nextDefect, openBlock, parseBlockState, recordMission, recordQueueRun,
@@ -217,6 +218,11 @@ async function main(): Promise<void> {
 
   const ran: BlockMissionRow[] = [];
   const attempted = new Set<string>();
+  const rerun = resolveRerun(process.env['WORA_BLOCK_RERUN_DEFECT'], DEFECTS);
+  let rerunOutcome: { defect: string; missionId: string; verdict: string; status: string; recordedBefore: string } | null = null;
+  // A named rerun is the only run of that defect in this block: the loop skips it, so
+  // one dispatch means one mission, not a recorded run plus an unrecorded one.
+  if (rerun.kind === 'run') attempted.add(rerun.defect);
   try {
     if (decision === 'run-fixtures') for (;;) {
       // A defect that failed inside this block is left for the next block, not
@@ -256,6 +262,23 @@ async function main(): Promise<void> {
       console.log(`defect "${defect}": ${row.verdict} (${row.status})`);
       state = checkpoint(state, `block-${BLOCK_INDEX}-after-${defect}`);
     }
+    // A deliberate re-run of one defect, for a dispatch that names it. It runs even when
+    // the defect is recorded passed, and it records nothing: the block state is checked
+    // before and after, and a rerun that changed a recorded verdict stops the block.
+    if (rerun.kind === 'refused') console.log(`RERUN refused: ${rerun.reason}`);
+    else if (rerun.kind === 'run' && decision !== 'run-fixtures') console.log(`RERUN skipped: the queue decision was "${decision}", so no fixture runs in this slot`);
+    else if (rerun.kind === 'run') {
+      const before = doneFingerprint(state.done);
+      const recordedBefore = state.done[rerun.defect]?.verdict ?? 'none';
+      console.log(`--- block ${BLOCK_INDEX}: RERUN of defect "${rerun.defect}" (recorded verdict: ${recordedBefore}; this run is not recorded)`);
+      const result = runOne(rerun.defect);
+      rerunOutcome = result.row
+        ? { defect: rerun.defect, missionId: String(result.row.missionId ?? result.row.id ?? 'unknown'), verdict: String(result.row.verdict ?? 'stalled'), status: String(result.row.status ?? 'unknown'), recordedBefore }
+        : { defect: rerun.defect, missionId: 'unknown', verdict: 'crashed', status: 'crashed', recordedBefore };
+      // The verdict and status only, as for every defect: a reason quotes mission output.
+      console.log(`RERUN defect=${rerunOutcome.defect} verdict=${rerunOutcome.verdict} status=${rerunOutcome.status} missionId=${rerunOutcome.missionId} recorded_verdict_before=${recordedBefore} recorded_verdict_after=${state.done[rerun.defect]?.verdict ?? 'none'}`);
+      if (doneFingerprint(state.done) !== before) throw new Error('a rerun changed a recorded verdict; that must never happen');
+    }
   } finally {
     clearInterval(timer);
     state = closeBlock(state, new Date().toISOString());
@@ -287,6 +310,8 @@ async function main(): Promise<void> {
     checkpointFailures: state.checkpointFailures,
     totalAcrossBlocks: total,
     defectsDone: Object.keys(state.done),
+    // Not part of the counts above and not recorded in the state: what a deliberate rerun saw.
+    rerun: rerunOutcome,
   };
   const text = JSON.stringify(summary, null, 2);
   // The summary file is the record and it is uploaded with the run; the log says
@@ -299,7 +324,7 @@ async function main(): Promise<void> {
     : 'queue step skipped (self-test)';
   console.log(`block ${BLOCK_INDEX} summary: ${fixtureMissions} fixture mission(s) - ${counts.passed} passed, ${counts.stalled} stalled, ${counts.degraded} degraded; ${queueLine}; ${state.checkpoints} checkpoints; written to ${process.env['WORA_BLOCK_SUMMARY'] ?? 'stdout only'}`);
   if (process.env['WORA_BLOCK_SUMMARY']) writeFileSync(process.env['WORA_BLOCK_SUMMARY'], `${text}\n`);
-  console.log(`BLOCK_RESULT ${JSON.stringify({ block: BLOCK_INDEX, commit: COMMIT, passed: counts.passed, stalled: counts.stalled, degraded: counts.degraded, fixtureMissions, queueExecuted: queueRun?.executed ?? 0, queueItems: queueRun?.items ?? [], queueOpenAfter: queueRun?.openAfter ?? null, queueOk: queueRun ? queueRun.ok : null, queueFailure: queueRun?.failure ?? null, stopReason, checkpoints: state.checkpoints, checkpointFailures: state.checkpointFailures })}`);
+  console.log(`BLOCK_RESULT ${JSON.stringify({ block: BLOCK_INDEX, commit: COMMIT, passed: counts.passed, stalled: counts.stalled, degraded: counts.degraded, fixtureMissions, queueExecuted: queueRun?.executed ?? 0, queueItems: queueRun?.items ?? [], queueOpenAfter: queueRun?.openAfter ?? null, queueOk: queueRun ? queueRun.ok : null, queueFailure: queueRun?.failure ?? null, stopReason, checkpoints: state.checkpoints, checkpointFailures: state.checkpointFailures, rerun: rerunOutcome })}`);
   // A block that could not checkpoint is a block whose work is not safe; say so
   // in the exit code so the workflow fails visibly instead of reporting green.
   if (state.checkpointFailures > 0) process.exitCode = 1;
