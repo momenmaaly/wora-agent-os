@@ -8,7 +8,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import os from 'node:os';
 import path from 'node:path';
@@ -84,6 +84,41 @@ test('real Docker cloud computer: create, exec, files, isolation, limits and cle
   await stopComputerSession({ workspaceId: WS, sessionId: session.id, actor: 'docker-test', reason: 'integration complete' });
   assert.equal(getComputerSession(WS, session.id)?.status, 'stopped');
   await assert.rejects(execFileAsync('docker', ['inspect', container], { timeout: 10_000 }), /no such object|no such container/iu);
+});
+
+test('real Docker cloud computer: the container is the mission workspace, not an empty scratch directory', { skip: !ENABLED, timeout: 180_000 }, async () => {
+  // The defect this pins: docker mounted a per-session scratch directory as
+  // /workspace while the mission's repository copy and plan inputs lived in the
+  // workspace, so every command ran against nothing. The file below exists in
+  // the mission workspace only; reading it from inside the container is the
+  // proof, and it fails the moment the mount stops being the workspace.
+  const { createComputerSession, execComputer, stopComputerSession } = await import('./cloud.js');
+  const { workspacePath } = await import('../os/workspace.js');
+  const { sessionDir } = await import('./paths.js');
+  const marker = `docker-workspace-only-${process.pid}`;
+  const workspace = workspacePath(WS);
+  writeFileSync(path.join(workspace, 'plan-input.txt'), `${marker}\n`);
+
+  const session = await createComputerSession({ workspaceId: WS, actor: 'docker-test', ttlMinutes: 5 });
+  try {
+    assert.equal(session.provider, 'docker');
+    assert.equal(session.workspaceDir, workspace, 'the session row names the mission workspace');
+
+    const where = await execComputer({ workspaceId: WS, sessionId: session.id, actor: 'docker-test', command: 'pwd' });
+    assert.equal(where.exitCode, 0, where.stderr);
+    assert.equal(where.stdout.trim(), '/workspace');
+
+    const read = await execComputer({ workspaceId: WS, sessionId: session.id, actor: 'docker-test', command: 'cat plan-input.txt' });
+    assert.equal(read.exitCode, 0, `the container must see the plan input: ${read.stderr}`);
+    assert.equal(read.stdout.trim(), marker);
+
+    // The scratch directory the provider used to mount is empty and is not what
+    // the container is looking at: the same file is absent there.
+    const scratch = sessionDir(WS, session.id);
+    assert.equal(existsSync(path.join(scratch, 'plan-input.txt')), false);
+  } finally {
+    await stopComputerSession({ workspaceId: WS, sessionId: session.id, actor: 'docker-test', reason: 'mount proof complete' });
+  }
 });
 
 test('real Docker browser: internal network, proxy-only page access, screenshot and cleanup', { skip: !ENABLED, timeout: 240_000 }, async () => {

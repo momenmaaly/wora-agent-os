@@ -97,10 +97,16 @@ test('process provider starts a session, executes and confines files', async () 
   assert.match(read.content, /Real cloud file/u);
   assert.throws(() => readSessionFile({ workspaceId: WS, sessionId: session.id, path: '../../../../etc/passwd', actor: 'test' }), /escapes|ENOENT|not a file/u);
   assert.throws(() => writeSessionFile({ workspaceId: WS, sessionId: session.id, path: '../escape.txt', content: 'x', actor: 'test' }), /escapes/u);
+  // Two sessions in one workspace are the same mission tree, by design: the
+  // session is the workspace the mission works on, not a private copy of it.
+  // The confinement that matters is the workspace boundary.
   const other = await createComputerSession({ workspaceId: WS, actor: 'test', missionId: 'msn-runtime-test' });
-  assert.throws(() => readSessionFile({ workspaceId: WS, sessionId: other.id, path: 'notes/result.md', actor: 'test' }), /ENOENT/u);
+  assert.match(readSessionFile({ workspaceId: WS, sessionId: other.id, path: 'notes/result.md', actor: 'test' }).content, /Real cloud file/u);
+  const elsewhere = await createComputerSession({ workspaceId: 'wora-runtime-other', actor: 'test' });
+  assert.throws(() => readSessionFile({ workspaceId: 'wora-runtime-other', sessionId: elsewhere.id, path: 'notes/result.md', actor: 'test' }), /ENOENT|escapes|not a file/u);
   await stopComputerSession({ workspaceId: WS, sessionId: session.id, actor: 'test' });
   await stopComputerSession({ workspaceId: WS, sessionId: other.id, actor: 'test' });
+  await stopComputerSession({ workspaceId: 'wora-runtime-other', sessionId: elsewhere.id, actor: 'test' });
   assert.equal(getComputerSession(WS, session.id)?.status, 'stopped');
 });
 
