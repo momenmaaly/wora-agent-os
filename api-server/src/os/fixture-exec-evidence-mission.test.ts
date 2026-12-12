@@ -43,14 +43,14 @@ test('a failed fixture reproduce task prints its command, provider, exit code, s
     planProvenance: { source: 'model', provider: 'self-test', model: 'self-test' } as never,
   });
   await executeMission(missionId, WS);
-  const lines = fixtureExecEvidenceLines({ workspaceId: WS, missionId, repoName: 'fx-parse', workspaceDir: workspacePath(WS) });
+  const lines = fixtureExecEvidenceLines({ workspaceId: WS, missionId, repoName: 'fx-parse' });
   if (process.env['FXE_SHOW']) console.log(lines.join('\n'));
   assert.ok(lines.length >= 1, 'a failed cloud.exec prints evidence');
   const text = lines.join('\n');
   assert.match(text, /^FIXTURE_EXEC_EVIDENCE \{/u);
   assert.match(text, /"provider":"process"/u);
   assert.match(text, /"cwd":"fx-parse"/u);
-  assert.match(text, /"cwdExists":true/u);
+  assert.match(text, /"cwdExists":true/u, 'the directory exists in the mission workspace and the line must say so');
   assert.match(text, /"exitCode":1/u);
   assert.match(text, /parse\.test\.mjs/u, 'the stderr or stdout names the missing test file');
   assert.match(text, /"lsCwd":"[^"]*src/u);

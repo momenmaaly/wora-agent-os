@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { getOsDb } from './db.js';
+import { workspacePath } from './workspace.js';
 import { redactSecrets } from './secrets.js';
 import { openTaskToolInput } from '../security/task-fields.js';
 
@@ -62,7 +63,7 @@ export function buildExecEvidence(input: EvidenceInputs): Array<Record<string, u
 }
 
 /** Reads the store and the workspace, then builds the evidence. Never throws. */
-export function fixtureExecEvidenceLines(args: { workspaceId: string; missionId: string; repoName: string; workspaceDir: string }): string[] {
+export function fixtureExecEvidenceLines(args: { workspaceId: string; missionId: string; repoName: string }): string[] {
   try {
     const db = getOsDb();
     const tasks = (db.prepare('SELECT id, tool, status, tool_input FROM os_tasks WHERE mission_id = ? ORDER BY order_index').all(args.missionId) as unknown as Array<{ id: string; tool: string | null; status: string; tool_input: string }>)
@@ -79,7 +80,10 @@ export function fixtureExecEvidenceLines(args: { workspaceId: string; missionId:
       }
     }
     const evidence = buildExecEvidence({
-      missionId: args.missionId, repoName: args.repoName, workspaceDir: args.workspaceDir, tasks, sessions, execs,
+      missionId: args.missionId, repoName: args.repoName,
+      // The mission's own workspace, derived here and never passed in: a caller that
+      // handed over the runner's parent directory made every cwd read as missing.
+      workspaceDir: workspacePath(args.workspaceId), tasks, sessions, execs,
       ls: (dir) => execFileSync('ls', ['-la', dir], { encoding: 'utf8', timeout: 5_000 }),
     });
     return evidence.map((item) => `FIXTURE_EXEC_EVIDENCE ${JSON.stringify(item)}`);
