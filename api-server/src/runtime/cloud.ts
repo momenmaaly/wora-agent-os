@@ -11,6 +11,7 @@ import { getOsDb, newId, nowIso, parseJson, audit } from '../os/db.js';
 import { redactSecrets } from '../os/secrets.js';
 import { resolveSessionPath } from './paths.js';
 import { workspacePath } from '../os/workspace.js';
+import { censusDirectory, censusLine } from './mount-census.js';
 import { dockerProvider, processProvider, type RuntimeDetection, type RuntimeExecResult, type RuntimeLimits, type RuntimeProvider } from './providers.js';
 import { assertRuntimeSessionAccess, canAccessRuntimeSession } from './auth.js';
 
@@ -161,6 +162,9 @@ export async function createComputerSession(input: {
     .run(session.id, session.workspaceId, session.missionId, session.taskId, session.kind, session.provider, session.status, session.workspaceDir, JSON.stringify(session.limits), '{}', session.createdBy, session.expiresAt, session.createdAt);
   event(session, 'lifecycle', 'session.starting', { provider: session.provider, isolated: selected.detection.isolated, limits });
   try {
+    // Printed before the provider starts, so a start that times out still leaves the line: what a provider has to mount is what makes
+    // its start slow. Measurement only: it cannot fail the session.
+    try { console.log(censusLine({ sessionId: id, provider: session.provider, workspaceId: input.workspaceId, census: censusDirectory(dir) })); } catch { /* measurement never fails a session */ }
     const metadata = await selected.provider.create({ sessionId: id, workspaceId: input.workspaceId, dir, limits, allowNetwork: input.allowNetwork === true });
     const started = nowIso();
     session.status = 'running'; session.startedAt = started; session.metadata = metadata;
