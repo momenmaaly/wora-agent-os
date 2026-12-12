@@ -103,6 +103,24 @@ test('the re-plan gate rejects unknown fields, missing required fields and ident
   assert.deepEqual(validateReplannedInput({ ...base, tool: 'not.a.tool', candidate: { a: 1 } }), { ok: false, gap: 'tool_schema_unknown' });
 });
 
+test('a re-plan may not delete a field the tool supports and the original carried', () => {
+  // The failure that cost a diagnosis: cloud.exec's `expect` declares the failure a
+  // repair mission means to see. A re-plan that removes it turns the retry into a
+  // bare command whose non-zero exit can never pass.
+  const previousInput = { command: 'node --test test/parse.test.mjs', cwd: 'fixture-parse', expect: { exitCode: 1, outputIncludes: 'WINDOW-DEFECT-parse' } };
+  const dropped = validateReplannedInput({ workspaceId: 'wora-task-replan-c', tool: 'cloud.exec', previousInput, candidate: { command: 'node --test test/parse.test.mjs', cwd: 'fixture-parse' } });
+  assert.deepEqual(dropped, { ok: false, gap: 'dropped_supported_field:expect' });
+
+  // The same correction with the declaration kept is accepted, which is the fix
+  // the retry actually needs: correct the path, keep the check.
+  const kept = validateReplannedInput({
+    workspaceId: 'wora-task-replan-c', tool: 'cloud.exec', previousInput,
+    candidate: { command: 'node --test test/parse.test.mjs', cwd: '.', expect: { exitCode: 1, outputIncludes: 'WINDOW-DEFECT-parse' } },
+  });
+  assert.equal(kept.ok, true);
+  assert.deepEqual(kept.ok ? kept.input['expect'] : null, { exitCode: 1, outputIncludes: 'WINDOW-DEFECT-parse' });
+});
+
 test('a re-plan that writes the test is refused and recorded, and the retry keeps the failed input', async () => {
   const ws = 'wora-task-replan-d';
   ensureSeedAgents(ws);
