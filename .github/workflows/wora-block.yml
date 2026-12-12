@@ -63,6 +63,11 @@ on:
         type: choice
         options: [auto, self-test, real]
         default: auto
+      force:
+        description: Deliberate run. Skips the five-hour due check and runs the body; the log and summary say FORCED. The pacer and cron never set it
+        required: false
+        type: boolean
+        default: false
       dispatched_by:
         description: The run that dispatched this block, recorded so the chain can be read back
         required: false
@@ -208,11 +213,16 @@ jobs:
           WORA_OS_DB: ${{ runner.temp }}/wora-block/wora-os.db
           BLOCK_START: ${{ steps.started.outputs.BLOCK_START }}
           WORA_BOUNDARY_HOURS: '5'
+          WORA_FORCE_BLOCK: ${{ inputs.force == true && 'true' || 'false' }}
         # tsx, not node: the gate imports the pacer's TypeScript module, and node alone
         # cannot resolve `../os/block-pacer.js` to `block-pacer.ts`. Measured locally on
         # 10 December 2026: `node src/scripts/block-gate.mjs` fails with
         # ERR_MODULE_NOT_FOUND, and the same file runs under tsx.
-        run: npx tsx src/scripts/block-gate.mjs
+        run: |
+          npx tsx src/scripts/block-gate.mjs | tee "${RUNNER_TEMP}/gate.out"
+          if grep -q '^BLOCK FORCED' "${RUNNER_TEMP}/gate.out"; then
+            echo "- **FORCED run**: started by hand with force=true, the five-hour gate was skipped. Not a scheduled block." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Run the block
         if: steps.gate.outputs.due == 'true'

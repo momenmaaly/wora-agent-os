@@ -9,10 +9,11 @@
  * and `due=false`: a gate that cannot read its own record does not let work start.
  *
  * Usage: node src/scripts/block-gate.mjs
- * Env:   WORA_OS_DB, BLOCK_START, GITHUB_OUTPUT, WORA_BOUNDARY_HOURS (default 5)
+ * Env:   WORA_FORCE_BLOCK ('true' skips the due check and is recorded as FORCED), WORA_OS_DB, BLOCK_START, GITHUB_OUTPUT, WORA_BOUNDARY_HOURS (default 5)
  */
 import { appendFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { applyForce, isForced } from '../os/block-force.js';
 import { isBlockDue, lastBlockStart, recordBlockStart } from '../os/block-pacer.js';
 
 const dbPath = process.env['WORA_OS_DB'] ?? '';
@@ -39,7 +40,10 @@ try {
   process.exit(0);
 }
 
-const verdict = isBlockDue({ lastBlockStartAt: lastBlockStart(db), now, dueAfterHours: boundaryHours });
+// A forced run still reads the store (an unreadable store stopped us above) and still
+// computes the gate's own verdict, which is printed with the FORCED label.
+const verdict = applyForce(isBlockDue({ lastBlockStartAt: lastBlockStart(db), now, dueAfterHours: boundaryHours }), isForced(process.env['WORA_FORCE_BLOCK']));
 if (verdict.due) recordBlockStart(db, blockStart, now);
+if (verdict.forced) console.log('BLOCK FORCED: this run was started deliberately by a dispatch, not by the pacer or the cron');
 emit(verdict.due, verdict.reason);
 db.close();
