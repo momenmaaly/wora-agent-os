@@ -14,7 +14,7 @@ process.env['WORA_WORKSPACE'] = TEST_WORKSPACE;
 mkdirSync(TEST_WORKSPACE, { recursive: true });
 
 const { getOsDb } = await import('./db.js');
-const { digestDue, recordDigestSent, renderTelegramDigest } = await import('./digest-telegram.js');
+const { digestDue, partitionApprovals, recordDigestSent, renderTelegramDigest } = await import('./digest-telegram.js');
 
 const WS = 'wora-digest-tg';
 const now = new Date('2026-12-12T07:00:00.000Z');
@@ -45,6 +45,18 @@ test('the message leads with what is waiting on him and names the approval', () 
   const firstLines = digest.text.split('\n').slice(0, 4).join('\n');
   assert.match(firstLines, /مستني موافقتك/u, 'the waiting section comes before the counts');
   assert.match(digest.text, /apr_dg_1/u);
+});
+
+test('an approval past its expiry is not something he can act on', () => {
+  // The store's CHECK keeps a pending approval's expiry in the future, so this is
+  // the rule tested where it lives rather than through a row the schema forbids.
+  const rows = [
+    { id: 'apr_future', expires_at: '2026-12-12T09:00:00.000Z' },
+    { id: 'apr_past', expires_at: '2026-12-12T06:00:00.000Z' },
+  ];
+  const { actionable, expired } = partitionApprovals(rows, now);
+  assert.deepEqual(actionable.map((row) => row['id']), ['apr_future']);
+  assert.deepEqual(expired.map((row) => row['id']), ['apr_past']);
 });
 
 test('once a day: due again only after twenty hours', () => {

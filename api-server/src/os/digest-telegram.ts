@@ -54,6 +54,21 @@ export function recordDigestSent(workspaceId: string, messageId: string | null, 
 
 const line = (value: unknown, max = 120): string => String(value ?? '').replace(/\s+/gu, ' ').trim().slice(0, max);
 
+/** Split approvals into the ones he can still act on and the ones whose gate closed. */
+export function partitionApprovals(
+  approvals: Array<Record<string, unknown>>,
+  now: Date,
+): { actionable: Array<Record<string, unknown>>; expired: Array<Record<string, unknown>> } {
+  const at = (row: Record<string, unknown>): number => {
+    const parsed = Date.parse(String(row['expires_at'] ?? ''));
+    return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY;
+  };
+  return {
+    actionable: approvals.filter((row) => at(row) > now.getTime()),
+    expired: approvals.filter((row) => at(row) <= now.getTime()),
+  };
+}
+
 export function renderTelegramDigest(workspaceId: string, now: Date = new Date()): TelegramDigest {
   const db = getOsDb();
   const since = new Date(now.getTime() - DAY_MS).toISOString();
@@ -77,18 +92,27 @@ export function renderTelegramDigest(workspaceId: string, now: Date = new Date()
     'SELECT id, name, length(content) AS size FROM os_artifacts WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 3',
   ).all(workspaceId) as Array<Record<string, unknown>>;
 
+  /* An approval past its expiry is not something he can act on, so it must not be
+     presented as waiting on him: he would read a call to action and find the gate
+     already closed. The store's own CHECK keeps a pending approval's expiry in the
+     future, so today this partition only protects against a reconcile that lags. */
+  const { actionable, expired } = partitionApprovals(waiting, now);
   const hasContent = items.length > 0 || waiting.length > 0;
   const stamp = now.toISOString().slice(0, 16).replace('T', ' ');
   const lines: string[] = [`ملخص Wora — ${stamp}Z`];
 
   /* What is waiting on him comes first: it is the only part he can act on. */
-  if (waiting.length) {
-    lines.push('', `مستني موافقتك (${waiting.length}):`);
-    for (const approval of waiting.slice(0, 3)) {
+  if (actionable.length) {
+    lines.push('', `مستني موافقتك (${actionable.length}):`);
+    for (const approval of actionable.slice(0, 3)) {
       const what = line(approval['title'] ?? approval['tool_id'] ?? 'شغل');
       const expiry = line(approval['expires_at'] ?? '');
       lines.push(`- ${what} — ${line(approval['id'])}${expiry ? ` (لحد ${expiry.slice(0, 16).replace('T', ' ')}Z)` : ''}`);
     }
+  }
+
+  if (expired.length) {
+    lines.push('', `${expired.length} موافقة فات وقتها ومش هينفع تتحسم — محتاجة طلب جديد.`);
   }
 
   lines.push('', `آخر 24 ساعة: خلص ${completedRecently.length}، فشل ${failedRecently.length}.`);
@@ -100,7 +124,7 @@ export function renderTelegramDigest(workspaceId: string, now: Date = new Date()
     lines.push('', `في الطابور (${openItems.length}):`);
     for (const item of openItems.slice(0, 3)) lines.push(`- ${line(item['title'])} — ${line(item['status'])}`);
   }
-  if (!waiting.length) lines.push('', 'مفيش حاجة مستنية منك.');
+  if (!actionable.length && !expired.length) lines.push('', 'مفيش حاجة مستنية منك.');
 
-  return { text: lines.join('\n').slice(0, 3500), hasContent, waiting: waiting.length, completed: completedRecently.length, failed: failedRecently.length };
+  return { text: lines.join('\n').slice(0, 3500), hasContent, waiting: actionable.length, completed: completedRecently.length, failed: failedRecently.length };
 }
