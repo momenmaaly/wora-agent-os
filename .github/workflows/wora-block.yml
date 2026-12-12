@@ -263,6 +263,37 @@ jobs:
             npx tsx src/scripts/block-run.ts --self-test
           fi
 
+      - name: Send the daily digest when it is due
+        # The block is the thing that actually fires, so the digest is sent from here
+        # rather than from queue-block.yml, which has not run since 9 December. It goes
+        # through the owner-notice transport, so WORA_TELEGRAM_SEND gates it exactly as
+        # it gates a notice, and it sends at most once a day: the send is recorded in the
+        # store, and the checkpoint is uploaded again so the next block can see it. Without
+        # that second upload the record would live only in this runner's copy and the next
+        # block, five hours later, would send again.
+        if: steps.gate.outputs.due == 'true'
+        working-directory: api-server
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/wora-block/wora-os.db
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WORA_TELEGRAM_SEND: ${{ vars.WORA_TELEGRAM_SEND || '0' }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          line=$(npx tsx src/scripts/send-daily-digest.ts)
+          code=$?
+          echo "$line"
+          echo "- digest: \`$line\`" >> "$GITHUB_STEP_SUMMARY"
+          if printf '%s' "$line" | grep -q '^DIGEST_SENT '; then
+            # The send is recorded in the store; store the store, or the next block
+            # sends a second digest inside the same day.
+            node src/scripts/checkpoint-store.mjs upload \
+              "$WORA_OS_DB" "${{ runner.temp }}/wora-block/block-state.json"
+          fi
+          exit $code
+
       - name: Read the checkpoint back and prove what is stored
         if: always() && steps.gate.outputs.due == 'true'
         working-directory: api-server
