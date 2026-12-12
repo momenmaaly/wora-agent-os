@@ -9,7 +9,7 @@ const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-repair-'));
 process.env['WORA_OS_DB'] = ':memory:';
 process.env['WORA_WORKSPACE'] = path.join(TMP, 'workspace');
 process.env['NODE_ENV'] = 'test';
-const { repairRepository, inspectRepository, validatePatch } = await import('./code-repair.js');
+const { repairRepository, inspectRepository, validatePatch, readTestCount, readPrePatchRun } = await import('./code-repair.js');
 const { workspacePath } = await import('./workspace.js');
 const { resetOsDbForTests } = await import('./db.js');
 const WS = 'repair-workspace';
@@ -291,4 +291,39 @@ test('a diff with a broken hunk header is refused with the line, before anything
 
 test('a well-formed diff passes the header check', () => {
   assert.deepEqual(validatePatch('--- a/lib/index.js\n+++ b/lib/index.js\n@@ -1,1 +1,1 @@\n-const a = 1;\n+const a = 2;\n'), []);
+});
+
+test('the test count is read from the runner, and null when it printed none', () => {
+  assert.equal(readTestCount('TAP version 13\n1..0\n# tests 0\n# pass 0\n'), 0);
+  assert.equal(readTestCount('TAP version 13\n# tests 3\n# pass 3\n'), 3);
+  assert.equal(readTestCount('\u2139 tests 2\n\u2139 pass 2\n'), 2);
+  assert.equal(readTestCount('all good, nothing to report'), null);
+});
+
+test('exit 0 on a path that is not a test is not "the test passes"', () => {
+  const fileItself = '# Subtest: src/parse.mjs\nok 1 - src/parse.mjs\n1..1\n# tests 1\n# pass 1\n';
+  assert.equal(readPrePatchRun({ code: 0, output: fileItself, testPath: 'src/parse.mjs' }).kind, 'ran-file-itself');
+  const specFileItself = '\u2714 src/parse.mjs (29.151624ms)\n\u2139 tests 1\n\u2139 pass 1\n';
+  assert.equal(readPrePatchRun({ code: 0, output: specFileItself, testPath: 'src/parse.mjs' }).kind, 'ran-file-itself');
+  assert.equal(readPrePatchRun({ code: 0, output: '1..0\n# tests 0\n', testPath: 'test/x.test.mjs' }).kind, 'ran-no-tests');
+  assert.equal(readPrePatchRun({ code: 0, output: 'nothing printed', testPath: 'test/x.test.mjs' }).kind, 'no-count');
+  const realPass = '# Subtest: adds two numbers\nok 1 - adds two numbers\n1..1\n# tests 1\n# pass 1\n';
+  assert.equal(readPrePatchRun({ code: 0, output: realPass, testPath: 'test/calc.test.mjs' }).kind, 'passed');
+  assert.equal(readPrePatchRun({ code: 1, output: 'not ok 1 - adds\n# tests 1\n# fail 1\n', testPath: 'test/calc.test.mjs' }).kind, 'failed');
+});
+
+test('a testPath that is the source file ends as not reproduced, and nothing is patched', async () => {
+  const root = repo('source-path');
+  const result = await repairRepository({
+    workspaceId: WS, repoPath: 'source-path', defect: 'add() subtracts instead of adding', patch: PATCH,
+    testPath: 'calc.js', regressionPath: 'test', actor: 'repair-test',
+  });
+  assert.equal(result.ok, false, 'a path that runs no test cannot reproduce a defect');
+  assert.equal(result.stage, 'reproduce');
+  assert.match(result.error ?? '', /testPath is not a test/u);
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG, 'the source is untouched');
+  assert.ok(!result.checks.some((check) => check.id === 'workspace-patched'), 'and no patch is applied');
+  const reproduced = result.checks.find((check) => check.id === 'defect-reproduced');
+  assert.equal(reproduced?.status, 'failed');
+  assert.match(String(reproduced?.evidence), /not a test/u);
 });
