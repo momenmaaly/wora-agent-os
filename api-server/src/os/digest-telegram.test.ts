@@ -14,7 +14,7 @@ process.env['WORA_WORKSPACE'] = TEST_WORKSPACE;
 mkdirSync(TEST_WORKSPACE, { recursive: true });
 
 const { getOsDb } = await import('./db.js');
-const { digestDue, partitionApprovals, recordDigestSent, renderTelegramDigest } = await import('./digest-telegram.js');
+const { cairoStamp, digestDue, partitionApprovals, recordDigestSent, renderTelegramDigest, statusPhrase } = await import('./digest-telegram.js');
 
 const WS = 'wora-digest-tg';
 const now = new Date('2026-12-12T07:00:00.000Z');
@@ -57,6 +57,14 @@ test('an approval past its expiry is not something he can act on', () => {
   const { actionable, expired } = partitionApprovals(rows, now);
   assert.deepEqual(actionable.map((row) => row['id']), ['apr_future']);
   assert.deepEqual(expired.map((row) => row['id']), ['apr_past']);
+});
+
+test('times are Cairo time and the queue says what the state means', () => {
+  assert.equal(cairoStamp(new Date('2026-12-12T07:54:37.000Z')), '2026-12-12 09:54');
+  assert.equal(statusPhrase('running', 'awaiting_approval'), 'واقف على موافقة', 'an item at the gate is not "running" to a reader');
+  assert.equal(statusPhrase('running', 'running'), 'شغال');
+  assert.equal(statusPhrase('ready', null), 'مستني دوره');
+  assert.equal(statusPhrase('some_new_word', null), 'some_new_word', 'an unknown status is printed as the store spells it');
 });
 
 test('once a day: due again only after twenty hours', () => {

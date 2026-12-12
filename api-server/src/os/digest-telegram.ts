@@ -54,6 +54,32 @@ export function recordDigestSent(workspaceId: string, messageId: string | null, 
 
 const line = (value: unknown, max = 120): string => String(value ?? '').replace(/\s+/gu, ' ').trim().slice(0, max);
 
+/** He reads this in Mansurah, so every time in it is Cairo time and never a Z. */
+export function cairoStamp(at: Date): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(at);
+  const get = (type: string): string => parts.find((part) => part.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
+}
+
+/**
+ * What an item's state means to a person, in his language. The store's word is used
+ * when it says the right thing; where it would misdescribe the state — an item whose
+ * mission stopped at the approval gate is not "running" to a reader — the meaning is
+ * used instead, and a status with no honest short phrase is printed as the store
+ * spells it rather than invented.
+ */
+export function statusPhrase(status: string, missionStatus: string | null): string {
+  if (status === 'running') return missionStatus === 'awaiting_approval' ? 'واقف على موافقة' : 'شغال';
+  if (status === 'ready' || status === 'pending') return 'مستني دوره';
+  if (status === 'blocked') return 'متوقف';
+  if (status === 'completed') return 'خلص';
+  if (status === 'failed') return 'فشل';
+  if (status === 'cancelled') return 'اتلغى';
+  return status;
+}
+
 /** Split approvals into the ones he can still act on and the ones whose gate closed. */
 export function partitionApprovals(
   approvals: Array<Record<string, unknown>>,
@@ -98,31 +124,34 @@ export function renderTelegramDigest(workspaceId: string, now: Date = new Date()
      future, so today this partition only protects against a reconcile that lags. */
   const { actionable, expired } = partitionApprovals(waiting, now);
   const hasContent = items.length > 0 || waiting.length > 0;
-  const stamp = now.toISOString().slice(0, 16).replace('T', ' ');
-  const lines: string[] = [`ملخص Wora — ${stamp}Z`];
+  const lines: string[] = [`ملخص Wora — ${cairoStamp(now)} (القاهرة)`];
 
   /* What is waiting on him comes first: it is the only part he can act on. */
   if (actionable.length) {
     lines.push('', `مستني موافقتك (${actionable.length}):`);
     for (const approval of actionable.slice(0, 3)) {
       const what = line(approval['title'] ?? approval['tool_id'] ?? 'شغل');
-      const expiry = line(approval['expires_at'] ?? '');
-      lines.push(`- ${what} — ${line(approval['id'])}${expiry ? ` (لحد ${expiry.slice(0, 16).replace('T', ' ')}Z)` : ''}`);
+      const expiryAt = Date.parse(String(approval['expires_at'] ?? ''));
+      const expiry = Number.isFinite(expiryAt) ? ` (لحد ${cairoStamp(new Date(expiryAt))} القاهرة)` : '';
+      lines.push(`- ${what} — ${line(approval['id'])}${expiry}`);
     }
   }
 
   if (expired.length) {
-    lines.push('', `${expired.length} موافقة فات وقتها ومش هينفع تتحسم — محتاجة طلب جديد.`);
+    lines.push('', `${expired.length} موافقة فات وقتها ومش هينفع تتحسم — محتاجة طلب جديد، وWora هيطلب منك لما يحتاجها تاني.`);
   }
 
   lines.push('', `آخر 24 ساعة: خلص ${completedRecently.length}، فشل ${failedRecently.length}.`);
   if (artifacts.length) {
-    lines.push(`أرتيفاكتس: ${artifacts.map((artifact) => `${line(artifact['id'])} (${Number(artifact['size'] ?? 0)} بايت)`).join('، ')}`);
+    lines.push(`الملفات الناتجة: ${artifacts.map((artifact) => `${line(artifact['id'])} (${Number(artifact['size'] ?? 0)} بايت)`).join('، ')}`);
   }
   const openItems = items.filter((item) => !['completed', 'failed', 'cancelled'].includes(String(item['status'] ?? '')));
   if (openItems.length) {
     lines.push('', `في الطابور (${openItems.length}):`);
-    for (const item of openItems.slice(0, 3)) lines.push(`- ${line(item['title'])} — ${line(item['status'])}`);
+    for (const item of openItems.slice(0, 3)) {
+      const missionStatus = item['mission_status'] === undefined || item['mission_status'] === null ? null : String(item['mission_status']);
+      lines.push(`- ${line(item['title'])} — ${statusPhrase(String(item['status'] ?? ''), missionStatus)}`);
+    }
   }
   if (!actionable.length && !expired.length) lines.push('', 'مفيش حاجة مستنية منك.');
 
