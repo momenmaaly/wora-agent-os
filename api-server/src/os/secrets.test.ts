@@ -27,3 +27,31 @@ test('redaction does not mutate the source object or ordinary text', () => {
   assert.equal(result.value.nested.keep, 42);
   assert.equal(source.value, 'nothing secret here');
 });
+
+// Made-up values with the real shapes; none of these is a real credential.
+const OLD_SHAPE = `AIza${'Zq3Lm9Xv'.repeat(4)}Zq3`;
+const NEW_SHAPE = `AQ.${'Zq3Lm9Xv'.repeat(6)}Zq`;
+
+test('the older Google key shape is redacted by signature', () => {
+  assert.equal(OLD_SHAPE.length, 39);
+  const result = redactSecrets({ detail: `key ${OLD_SHAPE} was used` }, { env: {} });
+  assert.ok(!JSON.stringify(result.value).includes(OLD_SHAPE));
+  assert.ok(result.redactions.includes('google-api-key'));
+});
+
+test('the new Google key shape is redacted by signature, in a task input and in prose, with no env involved', () => {
+  assert.equal(NEW_SHAPE.length, 53);
+  const input = { repoPath: 'fixture-repo', command: `curl -H 'x-goog-api-key: ${NEW_SHAPE}' https://example.test`, nested: { note: `pasted ${NEW_SHAPE}.` }, list: [NEW_SHAPE] };
+  const result = redactSecrets(input, { env: {} });
+  const text = JSON.stringify(result.value);
+  assert.ok(!text.includes(NEW_SHAPE), 'the new-shape key must not survive anywhere in the object');
+  assert.ok(!text.includes(NEW_SHAPE.slice(3, 30)), 'no usable part of it survives either');
+  assert.ok(result.redactions.includes('google-api-key-aq'));
+  assert.equal(input.list[0], NEW_SHAPE, 'the source object is not mutated');
+});
+
+test('the new-shape signature leaves ordinary text alone', () => {
+  const prose = 'See AQ. Section 3, and the table AQ.1 and AQ.report_final.pdf for details';
+  assert.equal(redactSecrets(prose, { env: {} }).value, prose);
+  assert.equal(redactSecrets(`prefixAQ.${'a'.repeat(45)}`, { env: {} }).value, `prefixAQ.${'a'.repeat(45)}`, 'inside a longer word it is not a key');
+});

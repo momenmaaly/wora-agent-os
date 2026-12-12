@@ -20,6 +20,10 @@ export const SECRET_PATTERNS: SecretPattern[] = [
   { id: 'private-key', pattern: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----|$)/u },
   { id: 'slack-token', pattern: /xox[baprs]-[A-Za-z0-9-]{10,}/ },
   { id: 'google-api-key', pattern: /AIza[0-9A-Za-z_-]{35}/ },
+  // The newer Google AI Studio key shape: "AQ." and about fifty more characters (53 in
+  // all). The AIza signature above never matches it, so a key of this shape printed from
+  // anywhere but the env var named API_KEY would have gone out in clear.
+  { id: 'google-api-key-aq', pattern: /(?<![A-Za-z0-9_-])AQ\.[A-Za-z0-9_-]{40,}/ },
   { id: 'stripe-secret', pattern: /sk_(?:live|test)_[0-9A-Za-z]{16,}/ },
   { id: 'jwt', pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/ },
   { id: 'authorization-header', pattern: /\b(?:authorization|proxy-authorization)\b["']?\s*[:=]\s*["']?(?:Bearer\s+|Basic\s+)?[A-Za-z0-9._~+/=-]{8,}/giu },
