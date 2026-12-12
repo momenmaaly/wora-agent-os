@@ -9,7 +9,8 @@ import { closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, re
 import path from 'node:path';
 import { getOsDb, newId, nowIso, parseJson, audit } from '../os/db.js';
 import { redactSecrets } from '../os/secrets.js';
-import { resolveSessionPath, sessionDir } from './paths.js';
+import { resolveSessionPath } from './paths.js';
+import { workspacePath } from '../os/workspace.js';
 import { dockerProvider, processProvider, type RuntimeDetection, type RuntimeExecResult, type RuntimeLimits, type RuntimeProvider } from './providers.js';
 import { assertRuntimeSessionAccess, canAccessRuntimeSession } from './auth.js';
 
@@ -140,7 +141,13 @@ export async function createComputerSession(input: {
     diskMb: clamp(input.limits?.diskMb ?? DEFAULT_LIMITS.diskMb, 64, 2048),
   };
   const ttlMinutes = clamp(input.ttlMinutes ?? 60, 1, 24 * 60);
-  const dir = sessionDir(input.workspaceId, id);
+  // The session works on the mission workspace. The tree is chosen here, once,
+  // and handed to the provider, so every provider mounts the same directory the
+  // process provider has always used: the one holding the repository copy and
+  // the plan's inputs. A provider that picked its own directory instead mounted
+  // an empty scratch dir, and a command that should have read the fixture read
+  // nothing.
+  const dir = workspacePath(input.workspaceId);
   const now = nowIso();
   const session: RuntimeSession = {
     id, workspaceId: input.workspaceId, missionId: input.missionId ?? null, taskId: input.taskId ?? null,
@@ -154,7 +161,7 @@ export async function createComputerSession(input: {
     .run(session.id, session.workspaceId, session.missionId, session.taskId, session.kind, session.provider, session.status, session.workspaceDir, JSON.stringify(session.limits), '{}', session.createdBy, session.expiresAt, session.createdAt);
   event(session, 'lifecycle', 'session.starting', { provider: session.provider, isolated: selected.detection.isolated, limits });
   try {
-    const metadata = await selected.provider.create({ sessionId: id, workspaceId: input.workspaceId, limits, allowNetwork: input.allowNetwork === true });
+    const metadata = await selected.provider.create({ sessionId: id, workspaceId: input.workspaceId, dir, limits, allowNetwork: input.allowNetwork === true });
     const started = nowIso();
     session.status = 'running'; session.startedAt = started; session.metadata = metadata;
     db.prepare("UPDATE os_runtime_sessions SET status = 'running', metadata = ?, started_at = ?, error = '' WHERE id = ?")

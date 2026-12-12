@@ -1,12 +1,15 @@
 /**
- * cloud.verify_artifact has to look where the commands run.
+ * A session has to work on the tree its mission works on.
  *
- * A session row's workspace_dir is a per-session scratch directory, but the
- * process provider runs commands in the mission workspace and reports that as
- * metadata.workspaceDir. Resolving the artifact against the scratch directory
- * made verify_artifact report "Artifact not found in the session: lib/index.js"
- * for a file that was sitting in the workspace, so a mission whose repair had
- * verified could never prove it. That is the path this file pins.
+ * The row, the provider and the command must all name the mission workspace,
+ * where the repository copy and the plan's inputs live. Two defects hid here:
+ * cloud.verify_artifact resolved artifacts against a per-session scratch
+ * directory and reported "Artifact not found in the session: lib/index.js" for
+ * a file sitting in the workspace; and the docker provider mounted that scratch
+ * directory as the session, so a command that should have read the fixture read
+ * nothing. The tree is now chosen once, in createComputerSession, and handed to
+ * the provider. This file pins that the row, the working directory and the
+ * command agree on it.
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,17 +26,30 @@ process.env['WORA_CLOUD_ALLOW_PROCESS_PROVIDER'] = '1';
 process.env['WORA_RESOURCE_MIN_FREE_DISK_MB'] = '0';
 process.env['NODE_ENV'] = 'test';
 
-const { createComputerSession, sessionWorkingDirectory, stopComputerSession } = await import('./cloud.js');
+const { createComputerSession, execComputer, sessionWorkingDirectory, stopComputerSession } = await import('./cloud.js');
 const { workspacePath } = await import('../os/workspace.js');
 const { runTool } = await import('../os/tools.js');
 
 const WS = 'session-dir-test';
 after(() => { rmSync(TMP, { recursive: true, force: true }); });
 
-test('a session reports the directory its commands run in, not the scratch directory', async () => {
+test('the session row, the working directory and the command all name the mission workspace', async () => {
   const session = await createComputerSession({ workspaceId: WS, actor: 'test' });
-  assert.notEqual(session.workspaceDir, workspacePath(WS), 'the row and the provider disagree by design');
+  assert.equal(session.workspaceDir, workspacePath(WS), 'the row names the tree the mission works on');
+  assert.equal(String(session.metadata['workspaceDir'] ?? ''), workspacePath(WS), 'the provider was given the same tree');
   assert.equal(sessionWorkingDirectory(session), workspacePath(WS));
+  await stopComputerSession({ workspaceId: WS, actor: 'test', sessionId: session.id });
+});
+
+test('a command reads a file that exists only in the mission workspace', async () => {
+  // The file is written to the workspace alone. A session rooted anywhere else
+  // cannot see it, so this fails the moment the tree stops being the workspace.
+  const marker = `workspace-only-${process.pid}`;
+  writeFileSync(path.join(workspacePath(WS), 'plan-input.txt'), `${marker}\n`);
+  const session = await createComputerSession({ workspaceId: WS, actor: 'test' });
+  const run = await execComputer({ workspaceId: WS, sessionId: session.id, actor: 'test', command: 'cat plan-input.txt' });
+  assert.equal(run.exitCode, 0, `reading the plan input must succeed: ${run.stderr}`);
+  assert.equal(run.stdout.trim(), marker);
   await stopComputerSession({ workspaceId: WS, actor: 'test', sessionId: session.id });
 });
 

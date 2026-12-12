@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { getOsDb } from '../os/db.js';
 import { workspacePath } from '../os/workspace.js';
-import { runtimeRoot, sessionDir } from './paths.js';
+import { runtimeRoot } from './paths.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -61,6 +61,17 @@ export interface RuntimeExecResult {
 export interface RuntimeCreateInput {
   sessionId: string;
   workspaceId: string;
+  /**
+   * The tree the session works in, chosen once by createComputerSession.
+   *
+   * A session is the mission workspace, not an empty scratch directory: the
+   * repository copy and the plan's inputs live there, so a command that runs
+   * anywhere else runs against nothing. Deciding it here and handing it to the
+   * provider keeps both providers on the same tree; a provider that picked its
+   * own mount point is how the docker session came to be rooted at an empty
+   * directory while the process session was rooted at the workspace.
+   */
+  dir: string;
   limits: RuntimeLimits;
   image?: string;
   allowNetwork?: boolean;
@@ -118,15 +129,14 @@ export const processProvider: RuntimeProvider = {
     };
   },
   async create(input) {
-    // The session is the mission workspace, not an empty scratch directory.
     // A repair mission's whole job is to run commands against the code that
     // lives in its workspace; a session rooted anywhere else made every
     // command run against nothing, which is how a reproduce step reported
     // "Could not find test/add.test.mjs" for a fixture that existed.
-    return { workspaceDir: workspacePath(input.workspaceId), container: null, isolated: false, network: 'host' };
+    return { workspaceDir: input.dir, container: null, isolated: false, network: 'host' };
   },
   async exec(input) {
-    const dir = workspacePath(input.workspaceId);
+    const dir = sessionWorkspace(input.workspaceId, input.sessionId);
     const cwd = input.cwd ? path.resolve(dir, input.cwd) : dir;
     if (cwd !== dir && !cwd.startsWith(dir + path.sep)) throw new Error('Command cwd escapes the runtime session');
     const timeoutMs = Math.min(Math.max(input.timeoutMs ?? 30_000, 1_000), 120_000);
@@ -191,7 +201,7 @@ export const dockerProvider: RuntimeProvider = {
     }
   },
   async create(input) {
-    const dir = sessionDir(input.workspaceId, input.sessionId);
+    const dir = input.dir;
     const image = input.image ?? process.env['WORA_CLOUD_IMAGE'] ?? 'node:22-alpine';
     const name = `wora-cloud-${input.sessionId.replace(/[^A-Za-z0-9_.-]/g, '-')}`;
     const uid = typeof process.getuid === 'function' ? process.getuid() : 1000;
@@ -256,6 +266,12 @@ export const dockerProvider: RuntimeProvider = {
     try { await execFileAsync('docker', ['rm', '-f', container], { timeout: 20_000, env: dockerCliEnv() }); } catch { /* already gone */ }
   },
 };
+
+/** The directory this session's commands run in: what the provider was given. */
+function sessionWorkspace(workspaceId: string, sessionId: string): string {
+  const reported = getRuntimeSessionForProvider(workspaceId, sessionId)?.metadata?.['workspaceDir'];
+  return typeof reported === 'string' && reported ? reported : workspacePath(workspaceId);
+}
 
 function getRuntimeSessionForProvider(workspaceId: string, sessionId: string): { metadata: Record<string, unknown> } | null {
   try {
