@@ -39,6 +39,7 @@ import { compareSolutionStrategies, saveDecisionRecord, listDecisionRecords, ass
 import { applyAdaptiveReplan, alternativeForTask, planAdaptation, assignmentToLp, employeeScheduleToLp } from './adaptive-replan.js';
 import { replanTaskInput } from './task-replan.js';
 import { recordAttempt, priorAttemptBrief } from './attempt-ledger.js';
+import { candidateLogLines } from './candidate-log.js';
 import { runMissionCandidates, landingGap, type MissionCandidateOutcome } from './repair-candidates.js';
 import { anchorTaskInput } from './plan-working-directory.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
@@ -1497,6 +1498,12 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
             record: { considered: 0, error: `candidate fan-out threw: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}` },
           }))
         : { used: false, result: null, input: null, verified: false, record: null } as MissionCandidateOutcome;
+      // Additive: print what the fan-out did, so a loser, a skip and a task that never
+      // reached the fan-out are all readable from the block log.
+      if (task.tool) {
+        try { for (const line of candidateLogLines({ missionId: mission.id, taskId: task.id, tool: task.tool, record: candidates.record })) console.log(line); }
+        catch { /* logging never changes the mission */ }
+      }
       const result = candidates.result
         ?? (task.tool
           ? await runTool(task.tool, plannedInput, ctx)
