@@ -22,6 +22,7 @@
  * two runs never share state. It never touches a real repository.
  */
 import { DEFECTS, type Defect } from '../os/fixture-defects.js';
+import { fixtureExecEvidenceLines } from '../os/fixture-exec-evidence.js';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -177,6 +178,9 @@ async function main(): Promise<void> {
     // degraded mission is otherwise a count and nothing else: block 8 of
     // 2026-12-10 recorded 0/2 and no reader could say which task failed.
     for (const line of formatMissionTaskTrace(missionId, readMissionTaskTrace(missionId, WORKSPACE_ID))) console.log(line);
+    // Fixture missions only (this loop creates them from the built-in list): what a
+    // failed cloud.exec ran and saw. Evidence, not a fix; nothing here changes the mission.
+    if (verdict.verdict !== 'passed') for (const line of fixtureExecEvidenceLines({ workspaceId: WORKSPACE_ID, missionId, repoName, workspaceDir: WS })) console.log(line);
     results.push({ id: missionId, missionId, defect: defect.id, status: outcome.status, outcome: outcome.status, proof: Boolean(assessment.proof), verdict: verdict.verdict, reason: verdict.reason });
   }
 
