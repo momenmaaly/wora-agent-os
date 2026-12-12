@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { buildExecEvidence } from './fixture-exec-evidence.js';
+import { buildExecEvidence, buildRepairEvidence } from './fixture-exec-evidence.js';
 
 const ls = (dir: string): string => execFileSync('ls', ['-la', dir], { encoding: 'utf8' });
 const task = (input: Record<string, unknown>, status = 'failed', tool = 'cloud.exec') => ({ id: 'tsk_1', tool, status, input });
@@ -42,4 +42,21 @@ test('only failed cloud.exec tasks are reported, output is capped at 600, and a 
     assert.equal(e['provider'], 'none-recorded');
     assert.equal(String((e['attempts'] as Array<Record<string, unknown>>)[0]!['stdout']).length, 600);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a failed code.repair reports the testPath it was given and what that path did', () => {
+  const evidence = [{
+    tool: 'code.repair', ok: false, durationMs: 12, error: 'Defect was not reproduced: the testPath is not a test',
+    output: { stage: 'reproduce', ok: false, evidence: { testPath: 'src/parse.mjs', before: { code: 0, timedOut: false, tests: 1, output: 'TAP version 13\n# Subtest: src/parse.mjs\nok 1 - src/parse.mjs\n' } } },
+  }, { tool: 'cloud.exec', ok: true, durationMs: 1, output: { anything: true } }];
+  const lines = buildRepairEvidence({ missionId: 'msn_1', runs: [{ taskId: 'tsk_1', status: 'failed', evidence }] });
+  assert.equal(lines.length, 1, 'only the code.repair item is reported');
+  const line = lines[0]!;
+  assert.equal(line['testPath'], 'src/parse.mjs');
+  assert.equal(line['beforeExitCode'], 0);
+  assert.equal(line['beforeTests'], 1);
+  assert.equal(line['beforeFirstLine'], 'TAP version 13');
+  assert.equal(line['stage'], 'reproduce');
+  assert.match(String(line['error']), /not a test/u);
+  assert.deepEqual(buildRepairEvidence({ missionId: 'm', runs: [{ taskId: 't', status: 'failed', evidence: 'not json' }] }), []);
 });
