@@ -230,8 +230,15 @@ export async function runMissionCandidates(request: MissionCandidateRequest): Pr
     draw: request.draw ?? createModelDrawer(),
   });
 
-  if (generated.candidates.length < 2) {
-    return skipped('fewer than two candidates survived the gates, so the planned repair ran instead', { considered: generated.candidates.length, dropped: generated.dropped });
+  // The repair the plan itself wrote competes as the first candidate. Before this it
+  // was never run when the fan-out ran, so a plan whose own repair would have passed
+  // could fail because the drawn candidates did, and a drawn candidate that also passed
+  // replaced it without the record saying so. Now it runs beside them, in its own copy,
+  // and the record says which one won and why.
+  const planned: CandidateSpec = { id: 'planned', toolInput: request.baseInput, rationale: 'the repair the plan itself wrote' };
+  const lineup: CandidateSpec[] = [planned, ...generated.candidates];
+  if (generated.candidates.length < 1) {
+    return skipped('no drawn candidate survived the gates, so the planned repair ran instead', { considered: generated.candidates.length, dropped: generated.dropped });
   }
 
   // One copy of the repository per candidate. Pointed at one shared repository,
@@ -245,19 +252,19 @@ export async function runMissionCandidates(request: MissionCandidateRequest): Pr
   const copyRoot = path.join(workspace, '.candidates', runId);
   const copies = new Map<string, string>();
   try {
-    for (const spec of generated.candidates) {
+    for (const spec of lineup) {
       const target = path.join(copyRoot, spec.id);
       copyRepository(missionRoot, target);
       copies.set(spec.id, path.relative(workspace, target));
     }
   } catch (error) {
     rmSync(copyRoot, { recursive: true, force: true });
-    return skipped(`a candidate copy could not be made: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}`, { considered: generated.candidates.length });
+    return skipped(`a candidate copy could not be made: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}`, { considered: lineup.length });
   }
 
   try {
     const run = await runParallelCandidates({
-      candidates: generated.candidates,
+      candidates: lineup,
       concurrency: Math.min(Math.max(request.concurrency ?? candidateConcurrency(), 1), 5),
       // The copy each candidate writes to is the isolation, so two candidates for
       // one defect run at the same time instead of queueing behind one path.
@@ -288,6 +295,11 @@ export async function runMissionCandidates(request: MissionCandidateRequest): Pr
       maxConcurrency: run.maxConcurrency,
       isolation: { kind: 'per-candidate-copy', copies: copies.size, landedInto: missionRepo },
       winner: run.winner ? { id: run.winner.id, rationale: run.winner.rationale ?? null } : null,
+      // Which one won and why, in words, so a reader never has to infer it: the first to
+      // verify in its own copy wins, and the plan's own repair was one of the contenders.
+      winnerWhy: run.winner
+        ? `${run.winner.id} was the first to verify in its own copy of the repository${run.winner.id === 'planned' ? ' (the plan\'s own repair)' : `; the plan's own repair ${describePlanned(run.outcomes.find((o) => o.id === 'planned'))}`}`
+        : 'no candidate verified, the plan\'s own repair included',
       dropped: generated.dropped,
       candidates: run.outcomes.map((outcome) => ({
         id: outcome.id,
@@ -336,6 +348,28 @@ export async function runMissionCandidates(request: MissionCandidateRequest): Pr
 }
 
 /**
+ * The fields a candidate does not get to choose. They say which defect this is, which
+ * repository it is in and which test judges it, so a candidate that changed them would
+ * be a different repair, or one that rewrote its own evidence.
+ */
+const BASE_OWNED_FIELDS = ['defect', 'testPath', 'repoPath'] as const;
+
+/**
+ * What the model returns is only its attempt: in production it returned the patch and
+ * left out `defect` (and once `testPath`), so the gate refused all three draws with
+ * missing_required and the fan-out never ran. The base plan already carries those
+ * fields, so the candidate is built from the base input, the model's own fields go on
+ * top, and the fields the model does not own are taken back from the base. This fills
+ * what the model omitted; it does not loosen the gate, which still refuses unknown
+ * fields, an identical input, a dropped supported field and a protected write.
+ */
+export function carryBaseFields(baseInput: Record<string, unknown>, drawn: Record<string, unknown>): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...baseInput, ...drawn };
+  for (const key of BASE_OWNED_FIELDS) if (key in baseInput) merged[key] = baseInput[key];
+  return merged;
+}
+
+/**
  * The model-facing drawer: N different attempts at the same defect.
  *
  * The variation is deliberate rather than random: the first candidate is told to
@@ -372,7 +406,7 @@ export function createModelDrawer(deps: { invoke?: (cfg: PlannerConfig, system: 
         return { error: 'the model returned no input object' };
       }
       return {
-        input: parsed.input as Record<string, unknown>,
+        input: carryBaseFields(baseInput, parsed.input as Record<string, unknown>),
         rationale: typeof parsed.rationale === 'string' ? parsed.rationale.slice(0, 300) : undefined,
         provider: cfg.provider, model: cfg.model,
       };
@@ -380,4 +414,10 @@ export function createModelDrawer(deps: { invoke?: (cfg: PlannerConfig, system: 
       return { error: `provider_failed:${error instanceof Error ? error.message.slice(0, 160) : String(error)}` };
     }
   };
+}
+
+function describePlanned(outcome: { ok: boolean; reason: string; rejectedBeforeRun?: string | null } | undefined): string {
+  if (!outcome) return 'was not in the lineup';
+  if (outcome.rejectedBeforeRun) return `did not run (${outcome.rejectedBeforeRun})`;
+  return outcome.ok ? 'also verified' : `failed (${outcome.reason.slice(0, 120)})`;
 }

@@ -13,7 +13,7 @@ import path from 'node:path';
 import { peakConcurrency, runParallelCandidates } from './parallel-candidates.js';
 import { workspacePath } from './workspace.js';
 import { generateCandidates, type CandidateDrawer } from './candidate-generation.js';
-import { runMissionCandidates, candidateCount, landingGap } from './repair-candidates.js';
+import { runMissionCandidates, candidateCount, landingGap, carryBaseFields, createModelDrawer } from './repair-candidates.js';
 
 const WS = 'wora-repair-candidates';
 
@@ -181,8 +181,10 @@ test('when nothing verifies the mission keeps the attempt that got furthest, sti
   assert.equal(outcome.verified, false);
   assert.equal(outcome.result?.ok, true, 'the tool ran; the mission review is what turns it into a failure');
   assert.equal((outcome.result?.output as { stage?: string } | undefined)?.stage, 'test', 'the furthest attempt is the one kept');
-  assert.equal((outcome.record?.['candidates'] as unknown[]).length, 3);
+  // Three drawn candidates and the plan's own repair, which now competes as the first.
+  assert.equal((outcome.record?.['candidates'] as unknown[]).length, 4);
   assert.equal(outcome.record?.['winner'], null);
+  assert.match(String(outcome.record?.['winnerWhy']), /no candidate verified, the plan's own repair included/u);
 });
 
 test('once a candidate proves itself the rest are recorded as not run, not as failures of their own', async () => {
@@ -299,4 +301,22 @@ test('a candidate that starts and finishes inside one millisecond still counts a
   assert.equal(peakConcurrency([{ startedAt: 100, finishedAt: 100 }, { startedAt: 100, finishedAt: 100 }]), 2, 'two did, so two were in flight');
   // One finishing exactly as another starts is one in flight, not two.
   assert.equal(peakConcurrency([{ startedAt: 100, finishedAt: 200 }, { startedAt: 200, finishedAt: 300 }]), 1);
+});
+
+test('a candidate carries the fields the model left out, takes back the ones it does not own, and the gate is unchanged', async () => {
+  const base = { repoPath: 'fixture-repo', patch: 'plan', defect: 'add returns the difference', testPath: 'test/add.test.js' };
+  // The model returned only its patch: in production this was refused as missing_required:defect.
+  assert.deepEqual(carryBaseFields(base, { patch: 'mine' }), { ...base, patch: 'mine' });
+  // A model that points at another test or another repository does not get to.
+  assert.deepEqual(carryBaseFields(base, { patch: 'mine', testPath: 'test/other.test.js', repoPath: 'elsewhere', defect: 'something else' }), { ...base, patch: 'mine' });
+  // Unknown fields are kept so the gate can still refuse them.
+  assert.equal('surprise' in carryBaseFields(base, { patch: 'mine', surprise: 1 }), true);
+
+  const refused = await generateCandidates({
+    workspaceId: WS, objective: 'fix add', tool: 'code.repair', baseInput: base, count: 3,
+    draw: async ({ index }) => ({ input: carryBaseFields(base, index === 0 ? { patch: 'p0', surprise: 1 } : index === 1 ? { patch: 'plan' } : { patch: 'p2' }) }),
+  });
+  assert.deepEqual(refused.candidates.map((c) => c.id), ['cand3'], 'only the well-formed, different candidate survives');
+  assert.match(refused.dropped.join('\n'), /candidate 1: unknown_fields:surprise/u, 'the gate still refuses an unknown field');
+  assert.match(refused.dropped.join('\n'), /candidate 2: identical_input/u, 'the gate still refuses a candidate that is the plan again');
 });

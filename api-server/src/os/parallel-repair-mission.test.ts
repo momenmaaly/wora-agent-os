@@ -46,6 +46,8 @@ const STALE_CONTEXT_PATCH = '--- a/src/add.js\n+++ b/src/add.js\n@@ -1,3 +1,3 @@
 let server: Server;
 let baseUrl = '';
 let draws = 0;
+/** When set, the fake model answers like the real one did: the patch and nothing else. */
+let modelOmitsBaseFields = false;
 
 /** Four distinct wrong patches and one correct one, so five candidates survive the
  * identical-candidate collapse and exactly one can verify. */
@@ -58,7 +60,7 @@ before(async () => {
     request.resume();
     const patch = DRAW_PATCHES[draws % DRAW_PATCHES.length] ?? WRONG_VALUE_PATCH;
     draws += 1;
-    const input = { repoPath: REPO, defect: 'add returns the difference, not the sum', patch, testPath: 'test/add.test.js' };
+    const input = modelOmitsBaseFields ? { patch } : { repoPath: REPO, defect: 'add returns the difference, not the sum', patch, testPath: 'test/add.test.js' };
     response.writeHead(200, { 'content-type': 'application/json' });
     response.end(JSON.stringify({
       candidates: [{ content: { parts: [{ text: JSON.stringify({ input, rationale: `candidate ${draws} from the fake model` }) }] } }],
@@ -121,6 +123,8 @@ function withProvider(): void {
   process.env['WORA_PLANNER_RETRY_BACKOFF_MS'] = '1';
   process.env['WORA_PLANNER_TIMEOUT_MS'] = '20000';
   process.env['WORA_REPAIR_CANDIDATES'] = '3';
+  // Three drawn candidates and the plan's own repair, all started at once.
+  process.env['WORA_REPAIR_CONCURRENCY'] = '4';
 }
 
 function withoutProvider(): void {
@@ -145,21 +149,21 @@ test('a mission runs three candidate repairs, keeps the one that proved itself, 
 
   const candidates = evidenceOf(missionId)[0]?.['candidates'] as Record<string, unknown> | undefined;
   assert.ok(candidates, 'the mission records what the candidates did');
-  assert.equal(candidates['considered'], 3, `three draws reached the tool: ${JSON.stringify(candidates).slice(0, 800)}`);
+  assert.equal(candidates['considered'], 4, `three draws and the plan's own repair reached the tool: ${JSON.stringify(candidates).slice(0, 800)}`);
   assert.ok(candidates['winner'], 'one candidate verified');
   const rows = candidates['candidates'] as Array<{ id: string; ok: boolean; reason: string; stage: string | null }>;
-  assert.equal(rows.length, 3);
+  assert.equal(rows.length, 4);
   assert.equal(rows.filter((row) => row.ok).length, 1, 'exactly one candidate verified');
   const losers = rows.filter((row) => !row.ok);
-  assert.equal(losers.length, 2);
+  assert.equal(losers.length, 3);
   assert.ok(losers.every((row) => row.reason.trim().length > 0), 'every loser kept the reason it lost');
   // Each candidate runs in its own copy of the repository, so nothing queues
   // behind one shared path and the run actually reaches more than one at a time.
   assert.ok(!losers.some((row) => /not run: an earlier candidate/u.test(row.reason)),
-    `all three candidates ran: ${JSON.stringify(losers.map((row) => row.reason)).slice(0, 400)}`);
+    `every candidate ran: ${JSON.stringify(losers.map((row) => row.reason)).slice(0, 400)}`);
   const isolation = candidates['isolation'] as { kind?: string; copies?: number } | undefined;
   assert.equal(isolation?.kind, 'per-candidate-copy');
-  assert.equal(isolation?.copies, 3);
+  assert.equal(isolation?.copies, 4);
   const measured = Number(candidates['maxConcurrency']);
   // Recomputed from the candidates' own start and finish times rather than read
   // back: a stored number that no longer follows from the intervals is not a
@@ -181,6 +185,62 @@ test('a mission runs three candidate repairs, keeps the one that proved itself, 
   const ledger = attemptsForMission(getOsDb(), missionId);
   assert.equal(ledger.length, 1, 'one attempt row for the task');
   assert.equal(ledger[0]?.verdict, 'converged');
+});
+
+test('a model that returns only its patch still fields at least two candidates that run, each with its own record', { timeout: 180_000 }, async () => {
+  withProvider();
+  modelOmitsBaseFields = true;
+  try {
+    draws = 0;
+    const repo = buildFixture();
+    setExecutionLimits(WS, { maxAttempts: 1 }, 'test');
+    const missionId = repairMission('Repair the add function so its test passes', NO_OP_PATCH);
+    await executeMission(missionId, 'test');
+
+    const candidates = evidenceOf(missionId)[0]?.['candidates'] as Record<string, unknown> | undefined;
+    assert.ok(candidates, 'the mission records what the candidates did');
+    assert.equal(candidates['skipped'], undefined, `the fan-out ran and was not skipped: ${JSON.stringify(candidates).slice(0, 600)}`);
+    assert.deepEqual(candidates['dropped'], [], 'no drawn candidate was refused for a missing field');
+    const rows = candidates['candidates'] as Array<{ id: string; ok: boolean; reason: string; stage: string | null; startedAt: number | null }>;
+    assert.equal(rows.length, 4, 'the plan\'s own repair and three drawn candidates');
+    assert.ok(rows.some((row) => row.id === 'planned'), 'the plan\'s own repair is one of the contenders');
+    const ran = rows.filter((row) => row.startedAt !== null);
+    assert.ok(ran.length >= 2, `more than one candidate actually ran: ${ran.length}`);
+    assert.ok(Number(candidates['maxConcurrency']) >= 2, `they ran at the same time: ${candidates['maxConcurrency']}`);
+    assert.equal(rows.filter((row) => row.ok).length, 1, 'exactly one verified');
+    assert.ok(rows.filter((row) => !row.ok).every((row) => row.reason.trim().length > 0), 'every loser kept its reason');
+    const winner = candidates['winner'] as { id?: string } | null;
+    assert.ok(winner?.id);
+    assert.match(String(candidates['winnerWhy']), new RegExp(`^${winner!.id} was the first to verify`, 'u'));
+    assert.match(readFileSync(path.join(repo, 'src', 'add.js'), 'utf8'), /return a \+ b;/u);
+    assert.equal(getMissionDetail(WS, missionId)!.tasks[0]?.status, 'completed');
+  } finally { modelOmitsBaseFields = false; }
+});
+
+test('when the plan\'s own repair passes and a drawn candidate passes too, the record says which won and why', { timeout: 180_000 }, async () => {
+  withProvider();
+  draws = 0;
+  // Every draw is a different patch that also fixes the defect.
+  const alsoFixing = (n: number): string => `--- a/src/add.js\n+++ b/src/add.js\n@@ -1,3 +1,3 @@\n export function add(a, b) {\n-  return a - b;\n+  return a + b; // draw ${n}\n }\n`;
+  DRAW_PATCHES.splice(0, DRAW_PATCHES.length, alsoFixing(1), alsoFixing(2), alsoFixing(3));
+  try {
+    const repo = buildFixture();
+    setExecutionLimits(WS, { maxAttempts: 1 }, 'test');
+    const missionId = repairMission('Repair the add function so its test passes', FIXING_PATCH);
+    await executeMission(missionId, 'test');
+    const candidates = evidenceOf(missionId)[0]?.['candidates'] as Record<string, unknown>;
+    const rows = candidates['candidates'] as Array<{ id: string; ok: boolean }>;
+    assert.ok(rows.filter((row) => row.ok).length >= 2, `more than one contender verified: ${JSON.stringify(rows)}`);
+    const winner = candidates['winner'] as { id: string };
+    assert.ok(rows.some((row) => row.id === winner.id && row.ok), 'the winner is one of the verified contenders');
+    const why = String(candidates['winnerWhy']);
+    assert.match(why, new RegExp(`^${winner.id} was the first to verify`, 'u'));
+    if (winner.id !== 'planned') assert.match(why, /the plan's own repair also verified/u, 'a drawn candidate won over a plan repair that also passed, and the record says so');
+    assert.equal((candidates['landing'] as { applied?: boolean }).applied, true);
+    assert.match(readFileSync(path.join(repo, 'src', 'add.js'), 'utf8'), /return a \+ b;/u);
+  } finally {
+    DRAW_PATCHES.splice(0, DRAW_PATCHES.length, WRONG_VALUE_PATCH, FIXING_PATCH, STALE_CONTEXT_PATCH, WRONG_ADD_COMMENT, WRONG_MULTIPLY);
+  }
 });
 
 test('a failed repair is in the ledger afterwards, and the next mission re-plans with it', { timeout: 180_000 }, async () => {
