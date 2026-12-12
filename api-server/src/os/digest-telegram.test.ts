@@ -17,7 +17,10 @@ const { getOsDb } = await import('./db.js');
 const { cairoStamp, digestDue, partitionApprovals, recordDigestSent, renderTelegramDigest, statusPhrase } = await import('./digest-telegram.js');
 
 const WS = 'wora-digest-tg';
-const now = new Date('2026-12-12T07:00:00.000Z');
+/* The store's CHECK refuses a pending approval whose expiry is not in the future,
+   and "future" is measured against the real clock, so the fixture uses it too. A
+   fixed date made this test pass in the morning and fail in the afternoon. */
+const now = new Date();
 
 function seedQueue(): void {
   const db = getOsDb();
@@ -30,6 +33,7 @@ function seedQueue(): void {
     .run('bkl_dg_1', 'mmn_dg', WS, 'Push a patch that needs approval', 'objective', 'operations', 100, 'running', 'msn_dg_1', at, at);
   db.prepare("INSERT INTO os_approvals (id, workspace_id, mission_id, tool_id, action_class, action_summary, status, requested_by, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
     .run('apr_dg_1', WS, 'msn_dg_1', 'code.push', 'C', 'Push a patch', 'pending', 'agent', at, new Date(now.getTime() + 3_600_000).toISOString());
+  void at;
 }
 
 test('nothing to say means no message', () => {
@@ -51,8 +55,8 @@ test('an approval past its expiry is not something he can act on', () => {
   // The store's CHECK keeps a pending approval's expiry in the future, so this is
   // the rule tested where it lives rather than through a row the schema forbids.
   const rows = [
-    { id: 'apr_future', expires_at: '2026-12-12T09:00:00.000Z' },
-    { id: 'apr_past', expires_at: '2026-12-12T06:00:00.000Z' },
+    { id: 'apr_future', expires_at: new Date(now.getTime() + 3_600_000).toISOString() },
+    { id: 'apr_past', expires_at: new Date(now.getTime() - 3_600_000).toISOString() },
   ];
   const { actionable, expired } = partitionApprovals(rows, now);
   assert.deepEqual(actionable.map((row) => row['id']), ['apr_future']);
