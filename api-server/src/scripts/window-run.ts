@@ -180,7 +180,7 @@ async function main(): Promise<void> {
     for (const line of formatMissionTaskTrace(missionId, readMissionTaskTrace(missionId, WORKSPACE_ID))) console.log(line);
     // Fixture missions only (this loop creates them from the built-in list): what a
     // failed cloud.exec ran and saw. Evidence, not a fix; nothing here changes the mission.
-    if (verdict.verdict !== 'passed') for (const line of fixtureExecEvidenceLines({ workspaceId: WORKSPACE_ID, missionId, repoName, workspaceDir: WS })) console.log(line);
+    if (verdict.verdict !== 'passed') for (const line of fixtureExecEvidenceLines({ workspaceId: WORKSPACE_ID, missionId, repoName })) console.log(line);
     results.push({ id: missionId, missionId, defect: defect.id, status: outcome.status, outcome: outcome.status, proof: Boolean(assessment.proof), verdict: verdict.verdict, reason: verdict.reason });
   }
 
