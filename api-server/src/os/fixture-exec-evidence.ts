@@ -62,6 +62,48 @@ export function buildExecEvidence(input: EvidenceInputs): Array<Record<string, u
   return out;
 }
 
+export interface RepairRunInput {
+  taskId: string;
+  status: string;
+  /** The os_runs.evidence column, as stored. */
+  evidence: unknown;
+}
+
+/**
+ * What a failed code.repair was asked to test and what that run saw.
+ *
+ * The reproduce step decides whether a defect exists by running one path, so the two
+ * facts that explain a failure are which path it was given and what that path did:
+ * a run that exits 0 without running a test looks exactly like a defect that is gone.
+ * Measurement only: it reads the stored evidence and changes nothing.
+ */
+export function buildRepairEvidence(input: { missionId: string; runs: RepairRunInput[] }): Array<Record<string, unknown>> {
+  const out: Array<Record<string, unknown>> = [];
+  for (const run of input.runs) {
+    const items = Array.isArray(run.evidence) ? (run.evidence as Array<Record<string, unknown>>) : [];
+    for (const item of items) {
+      if (String(item['tool'] ?? '') !== 'code.repair') continue;
+      const output = (item['output'] ?? null) as Record<string, unknown> | null;
+      const repairEvidence = (output?.['evidence'] ?? null) as Record<string, unknown> | null;
+      const before = (repairEvidence?.['before'] ?? null) as Record<string, unknown> | null;
+      const printed = String(before?.['output'] ?? '');
+      const firstLine = printed.split('\n').map((line) => line.trim()).filter(Boolean)[0] ?? '';
+      out.push({
+        mission: input.missionId,
+        task: run.taskId,
+        status: run.status,
+        stage: cut(output?.['stage'], 60) || null,
+        testPath: cut(repairEvidence?.['testPath'], 300) || '(not recorded)',
+        beforeExitCode: typeof before?.['code'] === 'number' ? before['code'] : null,
+        beforeTests: typeof before?.['tests'] === 'number' ? before['tests'] : null,
+        beforeFirstLine: cut(firstLine, 300),
+        error: cut(item['error'], 400) || null,
+      });
+    }
+  }
+  return out;
+}
+
 /** Reads the store and the workspace, then builds the evidence. Never throws. */
 export function fixtureExecEvidenceLines(args: { workspaceId: string; missionId: string; repoName: string }): string[] {
   try {
@@ -79,6 +121,14 @@ export function fixtureExecEvidenceLines(args: { workspaceId: string; missionId:
         } catch { /* an unreadable event is skipped */ }
       }
     }
+    const repairRuns = (db.prepare(
+      `SELECT r.task_id AS taskId, r.status AS status, r.evidence AS evidence
+         FROM os_runs r JOIN os_tasks t ON t.id = r.task_id
+        WHERE r.mission_id = ? AND t.tool = 'code.repair'
+        ORDER BY r.started_at`,
+    ).all(args.missionId) as unknown as Array<{ taskId: string; status: string; evidence: string }>)
+      .map((row) => ({ taskId: row.taskId, status: row.status, evidence: (() => { try { return JSON.parse(row.evidence) as unknown; } catch { return []; } })() }));
+    const repairs = buildRepairEvidence({ missionId: args.missionId, runs: repairRuns });
     const evidence = buildExecEvidence({
       missionId: args.missionId, repoName: args.repoName,
       // The mission's own workspace, derived here and never passed in: a caller that
@@ -86,7 +136,10 @@ export function fixtureExecEvidenceLines(args: { workspaceId: string; missionId:
       workspaceDir: workspacePath(args.workspaceId), tasks, sessions, execs,
       ls: (dir) => execFileSync('ls', ['-la', dir], { encoding: 'utf8', timeout: 5_000 }),
     });
-    return evidence.map((item) => `FIXTURE_EXEC_EVIDENCE ${JSON.stringify(item)}`);
+    return [
+      ...evidence.map((item) => `FIXTURE_EXEC_EVIDENCE ${JSON.stringify(item)}`),
+      ...repairs.map((item) => `FIXTURE_REPAIR_EVIDENCE ${JSON.stringify(item)}`),
+    ];
   } catch (error) {
     return [`FIXTURE_EXEC_EVIDENCE mission=${args.missionId} unavailable=${cut(error instanceof Error ? error.message : String(error), 200)}`];
   }

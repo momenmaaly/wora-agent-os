@@ -1529,7 +1529,11 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
       const safeError = redactSecrets(result.error ?? '').value;
       lastIssues = redactSecrets([...review.issues, ...independent.failures]).value;
       lastEvidence = [{
-        tool: result.tool, ok: result.ok, durationMs: result.durationMs, output: result.ok ? lastOutput : undefined,
+        // The output is kept for a failed run too: it is the only place a failed
+        // code.repair's own evidence (the test path it was given, the pre-patch exit
+        // code and what that run printed) survives, and without it a failure reads as
+        // one sentence and nothing else.
+        tool: result.tool, ok: result.ok, durationMs: result.durationMs, output: lastOutput,
         error: safeError, reviewAttempt: attempt,
         artifactDigest: independent.artifactDigest,
         independentChecks: redactSecrets(independent.checks).value,

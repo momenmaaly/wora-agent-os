@@ -303,6 +303,52 @@ export function testCommandFor(cwd: string, relativeTestPath: string): { command
   return { command: process.execPath, args, via: 'node-test' };
 }
 
+/**
+ * How many tests the runner says it ran, or null when its output carries no count.
+ *
+ * Exit 0 is not the same fact as "a test passed". `node --test src/parse.mjs` runs
+ * no test inside the file: it runs the file itself as a single subtest, exits 0, and
+ * reports `# tests 1`. A repair pointed at a source file instead of a test read that
+ * as a passing test and said a defect that was still there had gone. Node prints its
+ * counts in both reporters (`# tests N` in TAP, `\u2139 tests N` in spec).
+ */
+export function readTestCount(output: string): number | null {
+  const counts: number[] = [];
+  for (const match of output.matchAll(/(?:^|\n)[ \t]*(?:#|\u2139)[ \t]*tests[ \t]+(\d+)[ \t]*(?=\n|$)/gu)) counts.push(Number(match[1]));
+  return counts.length ? (counts[counts.length - 1] as number) : null;
+}
+
+/**
+ * What a pre-patch run actually did, from its exit code and its own output.
+ *
+ * "already passes" is a claim about the defect, and it is only true when a test ran
+ * and passed. The other three ways to see exit 0 are different facts and are named
+ * as such: no test ran, the path was the file itself rather than a test inside it,
+ * or the runner printed no count at all.
+ */
+export type PrePatchReading =
+  | { kind: 'failed'; tests: number | null }
+  | { kind: 'ran-no-tests' }
+  | { kind: 'ran-file-itself'; tests: number }
+  | { kind: 'no-count' }
+  | { kind: 'passed'; tests: number };
+
+export function readPrePatchRun(input: { code: number; output: string; testPath: string }): PrePatchReading {
+  const tests = readTestCount(input.output);
+  if (input.code !== 0) return { kind: 'failed', tests };
+  if (tests === 0) return { kind: 'ran-no-tests' };
+  if (tests === null) return { kind: 'no-count' };
+  const bare = input.testPath.replace(/^\.\//u, '');
+  const names = [...input.output.matchAll(/^[ \t]*(?:#\s*Subtest:\s*|ok\s+\d+\s+-\s+|not ok\s+\d+\s+-\s+|\u2714\s+|\u2716\s+)(.+?)[ \t]*$/gmu)]
+    .map((match) => (match[1] ?? '').trim().replace(/\s*\([^)]*ms\)$/u, ''));
+  // The file run as itself is one subtest named after the path; a real test file is
+  // one or more subtests named after its tests.
+  if (names.length && names.every((name) => name === bare || name === input.testPath || name.endsWith(`/${bare}`))) {
+    return { kind: 'ran-file-itself', tests };
+  }
+  return { kind: 'passed', tests };
+}
+
 async function runNodeTests(cwd: string, testPath: string): Promise<{ code: number; output: string; timedOut: boolean }> {
   const relative = safeRelative(testPath, 'testPath');
   const plan = testCommandFor(cwd, relative);
@@ -358,9 +404,25 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     }
     stage = 'reproduce';
     const before = await runNodeTests(temp, input.testPath);
-    evidence['before'] = { code: before.code, timedOut: before.timedOut, output: before.output };
-    checks.push({ id: 'defect-reproduced', status: before.code !== 0 ? 'passed' : 'failed', evidence: before.code !== 0 ? 'targeted test failed before the patch' : 'targeted test already passed; refusing to patch an unreproduced defect' });
-    if (before.code === 0) throw new Error('Defect was not reproduced: the targeted test already passes');
+    const reading = readPrePatchRun({ code: before.code, output: before.output, testPath: input.testPath });
+    evidence['before'] = { code: before.code, timedOut: before.timedOut, reading: reading.kind, tests: 'tests' in reading ? reading.tests : null, output: before.output };
+    // Exit 0 means a test passed only when a test ran and it was a test. The three
+    // other ways to exit 0 are named as what they are, never as "the test passes":
+    // a repair pointed at the source file must not report the defect as gone.
+    checks.push({
+      id: 'defect-reproduced',
+      status: reading.kind === 'failed' ? 'passed' : 'failed',
+      evidence: reading.kind === 'failed'
+        ? `targeted test failed before the patch (${reading.tests === null ? 'count not reported' : `${reading.tests} test(s) ran`})`
+        : reading.kind === 'ran-no-tests' ? `the targeted test ran no tests, so exit 0 shows nothing about the defect (testPath ${input.testPath})`
+          : reading.kind === 'ran-file-itself' ? `the testPath is not a test: node ran the file itself as its only subtest (testPath ${input.testPath})`
+            : reading.kind === 'no-count' ? `the targeted test exited 0 and its output carries no test count, so nothing shows a test ran (testPath ${input.testPath})`
+              : 'targeted test already passed; refusing to patch an unreproduced defect',
+    });
+    if (reading.kind === 'ran-no-tests') throw new Error(`Defect was not reproduced: the targeted test ran no tests (testPath "${input.testPath}", exit 0, 0 tests)`);
+    if (reading.kind === 'ran-file-itself') throw new Error(`Defect was not reproduced: the testPath is not a test (testPath "${input.testPath}", node ran the file itself, ${reading.tests} subtest(s), exit 0)`);
+    if (reading.kind === 'no-count') throw new Error(`Defect was not reproduced: the targeted test exited 0 with no test count in its output (testPath "${input.testPath}")`);
+    if (reading.kind === 'passed') throw new Error('Defect was not reproduced: the targeted test already passes');
 
     stage = 'apply';
     // Checked against the checked-out tree before patch(1) runs: a hunk written
@@ -432,9 +494,21 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
 
     stage = 'test';
     const after = await runNodeTests(temp, input.testPath);
-    evidence['after'] = { code: after.code, timedOut: after.timedOut, output: after.output };
-    checks.push({ id: 'targeted-tests', status: after.code === 0 ? 'passed' : 'failed', evidence: after.code === 0 ? 'targeted test passed after the patch' : after.output.slice(0, 500) });
+    const afterTests = readTestCount(after.output);
+    evidence['after'] = { code: after.code, timedOut: after.timedOut, tests: afterTests, output: after.output };
+    // The same hole on the other side: a post-patch run that executed nothing, or that
+    // ran the file itself, is not a fix that passed. A null count is left alone, so a
+    // runner that prints no count is not failed by this check.
+    const afterEmpty = afterTests === 0 || (after.code === 0 && readPrePatchRun({ code: after.code, output: after.output, testPath: input.testPath }).kind === 'ran-file-itself');
+    checks.push({
+      id: 'targeted-tests',
+      status: after.code === 0 && !afterEmpty ? 'passed' : 'failed',
+      evidence: after.code !== 0
+        ? after.output.slice(0, 500)
+        : afterEmpty ? `the targeted test ran nothing after the patch (testPath ${input.testPath})` : 'targeted test passed after the patch',
+    });
     if (after.code !== 0) throw new Error('Targeted tests failed after the patch; the temporary copy was discarded');
+    if (afterEmpty) throw new Error(`Targeted tests ran nothing after the patch (testPath "${input.testPath}"), so the fix is not shown to pass`);
 
     stage = 'regression';
     const regressionPath = input.regressionPath ?? (existsSync(path.join(temp, 'test')) ? 'test' : input.testPath);
