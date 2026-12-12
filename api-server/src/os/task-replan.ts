@@ -74,6 +74,14 @@ export function validateReplannedInput(input: {
   if (unknown.length) return { ok: false, gap: `unknown_fields:${unknown.join(',')}` };
   const missing = schema.required.filter((key) => !(key in candidate));
   if (missing.length) return { ok: false, gap: `missing_required:${missing.join(',')}` };
+  /* A correction may not delete a field the tool supports and the original input
+     carried. `expect` is the case that cost a diagnosis: a repair mission declares
+     the failure it means to see, the re-plan removed the declaration because the
+     model believed the schema did not accept it, and the retry then read the same
+     non-zero exit as a plain failure - a retry that could not pass. Dropping a
+     field is refused here, with the field named, rather than run. */
+  const dropped = schema.properties.filter((key) => key in input.previousInput && !(key in candidate));
+  if (dropped.length) return { ok: false, gap: `dropped_supported_field:${dropped.join(',')}` };
   if (stable(candidate) === stable(input.previousInput)) return { ok: false, gap: 'identical_input' };
   // A re-plan may not write the evidence either. Refused here, not warned about,
   // so a model that decides to print the expected marker cannot get that far.
