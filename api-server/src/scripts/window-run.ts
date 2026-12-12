@@ -21,7 +21,7 @@
  * The fixture lives in a temp directory unless WORA_WINDOW_DB points elsewhere, so
  * two runs never share state. It never touches a real repository.
  */
-import { DEFECTS, type Defect } from '../os/fixture-defects.js';
+import { DEFECTS, fixtureTestSource, type Defect } from '../os/fixture-defects.js';
 import { fixtureExecEvidenceLines } from '../os/fixture-exec-evidence.js';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -75,12 +75,11 @@ function writeFixture(defect: Defect): string {
   mkdirSync(path.join(repo, 'test'), { recursive: true });
   writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: repoName, type: 'module', private: true }, null, 2));
   writeFileSync(path.join(repo, 'src', `${defect.module}.mjs`), defect.buggy);
-  writeFileSync(path.join(repo, 'test', `${defect.module}.test.mjs`),
-    // The marker is what the reproduce step asserts on. Asserting on the
-    // reporter's own wording ("not ok") tied the window to whichever node test
-    // reporter the runner happened to pick, and node 24 on a runner does not
-    // print what node 22 here prints.
-    `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { ${defect.module} } from '../src/${defect.module}.mjs';\ntest('${defect.testName}', () => {\n  console.log('${defect.marker}');\n  ${defect.testBody}\n});\n`);
+  // The marker is what the reproduce step asserts on. Asserting on the reporter's own
+  // wording ("not ok") tied the window to whichever node test reporter the runner
+  // happened to pick, and node 24 on a runner does not print what node 22 here prints.
+  // The test source is built in one place, with the name the module really exports.
+  writeFileSync(path.join(repo, 'test', `${defect.module}.test.mjs`), fixtureTestSource(defect));
   execFileSync('git', ['init', '-q', '-b', 'fix/window'], { cwd: repo });
   execFileSync('git', ['add', '-A'], { cwd: repo });
   execFileSync('git', ['-c', 'user.email=window@wora', '-c', 'user.name=window', 'commit', '-qm', `fixture with the ${defect.id} defect`], { cwd: repo });
