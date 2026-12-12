@@ -15,6 +15,13 @@ export interface Defect {
   fixed: string;
   testName: string;
   testBody: string;
+  /**
+   * The name the buggy and the fixed source export and the test imports. Defaults to
+   * the module name, which is right whenever the function is named after its file.
+   * It differs for a defect like parse, whose file is parse.mjs and whose function
+   * is parseCount. The source is the fact; this adapts the test to it.
+   */
+  exportName?: string;
   /** Printed by the fixture's own test, so the reproduce step can assert on it. */
   marker: string;
   objective: string;
@@ -59,7 +66,7 @@ export const DEFECTS: Defect[] = [
     defect: 'unique() returns its input unchanged',
   },
   {
-    id: 'parse', module: 'parse', marker: 'WINDOW-DEFECT-parse',
+    id: 'parse', module: 'parse', exportName: 'parseCount', marker: 'WINDOW-DEFECT-parse',
     buggy: 'export function parseCount(text) {\n  return Number(text);\n}\n',
     fixed: 'export function parseCount(text) {\n  const value = Number.parseInt(String(text).trim(), 10);\n  return Number.isNaN(value) ? 0 : value;\n}\n',
     testName: 'parses a padded integer and defaults garbage to zero',
@@ -68,3 +75,36 @@ export const DEFECTS: Defect[] = [
     defect: 'parseCount() returns NaN for padded integers and for garbage',
   },
 ];
+
+/** The name a defect's source exports and its test imports. */
+export function exportNameOf(defect: Defect): string {
+  return defect.exportName ?? defect.module;
+}
+
+/**
+ * The generated test file. The marker line is what the reproduce step's issue check
+ * reads and must stay exactly as it is.
+ */
+export function fixtureTestSource(defect: Defect): string {
+  return `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { ${exportNameOf(defect)} } from '../src/${defect.module}.mjs';\ntest('${defect.testName}', () => {\n  console.log('${defect.marker}');\n  ${defect.testBody}\n});\n`;
+}
+
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+
+/**
+ * Why a defect's generated test could not run: the name its test imports must be
+ * exported by both the buggy and the fixed source, and the test body must call it.
+ * An import the source does not provide is a SyntaxError before the test body runs,
+ * so the marker never prints and the defect is unreproducible whatever the planner does.
+ */
+export function fixtureProblems(defect: Defect): string[] {
+  const problems: string[] = [];
+  const imported = /import \{ ([A-Za-z0-9_$]+) \} from '\.\.\/src\//u.exec(fixtureTestSource(defect))?.[1] ?? '';
+  if (!imported) return [`${defect.id}: the generated test has no named import`];
+  const exported = new RegExp(`export\\s+(?:async\\s+)?(?:function|const|let|class)\\s+${escapeRegExp(imported)}\\b`, 'u');
+  for (const [label, source] of [['buggy', defect.buggy], ['fixed', defect.fixed]] as const) {
+    if (!exported.test(source)) problems.push(`${defect.id}: the test imports "${imported}" but the ${label} source does not export it`);
+  }
+  if (!defect.testBody.includes(`${imported}(`)) problems.push(`${defect.id}: the test body never calls "${imported}"`);
+  return problems;
+}
