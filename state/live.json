@@ -1,7 +1,25 @@
 {
-  "writtenAt": "2026-12-12T21:13:18.516Z",
-  "runId": "49026922682",
+  "writtenAt": "2026-12-12T22:08:50.064Z",
+  "runId": "49032455333",
   "missions": [
+    {
+      "id": "msn_91378e6305054f94",
+      "status": "failed",
+      "updatedAt": "2026-12-12T22:08:42.835Z",
+      "taskCount": 2,
+      "tasks": [
+        {
+          "id": "tsk_130b457686a14214",
+          "tool": "cloud.exec",
+          "status": "completed"
+        },
+        {
+          "id": "tsk_3c8a607f93b8456e",
+          "tool": "code.repair",
+          "status": "failed"
+        }
+      ]
+    },
     {
       "id": "msn_be8a3008b4a641db",
       "status": "completed",
@@ -180,19 +198,6 @@
       "tasks": [
         {
           "id": "tsk_748955cae3bc429e",
-          "tool": "web.fetch_read",
-          "status": "failed"
-        }
-      ]
-    },
-    {
-      "id": "msn_84de96df63184507",
-      "status": "failed",
-      "updatedAt": "2026-12-09T16:36:48.788Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_d4219af38fd54879",
           "tool": "web.fetch_read",
           "status": "failed"
         }
