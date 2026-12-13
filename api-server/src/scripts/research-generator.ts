@@ -1,0 +1,98 @@
+/**
+ * The research generator, connected to the owner's objective and run by the block.
+ *
+ * It writes the objective into the store as the master mission once, asks the planner
+ * for candidates derived from that objective, refuses any proposal that cannot be
+ * judged, puts the survivors through the same promotion gate as everything else, and
+ * files at most MAX_FILED_PER_BLOCK of the validated ones into the queue the drain
+ * works from. Filing more than the drain can finish would make the queue grow faster
+ * than it empties, which is worse than an idle one.
+ *
+ * Every line it prints is a count or an id, plus the title of what it produced, so the
+ * block log says what was emitted rather than that something ran.
+ */
+import { getActiveMasterMission, addBacklogItem, registerMasterMission } from '../os/mission-runtime.js';
+import { ensureLabMasterMission, LAB_OBJECTIVE } from '../os/lab-objective.js';
+import { generateResearchBacklog, insertResearchCandidate, promoteBacklogItem } from '../os/research-loop.js';
+import { MAX_FILED_PER_BLOCK, missionObjectiveFor, parseProposals, proposalPrompt } from '../os/research-generation.js';
+import { invokeProvider, resolvePlannerConfig } from '../os/planner.js';
+
+const workspaceId = (process.env['WORA_OS_WORKSPACE_ID'] ?? 'window').trim() || 'window';
+const actor = 'research-generator';
+const wanted = Math.max(1, Math.min(Number(process.env['WORA_RESEARCH_CANDIDATES'] ?? '4') || 4, 8));
+
+const lab = ensureLabMasterMission(workspaceId, (spec) => {
+  const master = registerMasterMission(workspaceId, { ...spec, status: 'active', phase: 'discovery' }, actor);
+  return { id: master.id, version: master.version };
+});
+console.log(`RESEARCH_MASTER ${JSON.stringify(lab)}`);
+
+const created: Array<{ id: string; title: string; kind: string; source: string }> = [];
+const rejected: Array<{ title: string; reason: string }> = [];
+const promoted: Array<{ id: string; kind: string; manifest: string }> = [];
+
+// 1. Candidates derived from the objective, if a planner is configured.
+const config = resolvePlannerConfig();
+if ('error' in config) {
+  console.log(`RESEARCH_PLANNER unavailable=${JSON.stringify(config.error.slice(0, 160))}`);
+} else {
+  try {
+    const prompt = proposalPrompt(LAB_OBJECTIVE, wanted);
+    const reply = await invokeProvider(config, prompt.system, prompt.user);
+    const verdict = parseProposals(reply.text);
+    rejected.push(...verdict.rejected);
+    for (const proposal of verdict.accepted) {
+      const item = insertResearchCandidate(workspaceId, actor, {
+        title: proposal.title, question: proposal.question,
+        provenance: `lab-objective:${lab.id}:v${lab.version}`, sourceKind: 'objective',
+        suggestedKind: proposal.kind as never,
+        expectedInformationGain: proposal.expectedInformationGain, feasibility: proposal.feasibility, relevance: proposal.relevance,
+        costTier: 'free-local', successCriteria: proposal.successCriteria, failureCriteria: proposal.failureCriteria,
+      });
+      if (item) created.push({ id: item.id, title: item.title, kind: item.suggestedKind, source: 'objective' });
+      else rejected.push({ title: proposal.title, reason: 'the same question is already in the backlog' });
+    }
+    console.log(`RESEARCH_PROPOSED ${JSON.stringify({ model: config.model, proposed: verdict.accepted.length + verdict.rejected.length, accepted: verdict.accepted.length })}`);
+  } catch (error) {
+    console.log(`RESEARCH_PLANNER failed=${JSON.stringify(error instanceof Error ? error.message.slice(0, 200) : String(error))}`);
+  }
+}
+
+// 2. The deterministic sources, so a model outage still produces work from the store.
+const built = generateResearchBacklog({ workspaceId, actor, max: 8 });
+for (const item of built.created) created.push({ id: item.id, title: item.title, kind: item.suggestedKind, source: item.sourceKind });
+
+// 3. The same gate as everything else: no criteria or no holdout means no mission.
+for (const item of created) {
+  try {
+    const manifest = promoteBacklogItem({ workspaceId, backlogId: item.id, actor });
+    promoted.push({ id: item.id, kind: manifest.kind, manifest: manifest.id });
+  } catch (error) {
+    rejected.push({ title: item.title, reason: `promotion refused: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}` });
+  }
+}
+
+// 4. File a bounded number into the queue the drain works from.
+const master = getActiveMasterMission(workspaceId);
+let filed = 0;
+const filedIds: string[] = [];
+if (!master) {
+  console.log('RESEARCH_NOT_FILED {"why":"no active master mission"}');
+} else {
+  for (const item of promoted.slice(0, MAX_FILED_PER_BLOCK)) {
+    const backlog = addBacklogItem(workspaceId, master.id, {
+      title: `Research: ${item.kind} (${item.id})`,
+      objective: missionObjectiveFor({ id: item.id, suggestedKind: item.kind, sourceKind: 'objective' }),
+      kind: 'research', requiresModel: true, priority: 90,
+    }, actor);
+    filed += 1;
+    filedIds.push(backlog.id);
+  }
+}
+
+console.log(`RESEARCH_GENERATOR ${JSON.stringify({
+  masterId: lab.id, created: created.length, promoted: promoted.length, rejected: rejected.length,
+  filed, filedIds, cap: MAX_FILED_PER_BLOCK, deterministicCreated: built.created.length, deterministicReason: built.reason,
+})}`);
+for (const item of created) console.log(`RESEARCH_ITEM ${JSON.stringify({ id: item.id, kind: item.kind, source: item.source, title: item.title.slice(0, 160) })}`);
+for (const item of rejected.slice(0, 12)) console.log(`RESEARCH_REJECTED ${JSON.stringify({ title: item.title.slice(0, 120), reason: item.reason.slice(0, 240) })}`);
