@@ -393,8 +393,18 @@ async function invokeAnthropic(cfg: PlannerConfig, system: string, user: string,
   return { text, inputTokens: num(usage?.input_tokens), outputTokens: num(usage?.output_tokens) };
 }
 
-async function invokeGoogle(cfg: PlannerConfig, system: string, user: string, signal: AbortSignal): Promise<ProviderReply> {
+async function invokeGoogle(
+  cfg: PlannerConfig,
+  system: string,
+  user: string,
+  signal: AbortSignal,
+  options: { schema?: unknown; maxTokens?: number; responseMode?: 'json' | 'text' } = {},
+): Promise<ProviderReply> {
   const model = encodeURIComponent(cfg.model);
+  // The mime type follows the caller, not the provider. A caller that asks for text is
+  // asking for a raw diff or a raw sentence; telling Gemini to answer as JSON makes a
+  // correct answer unreadable to the parser waiting for it.
+  const jsonMode = (options.responseMode ?? 'json') === 'json';
   const response = await fetch(`${cfg.baseUrl}/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.apiKey ?? '' },
@@ -402,7 +412,11 @@ async function invokeGoogle(cfg: PlannerConfig, system: string, user: string, si
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: { temperature: 0.1, maxOutputTokens: cfg.maxTokens, responseMimeType: 'application/json' },
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: options.maxTokens ?? cfg.maxTokens,
+        ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
+      },
     }),
   });
   if (!response.ok) throw new PlannerHttpError(response.status, (await response.text()).slice(0, 500));
@@ -423,7 +437,7 @@ export async function invokeProvider(
   const signal = AbortSignal.timeout(cfg.timeoutMs);
   switch (cfg.provider) {
     case 'anthropic': return invokeAnthropic(cfg, system, user, signal);
-    case 'google': return invokeGoogle(cfg, system, user, signal);
+    case 'google': return invokeGoogle(cfg, system, user, signal, options);
     case 'openai':
     case 'groq':
     case 'openai-compatible':
