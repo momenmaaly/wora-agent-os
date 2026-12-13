@@ -672,7 +672,7 @@ export function getResearchRun(workspaceId: string, id: string): ResearchRun | n
   return row ? rowToRun(row) : null;
 }
 
-interface CandidateInput {
+export interface CandidateInput {
   title: string;
   question: string;
   provenance: string;
@@ -687,8 +687,28 @@ interface CandidateInput {
   failureCriteria: string[];
 }
 
+/**
+ * What makes two candidates the same idea.
+ *
+ * Provenance used to be part of this digest, so the same idea re-derived from a new
+ * program id, a new criterion index or a new run id became a new row and the backlog
+ * grew without the ideas growing. The key is now the idea itself: the question with
+ * its whitespace, case and punctuation flattened, plus the kind. Provenance is still
+ * stored, because a reader needs to know where an idea came from; it just no longer
+ * makes an old idea new.
+ */
+export function semanticFingerprint(candidate: { title: string; question: string; suggestedKind: string }): string {
+  const flatten = (text: string): string => text.toLowerCase().replace(/[^a-z0-9 ]+/gu, ' ').replace(/\s+/gu, ' ').trim();
+  return digest({ question: flatten(candidate.question), kind: candidate.suggestedKind });
+}
+
+/** Insert one candidate the same way the built-in sources do, with the same dedupe. */
+export function insertResearchCandidate(workspaceId: string, actor: string, candidate: CandidateInput): ResearchBacklogItem | null {
+  return insertBacklog(workspaceId, actor, candidate);
+}
+
 function insertBacklog(workspaceId: string, actor: string, candidate: CandidateInput): ResearchBacklogItem | null {
-  const fingerprint = digest({ title: candidate.title, question: candidate.question, provenance: candidate.provenance, kind: candidate.suggestedKind });
+  const fingerprint = semanticFingerprint(candidate);
   const db = getOsDb();
   const existing = db.prepare('SELECT * FROM os_research_backlog WHERE workspace_id = ? AND fingerprint = ?').get(workspaceId, fingerprint) as Record<string, unknown> | undefined;
   if (existing) return null;
