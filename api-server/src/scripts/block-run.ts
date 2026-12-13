@@ -320,19 +320,22 @@ async function main(): Promise<void> {
     if (selfTest) {
       console.log('harness and health producer: skipped (self-test block)');
     } else {
-    const harnessRun = runChildScript('src/scripts/fixture-harness.ts', {}, 300_000);
+    const harnessRun = runChildScript('src/scripts/fixture-harness.ts', { WORA_OS_DB: DB }, 300_000);
     if (harnessRun.output.trim()) process.stdout.write(`${harnessRun.output.trim()}\n`);
     harnessResult = labelled(harnessRun.output, 'FIXTURE_HARNESS_SUMMARY ');
     harnessOk = harnessRun.code === 0 && harnessResult !== null;
     if (!harnessOk) console.log(`fixture harness: NOT OK (exit ${harnessRun.code}); a fixture no longer proves its own defect`);
-    const healthRun = runChildScript('src/scripts/health-producer.ts', { WORA_HEALTH_BUDGET_MS: String(HEALTH_BUDGET_MS) }, HEALTH_BUDGET_MS + 300_000);
+    const healthRun = runChildScript('src/scripts/health-producer.ts', { WORA_OS_DB: DB, WORA_HEALTH_BUDGET_MS: String(HEALTH_BUDGET_MS) }, HEALTH_BUDGET_MS + 300_000);
     if (healthRun.output.trim()) process.stdout.write(`${healthRun.output.trim()}\n`);
     healthResult = labelled(healthRun.output, 'HEALTH ');
     healthOk = healthRun.code === 0 && healthResult !== null;
     if (!healthOk) console.log(`health producer: NOT OK (exit ${healthRun.code}); the checks themselves did not run`);
     // The research generator runs after the producer: the objective is in the store, and
     // what it files is capped at what one drain can finish.
-    const researchRun = runChildScript('src/scripts/research-generator.ts', {}, 600_000);
+    // WORA_OS_DB is the block's own store: without it a child writes to the default
+    // data/wora-os.db, which is not the database the block checkpoints, and everything
+    // it filed is thrown away at the end of the run.
+    const researchRun = runChildScript('src/scripts/research-generator.ts', { WORA_OS_DB: DB }, 600_000);
     if (researchRun.output.trim()) process.stdout.write(`${researchRun.output.trim()}\n`);
     researchResult = labelled(researchRun.output, 'RESEARCH_GENERATOR ');
     researchOk = researchRun.code === 0 && researchResult !== null;
