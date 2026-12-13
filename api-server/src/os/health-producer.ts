@@ -1,0 +1,124 @@
+/**
+ * The block's own checks, as a source of work that is measured rather than asserted.
+ *
+ * Typecheck, the suite and the build either pass or they do not, so a failure here is
+ * a fact about the tree rather than a wish someone wrote down. This module runs the
+ * three checks, turns each failure into a fingerprint, asks the failure to happen a
+ * second time, and files the ones that really happen as backlog items. A failure that
+ * does not happen twice is flaky: it is recorded and never filed, because a flaky
+ * test is a work supply that never ends.
+ *
+ * Everything that touches the outside world is injected, so the whole decision is
+ * testable without running a suite: the command runner, the filing call and the
+ * clock.
+ */
+import {
+  fingerprintOf, linkBacklogItem, listFindings, objectiveFor, parseBuildFailures, parseTestFailures,
+  parseTypecheckFailures, recordHealthRun, safeRepoPath, titleFor, type HealthFailure,
+} from './health-findings.js';
+
+export interface CommandResult { code: number; output: string; timedOut: boolean }
+export type Runner = (command: string, args: string[], options: { cwd: string; timeoutMs: number }) => CommandResult;
+
+export interface ProduceInput {
+  workspaceId: string;
+  commit: string;
+  /** The directory the checks run in (api-server). */
+  apiDir: string;
+  /** The repository copy a filed item points the mission at. */
+  repoDir: string;
+  run: Runner;
+  /** Files one item and returns its backlog id, or null when nothing was filed. */
+  file: (failure: HealthFailure, objective: string, title: string) => string | null;
+  typecheckTimeoutMs?: number;
+  suiteTimeoutMs?: number;
+  buildTimeoutMs?: number;
+  retestTimeoutMs?: number;
+  now?: string;
+}
+
+export interface HealthReport {
+  commit: string;
+  typecheck: 'pass' | 'fail';
+  suite: 'pass' | 'fail';
+  build: 'pass' | 'fail';
+  failures: number;
+  reproduced: number;
+  flaky: number;
+  filed: number;
+  notFiled: Array<{ file: string; kind: string; why: string }>;
+}
+
+const escapePattern = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+
+/**
+ * Does this failure happen again on the same commit? One test re-run, with the
+ * test-name pattern pinned to the failure, is enough to tell a flake from a defect.
+ * A failure with no file, or a compiler or bundler failure, is not re-run: those are
+ * deterministic, and re-running a whole build to prove it would cost the block.
+ */
+export function reproducedOnRetry(failure: HealthFailure, input: Pick<ProduceInput, 'apiDir' | 'run' | 'retestTimeoutMs'>): boolean {
+  if (failure.kind !== 'test-assertion' && failure.kind !== 'test-timeout') return true;
+  const relative = safeRepoPath(failure.file);
+  if (!relative || !failure.test) return true;
+  const result = input.run('npx', ['tsx', '--test', '--test-name-pattern', escapePattern(failure.test), relative], {
+    cwd: input.apiDir, timeoutMs: input.retestTimeoutMs ?? 300_000,
+  });
+  return result.code !== 0;
+}
+
+/** A repository-relative path: TAP prints an absolute one, and an objective needs neither. */
+function relativeTo(file: string, apiDir: string): string {
+  if (!file) return '';
+  if (!file.startsWith('/')) return file;
+  const prefix = apiDir.endsWith('/') ? apiDir : `${apiDir}/`;
+  return file.startsWith(prefix) ? file.slice(prefix.length) : '';
+}
+
+export function produceHealth(input: ProduceInput): HealthReport {
+  const typecheck = input.run('npx', ['tsc', '--noEmit', '-p', 'tsconfig.json'], { cwd: input.apiDir, timeoutMs: input.typecheckTimeoutMs ?? 600_000 });
+  const suite = input.run('npm', ['test', '--silent'], { cwd: input.apiDir, timeoutMs: input.suiteTimeoutMs ?? 2_700_000 });
+  const build = input.run('npm', ['run', 'build', '--silent'], { cwd: input.apiDir, timeoutMs: input.buildTimeoutMs ?? 900_000 });
+
+  const failures: HealthFailure[] = [
+    ...parseTypecheckFailures(typecheck.output),
+    ...parseTestFailures(suite.output, suite.timedOut),
+    ...parseBuildFailures(build.output),
+  ].map((failure) => ({ ...failure, file: relativeTo(failure.file, input.apiDir) }));
+
+  const reproduced: HealthFailure[] = [];
+  const flaky: HealthFailure[] = [];
+  for (const failure of failures) {
+    if (reproducedOnRetry(failure, input)) reproduced.push(failure); else flaky.push(failure);
+  }
+
+  const recorded = recordHealthRun({ workspaceId: input.workspaceId, commit: input.commit, reproduced, flaky, now: input.now });
+
+  const notFiled: HealthReport['notFiled'] = [];
+  let filed = 0;
+  // File the ones that are open and unlinked. The same fingerprint is one item until it
+  // closes or changes, so a block five hours later does not file it again.
+  const open = new Map(listFindings(input.workspaceId, 'open').map((row) => [row.fingerprint, row]));
+  for (const failure of reproduced) {
+    const fingerprint = fingerprintOf(failure);
+    const path = safeRepoPath(failure.file);
+    if (!path) { notFiled.push({ file: failure.file, kind: failure.kind, why: 'the path is not one we will put in an objective' }); continue; }
+    const row = open.get(fingerprint);
+    if (!row) { notFiled.push({ file: path, kind: failure.kind, why: 'not open after recording' }); continue; }
+    if (row.backlogId) { notFiled.push({ file: path, kind: failure.kind, why: `already filed as ${row.backlogId}` }); continue; }
+    const id = input.file({ ...failure, file: path }, objectiveFor({ kind: failure.kind, file: path, fingerprint }, input.repoDir), titleFor({ file: path, kind: failure.kind }));
+    if (id) { linkBacklogItem(input.workspaceId, fingerprint, id); filed += 1; }
+    else notFiled.push({ file: path, kind: failure.kind, why: 'nothing filed' });
+  }
+  return {
+    commit: input.commit,
+    typecheck: typecheck.code === 0 ? 'pass' : 'fail',
+    suite: suite.code === 0 ? 'pass' : 'fail',
+    build: build.code === 0 ? 'pass' : 'fail',
+    failures: failures.length,
+    reproduced: reproduced.length,
+    flaky: recorded.flaky,
+    filed,
+    notFiled,
+  };
+}

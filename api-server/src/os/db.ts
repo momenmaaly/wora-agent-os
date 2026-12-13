@@ -707,6 +707,28 @@ CREATE TABLE IF NOT EXISTS os_briefings (
 );
 CREATE INDEX IF NOT EXISTS idx_os_briefings_ws ON os_briefings(workspace_id, scheduled_for DESC);
 
+-- Every failure the block's own checks have seen, one row per fingerprint. A known
+-- failure is one row until it closes or its fingerprint changes; a failure that did
+-- not reproduce on a second run of the same commit is recorded as flaky and is never
+-- filed as work.
+CREATE TABLE IF NOT EXISTS os_health_findings (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  file TEXT NOT NULL,
+  test_name TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  state TEXT NOT NULL DEFAULT 'open',
+  commit_sha TEXT NOT NULL DEFAULT '',
+  backlog_id TEXT,
+  first_seen_at TEXT NOT NULL,
+  last_seen_at TEXT NOT NULL,
+  closed_at TEXT,
+  UNIQUE(workspace_id, fingerprint)
+);
+CREATE INDEX IF NOT EXISTS idx_os_health_findings_state ON os_health_findings(workspace_id, state, last_seen_at DESC);
+
 CREATE TABLE IF NOT EXISTS os_voice_calls (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL,
