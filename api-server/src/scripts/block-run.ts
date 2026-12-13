@@ -51,6 +51,10 @@ const CHECKPOINT_MS = Math.max(30, Number(process.env['WORA_BLOCK_CHECKPOINT_SEC
 const BLOCK_INDEX = Math.max(1, Number(process.env['WORA_BLOCK_INDEX'] ?? '1') || 1);
 const COMMIT = (process.env['WORA_BLOCK_COMMIT'] ?? '').trim() || 'unknown';
 const CHECKPOINT_CMD = (process.env['WORA_BLOCK_CHECKPOINT_CMD'] ?? '').trim();
+// The producer runs the repository's own typecheck, suite and build, so it is given its
+// own budget rather than the block's: a block that spent its whole budget on checks
+// would have nothing left for the work the checks find.
+const HEALTH_BUDGET_MS = Math.max(120_000, Number(process.env['WORA_HEALTH_BUDGET_MS'] ?? '2700000') || 2_700_000);
 // Read from the fixture, never kept as a second copy here.
 const DEFECTS = JSON.parse(execFileSync('npx', ['tsx', 'src/scripts/window-run.ts', '--list-defects'], { encoding: 'utf8' }).trim()) as string[];
 
@@ -129,6 +133,28 @@ function runOne(defect: string): { row: ChildRow | null; crash: string | null } 
   }
   const rows = readRows(summaryPath);
   return { row: rows[0] ?? null, crash: rows.length ? null : 'the mission run wrote no row' };
+}
+
+/**
+ * A child script that prints labelled lines and exits with its own code. The block
+ * runs the fixture harness and the health producer this way so a crash in either is a
+ * recorded fact rather than an exception that takes the block down.
+ */
+function runChildScript(script: string, env: Record<string, string>, timeoutMs: number): { code: number; output: string } {
+  try {
+    const output = execFileSync('npx', ['tsx', script], { encoding: 'utf8', timeout: timeoutMs, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    return { code: 0, output };
+  } catch (error) {
+    const caught = error as { status?: number; stdout?: string; stderr?: string; message?: string };
+    const output = `${caught.stdout ?? ''}${caught.stderr ?? ''}`;
+    return { code: typeof caught.status === 'number' ? caught.status : 1, output: output.trim() ? output : String(caught.message ?? 'the child script failed') };
+  }
+}
+
+function labelled<T>(output: string, prefix: string): T | null {
+  const line = output.split('\n').reverse().find((row) => row.startsWith(prefix));
+  if (!line) return null;
+  try { return JSON.parse(line.slice(prefix.length)) as T; } catch { return null; }
 }
 
 /**
@@ -218,6 +244,10 @@ async function main(): Promise<void> {
 
   const ran: BlockMissionRow[] = [];
   const attempted = new Set<string>();
+  let harnessResult: unknown = null;
+  let harnessOk = false;
+  let healthResult: unknown = null;
+  let healthOk = false;
   const rerun = resolveRerun(process.env['WORA_BLOCK_RERUN_DEFECT'], DEFECTS);
   let rerunOutcome: { defect: string; missionId: string; verdict: string; status: string; recordedBefore: string } | null = null;
   // A named rerun is the only run of that defect in this block: the loop skips it, so
@@ -279,6 +309,26 @@ async function main(): Promise<void> {
       console.log(`RERUN defect=${rerunOutcome.defect} verdict=${rerunOutcome.verdict} status=${rerunOutcome.status} missionId=${rerunOutcome.missionId} recorded_verdict_before=${recordedBefore} recorded_verdict_after=${state.done[rerun.defect]?.verdict ?? 'none'}`);
       if (doneFingerprint(state.done) !== before) throw new Error('a rerun changed a recorded verdict; that must never happen');
     }
+    // The harness and the producer run on every block, whether or not there was any
+    // work: a block with nothing to file still has to notice that one of the five
+    // fixtures broke, or that the tree it runs on went red.
+    // In self-test mode there is no planner and no tree to measure: the block is proving
+    // the mission path, so the harness and the producer are skipped and said to be
+    // skipped rather than run against a fixture workspace.
+    if (selfTest) {
+      console.log('harness and health producer: skipped (self-test block)');
+    } else {
+    const harnessRun = runChildScript('src/scripts/fixture-harness.ts', {}, 300_000);
+    if (harnessRun.output.trim()) process.stdout.write(`${harnessRun.output.trim()}\n`);
+    harnessResult = labelled(harnessRun.output, 'FIXTURE_HARNESS_SUMMARY ');
+    harnessOk = harnessRun.code === 0 && harnessResult !== null;
+    if (!harnessOk) console.log(`fixture harness: NOT OK (exit ${harnessRun.code}); a fixture no longer proves its own defect`);
+    const healthRun = runChildScript('src/scripts/health-producer.ts', { WORA_HEALTH_BUDGET_MS: String(HEALTH_BUDGET_MS) }, HEALTH_BUDGET_MS + 300_000);
+    if (healthRun.output.trim()) process.stdout.write(`${healthRun.output.trim()}\n`);
+    healthResult = labelled(healthRun.output, 'HEALTH ');
+    healthOk = healthRun.code === 0 && healthResult !== null;
+    if (!healthOk) console.log(`health producer: NOT OK (exit ${healthRun.code}); the checks themselves did not run`);
+    }
   } finally {
     clearInterval(timer);
     state = closeBlock(state, new Date().toISOString());
@@ -312,6 +362,10 @@ async function main(): Promise<void> {
     defectsDone: Object.keys(state.done),
     // Not part of the counts above and not recorded in the state: what a deliberate rerun saw.
     rerun: rerunOutcome,
+    // Every block, work or no work: the five fixtures as a harness, and the tree's own
+    // checks as the source of new work.
+    harness: { ok: harnessOk, summary: harnessResult },
+    health: { ok: healthOk, report: healthResult },
   };
   const text = JSON.stringify(summary, null, 2);
   // The summary file is the record and it is uploaded with the run; the log says
@@ -331,6 +385,10 @@ async function main(): Promise<void> {
   // A block whose queue step failed is a block that did not do the work it exists
   // to do. It fails visibly instead of reporting a green fixture run.
   if (queueRun && !queueRun.ok) process.exitCode = 1;
+  // A block whose harness or producer did not run is a block that cannot say the tree
+  // is what it claims; say so in the exit code instead of reporting green.
+  if (!selfTest && !harnessOk) process.exitCode = 1;
+  if (!selfTest && !healthOk) process.exitCode = 1;
 }
 
 await main();
