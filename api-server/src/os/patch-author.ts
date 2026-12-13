@@ -65,7 +65,7 @@ export interface PatchAuthorResult {
 
 export interface PatchAuthorDeps {
   /** Injected in tests. Defaults to the real provider call. */
-  invoke?: (cfg: PlannerConfig, system: string, user: string, options?: { responseMode?: 'json' | 'text' }) => Promise<ProviderReply>;
+  invoke?: (cfg: PlannerConfig, system: string, user: string, options?: { responseMode?: 'json' | 'text'; maxTokens?: number }) => Promise<ProviderReply>;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -165,7 +165,9 @@ export async function authorPatch(input: PatchAuthorInput, deps: PatchAuthorDeps
   try {
     // Text mode: the prompt asks for a unified diff, so the request must not carry the
     // planner's JSON schema.
-    reply = await (deps.invoke ?? invokeProvider)(cfg, SYSTEM, user, { responseMode: 'text' });
+    // 8000 tokens, the transport's own ceiling: a diff that is cut off is an invalid
+    // reply, and the old 3000 could truncate one without saying so.
+    reply = await (deps.invoke ?? invokeProvider)(cfg, SYSTEM, user, { responseMode: 'text', maxTokens: 8_000 });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     return { ...empty, ...base, reason: 'provider_error', validation: { ok: false, issues: [redactSecrets(detail).value.slice(0, 500)] } };
