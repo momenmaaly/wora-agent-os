@@ -248,6 +248,8 @@ async function main(): Promise<void> {
   let harnessOk = false;
   let healthResult: unknown = null;
   let healthOk = false;
+  let researchResult: unknown = null;
+  let researchOk = false;
   const rerun = resolveRerun(process.env['WORA_BLOCK_RERUN_DEFECT'], DEFECTS);
   let rerunOutcome: { defect: string; missionId: string; verdict: string; status: string; recordedBefore: string } | null = null;
   // A named rerun is the only run of that defect in this block: the loop skips it, so
@@ -328,6 +330,13 @@ async function main(): Promise<void> {
     healthResult = labelled(healthRun.output, 'HEALTH ');
     healthOk = healthRun.code === 0 && healthResult !== null;
     if (!healthOk) console.log(`health producer: NOT OK (exit ${healthRun.code}); the checks themselves did not run`);
+    // The research generator runs after the producer: the objective is in the store, and
+    // what it files is capped at what one drain can finish.
+    const researchRun = runChildScript('src/scripts/research-generator.ts', {}, 600_000);
+    if (researchRun.output.trim()) process.stdout.write(`${researchRun.output.trim()}\n`);
+    researchResult = labelled(researchRun.output, 'RESEARCH_GENERATOR ');
+    researchOk = researchRun.code === 0 && researchResult !== null;
+    if (!researchOk) console.log(`research generator: NOT OK (exit ${researchRun.code})`);
     }
   } finally {
     clearInterval(timer);
@@ -366,6 +375,7 @@ async function main(): Promise<void> {
     // checks as the source of new work.
     harness: { ok: harnessOk, summary: harnessResult },
     health: { ok: healthOk, report: healthResult },
+    research: { ok: researchOk, report: researchResult },
   };
   const text = JSON.stringify(summary, null, 2);
   // The summary file is the record and it is uploaded with the run; the log says
@@ -389,6 +399,7 @@ async function main(): Promise<void> {
   // is what it claims; say so in the exit code instead of reporting green.
   if (!selfTest && !harnessOk) process.exitCode = 1;
   if (!selfTest && !healthOk) process.exitCode = 1;
+  if (!selfTest && !researchOk) process.exitCode = 1;
 }
 
 await main();
