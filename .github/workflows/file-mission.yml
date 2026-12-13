@@ -1,0 +1,173 @@
+# File one mission into the durable backlog, from a dispatch, and read it back.
+#
+# A mission exists nowhere until it is a backlog item in the store, and the store is
+# sealed inside this repository's `wora-state` release. So filing one is: restore the
+# store, write the item, read it back from the same store, checkpoint it. The run prints
+# MISSION_FILED with the id and MISSION_PERSISTED only if that id is readable again; a
+# filing that cannot be read back fails the job instead of reporting an id.
+#
+# It shares the store's concurrency group with the block, the queue and the owner inbox,
+# so it waits its turn rather than writing while another job holds the store. That is the
+# single-writer rule, not a queue bug: two jobs writing their own copies and uploading
+# would let the later upload erase the earlier one's write.
+#
+# The item's objective carries its acceptance criteria. The backlog row has no separate
+# acceptance field, so the criteria live in the objective text, where the runner that
+# picks the item up reads them.
+name: File a mission
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: The item's title (up to 240 characters)
+        required: true
+        type: string
+      objective:
+        description: The item's objective, including its acceptance criteria (up to 4000 characters)
+        required: true
+        type: string
+      priority:
+        description: Above the generic 100 the queue seeds at; the drain orders by priority descending
+        required: false
+        default: '200'
+      kind:
+        description: research, engineering, verification, operations or recovery
+        required: false
+        type: choice
+        options: [research, engineering, verification, operations, recovery]
+        default: research
+      track:
+        description: The track label recorded with the item
+        required: false
+        default: generic
+      requires_model:
+        description: 1 if the item needs the planner, 0 if a deterministic plan is enough
+        required: false
+        default: '1'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wora-state-store
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  file:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+
+      - name: Install api-server dependencies
+        working-directory: api-server
+        run: npm ci
+
+      - name: Restore the last checkpoint
+        id: restore
+        working-directory: api-server
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          mkdir -p "${RUNNER_TEMP}/wora-file"
+          set +e
+          output=$(node src/scripts/checkpoint-store.mjs download "${RUNNER_TEMP}/wora-file" 2>&1)
+          code=$?
+          set -e
+          echo "$output"
+          # Three states, never one. Exit 2 is a genuine fresh start; exit 3 is a missing
+          # or rejected credential; anything else is a read that failed. A filing on top of
+          # a store that could not be read would file into nothing.
+          case "$code" in
+            0)
+              restored=$(printf '%s\n' "$output" | sed -n 's/^restored-from=//p' | head -1)
+              echo "restored a store from ${restored:-an unnamed checkpoint}"
+              echo "- restored from: \`${restored:-an unnamed checkpoint}\`" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            2)
+              echo "::error::no checkpoint exists, so there is no store to file into. This is not a fresh start for a filing."
+              exit 2
+              ;;
+            3)
+              echo "::error::the store could not be read: the credential is missing or was rejected."
+              exit 3
+              ;;
+            *)
+              echo "::error::the store could not be read (exit $code)."
+              exit "$code"
+              ;;
+          esac
+
+      - name: File the mission and read it back
+        id: file
+        working-directory: api-server
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/wora-file/wora-os.db
+          WORA_OS_WORKSPACE_ID: ${{ vars.WORA_QUEUE_WORKSPACE_ID || 'window' }}
+          WORA_OS_ROLE: worker
+          WORA_WORKSPACE: ${{ runner.temp }}/wora-file/workspace
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+          WORA_MISSION_TITLE: ${{ inputs.title }}
+          WORA_MISSION_OBJECTIVE: ${{ inputs.objective }}
+          WORA_MISSION_PRIORITY: ${{ inputs.priority }}
+          WORA_MISSION_KIND: ${{ inputs.kind }}
+          WORA_MISSION_TRACK: ${{ inputs.track }}
+          WORA_MISSION_REQUIRES_MODEL: ${{ inputs.requires_model }}
+        run: |
+          set -u
+          set +e
+          npx tsx src/scripts/file-mission.ts | tee "${RUNNER_TEMP}/file-mission.out"
+          code=${PIPESTATUS[0]}
+          set -e
+          {
+            echo ""
+            echo "## Filing"
+            echo ""
+            echo '```'
+            cat "${RUNNER_TEMP}/file-mission.out"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the mission was not filed, or was filed and could not be read back. See MISSION_NOT_FILED above."
+            exit "$code"
+          fi
+
+      - name: Checkpoint the store
+        id: checkpoint
+        working-directory: api-server
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORA_SECRET_KEYS: ${{ secrets.WORA_SECRET_KEYS }}
+        run: |
+          set -u
+          files="${RUNNER_TEMP}/wora-file/wora-os.db"
+          if [ ! -f "$files" ]; then
+            echo "::error::there is no store to checkpoint"
+            exit 1
+          fi
+          if [ -f "${RUNNER_TEMP}/wora-file/block-state.json" ]; then
+            files="$files ${RUNNER_TEMP}/wora-file/block-state.json"
+          fi
+          set +e
+          node src/scripts/checkpoint-store.mjs upload $files
+          code=$?
+          set -e
+          if [ "$code" -eq 3 ]; then
+            echo "::error::the checkpoint was not written: the credential is missing or was rejected"
+            exit 3
+          fi
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the checkpoint was not written (exit $code)"
+            exit "$code"
+          fi
+          echo "- checkpoint: written to the \`wora-state\` release in this repository" >> "$GITHUB_STEP_SUMMARY"
