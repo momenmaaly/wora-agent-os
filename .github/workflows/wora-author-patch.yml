@@ -1,0 +1,190 @@
+# One author call, by hand, against the provider the block already uses.
+#
+# CALIBRATION ONLY. The case this runs is a calibration case: it has been retired as a
+# held-out case and disclosed, and that index is spent. Every name here - the workflow,
+# the run, the job, the artifacts - carries the word CALIBRATION, and nothing this
+# produces is a held-out measurement or a capability number.
+#
+# Why it exists: the first end-to-end reading of the stage C measure needs a patch out of
+# the repository's own author path without anyone holding a key. The Gemini key is
+# already a repository secret because the block uses it, and this workflow points the
+# author at the same provider and model. It is manual only: no push, no schedule, no
+# pull_request. Nothing it produces is committed anywhere; the patch is an artifact, and
+# the runner is discarded.
+#
+# What may cross into this workflow: a plain description of the wrong behaviour a user
+# would observe, optionally what that prints, and the faulty file itself as base64, which
+# is written to a scratch path in the runner so the author can see the code that is
+# wrong. The author is the only thing that reads it, and it reads it as a prompt. A guard
+# below refuses input that names the held-out measure.
+name: Wora author patch (CALIBRATION)
+
+run-name: 'CALIBRATION author patch - not a held-out measurement'
+
+on:
+  workflow_dispatch:
+    inputs:
+      defect:
+        description: 'CALIBRATION. Plain description of the wrong behaviour a user would observe. Never a held-out assertion.'
+        required: true
+        type: string
+      failing_output:
+        description: 'Optional. What the wrong behaviour prints, as a user would see it.'
+        required: false
+        type: string
+        default: ''
+      faulty_path:
+        description: 'Optional. Repository-relative path of the faulty file, e.g. api-server/src/os/structured-input.ts.'
+        required: false
+        type: string
+        default: ''
+      faulty_source_b64:
+        description: 'Optional. base64 of the faulty file contents. Written to a scratch path in the runner; never committed.'
+        required: false
+        type: string
+        default: ''
+      test_path:
+        description: 'Optional. Path of a failing test, if the symptom is one. Left empty for a symptom described in prose.'
+        required: false
+        type: string
+        default: ''
+      repo_path:
+        description: 'Target repository path inside the checkout, passed to the author. The author never writes to it.'
+        required: false
+        type: string
+        default: 'wora-agent-os'
+      max_files:
+        description: 'Maximum files the patch may touch (1-12).'
+        required: false
+        type: string
+        default: '4'
+
+permissions:
+  contents: read
+
+jobs:
+  author:
+    name: CALIBRATION - one author call
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install api-server dependencies
+        working-directory: api-server
+        run: npm ci --no-audit --no-fund
+
+      - name: Refuse input that would carry the held-out measure
+        env:
+          DEFECT: ${{ inputs.defect }}
+          FAILING: ${{ inputs.failing_output }}
+        run: |
+          set -eu
+          combined=$(printf '%s\n%s\n' "$DEFECT" "$FAILING")
+          if printf '%s' "$combined" | grep -Eiq 'held[- ]?out|mutant|grader|frozen assertion|\.wora-bench'; then
+            echo "::error::this input names the held-out measure. Describe the behaviour a user observes, not the graded assertion."
+            exit 1
+          fi
+          if [ -z "$(printf '%s' "$DEFECT" | tr -d '[:space:]')" ]; then
+            echo "::error::defect is required: one plain sentence about the wrong behaviour."
+            exit 1
+          fi
+          echo "input accepted"
+
+      - name: Write the faulty source to a scratch path
+        env:
+          FAULTY_B64: ${{ inputs.faulty_source_b64 }}
+          FAULTY_PATH: ${{ inputs.faulty_path }}
+        run: |
+          set -eu
+          if [ -z "$(printf '%s' "$FAULTY_B64" | tr -d '[:space:]')" ]; then
+            echo "no faulty source supplied; the author gets the defect text only"
+            exit 0
+          fi
+          if [ -z "$FAULTY_PATH" ]; then
+            echo "::error::faulty_source_b64 was given without faulty_path, so there is no name to write it under."
+            exit 1
+          fi
+          case "$FAULTY_PATH" in
+            /*|*..*) echo "::error::faulty_path must be repository-relative and must not contain .."; exit 1 ;;
+          esac
+          dest="${RUNNER_TEMP}/faulty/${FAULTY_PATH}"
+          mkdir -p "$(dirname "$dest")"
+          printf '%s' "$FAULTY_B64" | tr -d '\n' | base64 -d > "$dest"
+          bytes=$(wc -c < "$dest")
+          if [ "$bytes" -lt 1 ]; then echo "::error::the decoded faulty source is empty"; exit 1; fi
+          if [ "$bytes" -gt 200000 ]; then echo "::error::the decoded faulty source is ${bytes} bytes; the limit is 200000"; exit 1; fi
+          echo "wrote ${bytes} bytes to ${FAULTY_PATH} in the runner's scratch space (not the checkout, not committed)"
+          sha256sum "$dest"
+
+      - name: CALIBRATION - author one patch
+        id: author
+        working-directory: api-server
+        env:
+          # The same provider and model the block uses in production. The key is the
+          # repository secret that already exists for the block; nothing new is added.
+          WORA_PLANNER_PROVIDER: google
+          WORA_PLANNER_MODEL: gemini-2.5-flash
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          WORA_PLANNER_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DEFECT: ${{ inputs.defect }}
+          FAILING: ${{ inputs.failing_output }}
+          REPO_PATH: ${{ inputs.repo_path }}
+          MAX_FILES: ${{ inputs.max_files }}
+          TEST_PATH: ${{ inputs.test_path }}
+          FAULTY_PATH: ${{ inputs.faulty_path }}
+        run: |
+          set -eu
+          out="${RUNNER_TEMP}/author.out"
+          args=(--repo-path "$REPO_PATH" --defect "$DEFECT" --max-files "$MAX_FILES")
+          if [ -n "$(printf '%s' "$TEST_PATH" | tr -d '[:space:]')" ]; then
+            args+=(--test-path "$TEST_PATH")
+          fi
+          if [ -n "$(printf '%s' "$FAILING" | tr -d '[:space:]')" ]; then
+            printf '%s\n' "$FAILING" > "${RUNNER_TEMP}/failing.txt"
+            args+=(--failing-output-file "${RUNNER_TEMP}/failing.txt")
+          fi
+          src="${RUNNER_TEMP}/faulty/${FAULTY_PATH}"
+          if [ -n "$FAULTY_PATH" ] && [ -f "$src" ]; then
+            args+=(--source-file "${FAULTY_PATH}=${src}")
+          fi
+          echo "author arguments: ${args[*]}"
+          set +e
+          npx tsx src/scripts/author-patch.ts "${args[@]}" 2>&1 | tee "$out"
+          code=${PIPESTATUS[0]}
+          set -e
+          grep -m1 '^AUTHOR_CALL ' "$out" > "${RUNNER_TEMP}/author-call.json" || true
+          grep -v '^AUTHOR_CALL ' "$out" > "${RUNNER_TEMP}/patch.diff" || true
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the author refused or failed; see the AUTHOR_CALL line and the job log. This is reported, not retried."
+            exit "$code"
+          fi
+
+      - name: Note what this run is
+        if: always()
+        run: |
+          {
+            printf '%s\n' 'CALIBRATION RUN - NOT A HELD-OUT MEASUREMENT.'
+            printf '%s\n' ''
+            printf '%s\n' 'The case in this run has been retired as a held-out case and disclosed, and that'
+            printf '%s\n' 'index is spent. Any number from it is a calibration reading of the instrument,'
+            printf '%s\n' 'not a capability number for Wora, and it may not be quoted without this label.'
+            printf '%s\n' 'Nothing here was committed. The patch artifact is the author own output.'
+          } > "${RUNNER_TEMP}/CALIBRATION.txt"
+          cat "${RUNNER_TEMP}/CALIBRATION.txt"
+
+      - name: Upload the patch and the call line
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CALIBRATION-author-patch-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/patch.diff
+            ${{ runner.temp }}/author-call.json
+            ${{ runner.temp }}/CALIBRATION.txt
+          if-no-files-found: warn
+          retention-days: 14

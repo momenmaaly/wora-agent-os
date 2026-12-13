@@ -13,7 +13,8 @@
  *   WORA_PLANNER_PROVIDER=openai-compatible WORA_PLANNER_BASE_URL=http://host/v1 \
  *   WORA_PLANNER_MODEL=<model> WORA_PLANNER_API_KEY=... \
  *   npx tsx src/scripts/author-patch.ts --repo-path fixture-parse --test-path test/parse.test.mjs \
- *     --defect "parseCount returns NaN for padded integers" [--failing-output-file /tmp/out.txt]
+ *     --defect "parseCount returns NaN for padded integers" [--failing-output-file /tmp/out.txt] \
+ *     [--source-file src/parse.mjs=/tmp/faulty/parse.mjs]
  */
 import { readFileSync } from 'node:fs';
 import { authorPatch } from '../os/patch-author.js';
@@ -28,20 +29,56 @@ function flag(name: string): string | null {
 const repoPath = flag('repo-path');
 const testPath = flag('test-path');
 const defect = flag('defect');
-if (!repoPath || !testPath || !defect) {
-  console.error('usage: author-patch.ts --repo-path <path> --test-path <path> --defect <text> [--failing-output-file <path>] [--max-files <n>]');
+if (!repoPath || !defect) {
+  console.error('usage: author-patch.ts --repo-path <path> --defect <text> [--test-path <path>] [--failing-output-file <path>] [--source-file <path-in-repo>=<file-on-disk>]... [--max-files <n>]');
   process.exit(2);
 }
 const failingOutputFile = flag('failing-output-file');
 const maxFiles = Number(flag('max-files') ?? '') || undefined;
 
+/**
+ * The faulty source itself, by value: --source-file <path-in-repo>=<file-on-disk>,
+ * repeatable. Read from disk with a cap, and a missing or oversized file is refused
+ * by name instead of being sent as an empty or truncated prompt.
+ */
+const SOURCE_CHAR_LIMIT = 24_000;
+const sourceSpecs: string[] = [];
+for (let index = 0; index < process.argv.length; index += 1) {
+  if (process.argv[index] !== '--source-file') continue;
+  const value = process.argv[index + 1];
+  if (value && !value.startsWith('--')) sourceSpecs.push(value);
+}
+const sources = sourceSpecs.map((spec) => {
+  const split = spec.indexOf('=');
+  if (split <= 0 || split === spec.length - 1) {
+    console.error(`--source-file must be <path-in-repo>=<file-on-disk>, got "${spec}"`);
+    process.exit(2);
+  }
+  const repoFile = spec.slice(0, split);
+  const diskFile = spec.slice(split + 1);
+  let content: string;
+  try {
+    content = readFileSync(diskFile, 'utf8');
+  } catch (error) {
+    console.error(`cannot read the faulty source for ${repoFile} at ${diskFile}: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(2);
+  }
+  if (!content.trim()) { console.error(`the faulty source for ${repoFile} is empty`); process.exit(2); }
+  if (content.length > SOURCE_CHAR_LIMIT) {
+    console.error(`the faulty source for ${repoFile} is ${content.length} characters; the limit is ${SOURCE_CHAR_LIMIT}`);
+    process.exit(2);
+  }
+  return { path: repoFile, content };
+});
+
 const result = await authorPatch({
   workspaceId: (process.env['WORA_OS_WORKSPACE_ID'] ?? 'window').trim() || 'window',
   repoPath,
-  testPath,
+  ...(testPath ? { testPath } : {}),
   defect,
   ...(failingOutputFile ? { failingOutput: readFileSync(failingOutputFile, 'utf8') } : {}),
   ...(maxFiles ? { maxFiles } : {}),
+  ...(sources.length > 0 ? { sources } : {}),
 });
 
 // The cost line is what the bench records: the provider's own token counts and the
