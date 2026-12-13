@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { getActiveMasterMission, addBacklogItem } from '../os/mission-runtime.js';
 import { prepareRepoCopy, repoRootFor } from '../os/health-repo-copy.js';
-import { produceHealth, type Runner } from '../os/health-producer.js';
+import { measureHealth, recordHealth, type Runner } from '../os/health-producer.js';
 import { workspacePath } from '../os/workspace.js';
 
 const workspaceId = (process.env['WORA_OS_WORKSPACE_ID'] ?? 'window').trim() || 'window';
@@ -48,9 +48,19 @@ function prepareCopy(): string {
 }
 
 const repoDir = prepareCopy();
-const master = getActiveMasterMission(workspaceId);
 const remaining = Math.max(60_000, budgetMs - (Date.now() - startedAt));
-const report = produceHealth({
+// Measured first, with no store open: the checks block for minutes and a writer lease
+// held across them expires, because its heartbeat cannot fire while the loop is blocked.
+const measured = measureHealth({
+  workspaceId, commit, apiDir, repoDir, run,
+  typecheckTimeoutMs: Math.min(600_000, remaining),
+  suiteTimeoutMs: Math.min(2_400_000, remaining),
+  buildTimeoutMs: Math.min(600_000, remaining),
+  retestTimeoutMs: 300_000,
+});
+
+const master = getActiveMasterMission(workspaceId);
+const report = recordHealth({
   workspaceId, commit, apiDir, repoDir, run,
   typecheckTimeoutMs: Math.min(600_000, remaining),
   suiteTimeoutMs: Math.min(2_400_000, remaining),
@@ -63,7 +73,7 @@ const report = produceHealth({
     }, 'health-producer');
     return item.id;
   },
-});
+}, measured);
 
 console.log(`HEALTH ${JSON.stringify({ ...report, repoDir, masterId: master?.id ?? null, elapsedMs: Date.now() - startedAt })}`);
 for (const item of report.notFiled) console.log(`HEALTH_NOT_FILED ${JSON.stringify(item)}`);

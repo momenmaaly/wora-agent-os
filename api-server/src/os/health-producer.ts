@@ -29,7 +29,7 @@ export interface ProduceInput {
   repoDir: string;
   run: Runner;
   /** Files one item and returns its backlog id, or null when nothing was filed. */
-  file: (failure: HealthFailure, objective: string, title: string) => string | null;
+  file?: (failure: HealthFailure, objective: string, title: string) => string | null;
   typecheckTimeoutMs?: number;
   suiteTimeoutMs?: number;
   buildTimeoutMs?: number;
@@ -77,7 +77,24 @@ function relativeTo(file: string, apiDir: string): string {
   return file.startsWith(prefix) ? file.slice(prefix.length) : '';
 }
 
-export function produceHealth(input: ProduceInput): HealthReport {
+export interface HealthMeasurement {
+  typecheck: 'pass' | 'fail';
+  suite: 'pass' | 'fail';
+  build: 'pass' | 'fail';
+  truncated: string[];
+  failures: HealthFailure[];
+  reproduced: HealthFailure[];
+  flaky: HealthFailure[];
+}
+
+/**
+ * Run the checks and decide which failures are real. It touches no database on
+ * purpose: the checks block for minutes, and a process that holds the store's writer
+ * lease through a blocking run loses it, because the lease is renewed on a timer that
+ * cannot fire while the event loop is blocked. Measuring first and recording after
+ * keeps every write inside a few seconds of opening the store.
+ */
+export function measureHealth(input: ProduceInput): HealthMeasurement {
   const typecheck = input.run('npx', ['tsc', '--noEmit', '-p', 'tsconfig.json'], { cwd: input.apiDir, timeoutMs: input.typecheckTimeoutMs ?? 600_000 });
   const suite = input.run('npm', ['test', '--silent'], { cwd: input.apiDir, timeoutMs: input.suiteTimeoutMs ?? 2_700_000 });
   const build = input.run('npm', ['run', 'build', '--silent'], { cwd: input.apiDir, timeoutMs: input.buildTimeoutMs ?? 900_000 });
@@ -100,34 +117,48 @@ export function produceHealth(input: ProduceInput): HealthReport {
     if (reproducedOnRetry(failure, input)) reproduced.push(failure); else flaky.push(failure);
   }
 
-  const recorded = recordHealthRun({ workspaceId: input.workspaceId, commit: input.commit, reproduced, flaky, now: input.now });
+  return {
+    typecheck: typecheck.code === 0 ? 'pass' : 'fail',
+    suite: suite.code === 0 ? 'pass' : 'fail',
+    build: build.code === 0 ? 'pass' : 'fail',
+    truncated, failures, reproduced, flaky,
+  };
+}
+
+export function recordHealth(input: ProduceInput, measured: HealthMeasurement): HealthReport {
+  const recorded = recordHealthRun({ workspaceId: input.workspaceId, commit: input.commit, reproduced: measured.reproduced, flaky: measured.flaky, now: input.now });
 
   const notFiled: HealthReport['notFiled'] = [];
   let filed = 0;
   // File the ones that are open and unlinked. The same fingerprint is one item until it
   // closes or changes, so a block five hours later does not file it again.
   const open = new Map(listFindings(input.workspaceId, 'open').map((row) => [row.fingerprint, row]));
-  for (const failure of reproduced) {
+  for (const failure of measured.reproduced) {
     const fingerprint = fingerprintOf(failure);
     const path = safeRepoPath(failure.file);
     if (!path) { notFiled.push({ file: failure.file, kind: failure.kind, why: 'the path is not one we will put in an objective' }); continue; }
     const row = open.get(fingerprint);
     if (!row) { notFiled.push({ file: path, kind: failure.kind, why: 'not open after recording' }); continue; }
     if (row.backlogId) { notFiled.push({ file: path, kind: failure.kind, why: `already filed as ${row.backlogId}` }); continue; }
-    const id = input.file({ ...failure, file: path }, objectiveFor({ kind: failure.kind, file: path, fingerprint }, input.repoDir), titleFor({ file: path, kind: failure.kind }));
+    const id = input.file?.({ ...failure, file: path }, objectiveFor({ kind: failure.kind, file: path, fingerprint }, input.repoDir), titleFor({ file: path, kind: failure.kind }));
     if (id) { linkBacklogItem(input.workspaceId, fingerprint, id); filed += 1; }
     else notFiled.push({ file: path, kind: failure.kind, why: 'nothing filed' });
   }
   return {
     commit: input.commit,
-    typecheck: typecheck.code === 0 ? 'pass' : 'fail',
-    suite: suite.code === 0 ? 'pass' : 'fail',
-    build: build.code === 0 ? 'pass' : 'fail',
-    truncated,
-    failures: failures.length,
-    reproduced: reproduced.length,
+    typecheck: measured.typecheck,
+    suite: measured.suite,
+    build: measured.build,
+    truncated: measured.truncated,
+    failures: measured.failures.length,
+    reproduced: measured.reproduced.length,
     flaky: recorded.flaky,
     filed,
     notFiled,
   };
+}
+
+/** The whole thing, for callers that are not racing a writer lease. */
+export function produceHealth(input: ProduceInput): HealthReport {
+  return recordHealth(input, measureHealth(input));
 }
