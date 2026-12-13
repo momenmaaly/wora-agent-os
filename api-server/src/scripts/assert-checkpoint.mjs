@@ -40,6 +40,11 @@ for (const file of [restoredPath, localPath, summaryPath]) {
 
 const summary = JSON.parse(readFileSync(summaryPath, 'utf8'));
 const expectedItems = ((summary.after && summary.after.items) || []).map((item) => item.id);
+/* The research generator files items after the drain has already printed its snapshot,
+   so nothing else in the summary names them. They are the work a block produces for
+   itself, and blocks 25 and 26 lost exactly this work while every step reported green.
+   The block summary carries them under research.report.filedIds; assert each one. */
+const researchFiled = (((summary.research || {}).report || {}).filedIds || []).filter((id) => typeof id === 'string' && id);
 const expectedMissions = ((summary.after && summary.after.missions) || []).map((mission) => mission.id);
 
 function open(file) {
@@ -64,6 +69,9 @@ if (backlogIds === null) {
   const present = new Set(backlogIds);
   for (const id of expectedItems) {
     if (!present.has(id)) problems.push(`backlog item ${id} was reported by the run and is not in the restored store`);
+  }
+  for (const id of researchFiled) {
+    if (!present.has(id)) problems.push(`research item ${id} was filed by the generator and is not in the restored store`);
   }
 }
 
@@ -97,5 +105,5 @@ if (problems.length) {
 // readable by any signed-in account for 90 days, and how many missions and audit
 // rows a store holds is operational detail. --show-counts exists for a local
 // reading, not for the workflow.
-console.log(`CHECKPOINT-OK items=${expectedItems.length} missions=${expectedMissions.length}`
+console.log(`CHECKPOINT-OK items=${expectedItems.length} missions=${expectedMissions.length} researchFiled=${researchFiled.length}`
   + (showCounts ? ` counts=${JSON.stringify(counts)}` : ''));

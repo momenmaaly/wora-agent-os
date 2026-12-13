@@ -216,8 +216,25 @@ async function main(): Promise<void> {
   for (const line of describeBlockDone(state)) console.log(line);
   state = checkpoint(state, `block-${BLOCK_INDEX}-start`);
 
-  /* The queue first: a block's job is the work that is waiting. The fixture loop
-     below is a liveness check for a queue with nothing takeable in it. */
+  /* The generator runs before the drain, in the same block. With the drain first,
+     every item the generator filed waited for the next block: five hours per item,
+     which turns a self-generating loop into a five-hour-per-item loop. Now a block
+     files its own work and can execute one item from that same work before it ends.
+     The cap of MAX_FILED_PER_BLOCK lives inside the generator and the drain's own
+     guards are untouched. The health producer still runs later in the block, so the
+     generator reads the previous block's findings: one block of lag either way. */
+  let researchResult: unknown = null;
+  let researchOk = false;
+  if (!selfTest) {
+    const researchRun = runChildScript('src/scripts/research-generator.ts', { WORA_OS_DB: DB }, 600_000);
+    if (researchRun.output.trim()) process.stdout.write(`${researchRun.output.trim()}\n`);
+    researchResult = labelled(researchRun.output, 'RESEARCH_GENERATOR ');
+    researchOk = researchRun.code === 0 && researchResult !== null;
+    if (!researchOk) console.log(`research generator: NOT OK (exit ${researchRun.code})`);
+  }
+  /* The queue next: a block's job is the work that is waiting, including the work it
+     just filed. The fixture loop below is a liveness check for a queue with nothing
+     takeable in it. */
   const queueRun = selfTest ? null : runQueueDrain();
   if (queueRun) state = recordQueueRun(state, queueRun);
   state = checkpoint(state, `block-${BLOCK_INDEX}-queue`);
@@ -248,8 +265,6 @@ async function main(): Promise<void> {
   let harnessOk = false;
   let healthResult: unknown = null;
   let healthOk = false;
-  let researchResult: unknown = null;
-  let researchOk = false;
   const rerun = resolveRerun(process.env['WORA_BLOCK_RERUN_DEFECT'], DEFECTS);
   let rerunOutcome: { defect: string; missionId: string; verdict: string; status: string; recordedBefore: string } | null = null;
   // A named rerun is the only run of that defect in this block: the loop skips it, so
@@ -330,16 +345,8 @@ async function main(): Promise<void> {
     healthResult = labelled(healthRun.output, 'HEALTH ');
     healthOk = healthRun.code === 0 && healthResult !== null;
     if (!healthOk) console.log(`health producer: NOT OK (exit ${healthRun.code}); the checks themselves did not run`);
-    // The research generator runs after the producer: the objective is in the store, and
-    // what it files is capped at what one drain can finish.
-    // WORA_OS_DB is the block's own store: without it a child writes to the default
-    // data/wora-os.db, which is not the database the block checkpoints, and everything
-    // it filed is thrown away at the end of the run.
-    const researchRun = runChildScript('src/scripts/research-generator.ts', { WORA_OS_DB: DB }, 600_000);
-    if (researchRun.output.trim()) process.stdout.write(`${researchRun.output.trim()}\n`);
-    researchResult = labelled(researchRun.output, 'RESEARCH_GENERATOR ');
-    researchOk = researchRun.code === 0 && researchResult !== null;
-    if (!researchOk) console.log(`research generator: NOT OK (exit ${researchRun.code})`);
+    // The research generator has already run, before the drain: what it files is capped
+    // at what one drain can finish, and the drain is what picks it up in this same block.
     }
   } finally {
     clearInterval(timer);

@@ -156,3 +156,29 @@ test('a typecheck failure is filed without a re-run, because it is deterministic
   assert.equal(report.filed, 1);
   assert.equal(retests, 0);
 });
+
+test('a suite that fails without naming a test says so in the line, with its own redacted output', () => {
+  // `npm test` is a chain of steps. A step that fails in a shape the TAP parser does not
+  // read used to leave "suite: fail, failures: 0" and nothing else, which reads like a
+  // filing that went missing. The line has to explain itself.
+  const output = ['[safe-os-tests] Running 171 OS test files', 'Error: listen EADDRINUSE: address already in use', 'npm ERR! Lifecycle script `test` failed'].join('\n');
+  const report = produceHealth({
+    workspaceId: 'ws-note', commit: 'c1', apiDir: '/home/runner/work/api-server', repoDir: 'repo',
+    run: runner({ suite: failWith(output), retestCode: 1 }), file: () => null,
+  });
+  assert.equal(report.suite, 'fail');
+  assert.equal(report.failures, 0);
+  assert.match(report.suiteNote, /exited 1 and its output named no failing test/u);
+  assert.equal(report.suiteTail.at(-1), 'npm ERR! Lifecycle script `test` failed', 'the tail carries the last line the step printed');
+  assert.equal(report.filed, 0);
+});
+
+test('a passing suite carries no note and no tail, because there is nothing to explain', () => {
+  const report = produceHealth({
+    workspaceId: 'ws-note-2', commit: 'c1', apiDir: '/home/runner/work/api-server', repoDir: 'repo',
+    run: runner({ suite: pass, retestCode: 0 }), file: () => null,
+  });
+  assert.equal(report.suite, 'pass');
+  assert.equal(report.suiteNote, '');
+  assert.deepEqual(report.suiteTail, []);
+});

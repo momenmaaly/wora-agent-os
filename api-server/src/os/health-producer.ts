@@ -16,6 +16,7 @@ import {
   fingerprintOf, linkBacklogItem, listFindings, objectiveFor, parseBuildFailures, parseTestFailures,
   parseTypecheckFailures, recordHealthRun, safeRepoPath, titleFor, type HealthFailure,
 } from './health-findings.js';
+import { redactSecrets } from './secrets.js';
 
 export interface CommandResult { code: number; output: string; timedOut: boolean }
 export type Runner = (command: string, args: string[], options: { cwd: string; timeoutMs: number }) => CommandResult;
@@ -41,6 +42,22 @@ export interface HealthReport {
   commit: string;
   typecheck: 'pass' | 'fail';
   suite: 'pass' | 'fail';
+  /** The suite command's own exit code, so a failing line never needs explaining. */
+  suiteExit: number;
+  /**
+   * Why the suite line says what it says when the counts cannot explain it. A suite
+   * that exits non-zero while naming no failing test is a real state: nothing was
+   * reproduced and nothing was filed, and the line has to say that itself.
+   */
+  suiteNote: string;
+  /**
+   * The last few lines of the suite's own output, redacted, and only when it failed
+   * while naming no failing test. The parser reads `not ok N -` lines; a step that
+   * fails in another shape would otherwise leave a reader with a failing check and no
+   * way to name it. Empty on every other path, because a passing run has nothing to
+   * explain and a named failure already says what broke.
+   */
+  suiteTail: string[];
   build: 'pass' | 'fail';
   /** Checks that ran out of time. A killed run is not a measured failure. */
   truncated: string[];
@@ -80,6 +97,9 @@ function relativeTo(file: string, apiDir: string): string {
 export interface HealthMeasurement {
   typecheck: 'pass' | 'fail';
   suite: 'pass' | 'fail';
+  suiteExit: number;
+  /** The suite's own output, kept only so a failure the parser could not name can be read. */
+  suiteOutput: string;
   build: 'pass' | 'fail';
   truncated: string[];
   failures: HealthFailure[];
@@ -120,6 +140,8 @@ export function measureHealth(input: ProduceInput): HealthMeasurement {
   return {
     typecheck: typecheck.code === 0 ? 'pass' : 'fail',
     suite: suite.code === 0 ? 'pass' : 'fail',
+    suiteExit: suite.code,
+    suiteOutput: suite.output,
     build: build.code === 0 ? 'pass' : 'fail',
     truncated, failures, reproduced, flaky,
   };
@@ -144,10 +166,23 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
     if (id) { linkBacklogItem(input.workspaceId, fingerprint, id); filed += 1; }
     else notFiled.push({ file: path, kind: failure.kind, why: 'nothing filed' });
   }
+  // The line has to explain itself. A suite that fails while naming no test is the one
+  // state a reader cannot tell from the counts, and it is exactly the state that needs
+  // saying out loud rather than being read as a filing that went missing.
+  const suiteNote = measured.suite === 'pass' ? ''
+    : measured.truncated.includes('suite') ? 'the suite ran out of time; its partial output was not parsed, so nothing was reproduced or filed'
+    : measured.failures.length === 0 ? `the suite command exited ${measured.suiteExit} and its output named no failing test, so nothing was reproduced or filed`
+    : '';
+  const suiteTail = measured.suite !== 'pass' && measured.failures.length === 0 && !measured.truncated.includes('suite')
+    ? measured.suiteOutput.split('\n').map((line) => line.trimEnd()).filter(Boolean).slice(-20).map((line) => redactSecrets(line).value.slice(0, 400))
+    : [];
   return {
     commit: input.commit,
     typecheck: measured.typecheck,
     suite: measured.suite,
+    suiteExit: measured.suiteExit,
+    suiteNote,
+    suiteTail,
     build: measured.build,
     truncated: measured.truncated,
     failures: measured.failures.length,
