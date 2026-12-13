@@ -12,9 +12,9 @@
  * exit code stays zero unless the producer itself could not run.
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { getActiveMasterMission, addBacklogItem } from '../os/mission-runtime.js';
+import { prepareRepoCopy } from '../os/health-repo-copy.js';
 import { produceHealth, type Runner } from '../os/health-producer.js';
 import { workspacePath } from '../os/workspace.js';
 
@@ -33,27 +33,20 @@ const run: Runner = (command, args, options) => {
 
 /**
  * The repository copy a filed item points at. A mission cannot repair the checkout the
- * block itself runs in, so it gets a copy with its own branch and the installed
- * dependencies linked in, which is what makes the suite runnable there.
+ * block itself runs in, so it gets a copy of the committed tree with its own branch and
+ * the installed dependencies linked in, which is what makes the suite runnable there.
  */
-function prepareRepoCopy(): string {
-  const dest = path.join(workspacePath(workspaceId), 'repo', 'wora-agent-os');
-  mkdirSync(dest, { recursive: true });
-  cpSync(repoRoot, dest, {
-    recursive: true,
-    filter: (source) => !/(?:^|\/)(?:\.git|node_modules|data|dist)(?:\/|$)/u.test(source.slice(repoRoot.length)),
+function prepareCopy(): string {
+  const workspace = workspacePath(workspaceId);
+  const dest = prepareRepoCopy({
+    repoRoot,
+    dest: path.join(workspace, 'repo', 'wora-agent-os'),
+    dependencies: [{ from: path.join(repoRoot, 'api-server', 'node_modules'), to: path.join('api-server', 'node_modules') }],
   });
-  const dependencies = path.join(repoRoot, 'api-server', 'node_modules');
-  if (existsSync(dependencies)) {
-    try { symlinkSync(dependencies, path.join(dest, 'api-server', 'node_modules'), 'dir'); } catch { /* already linked */ }
-  }
-  spawnSync('git', ['init', '-q', '-b', 'fix/health'], { cwd: dest, timeout: 30_000 });
-  spawnSync('git', ['add', '-A'], { cwd: dest, timeout: 120_000 });
-  spawnSync('git', ['-c', 'user.email=health@wora', '-c', 'user.name=health', 'commit', '-qm', 'repository copy for a health mission'], { cwd: dest, timeout: 120_000 });
-  return path.relative(workspacePath(workspaceId), dest);
+  return path.relative(workspace, dest);
 }
 
-const repoDir = prepareRepoCopy();
+const repoDir = prepareCopy();
 const master = getActiveMasterMission(workspaceId);
 const remaining = Math.max(60_000, budgetMs - (Date.now() - startedAt));
 const report = produceHealth({

@@ -42,6 +42,8 @@ export interface HealthReport {
   typecheck: 'pass' | 'fail';
   suite: 'pass' | 'fail';
   build: 'pass' | 'fail';
+  /** Checks that ran out of time. A killed run is not a measured failure. */
+  truncated: string[];
   failures: number;
   reproduced: number;
   flaky: number;
@@ -80,10 +82,16 @@ export function produceHealth(input: ProduceInput): HealthReport {
   const suite = input.run('npm', ['test', '--silent'], { cwd: input.apiDir, timeoutMs: input.suiteTimeoutMs ?? 2_700_000 });
   const build = input.run('npm', ['run', 'build', '--silent'], { cwd: input.apiDir, timeoutMs: input.buildTimeoutMs ?? 900_000 });
 
+  // A check that ran out of time says nothing about the tree: its output is a partial
+  // log, and parsing a partial log would file a failure that was never measured.
+  const truncated: string[] = [];
+  if (typecheck.timedOut) truncated.push('typecheck');
+  if (suite.timedOut) truncated.push('suite');
+  if (build.timedOut) truncated.push('build');
   const failures: HealthFailure[] = [
-    ...parseTypecheckFailures(typecheck.output),
-    ...parseTestFailures(suite.output, suite.timedOut),
-    ...parseBuildFailures(build.output),
+    ...(typecheck.timedOut ? [] : parseTypecheckFailures(typecheck.output)),
+    ...(suite.timedOut ? [] : parseTestFailures(suite.output, false)),
+    ...(build.timedOut ? [] : parseBuildFailures(build.output)),
   ].map((failure) => ({ ...failure, file: relativeTo(failure.file, input.apiDir) }));
 
   const reproduced: HealthFailure[] = [];
@@ -115,6 +123,7 @@ export function produceHealth(input: ProduceInput): HealthReport {
     typecheck: typecheck.code === 0 ? 'pass' : 'fail',
     suite: suite.code === 0 ? 'pass' : 'fail',
     build: build.code === 0 ? 'pass' : 'fail',
+    truncated,
     failures: failures.length,
     reproduced: reproduced.length,
     flaky: recorded.flaky,
