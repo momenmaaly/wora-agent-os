@@ -74,3 +74,14 @@ test('the same idea from a new provenance is not a second row', () => {
   );
   assert.equal(MAX_FILED_PER_BLOCK <= 3, true, 'the per-block cap stays small enough for one drain');
 });
+
+test('the owner question is seeded with criteria the store can judge, and a negative result counts', async () => {
+  const { SEED_QUESTION } = await import('./lab-seed-question.js');
+  assert.ok(SEED_QUESTION.successCriteria.length >= 3);
+  assert.ok(SEED_QUESTION.failureCriteria.length >= 3);
+  assert.deepEqual([...SEED_QUESTION.holdoutCases], ['assignment-side-constraint', 'tsp', 'vrp', 'bayes']);
+  assert.ok(SEED_QUESTION.successCriteria.some((line) => /negative result is recorded/u.test(line)), 'a negative result is a finding');
+  assert.ok(SEED_QUESTION.failureCriteria.some((line) => /negative result is dropped/u.test(line)), 'and dropping one fails the claim');
+  assert.ok(SEED_QUESTION.failureCriteria.some((line) => /next-token prediction/u.test(line)), 'the arm must not be a prompt');
+  assert.match(SEED_QUESTION.missingMeasure, /per-case cost/u, 'the measure the claim still needs is written down');
+});

@@ -13,6 +13,7 @@
  */
 import { getActiveMasterMission, addBacklogItem, registerMasterMission } from '../os/mission-runtime.js';
 import { ensureLabMasterMission, LAB_OBJECTIVE } from '../os/lab-objective.js';
+import { ensureSeedQuestion, SEED_QUESTION } from '../os/lab-seed-question.js';
 import { generateResearchBacklog, insertResearchCandidate, promoteBacklogItem } from '../os/research-loop.js';
 import { MAX_FILED_PER_BLOCK, missionObjectiveFor, parseProposals, proposalPrompt } from '../os/research-generation.js';
 import { invokeProvider, resolvePlannerConfig } from '../os/planner.js';
@@ -28,6 +29,10 @@ const lab = ensureLabMasterMission(workspaceId, (spec) => {
 console.log(`RESEARCH_MASTER ${JSON.stringify(lab)}`);
 
 const created: Array<{ id: string; title: string; kind: string; source: string }> = [];
+// The owner's own question comes first, ahead of anything the generator invents.
+const seed = ensureSeedQuestion(workspaceId);
+if (seed.item) created.push({ id: seed.item.id, title: seed.item.title, kind: seed.item.suggestedKind, source: 'owner-question' });
+console.log(`RESEARCH_SEED ${JSON.stringify({ id: seed.item?.id ?? null, created: seed.created, missingMeasure: SEED_QUESTION.missingMeasure })}`);
 const rejected: Array<{ title: string; reason: string }> = [];
 const promoted: Array<{ id: string; kind: string; manifest: string }> = [];
 
@@ -79,11 +84,14 @@ const filedIds: string[] = [];
 if (!master) {
   console.log('RESEARCH_NOT_FILED {"why":"no active master mission"}');
 } else {
-  for (const item of promoted.slice(0, MAX_FILED_PER_BLOCK)) {
+  // The owner's question is filed first and at the top of the queue; the generator's own
+  // candidates fill what is left of the cap.
+  const ordered = [...promoted].sort((a, b) => (a.id === seed.item?.id ? -1 : b.id === seed.item?.id ? 1 : 0));
+  for (const item of ordered.slice(0, MAX_FILED_PER_BLOCK)) {
     const backlog = addBacklogItem(workspaceId, master.id, {
       title: `Research: ${item.kind} (${item.id})`,
-      objective: missionObjectiveFor({ id: item.id, suggestedKind: item.kind, sourceKind: 'objective' }),
-      kind: 'research', requiresModel: true, priority: 90,
+      objective: missionObjectiveFor({ id: item.id, suggestedKind: item.kind, sourceKind: item.id === seed.item?.id ? 'owner-question' : 'objective' }),
+      kind: 'research', requiresModel: true, priority: item.id === seed.item?.id ? 200 : 90,
     }, actor);
     filed += 1;
     filedIds.push(backlog.id);
