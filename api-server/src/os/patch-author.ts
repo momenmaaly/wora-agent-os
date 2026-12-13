@@ -15,16 +15,33 @@ import { recordAiUsage } from './usage.js';
 import { validatePatch } from './code-repair.js';
 import { redactSecrets } from './secrets.js';
 
+export interface PatchAuthorSource {
+  /** Path relative to the repository root, as the patch must name it. */
+  path: string;
+  /** The faulty contents themselves: the preimage the author is repairing. */
+  content: string;
+}
+
 export interface PatchAuthorInput {
   workspaceId: string;
   repoPath: string;
   defect: string;
-  testPath: string;
+  testPath?: string;
   failingOutput?: string;
   maxFiles?: number;
+  /**
+   * The faulty source, by value. A path alone is not enough: the branch the author is
+   * pointed at may already carry the fixed file, and an author that has to guess the
+   * preimage writes a diff against code that is not there.
+   */
+  sources?: PatchAuthorSource[];
 }
 
-export type PatchAuthorReason = 'provider_not_configured' | 'provider_error' | 'invalid_model_output' | 'invalid_patch';
+/** Bounds on what enters the prompt, so one call cannot cost an unbounded amount. */
+export const MAX_SOURCE_CHARS = 24_000;
+export const MAX_SOURCES = 4;
+
+export type PatchAuthorReason = 'provider_not_configured' | 'invalid_source' | 'provider_error' | 'invalid_model_output' | 'invalid_patch';
 
 export interface PatchAuthorResult {
   ok: boolean;
@@ -55,14 +72,38 @@ const SYSTEM = [
   '- Never invent new files unless the defect cannot be fixed without one.',
 ].join('\n');
 
-function buildUserMessage(input: PatchAuthorInput): string {
+/** Reasons the supplied source cannot be sent, in plain words, before a call is spent. */
+export function checkSources(sources: PatchAuthorSource[] | undefined): string[] {
+  const issues: string[] = [];
+  const list = sources ?? [];
+  if (list.length > MAX_SOURCES) issues.push(`${list.length} source files given; at most ${MAX_SOURCES} are accepted`);
+  let total = 0;
+  for (const source of list) {
+    if (!source.path.trim()) issues.push('a source file has no path');
+    if (!source.content.trim()) issues.push(`the source for ${source.path || '(no path)'} is empty`);
+    total += source.content.length;
+  }
+  if (total > MAX_SOURCE_CHARS) issues.push(`the source files total ${total} characters; at most ${MAX_SOURCE_CHARS} are accepted`);
+  return issues;
+}
+
+/** The user message the author sees. Exported so a test can read exactly what is sent. */
+export function buildUserMessage(input: PatchAuthorInput): string {
   const lines = [
     `Repository root: ${input.repoPath}`,
-    `Failing test: ${input.testPath}`,
+    ...(input.testPath?.trim() ? [`Failing test: ${input.testPath}`] : []),
     `Defect: ${input.defect}`,
   ];
   if (input.failingOutput?.trim()) {
     lines.push('Failing output (truncated):', '```', redactSecrets(input.failingOutput).value.slice(0, 6_000), '```');
+  }
+  for (const source of input.sources ?? []) {
+    lines.push(
+      `Current contents of ${source.path} - this is the code as it is now, and the diff must apply to it:`,
+      '```',
+      redactSecrets(source.content).value,
+      '```',
+    );
   }
   lines.push(`At most ${input.maxFiles ?? MAX_FILES_DEFAULT} files.`);
   return lines.join('\n');
@@ -100,6 +141,11 @@ export async function authorPatch(input: PatchAuthorInput, deps: PatchAuthorDeps
   };
   if ('error' in cfg) {
     return { ...empty, reason: 'provider_not_configured', validation: { ok: false, issues: [cfg.error] } };
+  }
+  // Refuse a source that cannot be sent before a call is spent, and say which one.
+  const sourceIssues = checkSources(input.sources);
+  if (sourceIssues.length > 0) {
+    return { ...empty, reason: 'invalid_source', validation: { ok: false, issues: sourceIssues } };
   }
 
   const user = buildUserMessage(input);
