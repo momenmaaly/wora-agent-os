@@ -125,6 +125,19 @@ export function validatePatch(patch: string): string[] {
   return [...new Set(issues)];
 }
 
+/** The repository paths a unified diff writes to, from its file headers. */
+export function patchPaths(patch: string): string[] {
+  const paths = new Set<string>();
+  for (const line of patch.split('\n')) {
+    const header = /^(?:---|\+\+\+) ([ab]\/)?(.+?)(?:\t.*)?$/u.exec(line);
+    if (!header) continue;
+    const bare = (header[2] ?? '').trim();
+    if (!bare || bare === '/dev/null') continue;
+    paths.add(bare);
+  }
+  return [...paths];
+}
+
 export interface PatchPlan {
   /** The strip level `patch(1)` needs: 1 for `a/`+`b/` headers, 0 for bare repository paths. */
   stripLevel: 0 | 1;
@@ -423,6 +436,19 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     if (reading.kind === 'ran-file-itself') throw new Error(`Defect was not reproduced: the testPath is not a test (testPath "${input.testPath}", node ran the file itself, ${reading.tests} subtest(s), exit 0)`);
     if (reading.kind === 'no-count') throw new Error(`Defect was not reproduced: the targeted test exited 0 with no test count in its output (testPath "${input.testPath}")`);
     if (reading.kind === 'passed') throw new Error('Defect was not reproduced: the targeted test already passes');
+
+    // The test is the judge, so the patch may not touch it. A repair that edits the test
+    // it is judged by can always "pass", which makes the whole measurement worthless.
+    // This runs after reproduce so a testPath that is not a test is refused as that,
+    // rather than as an edit to a test that never ran.
+    const touched = patchPaths(input.patch);
+    const judged = touched.includes(input.testPath) || touched.includes(input.testPath.replace(/^\.\//u, ''));
+    checks.push({
+      id: 'test-unchanged',
+      status: judged ? 'failed' : 'passed',
+      evidence: judged ? `the patch modifies the test it is judged by: ${input.testPath}` : `the patch leaves ${input.testPath} untouched`,
+    });
+    if (judged) throw new Error(`Patch rejected: the patch modifies the test it is judged by (${input.testPath}); a fix that edits the test is not a fix`);
 
     stage = 'apply';
     // Checked against the checked-out tree before patch(1) runs: a hunk written

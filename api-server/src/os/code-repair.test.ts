@@ -327,3 +327,21 @@ test('a testPath that is the source file ends as not reproduced, and nothing is 
   assert.equal(reproduced?.status, 'failed');
   assert.match(String(reproduced?.evidence), /not a test/u);
 });
+
+test('a patch that edits the test it is judged by is refused', async () => {
+  const root = repo('test-edit');
+  const patch = `--- a/test/calc.test.mjs\n+++ b/test/calc.test.mjs\n@@ -1,3 +1,3 @@\n import test from 'node:test';\n import assert from 'node:assert/strict';\n-import { add } from '../calc.js';\n+import { add } from '../calc.js';\n`;
+  const result = await repairRepository({
+    workspaceId: WS, repoPath: 'test-edit', defect: 'test edit', patch,
+    testPath: 'test/calc.test.mjs', regressionPath: 'test', actor: 'repair-test',
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.error ?? '', /modifies the test it is judged by/u);
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG, 'nothing is applied');
+  assert.ok(result.checks.some((check) => check.id === 'test-unchanged' && check.status === 'failed'));
+  const honest = await repairRepository({
+    workspaceId: WS, repoPath: 'test-edit', defect: 'add() subtracts', patch: PATCH,
+    testPath: 'test/calc.test.mjs', regressionPath: 'test', actor: 'repair-test',
+  });
+  assert.ok(honest.checks.some((check) => check.id === 'test-unchanged' && check.status === 'passed'));
+});
