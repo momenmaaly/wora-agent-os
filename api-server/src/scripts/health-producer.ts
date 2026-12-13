@@ -14,14 +14,15 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { getActiveMasterMission, addBacklogItem } from '../os/mission-runtime.js';
-import { prepareRepoCopy } from '../os/health-repo-copy.js';
+import { prepareRepoCopy, repoRootFor } from '../os/health-repo-copy.js';
 import { produceHealth, type Runner } from '../os/health-producer.js';
 import { workspacePath } from '../os/workspace.js';
 
 const workspaceId = (process.env['WORA_OS_WORKSPACE_ID'] ?? 'window').trim() || 'window';
 const commit = (process.env['WORA_BLOCK_COMMIT'] ?? '').trim() || 'unknown';
 const apiDir = process.cwd();
-const repoRoot = path.resolve(apiDir, '..', '..');
+// Asked of git, not counted in `..`: on the runner the checkout is one level deeper.
+const repoRoot = repoRootFor(apiDir);
 const budgetMs = Math.max(60_000, Number(process.env['WORA_HEALTH_BUDGET_MS'] ?? '2700000') || 2_700_000);
 const startedAt = Date.now();
 

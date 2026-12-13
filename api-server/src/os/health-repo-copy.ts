@@ -12,6 +12,20 @@ import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+/**
+ * The repository root that contains a working directory, asked of git rather than
+ * counted in `..` segments. A runner checks the repository out one directory deeper
+ * than a local clone does, so `../../` from api-server landed on the parent of the
+ * repository there and `git archive` failed with "not a git repository".
+ */
+export function repoRootFor(dir: string): string {
+  try {
+    return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', timeout: 30_000 }).trim();
+  } catch {
+    return path.resolve(dir, '..');
+  }
+}
+
 export interface RepoCopyInput {
   repoRoot: string;
   dest: string;

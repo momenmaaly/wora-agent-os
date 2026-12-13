@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { prepareRepoCopy } from './health-repo-copy.js';
+import { prepareRepoCopy, repoRootFor } from './health-repo-copy.js';
 
 test('a repository is copied into a directory inside itself without recursing', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'wora-copy-'));
@@ -57,6 +57,21 @@ test('dependencies are linked in when they exist, and skipped when they do not',
     });
     assert.equal(existsSync(path.join(dest, 'api-server', 'node_modules')), true);
     assert.equal(existsSync(path.join(dest, 'nowhere')), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the repository root is asked of git, not counted in parent directories', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'wora-root-'));
+  try {
+    const repo = path.join(root, 'outer', 'wora-agent-os');
+    mkdirSync(path.join(repo, 'api-server'), { recursive: true });
+    writeFileSync(path.join(repo, 'api-server', 'index.ts'), 'x\n');
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
+    execFileSync('git', ['add', '-A'], { cwd: repo });
+    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init'], { cwd: repo });
+    assert.equal(repoRootFor(path.join(repo, 'api-server')), repo);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
