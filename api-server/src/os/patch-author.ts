@@ -39,7 +39,7 @@ export interface PatchAuthorResult {
 
 export interface PatchAuthorDeps {
   /** Injected in tests. Defaults to the real provider call. */
-  invoke?: (cfg: PlannerConfig, system: string, user: string) => Promise<ProviderReply>;
+  invoke?: (cfg: PlannerConfig, system: string, user: string, options?: { responseMode?: 'json' | 'text' }) => Promise<ProviderReply>;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -108,7 +108,9 @@ export async function authorPatch(input: PatchAuthorInput, deps: PatchAuthorDeps
 
   let reply: ProviderReply;
   try {
-    reply = await (deps.invoke ?? invokeProvider)(cfg, SYSTEM, user);
+    // Text mode: the prompt asks for a unified diff, so the request must not carry the
+    // planner's JSON schema.
+    reply = await (deps.invoke ?? invokeProvider)(cfg, SYSTEM, user, { responseMode: 'text' });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     return { ...empty, ...base, reason: 'provider_error', validation: { ok: false, issues: [redactSecrets(detail).value.slice(0, 500)] } };

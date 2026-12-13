@@ -338,16 +338,20 @@ export async function invokeOpenAiCompatible(
   system: string,
   user: string,
   signal: AbortSignal,
-  options: { schema?: unknown; maxTokens?: number } = {},
+  options: { schema?: unknown; maxTokens?: number; responseMode?: 'json' | 'text' } = {},
 ): Promise<ProviderReply> {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (cfg.apiKey) headers['authorization'] = `Bearer ${cfg.apiKey}`;
-  const payload = (jsonMode: boolean) => ({
+  // A caller that wants a raw diff asks for text. Sending the planner's JSON schema to
+  // a prompt that demands a unified diff makes the provider answer in the wrong shape,
+  // and the reply is then thrown away as invalid model output.
+  const jsonMode = (options.responseMode ?? 'json') === 'json';
+  const payload = (withFormat: boolean) => ({
     model: cfg.model,
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     temperature: 0.1,
     max_tokens: options.maxTokens ?? cfg.maxTokens,
-    ...(jsonMode ? {
+    ...(withFormat ? {
       response_format: options.schema
         ? { type: 'json_schema', json_schema: { name: 'wora_structured_output', strict: true, schema: options.schema } }
         : cfg.provider === 'openai-compatible'
@@ -355,21 +359,15 @@ export async function invokeOpenAiCompatible(
           : { type: 'json_object' },
     } : {}),
   });
-  let response = await fetch(`${cfg.baseUrl}/chat/completions`, {
+  // Exactly one request. A 400 used to trigger a silent second one without the
+  // response format, which hid the provider's actual complaint and spent a second call;
+  // a caller that wants tolerance asks for text mode instead.
+  const response = await fetch(`${cfg.baseUrl}/chat/completions`, {
     method: 'POST',
     headers,
     signal,
-    body: JSON.stringify(payload(true)),
+    body: JSON.stringify(payload(jsonMode)),
   });
-  // Some local OpenAI-compatible servers reject response_format; retry once without it.
-  if (response.status === 400) {
-    response = await fetch(`${cfg.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers,
-      signal,
-      body: JSON.stringify(payload(false)),
-    });
-  }
   if (!response.ok) throw new PlannerHttpError(response.status, (await response.text()).slice(0, 500));
   const body = await readJson(response);
   const choices = body['choices'] as Array<{ message?: { content?: string } }> | undefined;
@@ -416,7 +414,12 @@ async function invokeGoogle(cfg: PlannerConfig, system: string, user: string, si
   return { text, inputTokens: num(usage?.promptTokenCount), outputTokens: num(usage?.candidatesTokenCount) };
 }
 
-export async function invokeProvider(cfg: PlannerConfig, system: string, user: string): Promise<ProviderReply> {
+export async function invokeProvider(
+  cfg: PlannerConfig,
+  system: string,
+  user: string,
+  options: { schema?: unknown; maxTokens?: number; responseMode?: 'json' | 'text' } = {},
+): Promise<ProviderReply> {
   const signal = AbortSignal.timeout(cfg.timeoutMs);
   switch (cfg.provider) {
     case 'anthropic': return invokeAnthropic(cfg, system, user, signal);
@@ -424,7 +427,7 @@ export async function invokeProvider(cfg: PlannerConfig, system: string, user: s
     case 'openai':
     case 'groq':
     case 'openai-compatible':
-      return invokeOpenAiCompatible(cfg, system, user, signal);
+      return invokeOpenAiCompatible(cfg, system, user, signal, options);
   }
 }
 
