@@ -87,8 +87,14 @@ const result = await authorPatch({
 console.log(`AUTHOR_CALL ${JSON.stringify({
   ok: result.ok, reason: result.reason ?? null, provider: result.provider, model: result.model,
   inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens,
-  usageSource: result.usage.inputTokens ? 'provider' : 'estimated', promptHash: result.promptHash,
+  // The provider's own numbers as they came back, not the author's estimate, so a refusal
+  // can be told apart from a call that never produced anything.
+  providerUsage: result.replyUsage ?? null,
+  usageSource: result.replyUsage && (result.replyUsage.inputTokens || result.replyUsage.outputTokens) ? 'provider' : 'estimated',
+  promptHash: result.promptHash,
   validation: result.validation.issues.slice(0, 5),
+  // What the model actually returned when it did not return a diff: redacted, capped.
+  rawReply: result.rawReply ?? null,
 })}`);
 if (result.ok) console.log(result.patch);
 else process.exitCode = 1;

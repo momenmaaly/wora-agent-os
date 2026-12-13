@@ -96,3 +96,17 @@ test('the authored diff repairs the defect through code.repair and lands in the 
   assert.equal(repair.sourceUnchanged, false, 'a completed repair lands its diff in the repository');
   assert.notEqual(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG, 'the fix is in the tree, which is what a verifier can see');
 });
+
+test('a reply that is not a diff is captured, not just refused', async () => {
+  // A refusal has to be readable: declined, wrong shape and empty all looked the same
+  // before this, and they lead to different next steps.
+  const prose = 'I am sorry, but I cannot produce a diff for this change without more context.';
+  const result = await authorPatch(input, { env: ENV, invoke: async () => ({ text: prose, inputTokens: 1234, outputTokens: 56 }) });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'invalid_model_output');
+  assert.equal(result.rawReply?.chars, prose.length);
+  assert.equal(result.rawReply?.empty, false);
+  assert.match(result.rawReply?.text ?? '', /cannot produce a diff/u);
+  assert.deepEqual(result.replyUsage, { inputTokens: 1234, outputTokens: 56 });
+  assert.equal(result.usage.inputTokens, 1234, 'the refusal carries the provider counts, not zeros');
+});

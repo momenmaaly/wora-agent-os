@@ -47,6 +47,15 @@ export interface PatchAuthorResult {
   ok: boolean;
   reason?: PatchAuthorReason;
   patch: string;
+  /**
+   * What the model actually said, when it did not say a diff. Without this a refusal is
+   * unreadable: a model that declined, a model that answered in the wrong shape and a
+   * transport that returned nothing all looked identical from the outside. Redacted and
+   * capped, because it goes into a log and an artifact.
+   */
+  rawReply?: { chars: number; empty: boolean; text: string };
+  /** The provider's own counts, kept even when the reply was refused. */
+  replyUsage?: { inputTokens: number | null; outputTokens: number | null };
   provider: string | null;
   model: string | null;
   promptHash: string;
@@ -171,7 +180,17 @@ export async function authorPatch(input: PatchAuthorInput, deps: PatchAuthorDeps
 
   const patch = extractDiff(reply.text);
   if (!patch || !/^(?:--- |diff --git )/mu.test(patch)) {
-    return { ...empty, ...base, reason: 'invalid_model_output', validation: { ok: false, issues: ['the model did not return a unified diff'] } };
+    // Capture only: what came back, and what the provider said it cost. Nothing about
+    // the request changes here.
+    return {
+      ...empty,
+      ...base,
+      reason: 'invalid_model_output',
+      validation: { ok: false, issues: ['the model did not return a unified diff'] },
+      usage: { inputTokens, outputTokens },
+      rawReply: { chars: reply.text.length, empty: reply.text.trim().length === 0, text: redactSecrets(reply.text).value.slice(0, 2_000) },
+      replyUsage: { inputTokens: reply.inputTokens, outputTokens: reply.outputTokens },
+    };
   }
 
   const issues = validatePatch(patch);
