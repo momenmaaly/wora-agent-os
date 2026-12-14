@@ -700,13 +700,28 @@ function createMissionForItem(item: BacklogItem, actor: string): string | null {
      binds the item, and a plan erased here would let the retry path substitute
      a different one. */
   const plan = prescribedPlan(item);
-  const missionId = createMission({
-    workspaceId: item.workspaceId, objective: item.objective, actor,
-    requestedBy: 'mission-runtime', track: item.track ?? undefined,
-    correlationId: `mission-runtime:${item.masterId}:${item.id}`,
-    chainId,
-    ...(plan ? { plan } : {}),
-  });
+  let missionId: string;
+  try {
+    missionId = createMission({
+      workspaceId: item.workspaceId, objective: item.objective, actor,
+      requestedBy: 'mission-runtime', track: item.track ?? undefined,
+      correlationId: `mission-runtime:${item.masterId}:${item.id}`,
+      chainId,
+      ...(plan ? { plan } : {}),
+    });
+  } catch (error) {
+    // A plan the repair guard refuses never becomes a mission. The item is failed with the
+    // refusal as its reason rather than left ready, so the queue does not retry a plan that
+    // cannot work, and the block reports a refusal instead of a mission that did nothing.
+    const refusal = error as Error & { code?: string };
+    if (refusal.code !== 'repair_plan_refused') throw error;
+    const message = refusal.message.replace(/^plan refused: /u, '').slice(0, 900);
+    getOsDb().prepare("UPDATE os_master_mission_backlog SET status = 'failed', blocker_reason = ?, updated_at = ? WHERE id = ?")
+      .run(`repair_plan_refused: ${message}`.slice(0, 1000), nowIso(), item.id);
+    recordMasterEvent(item.masterId, item.workspaceId, 'backlog.refused', { backlogId: item.id, reason: 'repair_plan_refused', detail: message.slice(0, 500) }, item.id);
+    audit(getOsDb(), { workspaceId: item.workspaceId, actor, action: 'mission_runtime.plan.refused', subject: item.id, detail: { reason: 'repair_plan_refused' } });
+    return null;
+  }
   getOsDb().prepare('UPDATE os_master_mission_backlog SET mission_id = ?, status = ?, evidence = ?, updated_at = ? WHERE id = ?')
     .run(missionId, 'running', JSON.stringify({ ...(plan ? { plan } : {}), missionId, createdAt: nowIso() }), nowIso(), item.id);
   recordMasterEvent(item.masterId, item.workspaceId, 'mission.created', { missionId, backlogId: item.id, objective: item.objective.slice(0, 500) }, item.id);

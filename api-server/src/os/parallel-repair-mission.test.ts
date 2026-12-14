@@ -106,18 +106,22 @@ function buildFixture(): string {
 
 function repairMission(objective: string, patch: string): string {
   ensureSeedAgents(WS);
-  const missionId = createMission({ workspaceId: WS, objective, actor: 'test' });
-  const db = getOsDb();
-  db.prepare('DELETE FROM os_tasks WHERE mission_id = ?').run(missionId);
-  const ts = nowIso();
-  db.prepare(`INSERT INTO os_tasks
-    (id, mission_id, workspace_id, order_index, title, objective, specialization, status, agent_id, depends_on, acceptance, tool, tool_input, detail, created_at, updated_at)
-    VALUES (?, ?, ?, 0, ?, ?, 'software_engineer', 'planned', NULL, '[]', ?, 'code.repair', ?, 'parallel repair fixture', ?, ?)`)
-    .run(newId('tsk'), missionId, WS, 'Repair the add function', 'Repair add so its test passes',
-      JSON.stringify(['The repair completes and its tests pass']),
-      JSON.stringify({ repoPath: REPO, defect: 'add returns the difference, not the sum', patch, testPath: 'test/add.test.js' }),
-      ts, ts);
-  return missionId;
+  // The plan is passed at creation rather than written into the tasks table afterwards,
+  // because a repair mission is now refused unless its plan contains a tool that can change
+  // source. This is the shape production uses: the plan is what the mission is created with.
+  return createMission({
+    workspaceId: WS, objective, actor: 'test',
+    plan: [{
+      title: 'Repair the add function',
+      objective: 'Repair add so its test passes',
+      specialization: 'software_engineer',
+      tool: 'code.repair',
+      toolInput: { repoPath: REPO, defect: 'add returns the difference, not the sum', patch, testPath: 'test/add.test.js' },
+      dependsOn: [],
+      acceptance: ['The repair completes and its tests pass'],
+      detail: 'parallel repair fixture',
+    }] as never,
+  });
 }
 
 function withProvider(): void {

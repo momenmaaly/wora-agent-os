@@ -32,23 +32,25 @@ type Spec = {
 
 function syntheticMission(objective: string, specs: Spec[]): { missionId: string; ids: string[] } {
   ensureSeedAgents(WS);
-  const missionId = createMission({ workspaceId: WS, objective, actor: 'test' });
-  const db = getOsDb();
-  db.prepare('DELETE FROM os_tasks WHERE mission_id = ?').run(missionId);
-  const ids: string[] = [];
-  const ts = nowIso();
-  specs.forEach((spec, index) => {
-    const id = newId('tsk');
-    ids.push(id);
-    db.prepare(`INSERT INTO os_tasks
-      (id, mission_id, workspace_id, order_index, title, objective, specialization, status, agent_id, depends_on, acceptance, tool, tool_input, detail, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'planned', NULL, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(id, missionId, WS, index, spec.title, spec.title, spec.specialization,
-        JSON.stringify((spec.dependsOn ?? []).map((dep) => ids[dep])),
-        JSON.stringify(spec.acceptance ?? ['Output satisfies the deterministic review']),
-        spec.tool, JSON.stringify(spec.input), 'e2e fixture', ts, ts);
+  // The plan is passed at creation instead of being written into the tasks table afterwards.
+  // A repair objective whose plan cannot change source is now refused where a plan becomes a
+  // mission, and a fixture that created the mission first and installed its real tasks second
+  // was describing a shape production never has.
+  const missionId = createMission({
+    workspaceId: WS, objective, actor: 'test',
+    plan: specs.map((spec) => ({
+      title: spec.title,
+      objective: spec.title,
+      specialization: spec.specialization,
+      tool: spec.tool,
+      toolInput: spec.input,
+      dependsOn: spec.dependsOn ?? [],
+      acceptance: spec.acceptance ?? ['Output satisfies the deterministic review'],
+      detail: 'e2e fixture',
+    })) as never,
   });
-  return { missionId, ids };
+  const rows = getOsDb().prepare('SELECT id FROM os_tasks WHERE mission_id = ? ORDER BY order_index').all(missionId) as Array<{ id: string }>;
+  return { missionId, ids: rows.map((row) => row.id) };
 }
 
 function assertArtifactAndVerification(missionId: string): void {

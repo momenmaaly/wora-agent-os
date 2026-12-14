@@ -41,6 +41,7 @@ import { replanTaskInput } from './task-replan.js';
 import { recordAttempt, priorAttemptBrief } from './attempt-ledger.js';
 import { candidateLogLines } from './candidate-log.js';
 import { runMissionCandidates, landingGap, type MissionCandidateOutcome } from './repair-candidates.js';
+import { repairPlanViolations } from './repair-plan-guard.js';
 import { anchorTaskInput } from './plan-working-directory.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
 import { cleanupMissionSessions } from '../runtime/cloud.js';
@@ -319,6 +320,24 @@ function scientificPlan(text: string, kind: FormulationKind, model: unknown): Pl
   ];
 }
 
+/**
+ * Whether an objective actually asks for an agent to be created.
+ *
+ * Paths, URLs and quoted identifiers are removed first, because a repository called
+ * "wora-agent-os" is a location and not an instruction, and the words that remain have to
+ * read as an imperative about an agent: "create a persistent agent", "add an agent named
+ * Sam", "set up an agent that triages tickets". Anything vaguer is not this journey, and
+ * the objective falls through to the plans that can at least try to do the work.
+ */
+export function asksToCreateAgent(objective: string): boolean {
+  const spoken = objective
+    .replace(/\S*\/\S*/gu, ' ')
+    .replace(/https?:\S+/gu, ' ')
+    .replace(/`[^`]*`/gu, ' ')
+    .replace(/"[^"]*"/gu, ' ');
+  return /\b(create|add|make|build|register|provision|spin up|set up)\b[^.;]{0,80}\bagents?\b/iu.test(spoken);
+}
+
 export function buildPlan(objective: string, track?: string, workspaceId = 'wora-preview', actor = 'system', adaptive?: AdaptiveMethodDecision): PlanTask[] {
   const text = objective.trim();
   if (track === 'composite') return composeMissionPlan({ workspaceId, objective: text, track, actor }).tasks;
@@ -407,8 +426,16 @@ export function buildPlan(objective: string, track?: string, workspaceId = 'wora
     }
   }
 
-  // Journey 2 — create a specialized agent
-  if (/create\b.*\bagent\b|\bagent\b.*\b(named|called|to)\b/i.test(explicit) && /agent/i.test(text)) {
+  // Journey 2 — create a specialized agent.
+  //
+  // This used to be /create\b.*\bagent\b|\bagent\b.*\b(named|called|to)\b/i over the whole
+  // objective, and that read a path as an instruction: every health-filed repair objective
+  // names the repository copy "repo/wora-agent-os", and the word "to" appears later in the
+  // sentence, so ten repair missions in block 30 were planned as "create an agent" and none
+  // of them could repair anything. The test is now on the words of the instruction with
+  // paths, URLs and quoted identifiers removed, and it requires an imperative that asks for
+  // an agent, so a directory name can never be read as a request.
+  if (asksToCreateAgent(text)) {
     const draft = parseCreateAgentObjective(text);
     return [
       {
@@ -828,6 +855,21 @@ export function createMission(input: {
   const problem = unified.baseProfile;
   const adaptive = selectAdaptiveMethod({ workspaceId: input.workspaceId, objective: planningObjective, profile: problem });
   const plan = input.plan ?? composed?.tasks ?? buildPlan(planningObjective, input.track, input.workspaceId, actor, adaptive);
+  /* A repair objective whose plan cannot change source is refused here, where a plan becomes
+     a mission, so it is refused whatever produced the plan. The planner path checks it too,
+     but block 30 showed why this cannot live only there: the queue's missions are planned by
+     the synchronous deterministic builder, and ten of them ran a one-task plan that created
+     an agent for a repair objective. Nothing downstream could repair anything, and every
+     gate let it through because none of them looked at the plan as a whole. */
+  const planRefusals = repairPlanViolations(planningObjective, plan.map((task) => ({
+    tool: task.tool ?? null,
+    toolInput: (task.toolInput ?? null) as Record<string, unknown> | null,
+  })));
+  if (planRefusals.length) {
+    const refusal = new Error(`plan refused: ${planRefusals.map((violation) => violation.message).join(' ')}`) as Error & { code?: string };
+    refusal.code = 'repair_plan_refused';
+    throw refusal;
+  }
   const planProvenance: PlanProvenance = input.planProvenance ?? {
     source: 'deterministic', provider: null, model: null, latencyMs: 0, fallbackReason: null,
     validationErrors: [], promptHash: null, modelPlanAccepted: false,
