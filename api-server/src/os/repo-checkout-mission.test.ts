@@ -69,7 +69,18 @@ function seedMission(): string {
     permissions: ['workspace:write', 'workspace:read'],
     actor: 'test',
   });
-  const missionId = createMission({ workspaceId: WS, objective: 'Repair the add() defect in the checkout', actor: 'test' });
+  // The plan is passed at creation: a repair objective whose plan cannot change source is
+  // refused where a plan becomes a mission, and this fixture used to install its code.repair
+  // task after the fact.
+  const missionId = createMission({
+    workspaceId: WS, objective: 'Repair the add() defect in the checkout', actor: 'test',
+    plan: [{
+      title: 'Repair add()', objective: 'Repair the add() defect in the checkout', specialization: 'software_engineer',
+      tool: 'code.repair',
+      toolInput: { repo: REPO, defect: 'add() subtracts instead of adding', patch: PATCH, testPath: 'test/add.test.js' },
+      dependsOn: [], acceptance: ['The targeted test passes after the patch'], detail: 'checkout fixture',
+    }] as never,
+  });
   const db = getOsDb();
   db.prepare('DELETE FROM os_tasks WHERE mission_id = ?').run(missionId);
   const taskId = `tsk-chk-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
