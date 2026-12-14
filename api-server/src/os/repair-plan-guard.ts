@@ -16,6 +16,16 @@ import { protectedWriteViolations } from './protected-writes.js';
 import { getTool } from './tools.js';
 
 const REPAIR_OBJECTIVE = /\b(repair|fix|bug|defect|regression)\b/iu;
+
+/**
+ * Whether this objective is a repair. Exported because the queue needs the same reading to
+ * route it: the deterministic planner cannot repair anything, so a repair item planned by it
+ * can only produce a plan that cannot change source or a refusal, and a refusal that never
+ * becomes work is a loop that does nothing.
+ */
+export function isRepairObjective(objective: string): boolean {
+  return REPAIR_OBJECTIVE.test(objective);
+}
 const SOURCE_PATH = /\.(mjs|cjs|js|jsx|ts|tsx|py|go|rs|java|rb|php|cs|c|cc|cpp|h|hpp|sh)$/iu;
 
 export interface GuardTask {

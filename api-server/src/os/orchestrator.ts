@@ -975,6 +975,8 @@ export function createMission(input: {
  */
 export async function createPlannedMission(input: {
   workspaceId: string; objective: string; actor?: string; track?: string; requestedBy?: string; correlationId?: string;
+  /** The line of work this mission serves, for the chain cap. Carried through to the mission. */
+  chainId?: string | null;
   memoryScopes?: MemoryScope[]; memoryScopeIds?: Partial<Record<MemoryScope, string[]>>;
   clarifications?: ClarificationAnswer[]; plannerMode?: 'auto' | 'deterministic';
 }): Promise<{ missionId: string; planner: PlannerRecord }> {

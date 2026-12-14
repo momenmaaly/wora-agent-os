@@ -80,6 +80,11 @@ try {
       modelPlanAccepted: planner?.modelPlanAccepted ?? null,
       tasks: detail?.tasks?.length ?? null,
       tools: (detail?.tasks ?? []).map((task) => task.tool ?? null),
+      // Which file the plan pointed the repair at. Without it the record cannot tell a model
+      // that could not fix the code from a model that was never shown it.
+      sourcePath: (detail?.tasks ?? [])
+        .map((task) => (task.toolInput && typeof task.toolInput === 'object' ? (task.toolInput as Record<string, unknown>)['sourcePath'] : null))
+        .find((value): value is string => typeof value === 'string') ?? null,
     })}`);
   }
 } catch (error) {

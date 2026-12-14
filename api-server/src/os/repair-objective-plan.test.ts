@@ -24,6 +24,8 @@ process.env['WORA_RESOURCE_MIN_FREE_DISK_MB'] = '0';
 const { buildPlan, createMission, asksToCreateAgent } = await import('./orchestrator.js');
 const { objectiveFor } = await import('./health-findings.js');
 const { seedQueueItem, drainQueue } = await import('./queue-block.js');
+const { createServer } = await import('node:http');
+const { ensureSeedAgents } = await import('./registry.js');
 const { resetOsDbForTests, getOsDb } = await import('./db.js');
 
 after(() => { resetOsDbForTests(); rmSync(TMP, { recursive: true, force: true }); });
@@ -79,4 +81,75 @@ test('the queue fails the item with the refusal, and no mission is created for i
   assert.equal(item.missionId, null, 'a refused plan must not become a mission');
   const missions = getOsDb().prepare('SELECT id FROM os_missions WHERE workspace_id = ?').all(ws) as Array<{ id: string }>;
   assert.deepEqual(missions, [], 'no mission may be created for a refused plan');
+});
+
+test('a queued repair item is planned by the model, names its file, and the record says both', { timeout: 90_000 }, async () => {
+  // The deterministic planner cannot repair, so repairs take the model route - and only
+  // repairs: a non-repair item must not cost a call.
+  let calls = 0;
+  let sawSourcePathInstruction = false;
+  const server = createServer((request, response) => {
+    let body = '';
+    request.on('data', (chunk) => { body += chunk; });
+    request.on('end', () => {
+      calls += 1;
+      sawSourcePathInstruction = body.includes('sourcePath');
+      const plan = {
+        tasks: [{
+          title: 'Repair the failing check', objective: 'Make the check pass.', specialization: 'software_engineer',
+          tool: 'code.repair',
+          toolInput: { repoPath: 'repo/wora-agent-os', defect: 'the check fails', patch: '--- a/src/os/degraded-plan.ts\n+++ b/src/os/degraded-plan.ts', testPath: 'src/os/degraded-plan.test.ts', sourcePath: 'src/os/degraded-plan.ts' },
+          dependsOn: [], acceptance: ['the check passes'], detail: 'Bounded repair.',
+        }],
+        assumptions: [], risks: [],
+      };
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(plan) } }], usage: { prompt_tokens: 100, completion_tokens: 100 } }));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const port = (server.address() as { port: number }).port;
+  const saved = { ...process.env };
+  process.env['WORA_PLANNER_PROVIDER'] = 'openai-compatible';
+  process.env['WORA_PLANNER_BASE_URL'] = `http://127.0.0.1:${port}/v1`;
+  process.env['WORA_PLANNER_MODEL'] = 'stub';
+  process.env['WORA_PLANNER_API_KEY'] = 'test-key';
+  try {
+    const ws = 'repair-routed';
+    ensureSeedAgents(ws);
+    const seeded = seedQueueItem({ workspaceId: ws, actor: 'test' });
+    // The health producer files an engineering item with no track; the seeded fixture is a
+    // 'generic' item, and a generic track is planned deterministically by design.
+    getOsDb().prepare("UPDATE os_master_mission_backlog SET objective = ?, kind = 'engineering', track = NULL WHERE id = ?").run(FILED[0]!, seeded.item.id);
+    const result = await drainQueue({ workspaceId: ws, actor: 'test', maxTicks: 2 });
+    // At least one planning call: a mission that fails can re-plan, and re-planning is also
+    // the model's. What matters is that the repair took the model route at all.
+    assert.ok(calls >= 1, `the repair item must be planned by the model, calls=${calls}`);
+    assert.equal(sawSourcePathInstruction, true, 'the planner prompt asks for sourcePath');
+    const item = result.after.items.find((entry) => entry.id === seeded.item.id)!;
+    assert.ok(item.missionId, `the item must have a mission: ${item.blockerReason ?? ''}`);
+    const { getMissionDetail } = await import('./orchestrator.js');
+    const detail = getMissionDetail(ws, item.missionId!)!;
+    const version = detail.planVersions[detail.planVersions.length - 1];
+    assert.equal(version?.planner?.source, 'model', 'the plan came from the model');
+    const repairTask = detail.tasks.find((task) => task.tool === 'code.repair');
+    assert.ok(repairTask, 'the plan is a repair');
+    assert.equal((repairTask!.toolInput as Record<string, unknown>)['sourcePath'], 'src/os/degraded-plan.ts', 'and it names the file the candidate will be shown');
+
+    // A non-repair item stays deterministic and costs nothing.
+    const other = seedQueueItem({ workspaceId: ws, actor: 'test' });
+    getOsDb().prepare('UPDATE os_master_mission_backlog SET objective = ? WHERE id = ?').run('Summarize the queue fixture for a human reader.', other.item.id);
+    const before = calls;
+    const second = await drainQueue({ workspaceId: ws, actor: 'test', maxTicks: 2 });
+    assert.equal(calls, before, 'a non-repair item must not spend a planning call');
+    const plain = second.after.items.find((entry) => entry.id === other.item.id)!;
+    const plainDetail = plain.missionId ? getMissionDetail(ws, plain.missionId) : null;
+    const plainVersion = plainDetail?.planVersions[plainDetail.planVersions.length - 1];
+    assert.equal(plainVersion?.planner?.source, 'deterministic', 'and its plan is the deterministic one');
+  } finally {
+    for (const key of ['WORA_PLANNER_PROVIDER', 'WORA_PLANNER_BASE_URL', 'WORA_PLANNER_MODEL', 'WORA_PLANNER_API_KEY']) delete process.env[key];
+    Object.assign(process.env, saved);
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
 });
