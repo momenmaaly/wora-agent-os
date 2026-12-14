@@ -2109,6 +2109,36 @@ function planDegradation(workspaceId: string, missionId: string): string | null 
   } catch { return null; }
 }
 
+/**
+ * Did this mission's plan come from the deterministic planner?
+ *
+ * A deterministic plan is honest work for a deterministic item. It is a lie for an item
+ * that asked for a model: on 14 December a mission to "propose how Wora Global works and
+ * how its interface is shaped" reached completed after one text.extract_summary task,
+ * because the item required a model, the model was configured, and the plan that actually
+ * ran was the fallback. The count said work; the record said nothing.
+ */
+function deterministicPlanFor(workspaceId: string, missionId: string): { deterministic: boolean; reason: string } {
+  try {
+    const row = getOsDb().prepare('SELECT planner FROM os_plan_versions WHERE workspace_id = ? AND mission_id = ? ORDER BY version DESC LIMIT 1')
+      .get(workspaceId, missionId) as { planner?: string | null } | undefined;
+    if (!row?.planner) return { deterministic: false, reason: '' };
+    const planner = JSON.parse(row.planner) as { source?: string; fallbackReason?: string | null; provider?: string | null; model?: string | null };
+    if (planner.source !== 'deterministic') return { deterministic: false, reason: '' };
+    const why = planner.fallbackReason ? String(planner.fallbackReason) : 'no model plan was requested for this track';
+    return { deterministic: true, reason: `${why}${planner.provider ? ` (${planner.provider} ${planner.model ?? 'unknown-model'})` : ''}` };
+  } catch { return { deterministic: false, reason: '' }; }
+}
+
+/** The item this mission came from, when it came from the queue, and whether it required a model. */
+function backlogRequiresModel(workspaceId: string, missionId: string): boolean {
+  try {
+    const row = getOsDb().prepare('SELECT requires_model FROM os_master_mission_backlog WHERE workspace_id = ? AND mission_id = ? LIMIT 1')
+      .get(workspaceId, missionId) as { requires_model?: number | null } | undefined;
+    return Number(row?.requires_model ?? 0) === 1;
+  } catch { return false; }
+}
+
 function finalizeMission(missionId: string, actor: string): void {
   const db = getOsDb();
   const mission = db.prepare('SELECT * FROM os_missions WHERE id = ?').get(missionId) as { id: string; workspace_id: string; objective: string; status: string; created_at: string };
@@ -2174,7 +2204,15 @@ function finalizeMission(missionId: string, actor: string): void {
   // failed did not get a plan a model chose. It must never be reported as
   // verified or converged on the strength of that plan.
   const degradation = planDegradation(mission.workspace_id, missionId);
-  const outcomeStatus = degradation ? 'degraded' : gatedOutcome.status;
+  let outcomeStatus = degradation ? 'degraded' : gatedOutcome.status;
+  /* The truth condition: an item that required a model cannot complete on a plan the
+     deterministic planner wrote. It fails, the record names the fallback, and no count of
+     completed missions includes it. What a model-required mission should do instead - wait,
+     or plan with the model at execution time - is a product decision; this only stops the
+     record from claiming work that did not happen. */
+  const planSource = deterministicPlanFor(mission.workspace_id, missionId);
+  const requiresModelPlan = backlogRequiresModel(mission.workspace_id, missionId);
+  const deterministicPlanLie = requiresModelPlan && planSource.deterministic;
   // Completed work without retained verification is reported as an unverified
   // outcome, not silently upgraded to verified. Missing evidence does not make
   // already-completed work disappear; the outcome field carries that caveat.
@@ -2187,7 +2225,13 @@ function finalizeMission(missionId: string, actor: string): void {
   const citationGap = gatedOutcome.checks.some((check) => check.id === 'citation-gap' && check.status === 'not_run');
   const onlyUnreadableSourcesFailed = tasks.every((task) => task.status === 'completed' || (task.tool === 'web.fetch_read' && task.status === 'failed'));
   if (citationGap && onlyUnreadableSourcesFailed && status === 'failed') status = 'partial';
-  const outcomeNote = outcomeStatus === 'degraded'
+  if (deterministicPlanLie) {
+    status = 'failed';
+    outcomeStatus = 'degraded';
+  }
+  const outcomeNote = deterministicPlanLie
+    ? `Failed: this item requires a model, and the plan came from the deterministic planner (${planSource.reason}). A deterministic plan cannot complete a model-required mission.`
+    : outcomeStatus === 'degraded'
     ? `Outcome degraded: ${degradation}`
     : gatedOutcome.status === 'verified'
     ? 'Outcome independently verified.'
