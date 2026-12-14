@@ -63,6 +63,6 @@ export function repairPlanViolations(objective: string, tasks: GuardTask[]): Rep
   }
   return writes.map(({ index, task }) => ({
     index,
-    message: `tasks.${index}: this objective is a repair, and a source fix cannot be planned with cloud.write_file (${pathOf(task)}). Plan the fix with code.repair: repoPath, defect, patch as a unified diff, testPath. It reproduces the defect, applies the diff, runs the target and regression tests, and records the diff as an artifact.`,
+    message: `tasks.${index}: this objective is a repair, and a source fix cannot be planned with cloud.write_file (${pathOf(task)}). Plan the fix with code.repair: repoPath, defect, patch as a unified diff, testPath, and sourcePath - the repository-relative path of the file the fix belongs in, which is the file the repair candidate is shown and returns corrected. It reproduces the defect, applies the diff, runs the target and regression tests, and records the diff as an artifact.`,
   }));
 }

@@ -39,7 +39,9 @@ function repo(name: string): string {
   return root;
 }
 
-const input = { workspaceId: WS, repoPath: 'buggy', defect: 'add() subtracts instead of adding', testPath: 'test/calc.test.mjs' };
+// These tests exercise the diff path, which stays available behind the flag: the default
+// is now to ask for the whole corrected file.
+const input = { workspaceId: WS, repoPath: 'buggy', defect: 'add() subtracts instead of adding', testPath: 'test/calc.test.mjs', output: 'diff' as const };
 
 before(() => { mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true }); });
 after(() => { resetOsDbForTests(); rmSync(TMP, { recursive: true, force: true }); });

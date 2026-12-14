@@ -25,6 +25,11 @@ process.env['WORA_OS_DB'] = ':memory:';
 process.env['WORA_WORKSPACE'] = path.join(TMP, 'workspace');
 process.env['NODE_ENV'] = 'test';
 mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true });
+// This file is the control. The repair path now shows the candidate the file it repairs
+// (repair-candidates file mode); this test drives the older blind diff request, which
+// stays available behind the mode precisely so the same defect can be run both ways and
+// the difference shown rather than asserted.
+process.env['WORA_REPAIR_AUTHOR_MODE'] = 'diff';
 
 const { createMission, executeMission, getMissionDetail } = await import('./orchestrator.js');
 const { getOsDb, newId, nowIso, resetOsDbForTests } = await import('./db.js');

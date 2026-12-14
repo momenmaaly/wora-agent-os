@@ -1740,6 +1740,9 @@ const codeRepairSchema = z.object({
   patch: z.string().min(1).max(256_000),
   testPath: z.string().min(1).max(500),
   regressionPath: z.string().min(1).max(500).optional(),
+  /** The file the repair changes, repository-relative. The candidate drawer reads it and
+   *  asks the model for the corrected file; the tool itself only carries it. */
+  sourcePath: z.string().min(1).max(500).optional(),
 }).strict();
 
 /**
@@ -1783,7 +1786,7 @@ const codeRepairTool: ToolDefinition = {
     properties: {
       repo: { type: 'string' }, missionId: { type: 'string' },
       repoPath: { type: 'string' }, defect: { type: 'string' }, patch: { type: 'string' },
-      testPath: { type: 'string' }, regressionPath: { type: 'string' },
+      testPath: { type: 'string' }, regressionPath: { type: 'string' }, sourcePath: { type: 'string' },
     },
     required: ['defect', 'patch', 'testPath'], additionalProperties: false,
   },
@@ -1793,6 +1796,10 @@ const codeRepairTool: ToolDefinition = {
   environment: 'host',
   timeoutMs: 120_000,
   async execute(input: z.infer<typeof codeRepairSchema>, ctx) {
+    // sourcePath is the drawer's input, not the repair engine's: it says which file the
+    // model was shown. Repairing is unchanged by it, so it is taken out here rather than
+    // handed to an engine that has no use for it.
+    const { sourcePath: _sourcePath, ...repair } = input;
     // A bare name in `repo` is not an owner/repo checkout request; resolve it in
     // the workspace instead of sending it to the mirror.
     const bareRepo = input.repo && !/^[^/]+\/[^/]+$/u.test(input.repo) ? resolveRequestedRepo(ctx.workspaceId, input.repo) : null;
@@ -1812,11 +1819,11 @@ const codeRepairTool: ToolDefinition = {
         }),
       )
       : await (async () => {
-        if (bareRepo) return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...input, repoPath: bareRepo });
+        if (bareRepo) return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...repair, repoPath: bareRepo });
         if (!input.repoPath) throw new Error('code.repair needs either repo or repoPath');
         // A name the workspace can resolve itself is not a failure.
         const resolved = resolveRequestedRepo(ctx.workspaceId, input.repoPath);
-        return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...input, repoPath: resolved ?? input.repoPath });
+        return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...repair, repoPath: resolved ?? input.repoPath });
       })();
     recordRepairArtifact(ctx, result);
     return result;
@@ -1832,18 +1839,23 @@ const codeAuthorPatchSchema = z.object({
   testPath: z.string().min(1).max(500),
   failingOutput: z.string().max(20_000).optional(),
   maxFiles: z.number().int().min(1).max(12).optional(),
+  /** Repository-relative path of the faulty file. Naming it asks for the whole corrected
+   *  file back; leaving it out asks for a diff, which is what this tool did before. */
+  sourcePath: z.string().min(1).max(500).optional(),
+  output: z.enum(['file', 'diff']).optional(),
 }).strict();
 
 const codeAuthorPatchTool: ToolDefinition = {
   id: 'code.author_patch',
   name: 'Author Repository Patch',
-  description: 'Asks the configured model for a unified diff that repairs a described defect, validates it against the same rules code.repair enforces, and returns the diff as text. Never touches a repository; code.repair applies and verifies it.',
+  description: 'Asks the configured model for a repair to a described defect, validates it against the same rules code.repair enforces, and returns it as a unified diff. With sourcePath it asks for the whole corrected file and builds the diff from it; without one it asks for a diff directly. Never touches a repository; code.repair applies and verifies it.',
   inputSchema: {
     type: 'object',
     properties: {
       repo: { type: 'string' }, missionId: { type: 'string' },
       repoPath: { type: 'string' }, defect: { type: 'string' }, testPath: { type: 'string' },
       failingOutput: { type: 'string' }, maxFiles: { type: 'number' },
+      sourcePath: { type: 'string' }, output: { type: 'string', enum: ['file', 'diff'] },
     },
     required: ['defect', 'testPath'], additionalProperties: false,
   },
@@ -1853,10 +1865,25 @@ const codeAuthorPatchTool: ToolDefinition = {
   environment: 'host',
   timeoutMs: 180_000,
   async execute(input: z.infer<typeof codeAuthorPatchSchema>, ctx) {
+    // A named source is what file mode returns; without one the author is asked for a
+    // diff, so every caller that existed before this mode keeps the reply it used to get.
+    const output = input.output ?? (input.sourcePath ? 'file' : 'diff');
     const base = {
-      defect: input.defect, testPath: input.testPath,
+      defect: input.defect, testPath: input.testPath, output,
       ...(input.failingOutput ? { failingOutput: input.failingOutput } : {}),
       ...(input.maxFiles ? { maxFiles: input.maxFiles } : {}),
+    };
+    const preimage = (root: string) => {
+      if (!input.sourcePath) return [];
+      const resolvedRoot = path.resolve(root);
+      const abs = path.resolve(resolvedRoot, input.sourcePath);
+      if (abs !== resolvedRoot && !abs.startsWith(`${resolvedRoot}${path.sep}`)) {
+        throw new Error(`sourcePath ${input.sourcePath} escapes ${resolvedRoot}`);
+      }
+      if (!existsSync(abs)) throw new Error(`sourcePath ${input.sourcePath} does not exist in ${resolvedRoot}`);
+      const content = readFileSync(abs, 'utf8');
+      if (!content.trim()) throw new Error(`the preimage at ${input.sourcePath} is empty`);
+      return [{ path: input.sourcePath, content }];
     };
     if (input.repo) {
       const repo = input.repo;
@@ -1866,12 +1893,17 @@ const codeAuthorPatchTool: ToolDefinition = {
         (checkout) => authorPatch({
           workspaceId: ctx.workspaceId,
           repoPath: path.relative(workspacePath(ctx.workspaceId), checkout.path),
+          sources: preimage(checkout.path),
           ...base,
         }),
       );
     }
     if (!input.repoPath) throw new Error('code.author_patch needs either repo or repoPath');
-    return authorPatch({ workspaceId: ctx.workspaceId, repoPath: input.repoPath, ...base });
+    return authorPatch({
+      workspaceId: ctx.workspaceId, repoPath: input.repoPath,
+      sources: preimage(path.join(workspacePath(ctx.workspaceId), input.repoPath)),
+      ...base,
+    });
   },
 };
 

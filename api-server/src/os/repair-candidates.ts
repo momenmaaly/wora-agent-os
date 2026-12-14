@@ -18,7 +18,7 @@
  *     approval given for the first one, and running it anyway would be the exact
  *     self-deception this work exists to remove.
  */
-import { cpSync, existsSync, mkdirSync, rmSync, statSync, symlinkSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { generateCandidates, type CandidateDrawer, type CandidateDraw } from './candidate-generation.js';
 import { run } from './code-repair.js';
@@ -26,6 +26,8 @@ import { invokeProvider, resolvePlannerConfig, type PlannerConfig } from './plan
 import { runParallelCandidates, type CandidateOutcome, type CandidateSpec } from './parallel-candidates.js';
 import { newId } from './db.js';
 import { workspacePath } from './workspace.js';
+import { MAX_SOURCE_CHARS } from './patch-author.js';
+import { unifiedDiffFromFiles } from './unified-diff.js';
 
 /** The shape `runTool` returns, kept structural so this module needs no tool registry. */
 export interface ToolRunResult {
@@ -218,6 +220,22 @@ export async function runMissionCandidates(request: MissionCandidateRequest): Pr
   if (request.approvalRequired) return skipped('the task needs an approval, which is bound to one patch');
   if (count < 2) return skipped('candidate fan-out is disabled');
 
+  // Which tree the candidates read the file out of: the mission's own repository, which is
+  // what each candidate's copy is made from a few lines later. Nothing is read from the
+  // copy before it exists, and nothing is read from anywhere else.
+  const authorMode = repairAuthorMode();
+  const sourcePath = typeof request.baseInput['sourcePath'] === 'string' ? request.baseInput['sourcePath'].trim() : '';
+  // The refusal is about the drawer that authors a candidate from a description: that is
+  // the model drawer, and it is the one that would otherwise write a diff blind. A caller
+  // that brings its own drawer brings its own source of candidates.
+  if (!request.draw && authorMode === 'file' && !sourcePath) {
+    // Refused before a call is spent, and the reason says why. The plan's own repair still
+    // runs below as it always did; what does not happen is a candidate authored blind.
+    return skipped('the plan named no sourcePath, so no candidate was drawn: a repair is not authored from a description alone');
+  }
+  const missionRepo = String(request.baseInput['repoPath'] ?? '');
+  const missionRoot = path.isAbsolute(missionRepo) ? missionRepo : path.join(workspacePath(request.workspaceId), missionRepo);
+
   const results = new Map<string, ToolRunResult>();
   const inputs = new Map<string, Record<string, unknown>>();
   const stages = new Map<string, string | null>();
@@ -227,7 +245,7 @@ export async function runMissionCandidates(request: MissionCandidateRequest): Pr
     tool: 'code.repair',
     baseInput: request.baseInput,
     count,
-    draw: request.draw ?? createModelDrawer(),
+    draw: request.draw ?? createModelDrawer({ root: missionRoot, mode: authorMode }),
   });
 
   // The repair the plan itself wrote competes as the first candidate. Before this it
@@ -247,8 +265,6 @@ export async function runMissionCandidates(request: MissionCandidateRequest): Pr
   // candidate cannot overwrite the winner's work or replace its result.
   const runId = newId('cand');
   const workspace = workspacePath(request.workspaceId);
-  const missionRepo = String(request.baseInput['repoPath'] ?? '');
-  const missionRoot = path.isAbsolute(missionRepo) ? missionRepo : path.join(workspace, missionRepo);
   const copyRoot = path.join(workspace, '.candidates', runId);
   const copies = new Map<string, string>();
   try {
@@ -301,10 +317,19 @@ export async function runMissionCandidates(request: MissionCandidateRequest): Pr
         ? `${run.winner.id} was the first to verify in its own copy of the repository${run.winner.id === 'planned' ? ' (the plan\'s own repair)' : `; the plan's own repair ${describePlanned(run.outcomes.find((o) => o.id === 'planned'))}`}`
         : 'no candidate verified, the plan\'s own repair included',
       dropped: generated.dropped,
+      // How the candidates were authored, and which file each one had in front of it. A
+      // later reader can then tell a model that could not fix the code from a model that
+      // never saw it; before this field the record could not say which.
+      author: { mode: authorMode, sourcePath: sourcePath || null },
       candidates: run.outcomes.map((outcome) => ({
         id: outcome.id,
         ok: outcome.ok,
         reason: outcome.reason,
+        sourcePath: (() => {
+          const input = inputs.get(outcome.id) ?? lineup.find((spec) => spec.id === outcome.id)?.toolInput ?? null;
+          const value = input ? input['sourcePath'] : undefined;
+          return typeof value === 'string' ? value : null;
+        })(),
         stage: stages.get(outcome.id) ?? null,
         rejectedBeforeRun: outcome.rejectedBeforeRun ?? null,
         startedAt: outcome.startedAt ?? null,
@@ -370,6 +395,24 @@ export function carryBaseFields(baseInput: Record<string, unknown>, drawn: Recor
 }
 
 /**
+ * How a repair candidate is authored. `file` returns the whole corrected module and the
+ * pipeline builds the diff from it; `diff` is the older blind request, kept as the control
+ * so the same defect can be run both ways and the difference shown rather than asserted.
+ */
+export function repairAuthorMode(env: NodeJS.ProcessEnv = process.env): 'file' | 'diff' {
+  return (env['WORA_REPAIR_AUTHOR_MODE'] ?? 'file').trim().toLowerCase() === 'diff' ? 'diff' : 'file';
+}
+
+const SYSTEM_FILE = [
+  'You repair software defects by returning the corrected file and nothing else.',
+  'Rules:',
+  '- Output only the complete corrected file: start at its first line, end at its last. No prose, no markdown fences, no explanation.',
+  '- Every line of the file must be present, including the lines you did not change, in their original order.',
+  '- Change only what the defect requires. Keep the existing indentation, quoting and line endings.',
+  '- Never invent new files and never touch .git, node_modules, .env files, credentials, keys or certificates.',
+].join('\n');
+
+/**
  * The model-facing drawer: N different attempts at the same defect.
  *
  * The variation is deliberate rather than random: the first candidate is told to
@@ -377,6 +420,11 @@ export function carryBaseFields(baseInput: Record<string, unknown>, drawn: Recor
  * the failing test and derive the fix from it, later ones to consider where the
  * cause actually is. Three draws of the same question tend to return the same
  * answer, and the point of candidates is the differences.
+ *
+ * In file mode the candidate is shown the file it is repairing, read from the tree its
+ * own copy is made from, and returns the corrected file; the diff is built here. Without
+ * that, a candidate is written from a defect description and a test name - which is what
+ * this path did for its whole life, and it never saw the code.
  */
 const VARIATIONS = [
   'Make the smallest change that makes the failing test pass.',
@@ -385,12 +433,69 @@ const VARIATIONS = [
   'Prefer a fix that keeps every other behaviour of the module unchanged.',
 ];
 
-export function createModelDrawer(deps: { invoke?: (cfg: PlannerConfig, system: string, user: string) => Promise<{ text: string }> } = {}): CandidateDrawer {
+export function createModelDrawer(deps: {
+  invoke?: (cfg: PlannerConfig, system: string, user: string, options?: { responseMode?: 'json' | 'text'; maxTokens?: number }) => Promise<{ text: string }>;
+  /** The repository tree a candidate's copy is made from. Required by file mode. */
+  root?: string;
+  mode?: 'file' | 'diff';
+} = {}): CandidateDrawer {
   const invoke = deps.invoke ?? invokeProvider;
+  const mode = deps.mode ?? repairAuthorMode();
   return async ({ objective, tool, baseInput, index, count }): Promise<CandidateDraw> => {
     const cfg = resolvePlannerConfig();
     if ('error' in cfg) return { error: 'no_provider' };
     const variation = VARIATIONS[index % VARIATIONS.length]!;
+    if (mode === 'file') {
+      // A refusal, never a guess: a candidate is not drawn without the file in front of it,
+      // and it does not fall back to the blind request, because that would restore the
+      // exact defect this mode exists to remove and leave no trace in the record.
+      const sourcePath = typeof baseInput['sourcePath'] === 'string' ? baseInput['sourcePath'] : '';
+      if (!sourcePath) return { error: 'no_source_path: the plan named no sourcePath, so the candidate was not drawn' };
+      const root = deps.root ?? '';
+      if (!root) return { error: 'no_repository_root: the candidate drawer was given no tree to read from' };
+      const resolvedRoot = path.resolve(root);
+      const abs = path.resolve(resolvedRoot, sourcePath);
+      if (abs !== resolvedRoot && !abs.startsWith(`${resolvedRoot}${path.sep}`)) {
+        return { error: `source_path_escapes_repository:${sourcePath}` };
+      }
+      if (!existsSync(abs)) return { error: `source_path_missing:${sourcePath}` };
+      const preimage = readFileSync(abs, 'utf8');
+      if (!preimage.trim()) return { error: `source_path_empty:${sourcePath}` };
+      if (preimage.length > MAX_SOURCE_CHARS) {
+        return { error: `source_path_too_large:${sourcePath}:${preimage.length}:${MAX_SOURCE_CHARS}` };
+      }
+      const user = [
+        `Repository file: ${sourcePath}`,
+        'The file as it is now:',
+        '```',
+        preimage,
+        '```',
+        `Defect: ${objective.slice(0, 800)}`,
+        `Failing test: ${String(baseInput['testPath'] ?? '(none given)')}`,
+        `This is candidate ${index + 1} of ${count}. ${variation}`,
+        `Return ${sourcePath} corrected in full.`,
+      ].join('\n');
+      try {
+        const reply = await invoke(cfg as PlannerConfig, SYSTEM_FILE, user, { responseMode: 'text', maxTokens: 8_000 });
+        // Exactly as returned: no trim, no fence stripping, no completion. The diff below
+        // describes what the model actually wrote, so a tidy-up cannot hide a failure.
+        const candidate = reply.text;
+        if (!candidate.trim()) return { error: 'empty_file: the model returned an empty file' };
+        if (candidate === preimage) return { error: `no_change: the returned file is identical to ${sourcePath}` };
+        if (candidate.length < preimage.length && preimage.startsWith(candidate)) {
+          return { error: `truncated_file:${sourcePath}: the returned file ends before the preimage does, ${candidate.split('\n').length} of ${preimage.split('\n').length} lines, and it is a strict prefix of it` };
+        }
+        const built = unifiedDiffFromFiles(sourcePath, preimage, candidate);
+        if (!built.diff.trim()) return { error: `no_change: the returned file is identical to ${sourcePath}` };
+        return {
+          input: { ...carryBaseFields(baseInput, {}), patch: built.diff, sourcePath },
+          rationale: `returned ${sourcePath} corrected (${built.added} added, ${built.removed} removed)`,
+          provider: cfg.provider, model: cfg.model,
+        };
+      } catch (error) {
+        return { error: `provider_failed:${error instanceof Error ? error.message.slice(0, 160) : String(error)}` };
+      }
+    }
     const system = 'You write one candidate repair. Output one JSON object with exactly two keys: "input" (the tool input for the repair tool) and "rationale" (one sentence). No prose, no markdown, no code fences. The patch is a unified diff with a/ and b/ path prefixes relative to the repository root. Never edit a test or the harness.';
     const user = [
       `Task: ${objective.slice(0, 800)}`,
