@@ -9,11 +9,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+// The objective is a repair, and a repair plan has to be able to change source, so the stub
+// plan is a repair plan. What this file tests is which provider answered, not the plan shape.
 const PLAN = JSON.stringify({
   tasks: [{
-    title: 'Summarize the objective', objective: 'Summarize the objective in two lines.', specialization: 'research',
-    tool: 'text.extract_summary', toolInput: { text: 'Repair the defect in fixture/src/add.mjs.' },
-    dependsOn: [], acceptance: ['A summary is produced'], detail: 'Bounded summary task.',
+    title: 'Repair add()', objective: 'Make add(2, 3) return 5.', specialization: 'software_engineer',
+    tool: 'code.repair',
+    toolInput: { repoPath: 'fixture', defect: 'add subtracts instead of adding', patch: '--- a/src/add.mjs\n+++ b/src/add.mjs', testPath: 'test/add.test.mjs' },
+    dependsOn: [], acceptance: ['test/add.test.mjs passes'], detail: 'Bounded repair.',
   }],
   assumptions: [], risks: [],
 });
