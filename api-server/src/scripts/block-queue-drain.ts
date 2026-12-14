@@ -47,6 +47,7 @@ try {
     items,
     drained: result.drained,
     stoppedBecause: result.stoppedBecause,
+    blockedBy: result.blockedBy,
     budgetMs,
     spentMs: Date.now() - startedAtMs,
     queue: summarizeQueue(result.after),

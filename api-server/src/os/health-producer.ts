@@ -19,7 +19,24 @@ import {
 import { redactSecrets } from './secrets.js';
 
 export interface CommandResult { code: number; output: string; timedOut: boolean }
-export type Runner = (command: string, args: string[], options: { cwd: string; timeoutMs: number }) => CommandResult;
+export type Runner = (command: string, args: string[], options: { cwd: string; timeoutMs: number; env?: NodeJS.ProcessEnv }) => CommandResult;
+
+/**
+ * The suite is asked for the runner's own machine-readable report, not its human one.
+ *
+ * The producer decides which failures are work by reading the suite's output, so the
+ * format it reads has to be one that is designed to be parsed. It used to read whatever
+ * the runner printed by default, which is the spec reporter on a terminal and something
+ * else otherwise; on 13 and 14 December that left a real failing test (a spec-style
+ * "✖ <test>" line) invisible, so a red tree filed nothing for two nights. TAP is the
+ * runner's own stable contract, and asking for it explicitly means a change of default
+ * reporter cannot blind the producer again.
+ */
+export const SUITE_REPORTER_ENV = '--test-reporter=tap';
+export function suiteEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const existing = (env['NODE_OPTIONS'] ?? '').trim();
+  return { ...env, NODE_OPTIONS: `${existing} ${SUITE_REPORTER_ENV}`.trim() };
+}
 
 export interface ProduceInput {
   workspaceId: string;
@@ -116,7 +133,7 @@ export interface HealthMeasurement {
  */
 export function measureHealth(input: ProduceInput): HealthMeasurement {
   const typecheck = input.run('npx', ['tsc', '--noEmit', '-p', 'tsconfig.json'], { cwd: input.apiDir, timeoutMs: input.typecheckTimeoutMs ?? 600_000 });
-  const suite = input.run('npm', ['test', '--silent'], { cwd: input.apiDir, timeoutMs: input.suiteTimeoutMs ?? 2_700_000 });
+  const suite = input.run('npm', ['test', '--silent'], { cwd: input.apiDir, timeoutMs: input.suiteTimeoutMs ?? 2_700_000, env: suiteEnv() });
   const build = input.run('npm', ['run', 'build', '--silent'], { cwd: input.apiDir, timeoutMs: input.buildTimeoutMs ?? 900_000 });
 
   // A check that ran out of time says nothing about the tree: its output is a partial

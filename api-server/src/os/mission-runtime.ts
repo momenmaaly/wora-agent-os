@@ -13,6 +13,7 @@ import { claimMissionLease, releaseMissionLease, recoverExpiredTaskLeases, recov
 import { executionBudgetSnapshot, type ExecutionBudgetSnapshot, chainBudgetStatus } from './execution-budget.js';
 import { resourcePressure } from './scheduler-ticks.js';
 import { modelRegistrySnapshot } from './model-registry.js';
+import { resolvePlannerConfig } from './planner.js';
 import { classifyFailure } from './evaluation-engine.js';
 import { getMissionOutcome } from './outcome-verification.js';
 import { redactSecrets } from './secrets.js';
@@ -136,6 +137,8 @@ export interface MasterMissionSpec {
 export interface ModelReadiness {
   verifiedLocal: number;
   verifiedAny: number;
+  /** A provider, a model and a key are configured, so a model call can actually be made. */
+  plannerConfigured: boolean;
   deterministicFallback: boolean;
   blocker: string | null;
 }
@@ -392,9 +395,17 @@ export function modelReadiness(env: NodeJS.ProcessEnv = process.env): ModelReadi
   const snapshot = modelRegistrySnapshot({ env });
   const verified = snapshot.models.filter((model) => model.status === 'verified');
   const verifiedLocal = verified.filter((model) => snapshot.providers.find((provider) => provider.id === model.provider)?.kind === 'local').length;
+  /* A planner that is configured with a provider, a model and a key can answer, whether
+     or not a discovery probe ever wrote a 'verified' row. The registry only marks a model
+     verified after a probe, and no block ever probes, so gating model work on 'verified'
+     alone meant no model-requiring item could ever run: every research item was blocked
+     with model_unavailable while a working Gemini key sat in the environment. That is
+     what starved the queue. */
+  const planner = resolvePlannerConfig(env);
+  const plannerConfigured = !('error' in planner);
   return {
-    verifiedLocal, verifiedAny: verified.length, deterministicFallback: true,
-    blocker: verifiedLocal || verified.length ? null : 'No verified local or remote model is available; deterministic CPU work continues.',
+    verifiedLocal, verifiedAny: verified.length, plannerConfigured, deterministicFallback: true,
+    blocker: verifiedLocal || verified.length || plannerConfigured ? null : 'No verified local or remote model is available; deterministic CPU work continues.',
   };
 }
 
@@ -408,7 +419,7 @@ function recomputeBacklogStatuses(workspaceId: string, masterId: string): Backlo
     const modelBlocked = item.status === 'blocked' && item.blockerReason.startsWith('model_unavailable');
     if (!['pending', 'ready'].includes(item.status) && !dependencyBlocked && !modelBlocked) continue;
     if (modelBlocked) {
-      if (model.verifiedLocal) {
+      if (model.verifiedLocal || model.plannerConfigured) {
         db.prepare("UPDATE os_master_mission_backlog SET status = 'pending', blocker_reason = '', updated_at = ? WHERE id = ?").run(nowIso(), item.id);
       }
       continue;
@@ -664,7 +675,7 @@ function createMissionForItem(item: BacklogItem, actor: string): string | null {
   }
   if (item.requiresModel) {
     const model = modelReadiness();
-    if (!model.verifiedLocal) {
+    if (!model.verifiedLocal && !model.plannerConfigured) {
       getOsDb().prepare("UPDATE os_master_mission_backlog SET status = 'blocked', blocker_reason = ?, updated_at = ? WHERE id = ?")
         .run(`model_unavailable: ${model.blocker ?? 'no verified local model'}`.slice(0, 500), nowIso(), item.id);
       recordMasterEvent(item.masterId, item.workspaceId, 'runtime.model_blocked', { backlogId: item.id, blocker: model.blocker }, item.id);
