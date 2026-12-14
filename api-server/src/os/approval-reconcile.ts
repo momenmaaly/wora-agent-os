@@ -28,6 +28,7 @@
 import { getOsDb, audit, newId, nowIso } from './db.js';
 import { listMissionApprovals, renewApproval, type ApprovalRecord } from './governance.js';
 import { announcedApprovalIds } from './approval-attention.js';
+import { currentCommit } from './execution-budget.js';
 
 /** Where the one permitted renewal per approval is recorded, per workspace. */
 const RENEWAL_KEY = 'approval.renewal';
@@ -91,8 +92,8 @@ function blockItem(input: {
     db.prepare("UPDATE os_master_mission_backlog SET status = 'blocked', blocker_reason = ?, updated_at = ? WHERE workspace_id = ? AND id = ? AND status IN ('pending','ready','running')")
       .run(input.reason.slice(0, 500), now, input.workspaceId, input.item.id);
   }
-  db.prepare("UPDATE os_missions SET status = 'failed', updated_at = ? WHERE workspace_id = ? AND id = ? AND status = 'awaiting_approval'")
-    .run(now, input.workspaceId, input.missionId);
+  db.prepare("UPDATE os_missions SET status = 'failed', commit_sha = ?, updated_at = ? WHERE workspace_id = ? AND id = ? AND status = 'awaiting_approval'")
+    .run(currentCommit(), now, input.workspaceId, input.missionId);
   recordEvent(input.item?.masterId ?? null, input.workspaceId, input.event, { missionId: input.missionId, approvalId: input.approvalId, reason: input.reason }, input.item?.id ?? null);
   audit(db, { workspaceId: input.workspaceId, actor: input.actor, action: input.event, subject: input.missionId, detail: { approvalId: input.approvalId, backlogId: input.item?.id ?? null, reason: input.reason } });
 }

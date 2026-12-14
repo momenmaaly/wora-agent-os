@@ -121,8 +121,16 @@ test('a failure that happens twice is filed once, and a second block does not fi
   assert.equal(first.suite, 'fail');
   assert.equal(first.filed, 1, first.notFiled.map((item) => item.why).join('; '));
   assert.equal(filed.length, 1);
+  // The filing bucket is named, not only counted: the same rule the flaky bucket follows.
+  // A count says work went into the queue; it cannot say which work, and on 14 December the
+  // payload said "filed 3" with no way to learn what those three were without the store.
+  assert.equal(first.filedList.length, 1, 'a filed failure must be named in the payload');
+  assert.equal(first.filedList[0]?.backlogId, 'bkl_1', 'the item it became is part of the record');
+  assert.match(first.filedList[0]?.file ?? '', /thing\.test\.ts/u);
+  assert.equal(first.filedList[0]?.kind, 'test-assertion');
   const second = produceHealth({ ...input, commit: 'c2' });
   assert.equal(second.filed, 0, 'the same fingerprint is not filed a second time');
+  assert.deepEqual(second.filedList, [], 'a block that filed nothing names nothing');
   assert.equal(filed.length, 1);
   assert.match(second.notFiled[0]?.why ?? '', /already filed as bkl_1/u);
 });

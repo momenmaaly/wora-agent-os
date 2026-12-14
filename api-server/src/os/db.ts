@@ -54,7 +54,8 @@ CREATE TABLE IF NOT EXISTS os_missions (
   chain_id TEXT,
   convergence_components_missing TEXT,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  commit_sha TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_os_missions_ws ON os_missions(workspace_id, created_at);
 
@@ -916,6 +917,11 @@ function migrate(db: OsDatabase): void {
   // Chain identity exists so the execution budget can cap a chain that spawns
   // without producing an artifact. Additive and idempotent, like every column above.
   if (!has('os_missions', 'chain_id')) db.exec('ALTER TABLE os_missions ADD COLUMN chain_id TEXT');
+  // The commit a mission reached its terminal status on. The consecutive-failure
+  // breaker reads it to tell a failure of the running code from a failure of code
+  // that is no longer here: without it, ten failures left by an older build latch
+  // the loop shut for good, because nothing autonomous can run to clear them.
+  if (!has('os_missions', 'commit_sha')) db.exec("ALTER TABLE os_missions ADD COLUMN commit_sha TEXT NOT NULL DEFAULT ''");
   if (!has('os_discoveries', 'chain_id')) db.exec('ALTER TABLE os_discoveries ADD COLUMN chain_id TEXT');
   // Which convergence components a mission was missing, written once at finalize
   // so ranking a chain is a query rather than JSON parsing inside a sort.

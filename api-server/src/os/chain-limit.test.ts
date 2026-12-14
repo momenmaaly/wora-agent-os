@@ -23,7 +23,7 @@ const { getOsDb, newId, nowIso, resetOsDbForTests } = await import('./db.js');
 const { autonomyTick, setAutonomyEnabled } = await import('./autonomy.js');
 const { ensureSeedAgents } = await import('./registry.js');
 const { recordFollowUpDiscovery } = await import('./research-followup.js');
-const { setExecutionBudget, getExecutionBudget, chainBudgetStatus } = await import('./execution-budget.js');
+const { setExecutionBudget, getExecutionBudget, chainBudgetStatus, currentCommit } = await import('./execution-budget.js');
 
 after(() => { resetOsDbForTests(); rmSync(TMP, { recursive: true, force: true }); });
 
@@ -31,9 +31,14 @@ function failedMission(workspaceId: string, chainId: string | null): string {
   const db = getOsDb();
   const id = newId('msn');
   const ts = nowIso();
-  db.prepare(`INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, chain_id, outcome_status, outcome_evidence, created_at, updated_at)
-    VALUES (?, ?, ?, 'failed', 'mission-runtime', ?, 'failed', ?, ?, ?)`)
-    .run(id, workspaceId, `failed fixture ${id}`, chainId, JSON.stringify({ convergence: { standard: 'code-change', converged: false, reasons: [] } }), ts, ts);
+  // The commit is stamped here because production stamps it: a mission reaches a terminal
+  // status through finalizeMission, which records the commit it failed on, and the
+  // workspace backstop counts only failures from the commit that is running. A fixture
+  // without it would describe a row production never writes, and the backstop these tests
+  // are about would read it as stale.
+  db.prepare(`INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, chain_id, outcome_status, outcome_evidence, commit_sha, created_at, updated_at)
+    VALUES (?, ?, ?, 'failed', 'mission-runtime', ?, 'failed', ?, ?, ?, ?)`)
+    .run(id, workspaceId, `failed fixture ${id}`, chainId, JSON.stringify({ convergence: { standard: 'code-change', converged: false, reasons: [] } }), currentCommit(), ts, ts);
   return id;
 }
 

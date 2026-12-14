@@ -40,6 +40,12 @@ export interface ExecutionBudgetSnapshot {
     costUsdToday: number;
     costUsdThisMonth: number;
     consecutiveFailures: number;
+    /** Failures from an older commit: consecutive with the live ones, but not evidence about this code. */
+    consecutiveFailuresStale: number;
+    /** The commit the running code says it is, as the breaker reads it. */
+    headCommit: string;
+    /** Where the live streak ended: the first failure recorded on a different commit. */
+    commitBoundary: { missionId: string; commit: string } | null;
   };
   generatedAt: string;
   limitations: string[];
@@ -176,6 +182,58 @@ function budgetStopReason(limits: ExecutionBudget, usage: ExecutionBudgetSnapsho
   return null;
 }
 
+/**
+ * The commit the running code was built from, as the breaker has to read it.
+ *
+ * The block workflow passes it as WORA_BLOCK_COMMIT; the proof scripts pass
+ * WORA_GIT_COMMIT. A runner with none of them says `unknown`, and `unknown`
+ * matches `unknown`: a missing variable must not switch the breaker off.
+ */
+export function currentCommit(env: NodeJS.ProcessEnv = process.env): string {
+  const raw = (env['WORA_GIT_COMMIT'] ?? env['GIT_COMMIT'] ?? env['WORA_BLOCK_COMMIT'] ?? '').trim();
+  return raw || 'unknown';
+}
+
+export interface ConsecutiveFailureStreak {
+  headCommit: string;
+  /** Failures in a row that the commit currently running produced. These are the ones that count. */
+  counted: number;
+  /** Failures in the same run that an older (or unrecorded) commit produced. These are not. */
+  discarded: number;
+  /** The first failure the live streak stopped at, named so a reader can see where the line was drawn. */
+  boundary: { missionId: string; commit: string } | null;
+  limit: number;
+}
+
+/**
+ * Consecutive failed autonomous missions, split by the commit that produced them.
+ *
+ * This counter measures the code under test, not all history. Ten failures left by a
+ * build that is no longer running say nothing about the build that is: on 14 December
+ * they latched the loop shut for good, because the drain is refused before it can
+ * create the mission that would clear the streak. So the walk stops counting at the
+ * first failure whose commit differs from the running commit, and what it skipped is
+ * reported instead of silently dropped.
+ */
+export function consecutiveFailureStreak(workspaceId: string, options: { headCommit?: string } = {}): ConsecutiveFailureStreak {
+  const headCommit = options.headCommit ?? currentCommit();
+  const limit = getExecutionBudget(workspaceId).maxConsecutiveFailures;
+  const rows = getOsDb().prepare(`SELECT id, status, commit_sha FROM os_missions
+    WHERE workspace_id = ? AND requested_by IN ('autonomy','mission-runtime')
+    ORDER BY created_at DESC LIMIT 50`).all(workspaceId) as Array<{ id: string; status?: string; commit_sha?: string | null }>;
+  let counted = 0;
+  let discarded = 0;
+  let boundary: { missionId: string; commit: string } | null = null;
+  for (const row of rows) {
+    if (row.status !== 'failed') break;
+    const commit = String(row.commit_sha ?? '').trim() || 'unknown';
+    if (boundary === null && commit === headCommit) { counted += 1; continue; }
+    if (boundary === null) boundary = { missionId: row.id, commit };
+    discarded += 1;
+  }
+  return { headCommit, counted, discarded, boundary, limit };
+}
+
 export interface ChainBudgetStatus {
   chainId: string;
   allowed: boolean;
@@ -234,12 +292,7 @@ export function executionBudgetSnapshot(workspaceId: string, options: { nowMs?: 
   const completedResearchMs = completedResearchRuntimeMs(workspaceId, sinceMs, nowMs);
   const activeResearchMs = activeResearchRuntimeMs(workspaceId, sinceMs, nowMs);
   const researchRuntimeMs = completedResearchMs + activeResearchMs;
-  const recentMissions = db.prepare(`SELECT status FROM os_missions WHERE workspace_id = ? AND requested_by IN ${autonomousRequesters} ORDER BY created_at DESC LIMIT 50`).all(workspaceId) as Array<{ status: string }>;
-  let consecutiveFailures = 0;
-  for (const mission of recentMissions) {
-    if (mission.status !== 'failed') break;
-    consecutiveFailures += 1;
-  }
+  const streak = consecutiveFailureStreak(workspaceId);
   const usageView = {
     missionsToday, taskRunsToday,
     aiTokensToday: Number(usage.tokens ?? 0),
@@ -248,7 +301,10 @@ export function executionBudgetSnapshot(workspaceId: string, options: { nowMs?: 
     researchRuntimeCompletedMinutesToday: Number((completedResearchMs / 60_000).toFixed(2)),
     costUsdToday: Number(Number(usage.cost ?? 0).toFixed(6)),
     costUsdThisMonth: Number(Number(monthlyUsage.cost ?? 0).toFixed(6)),
-    consecutiveFailures,
+    consecutiveFailures: streak.counted,
+    consecutiveFailuresStale: streak.discarded,
+    headCommit: streak.headCommit,
+    commitBoundary: streak.boundary,
   };
   const stopReason = budgetStopReason(limits, usageView);
   return {
@@ -259,6 +315,7 @@ export function executionBudgetSnapshot(workspaceId: string, options: { nowMs?: 
       'The budget stops new autonomous work. Owner-created missions and explicit recovery remain available.',
       'Missions created by the autonomy loop or the durable master-mission runtime consume the autonomous mission/task-run budget; owner-created missions do not.',
       'A daily task-run limit is derived from maxMissionsPerDay × maxTaskRunsPerMission; per-mission enforcement is applied by the worker.',
+      'The consecutive-failure breaker counts only failures recorded on the commit that is running; failures left by an older commit are reported as stale and do not arm it.',
       'Research runtime includes completed run durations and active lease time, capped at lease expiry. A zero cost limit blocks only actual estimated spend; it does not block free deterministic work.',
       'The monthly cost cap is enforced over the current UTC calendar month and defaults to USD 30; it is an estimated-spend guardrail, not a billing system.',
     ],

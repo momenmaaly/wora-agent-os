@@ -26,6 +26,7 @@ process.env['WORA_RESOURCE_MIN_FREE_DISK_MB'] = '0';
 const { getOsDb, resetOsDbForTests } = await import('./db.js');
 const { getMissionDetail } = await import('./orchestrator.js');
 const { registerMasterMission, missionRuntimeTick } = await import('./mission-runtime.js');
+const { currentCommit } = await import('./execution-budget.js');
 
 const WS = 'plan-truth';
 
@@ -54,6 +55,13 @@ test('a model-required item never reaches a completed outcome on a deterministic
     assert.notEqual(detail.status, 'completed', `a model-required item completed on a deterministic plan: ${detail.summary}`);
     assert.equal(detail.status, 'failed', `expected failed, got ${detail.status}`);
     assert.match(detail.summary, /deterministic planner/u, `the record must name the fallback: ${detail.summary}`);
+
+    // And the failure is stamped with the commit that produced it. The consecutive-failure
+    // breaker counts only failures from the running commit, so a row written without one
+    // would be read as stale and could never arm it: the stamp is what keeps the breaker
+    // pointed at the code under test rather than at history.
+    const stamped = getOsDb().prepare('SELECT commit_sha FROM os_missions WHERE id = ?').get(tick.missionId!) as { commit_sha?: string };
+    assert.equal(stamped.commit_sha, currentCommit(), 'a terminal mission must record the commit it failed on');
 
     // And nothing anywhere in the store says the work was done.
     const completed = getOsDb().prepare("SELECT id FROM os_missions WHERE workspace_id = ? AND status = 'completed'").all(WS) as Array<{ id: string }>;
