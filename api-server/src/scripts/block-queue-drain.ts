@@ -46,6 +46,16 @@ try {
     openAfter: openCount(result.after.items),
     executed: executed.length,
     items,
+    // Every tick's action and reason, not only the ones that executed. Block 31 spent its
+    // whole cap on twelve ticks that executed nothing and the line could not say what they
+    // did: the only record of a no-op tick was the count. Reasons are bounded here because
+    // this is a log line, and the point is to tell a blocked queue from an idle one.
+    ticks: result.ticks.map((tick) => ({
+      tick: tick.tick,
+      action: tick.action,
+      reason: String(tick.reason ?? '').slice(0, 160),
+      backlogId: tick.backlogId ?? null,
+    })),
     drained: result.drained,
     stoppedBecause: result.stoppedBecause,
     blockedBy: result.blockedBy,
