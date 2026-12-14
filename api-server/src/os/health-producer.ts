@@ -83,6 +83,13 @@ export interface HealthReport {
   flaky: number;
   filed: number;
   notFiled: Array<{ file: string; kind: string; why: string }>;
+  /**
+   * The failures that did not reproduce when the same test was run alone again, named
+   * rather than counted. This is the one bucket where a real failure can disappear: it is
+   * recorded and never filed, so a reader who sees only a number cannot tell a genuine
+   * flake from a red that was re-run into a green.
+   */
+  flakyList: Array<{ file: string; kind: string; test: string; why: string }>;
 }
 
 const escapePattern = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
@@ -205,6 +212,12 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
     failures: measured.failures.length,
     reproduced: measured.reproduced.length,
     flaky: recorded.flaky,
+    flakyList: measured.flaky.map((failure) => ({
+      file: safeRepoPath(failure.file) ?? failure.file,
+      kind: failure.kind,
+      test: failure.test ?? '',
+      why: 'failed in the suite run and passed when the same test was run alone again, so it was recorded and not filed',
+    })),
     filed,
     notFiled,
   };

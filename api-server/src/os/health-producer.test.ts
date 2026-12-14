@@ -139,6 +139,12 @@ test('a failure that does not happen twice is recorded as flaky and never filed'
   assert.equal(report.flaky, 1);
   assert.equal(listFindings('ws3', 'flaky').length, 1);
   assert.equal(listFindings('ws3', 'open').length, 0);
+  // A flake is the one bucket where a real failure can disappear, so it is named rather
+  // than counted: the file, the test, and the re-run outcome that made it a flake.
+  assert.equal(report.flakyList.length, 1);
+  assert.equal(report.flakyList[0]?.file, 'src/os/thing.test.ts', 'the file is named, repository-relative');
+  assert.ok((report.flakyList[0]?.test ?? '').length > 0, 'the test that flaked is named');
+  assert.match(report.flakyList[0]?.why ?? '', /passed when the same test was run alone again/u);
 });
 
 test('a typecheck failure is filed without a re-run, because it is deterministic', () => {
