@@ -17,10 +17,18 @@ process.env['NODE_ENV'] = 'test';
 const { runModelPlanner } = await import('./planner.js');
 const { workspacePath } = await import('./workspace.js');
 
+// A repair objective now needs a plan that can change source, so the stub plan carries the
+// repair the objective asks for alongside the task under test. The anchoring assertions are
+// about that first task, which is unchanged.
 const reply = (toolInput: Record<string, unknown>, tool = 'cloud.exec'): string => JSON.stringify({
   tasks: [{
     title: 'Run the repository tests', objective: 'Run npm test in the mri repository.', specialization: 'software_engineer',
     tool, toolInput, dependsOn: [], acceptance: ['tests run'], detail: 'Run the suite.',
+  }, {
+    title: 'Repair the alias default', objective: 'Apply the fix the tests prove.', specialization: 'software_engineer',
+    tool: 'code.repair',
+    toolInput: { repoPath: 'mri', defect: 'the alias default is wrong', patch: '--- a/src/alias.mjs\n+++ b/src/alias.mjs', testPath: 'test/alias.test.mjs' },
+    dependsOn: [0], acceptance: ['tests pass after the patch'], detail: 'Bounded repair.',
   }],
   assumptions: [], risks: [],
 });

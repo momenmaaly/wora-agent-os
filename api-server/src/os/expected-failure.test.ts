@@ -70,7 +70,7 @@ test('a mission can reproduce a defect, and a declaration that does not match st
   });
 
   const good = createMission({
-    workspaceId: 'window', objective: 'Reproduce then repair the add() defect.', actor: 'window',
+    workspaceId: 'window', objective: 'Reproduce the add() failure.', actor: 'window',
     plan: [reproduce({ exitCode: 1, outputIncludes: MARKER })] as never,
     planProvenance: { source: 'model', provider: 'stub', model: 'stub' } as never,
   });
@@ -79,7 +79,7 @@ test('a mission can reproduce a defect, and a declaration that does not match st
   assert.equal(goodTask.status, 'completed', 'a declared expected failure completes the task');
 
   const bad = createMission({
-    workspaceId: 'window', objective: 'Reproduce the add() defect with the wrong expectation.', actor: 'window',
+    workspaceId: 'window', objective: 'Reproduce the add() failure with the wrong expectation.', actor: 'window',
     plan: [reproduce({ exitCode: 0 })] as never,
     planProvenance: { source: 'model', provider: 'stub', model: 'stub' } as never,
   });

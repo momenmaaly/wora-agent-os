@@ -8,7 +8,8 @@
  */
 import { reconcileApprovals } from './approval-reconcile.js';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
-import { createMission, executeMission, getMissionDetail, pauseMission, resumeMission, cancelMission, type PlanTask } from './orchestrator.js';
+import { isRepairObjective } from './repair-plan-guard.js';
+import { createMission, createPlannedMission, executeMission, getMissionDetail, pauseMission, resumeMission, cancelMission, type PlanTask } from './orchestrator.js';
 import { claimMissionLease, releaseMissionLease, recoverExpiredTaskLeases, recoverExpiredMissionLeases, getExecutionLimits } from './task-queue.js';
 import { executionBudgetSnapshot, type ExecutionBudgetSnapshot, chainBudgetStatus } from './execution-budget.js';
 import { resourcePressure } from './scheduler-ticks.js';
@@ -658,7 +659,7 @@ function prescribedPlan(item: BacklogItem): PlanTask[] | null {
   }
 }
 
-function createMissionForItem(item: BacklogItem, actor: string): string | null {
+async function createMissionForItem(item: BacklogItem, actor: string): Promise<string | null> {
   const budget = executionBudgetSnapshot(item.workspaceId);
   if (!budget.allowed) {
     recordMasterEvent(item.masterId, item.workspaceId, 'runtime.budget_blocked', { reason: budget.stopReason, backlogId: item.id }, item.id);
@@ -700,13 +701,42 @@ function createMissionForItem(item: BacklogItem, actor: string): string | null {
      binds the item, and a plan erased here would let the retry path substitute
      a different one. */
   const plan = prescribedPlan(item);
-  const missionId = createMission({
-    workspaceId: item.workspaceId, objective: item.objective, actor,
-    requestedBy: 'mission-runtime', track: item.track ?? undefined,
-    correlationId: `mission-runtime:${item.masterId}:${item.id}`,
-    chainId,
-    ...(plan ? { plan } : {}),
-  });
+  /* A repair is planned by the model, everything else deterministically. The deterministic
+     planner has no repair plan and cannot have one - reading code is the thing it cannot do -
+     so a repair item routed to it can only produce a plan that cannot change source or a
+     refusal. Only repairs take the model route: the queue does not spend a call on an item
+     the deterministic builder plans correctly, and the guard still refuses a model plan that
+     cannot change source, so the routing does not bypass it. */
+  const planWithModel = !plan && isRepairObjective(item.objective) && item.kind !== 'recovery';
+  let missionId: string;
+  try {
+    missionId = planWithModel
+      ? (await createPlannedMission({
+        workspaceId: item.workspaceId, objective: item.objective, actor,
+        requestedBy: 'mission-runtime', track: item.track ?? undefined,
+        correlationId: `mission-runtime:${item.masterId}:${item.id}`,
+        chainId,
+      })).missionId
+      : createMission({
+        workspaceId: item.workspaceId, objective: item.objective, actor,
+        requestedBy: 'mission-runtime', track: item.track ?? undefined,
+        correlationId: `mission-runtime:${item.masterId}:${item.id}`,
+        chainId,
+        ...(plan ? { plan } : {}),
+      });
+  } catch (error) {
+    // A plan the repair guard refuses never becomes a mission. The item is failed with the
+    // refusal as its reason rather than left ready, so the queue does not retry a plan that
+    // cannot work, and the block reports a refusal instead of a mission that did nothing.
+    const refusal = error as Error & { code?: string };
+    if (refusal.code !== 'repair_plan_refused') throw error;
+    const message = refusal.message.replace(/^plan refused: /u, '').slice(0, 900);
+    getOsDb().prepare("UPDATE os_master_mission_backlog SET status = 'failed', blocker_reason = ?, updated_at = ? WHERE id = ?")
+      .run(`repair_plan_refused: ${message}`.slice(0, 1000), nowIso(), item.id);
+    recordMasterEvent(item.masterId, item.workspaceId, 'backlog.refused', { backlogId: item.id, reason: 'repair_plan_refused', detail: message.slice(0, 500) }, item.id);
+    audit(getOsDb(), { workspaceId: item.workspaceId, actor, action: 'mission_runtime.plan.refused', subject: item.id, detail: { reason: 'repair_plan_refused' } });
+    return null;
+  }
   getOsDb().prepare('UPDATE os_master_mission_backlog SET mission_id = ?, status = ?, evidence = ?, updated_at = ? WHERE id = ?')
     .run(missionId, 'running', JSON.stringify({ ...(plan ? { plan } : {}), missionId, createdAt: nowIso() }), nowIso(), item.id);
   recordMasterEvent(item.masterId, item.workspaceId, 'mission.created', { missionId, backlogId: item.id, objective: item.objective.slice(0, 500) }, item.id);
@@ -821,7 +851,7 @@ export async function missionRuntimeTick(input: {
   }
   const claimed = claimBacklogItem(workspaceId, next.id);
   if (!claimed) return { ...result, action: 'none', reason: 'backlog item was claimed by another worker' };
-  const missionId = createMissionForItem(claimed, actor);
+  const missionId = await createMissionForItem(claimed, actor);
   if (!missionId) {
     const item = listBacklog(workspaceId, master.id).find((candidate) => candidate.id === claimed.id);
     return { ...result, acted: true, action: 'blocked', backlogId: claimed.id, reason: item?.blockerReason || 'mission creation was blocked' };

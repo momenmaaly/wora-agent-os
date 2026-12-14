@@ -13,8 +13,19 @@
  */
 
 import { protectedWriteViolations } from './protected-writes.js';
+import { getTool } from './tools.js';
 
 const REPAIR_OBJECTIVE = /\b(repair|fix|bug|defect|regression)\b/iu;
+
+/**
+ * Whether this objective is a repair. Exported because the queue needs the same reading to
+ * route it: the deterministic planner cannot repair anything, so a repair item planned by it
+ * can only produce a plan that cannot change source or a refusal, and a refusal that never
+ * becomes work is a loop that does nothing.
+ */
+export function isRepairObjective(objective: string): boolean {
+  return REPAIR_OBJECTIVE.test(objective);
+}
 const SOURCE_PATH = /\.(mjs|cjs|js|jsx|ts|tsx|py|go|rs|java|rb|php|cs|c|cc|cpp|h|hpp|sh)$/iu;
 
 export interface GuardTask {
@@ -25,6 +36,18 @@ export interface GuardTask {
 export interface RepairGuardViolation {
   index: number;
   message: string;
+}
+
+/**
+ * Whether a tool can change a file at all, asked of the registry rather than of a list
+ * here: a tool declares what it may do with its permission, and `workspace:write` is that
+ * declaration. The alternative - naming the tools that cannot repair - is a list that goes
+ * stale the moment someone adds a tool, and it would let every future tool of that shape
+ * through. This is the positive requirement, so anything not declared able to write fails
+ * it by name.
+ */
+export function toolCanChangeSource(toolId: string): boolean {
+  return getTool(toolId)?.permission === 'workspace:write';
 }
 
 function pathOf(task: GuardTask): string {
@@ -51,7 +74,6 @@ export function repairPlanViolations(objective: string, tasks: GuardTask[]): Rep
   const writes = tasks
     .map((task, index) => ({ task, index }))
     .filter(({ task }) => task.tool === 'cloud.write_file' && SOURCE_PATH.test(pathOf(task)));
-  if (!writes.length) return [];
   if (hasRepair) {
     // A repair plan may also write a new file, as long as the fix itself is the
     // repair. Only a plan whose source changes are all hand-written writes is
@@ -61,8 +83,24 @@ export function repairPlanViolations(objective: string, tasks: GuardTask[]): Rep
     const writesOutsideRepo = writes.filter(({ task }) => !pathOf(task).startsWith(repairedPath));
     if (!repairedPath || !writesOutsideRepo.length) return [];
   }
-  return writes.map(({ index, task }) => ({
-    index,
-    message: `tasks.${index}: this objective is a repair, and a source fix cannot be planned with cloud.write_file (${pathOf(task)}). Plan the fix with code.repair: repoPath, defect, patch as a unified diff, testPath, and sourcePath - the repository-relative path of the file the fix belongs in, which is the file the repair candidate is shown and returns corrected. It reproduces the defect, applies the diff, runs the target and regression tests, and records the diff as an artifact.`,
-  }));
+  if (writes.length) {
+    return writes.map(({ index, task }) => ({
+      index,
+      message: `tasks.${index}: this objective is a repair, and a source fix cannot be planned with cloud.write_file (${pathOf(task)}). Plan the fix with code.repair: repoPath, defect, patch as a unified diff, testPath, and sourcePath - the repository-relative path of the file the fix belongs in, which is the file the repair candidate is shown and returns corrected. It reproduces the defect, applies the diff, runs the target and regression tests, and records the diff as an artifact.`,
+    }));
+  }
+  // The positive requirement: a repair objective must contain at least one task whose tool
+  // can change a file. On 14 December a repair objective ran a one-task plan that created
+  // an agent - a plan that could never repair anything - and every gate let it through,
+  // because the only rule here was about cloud.write_file. This closes that shape and every
+  // future tool like it, without naming a single bad tool.
+  const canChange = tasks.filter((task) => task.tool && toolCanChangeSource(task.tool));
+  if (canChange.length === 0) {
+    const chosen = [...new Set(tasks.map((task) => task.tool ?? '(no tool)'))].join(', ');
+    return [{
+      index: 0,
+      message: `this objective is a repair, and nothing in this plan can change source: it plans ${chosen}. A repair must contain at least one task whose tool can modify a file, and code.repair is the one that does it properly (repoPath, defect, patch as a unified diff, testPath, sourcePath): it applies the diff, runs the target and regression tests, and records the diff as an artifact.`,
+    }];
+  }
+  return [];
 }

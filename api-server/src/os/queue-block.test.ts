@@ -21,6 +21,7 @@ process.env['WORA_RESOURCE_MIN_FREE_DISK_MB'] = '0';
 
 const { readQueue, seedQueueItem, drainQueue, summarizeQueue } = await import('./queue-block.js');
 const { registerMasterMission } = await import('./mission-runtime.js');
+const { getMissionDetail } = await import('./orchestrator.js');
 
 test('a queued item is executed by one drain, and the queue says so before and after', { timeout: 60_000 }, async () => {
   const ws = 'queue-block-drain';
@@ -94,4 +95,25 @@ test('a drain stops on an item that cannot run in this block instead of spending
   const summary = summarizeQueue(result.after) as { items: Array<Record<string, unknown>> };
   assert.ok(summary.items.some((item) => typeof item['blockedBecause'] === 'string'), 'a blocked item carries its reason into the QUEUE_DRAIN line');
   assert.equal(master.id, result.after.masterId);
+});
+
+test('a drained mission records who wrote its plan, so the block summary can say it', { timeout: 60_000 }, async () => {
+  // Block 30 could not answer the only question that mattered about it - were those plans
+  // authored or did they fall back - because the answer lived in the sealed store. The
+  // answer is in the plan version's own provenance, which the drain now prints and the
+  // summary records.
+  const ws = 'queue-block-provenance';
+  const seeded = seedQueueItem({ workspaceId: ws, actor: 'test' });
+  const result = await drainQueue({ workspaceId: ws, actor: 'test', maxTicks: 2 });
+  const item = result.after.items.find((entry) => entry.id === seeded.item.id)!;
+  assert.ok(item.missionId, 'the item must carry the mission that executed it');
+  const detail = getMissionDetail(ws, item.missionId!);
+  const version = detail?.planVersions?.[detail.planVersions.length - 1];
+  assert.ok(version, 'the plan version must be recorded');
+  assert.equal(version.planner?.source, 'deterministic', 'no provider is configured here, so the plan fell back and the record must say so');
+  // A plan with no model behind it is 'deterministic' whether the model was never asked
+  // or was asked and failed; fallbackReason is what separates those two, and it is null
+  // here because no provider was configured to ask.
+  assert.equal(version.planner?.modelPlanAccepted, false, 'no model plan was accepted');
+  assert.equal(version.planner?.provider ?? null, null, 'no provider was involved');
 });

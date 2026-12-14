@@ -34,7 +34,7 @@ test('a failed fixture reproduce task prints its command, provider, exit code, s
   mkdirSync(path.join(repo, 'src'), { recursive: true });
   writeFileSync(path.join(repo, 'src', 'parse.mjs'), 'export const parseCount = Number;\n');
   const missionId = createMission({
-    workspaceId: WS, objective: 'Repair the defect in fx-parse/src/parse.mjs. The failing test is test/parse.test.mjs.', actor: WS,
+    workspaceId: WS, objective: 'Reproduce the failing test in fx-parse/src/parse.mjs. The test is test/parse.test.mjs.', actor: WS,
     plan: [{
       title: 'Reproduce', objective: 'run it', specialization: 'software_engineer', tool: 'cloud.exec',
       toolInput: { command: 'node --test test/parse.test.mjs', cwd: 'fx-parse', expect: { exitCode: 1, outputIncludes: 'WINDOW-DEFECT-parse' } },

@@ -137,7 +137,18 @@ test('a re-plan that writes the test is refused and recorded, and the retry keep
     provider: 'test', model: 'test',
   }));
 
-  const missionId = createMission({ workspaceId: ws, objective: 'Repair the defect in src/clamp.mjs', actor: 'test' });
+  // The plan is passed at creation: a repair objective whose plan cannot change source is
+  // now refused where a plan becomes a mission, and this fixture used to create the mission
+  // first and install its code.repair task second.
+  const missionId = createMission({
+    workspaceId: ws, objective: 'Repair the defect in src/clamp.mjs', actor: 'test',
+    plan: [{
+      title: 'Repair clamp()', objective: 'Make clamp apply the lower bound.', specialization: 'software_engineer',
+      tool: 'code.repair',
+      toolInput: { repoPath: 'fixture-clamp', defect: 'clamp() never applies the lower bound', testPath: 'test/clamp.test.mjs', patch: '--- a/src/clamp.mjs\n+++ b/src/clamp.mjs' },
+      dependsOn: [], acceptance: ['test/clamp.test.mjs passes'], detail: 'replan fixture',
+    }] as never,
+  });
   // A code.repair task whose first attempt fails, so the re-plan is the thing
   // under test rather than the fixture.
   forceTask(ws, missionId, 'code.repair', {

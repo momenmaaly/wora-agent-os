@@ -41,6 +41,13 @@ export interface BlockQueueRun {
   failure: string | null;
   budgetMs: number;
   spentMs: number;
+  /**
+   * One entry per executed mission: who wrote its plan (model or the deterministic
+   * fallback), with which provider and model, and which tools it planned. A block's
+   * most important fact is whether its plans were authored or fell back, and this is
+   * what makes that readable from the uploaded summary instead of only from the store.
+   */
+  plans?: Array<Record<string, unknown>>;
 }
 
 export interface BlockRecord {
