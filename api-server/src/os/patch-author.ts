@@ -123,7 +123,14 @@ export function checkSources(sources: PatchAuthorSource[] | undefined): string[]
     if (!source.content.trim()) issues.push(`the source for ${source.path || '(no path)'} is empty`);
     total += source.content.length;
   }
-  if (total > MAX_SOURCE_CHARS) issues.push(`the source files total ${total} characters; at most ${MAX_SOURCE_CHARS} are accepted`);
+  if (total > MAX_SOURCE_CHARS) {
+    // Name the file and its size, so a later reader sees a design limit rather than a
+    // model that failed: the cap is what keeps a returned file inside the reply ceiling.
+    const over = list.filter((source) => source.content.length > 0).sort((a, b) => b.content.length - a.content.length)[0];
+    issues.push(over && over.content.length > MAX_SOURCE_CHARS
+      ? `${over.path} is ${over.content.length.toLocaleString('en-US')} characters; at most ${MAX_SOURCE_CHARS.toLocaleString('en-US')} are accepted, because the file has to fit in the reply`
+      : `the source files total ${total} characters; at most ${MAX_SOURCE_CHARS} are accepted`);
+  }
   return issues;
 }
 

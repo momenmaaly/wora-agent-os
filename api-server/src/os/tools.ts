@@ -1740,6 +1740,9 @@ const codeRepairSchema = z.object({
   patch: z.string().min(1).max(256_000),
   testPath: z.string().min(1).max(500),
   regressionPath: z.string().min(1).max(500).optional(),
+  /** The file the repair changes, repository-relative. The candidate drawer reads it and
+   *  asks the model for the corrected file; the tool itself only carries it. */
+  sourcePath: z.string().min(1).max(500).optional(),
 }).strict();
 
 /**
@@ -1783,7 +1786,7 @@ const codeRepairTool: ToolDefinition = {
     properties: {
       repo: { type: 'string' }, missionId: { type: 'string' },
       repoPath: { type: 'string' }, defect: { type: 'string' }, patch: { type: 'string' },
-      testPath: { type: 'string' }, regressionPath: { type: 'string' },
+      testPath: { type: 'string' }, regressionPath: { type: 'string' }, sourcePath: { type: 'string' },
     },
     required: ['defect', 'patch', 'testPath'], additionalProperties: false,
   },
@@ -1793,6 +1796,10 @@ const codeRepairTool: ToolDefinition = {
   environment: 'host',
   timeoutMs: 120_000,
   async execute(input: z.infer<typeof codeRepairSchema>, ctx) {
+    // sourcePath is the drawer's input, not the repair engine's: it says which file the
+    // model was shown. Repairing is unchanged by it, so it is taken out here rather than
+    // handed to an engine that has no use for it.
+    const { sourcePath: _sourcePath, ...repair } = input;
     // A bare name in `repo` is not an owner/repo checkout request; resolve it in
     // the workspace instead of sending it to the mirror.
     const bareRepo = input.repo && !/^[^/]+\/[^/]+$/u.test(input.repo) ? resolveRequestedRepo(ctx.workspaceId, input.repo) : null;
@@ -1812,11 +1819,11 @@ const codeRepairTool: ToolDefinition = {
         }),
       )
       : await (async () => {
-        if (bareRepo) return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...input, repoPath: bareRepo });
+        if (bareRepo) return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...repair, repoPath: bareRepo });
         if (!input.repoPath) throw new Error('code.repair needs either repo or repoPath');
         // A name the workspace can resolve itself is not a failure.
         const resolved = resolveRequestedRepo(ctx.workspaceId, input.repoPath);
-        return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...input, repoPath: resolved ?? input.repoPath });
+        return repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...repair, repoPath: resolved ?? input.repoPath });
       })();
     recordRepairArtifact(ctx, result);
     return result;
