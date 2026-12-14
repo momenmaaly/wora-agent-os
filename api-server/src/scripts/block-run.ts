@@ -65,7 +65,14 @@ const DEFECTS = JSON.parse(execFileSync('npx', ['tsx', 'src/scripts/window-run.t
  * from a block with nothing to do.
  */
 const DRAIN_BUDGET_MS = Math.min(120_000, Math.max(30_000, Math.round(BUDGET_MINUTES * 60_000 * 0.02)));
-const DRAIN_MAX_TICKS = 3;
+/* Twelve, not three. Three was chosen when the queue was expected to be short; on
+   14 December it was not. Block 29 executed the three oldest items - all of them filed by
+   earlier blocks and blocked for hours - spent its whole cap on them, and never reached
+   the three items its own generator had just filed, while the drain had used 0.01 of its
+   2-minute budget. A block that files work it never looks at is the defect the owner
+   named. The budget still bounds the drain: twelve ticks cannot run past it, and a drain
+   that stops on the budget says so. */
+const DRAIN_MAX_TICKS = 12;
 
 mkdirSync(DIR, { recursive: true });
 
