@@ -30,11 +30,15 @@ const repoPath = flag('repo-path');
 const testPath = flag('test-path');
 const defect = flag('defect');
 if (!repoPath || !defect) {
-  console.error('usage: author-patch.ts --repo-path <path> --defect <text> [--test-path <path>] [--failing-output-file <path>] [--source-file <path-in-repo>=<file-on-disk>]... [--max-files <n>]');
+  console.error('usage: author-patch.ts --repo-path <path> --defect <text> [--test-path <path>] [--failing-output-file <path>] [--source-file <path-in-repo>=<file-on-disk>]... [--max-files <n>] [--output file|diff]');
   process.exit(2);
 }
 const failingOutputFile = flag('failing-output-file');
 const maxFiles = Number(flag('max-files') ?? '') || undefined;
+// file (default) asks for the whole corrected file and builds the diff here; diff asks the
+// model for a unified diff directly. The flag exists so the two can be compared.
+const outputFlag = flag('output');
+const output = outputFlag === 'diff' ? 'diff' : 'file';
 
 /**
  * The faulty source itself, by value: --source-file <path-in-repo>=<file-on-disk>,
@@ -79,13 +83,14 @@ const result = await authorPatch({
   ...(failingOutputFile ? { failingOutput: readFileSync(failingOutputFile, 'utf8') } : {}),
   ...(maxFiles ? { maxFiles } : {}),
   ...(sources.length > 0 ? { sources } : {}),
+  output,
 });
 
 // The cost line is what the bench records: the provider's own token counts and the
 // model that answered. When the provider reports no usage the author falls back to an
 // estimate, and this says which it was.
 console.log(`AUTHOR_CALL ${JSON.stringify({
-  ok: result.ok, reason: result.reason ?? null, provider: result.provider, model: result.model,
+  ok: result.ok, reason: result.reason ?? null, output, provider: result.provider, model: result.model,
   inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens,
   // The provider's own numbers as they came back, not the author's estimate, so a refusal
   // can be told apart from a call that never produced anything.
@@ -97,4 +102,5 @@ console.log(`AUTHOR_CALL ${JSON.stringify({
   rawReply: result.rawReply ?? null,
 })}`);
 if (result.ok) console.log(result.patch);
+else if (result.candidate !== undefined) console.log(`AUTHOR_CANDIDATE_CHARS ${result.candidate.length}`);
 else process.exitCode = 1;

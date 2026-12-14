@@ -58,6 +58,11 @@ on:
         required: false
         type: string
         default: '4'
+      output:
+        description: 'What the author is asked for: "file" (default) returns the whole corrected file and the diff is built here; "diff" asks for a unified diff directly.'
+        required: false
+        type: string
+        default: 'file'
 
 permissions:
   contents: read
@@ -135,12 +140,18 @@ jobs:
           FAILING: ${{ inputs.failing_output }}
           REPO_PATH: ${{ inputs.repo_path }}
           MAX_FILES: ${{ inputs.max_files }}
+          AUTHOR_OUTPUT: ${{ inputs.output }}
           TEST_PATH: ${{ inputs.test_path }}
           FAULTY_PATH: ${{ inputs.faulty_path }}
         run: |
           set -eu
           out="${RUNNER_TEMP}/author.out"
-          args=(--repo-path "$REPO_PATH" --defect "$DEFECT" --max-files "$MAX_FILES")
+          out_mode="${AUTHOR_OUTPUT:-file}"
+          case "$out_mode" in
+            file|diff) ;;
+            *) echo "::error::output must be file or diff, got ${out_mode}"; exit 1 ;;
+          esac
+          args=(--repo-path "$REPO_PATH" --defect "$DEFECT" --max-files "$MAX_FILES" --output "$out_mode")
           if [ -n "$(printf '%s' "$TEST_PATH" | tr -d '[:space:]')" ]; then
             args+=(--test-path "$TEST_PATH")
           fi
