@@ -202,10 +202,20 @@ function runQueueDrain(): BlockQueueRun {
   } catch {
     return failed('the QUEUE_DRAIN line did not parse');
   }
+  // One entry per executed mission: who wrote its plan, and with which tools. A block
+  // whose plans were the deterministic fallback is a different result from one whose plans
+  // were model-authored, and the summary has to be able to say which.
+  const plans = output.split('\n')
+    .filter((row) => row.startsWith('MISSION_PLAN '))
+    .map((row) => {
+      try { return JSON.parse(row.slice('MISSION_PLAN '.length)) as Record<string, unknown>; } catch { return null; }
+    })
+    .filter((entry): entry is Record<string, unknown> => entry !== null);
   return {
     ok: true,
     executed: Number(parsed['executed'] ?? 0) || 0,
     items: Array.isArray(parsed['items']) ? (parsed['items'] as unknown[]).map(String) : [],
+    plans,
     drained: Boolean(parsed['drained']),
     openAfter: Number(parsed['openAfter'] ?? 0) || 0,
     itemsBefore: Number(parsed['itemsBefore'] ?? 0) || 0,
@@ -375,6 +385,11 @@ async function main(): Promise<void> {
     stopReason,
     queue: queueRun ? {
       ok: queueRun.ok, executed: queueRun.executed, items: queueRun.items, drained: queueRun.drained,
+      // Attempts and items are different numbers: five items retried once each is ten
+      // executions and five items of work. Both are recorded, so nobody has to infer one
+      // from the other.
+      distinctItems: new Set(queueRun.items).size,
+      plans: queueRun.plans,
       openAfter: queueRun.openAfter, itemsBefore: queueRun.itemsBefore, failure: queueRun.failure,
       budgetMs: queueRun.budgetMs, spentMs: queueRun.spentMs,
     } : null,

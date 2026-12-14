@@ -18,6 +18,7 @@
  */
 import { drainQueue, OPEN_STATUSES, summarizeQueue } from '../os/queue-block.js';
 import { formatMissionTaskTrace, readMissionTaskTrace } from '../os/mission-plan-trace.js';
+import { getMissionDetail } from '../os/orchestrator.js';
 
 const startedAtMs = Date.now();
 const workspaceId = (process.env['WORA_OS_WORKSPACE_ID'] ?? '').trim();
@@ -62,6 +63,24 @@ try {
     for (const line of formatMissionTaskTrace(tick.missionId, readMissionTaskTrace(tick.missionId, workspaceId))) console.log(line);
     const mission = result.after.missions.find((row) => row.id === tick.missionId);
     console.log(`mission ${tick.missionId} status=${mission?.status ?? 'unknown'} outcome=${mission?.outcomeStatus ?? 'unknown'} reason=${String(tick.reason ?? 'none').slice(0, 400)}`);
+    // Who wrote this mission's plan, in the log and in the summary. The single most
+    // important fact about a block - model-authored or the deterministic fallback - used
+    // to exist only inside the sealed store, which nobody without the key can read. It is
+    // printed here so a stranger with the artifact can answer it.
+    const detail = getMissionDetail(workspaceId, tick.missionId);
+    const version = detail?.planVersions?.[detail.planVersions.length - 1] ?? null;
+    const planner = version?.planner ?? null;
+    console.log(`MISSION_PLAN ${JSON.stringify({
+      missionId: tick.missionId,
+      backlogId: tick.backlogId ?? null,
+      source: planner?.source ?? 'unrecorded',
+      provider: planner?.provider ?? null,
+      model: planner?.model ?? null,
+      fallbackReason: planner?.fallbackReason ?? null,
+      modelPlanAccepted: planner?.modelPlanAccepted ?? null,
+      tasks: detail?.tasks?.length ?? null,
+      tools: (detail?.tasks ?? []).map((task) => task.tool ?? null),
+    })}`);
   }
 } catch (error) {
   const failure = error instanceof Error ? error.message : String(error);
