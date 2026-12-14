@@ -1,0 +1,100 @@
+# Proof, not product: does the health producer actually file a real failing test?
+#
+# Runs on the scratch branch proof/health-parser only, which carries one deliberately
+# failing test. The workflow runs the real producer the block runs, with the real suite,
+# and then prints the backlog row it filed. The branch is never merged.
+name: Health parser proof (scratch)
+
+on:
+  push:
+    branches: ['proof/health-parser']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: api-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+      - run: npm ci
+
+      - name: Register a master mission for the filing to land under
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/health-proof/wora-os.db
+          WORA_OS_WORKSPACE_ID: health-proof
+          WORA_WORKSPACE: ${{ runner.temp }}/health-proof/workspace
+          WORA_OS_ROLE: worker
+        run: |
+          set -eu
+          mkdir -p "${RUNNER_TEMP}/health-proof/workspace"
+          cat > "${RUNNER_TEMP}/health-proof/register.mts" <<'TS'
+          import { getActiveMasterMission, registerMasterMission } from './src/os/mission-runtime.js';
+          const ws = process.env['WORA_OS_WORKSPACE_ID']!;
+          const master = getActiveMasterMission(ws) ?? registerMasterMission(ws, {
+            key: 'health-proof', title: 'Health proof',
+            objective: 'Prove the health producer files a real failing test as work.',
+            objectives: [{ title: 'Health', priority: 100, milestones: [], backlog: [] }],
+          }, 'proof');
+          console.log(`PROOF_MASTER ${master.id}`);
+          TS
+          cp "${RUNNER_TEMP}/health-proof/register.mts" ./tmp-health-proof-register.mts
+          npx tsx ./tmp-health-proof-register.mts
+          rm -f ./tmp-health-proof-register.mts
+
+      - name: Run the real health producer against the real suite
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/health-proof/wora-os.db
+          WORA_OS_WORKSPACE_ID: health-proof
+          WORA_WORKSPACE: ${{ runner.temp }}/health-proof/workspace
+          WORA_OS_ROLE: worker
+          WORA_BLOCK_COMMIT: ${{ github.sha }}
+          WORA_HEALTH_BUDGET_MS: '2100000'
+          WORA_RESOURCE_MIN_FREE_DISK_MB: '0'
+        run: |
+          set -u
+          npx tsx src/scripts/health-producer.ts | tee "${RUNNER_TEMP}/health-proof/producer.out"
+          echo "--- HEALTH lines"
+          grep -E '^HEALTH' "${RUNNER_TEMP}/health-proof/producer.out" || true
+          grep -E '^HEALTH_NOT_FILED' "${RUNNER_TEMP}/health-proof/producer.out" || true
+
+      - name: Show what the producer filed
+        if: always()
+        env:
+          WORA_OS_DB: ${{ runner.temp }}/health-proof/wora-os.db
+          WORA_OS_WORKSPACE_ID: health-proof
+          WORA_WORKSPACE: ${{ runner.temp }}/health-proof/workspace
+          WORA_OS_ROLE: worker
+        run: |
+          set -u
+          cat > ./tmp-health-proof-list.mts <<'TS'
+          import { DatabaseSync } from 'node:sqlite';
+          const db = new DatabaseSync(process.env['WORA_OS_DB']!);
+          const rows = db.prepare('SELECT id, title, objective, kind, status FROM os_master_mission_backlog ORDER BY created_at').all();
+          for (const row of rows) {
+            console.log(`PROOF_FILED id=${row.id} status=${row.status} kind=${row.kind} title="${row.title}"`);
+            console.log(`PROOF_OBJECTIVE ${String(row.objective).slice(0, 400)}`);
+          }
+          db.close();
+          TS
+          npx tsx ./tmp-health-proof-list.mts
+          rm -f ./tmp-health-proof-list.mts
+
+      - name: Upload the producer's output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: health-parser-proof-${{ github.run_id }}
+          path: ${{ runner.temp }}/health-proof/producer.out
+          if-no-files-found: warn
+          retention-days: 14
