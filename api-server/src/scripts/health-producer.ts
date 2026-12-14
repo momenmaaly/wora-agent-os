@@ -76,5 +76,6 @@ const report = recordHealth({
 }, measured);
 
 console.log(`HEALTH ${JSON.stringify({ ...report, repoDir, masterId: master?.id ?? null, elapsedMs: Date.now() - startedAt })}`);
+for (const item of report.filedList) console.log(`HEALTH_FILED ${JSON.stringify(item)}`);
 for (const item of report.notFiled) console.log(`HEALTH_NOT_FILED ${JSON.stringify(item)}`);
 if (!master) console.log('HEALTH_NOT_FILED {"why":"no active master mission in this workspace, so nothing could be filed"}');

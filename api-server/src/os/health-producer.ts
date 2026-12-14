@@ -82,6 +82,12 @@ export interface HealthReport {
   reproduced: number;
   flaky: number;
   filed: number;
+  /**
+   * The failures that went into the queue, named with the item each one became. The
+   * count alone cannot tell a filing from a filing that was never made, and the bucket
+   * that carries work into the queue has to be as inspectable as the one that hides it.
+   */
+  filedList: Array<{ file: string; kind: string; backlogId: string }>;
   notFiled: Array<{ file: string; kind: string; why: string }>;
   /**
    * The failures that did not reproduce when the same test was run alone again, named
@@ -175,6 +181,7 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
   const recorded = recordHealthRun({ workspaceId: input.workspaceId, commit: input.commit, reproduced: measured.reproduced, flaky: measured.flaky, now: input.now });
 
   const notFiled: HealthReport['notFiled'] = [];
+  const filedList: HealthReport['filedList'] = [];
   let filed = 0;
   // File the ones that are open and unlinked. The same fingerprint is one item until it
   // closes or changes, so a block five hours later does not file it again.
@@ -187,7 +194,7 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
     if (!row) { notFiled.push({ file: path, kind: failure.kind, why: 'not open after recording' }); continue; }
     if (row.backlogId) { notFiled.push({ file: path, kind: failure.kind, why: `already filed as ${row.backlogId}` }); continue; }
     const id = input.file?.({ ...failure, file: path }, objectiveFor({ kind: failure.kind, file: path, fingerprint }, input.repoDir), titleFor({ file: path, kind: failure.kind }));
-    if (id) { linkBacklogItem(input.workspaceId, fingerprint, id); filed += 1; }
+    if (id) { linkBacklogItem(input.workspaceId, fingerprint, id); filed += 1; filedList.push({ file: path, kind: failure.kind, backlogId: id }); }
     else notFiled.push({ file: path, kind: failure.kind, why: 'nothing filed' });
   }
   // The line has to explain itself. A suite that fails while naming no test is the one
@@ -219,6 +226,7 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
       why: 'failed in the suite run and passed when the same test was run alone again, so it was recorded and not filed',
     })),
     filed,
+    filedList,
     notFiled,
   };
 }

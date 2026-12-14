@@ -17,6 +17,7 @@
  *   WORA_QUEUE_BUDGET_MS   the cap for the whole drain (default 120000)
  */
 import { drainQueue, OPEN_STATUSES, summarizeQueue } from '../os/queue-block.js';
+import { consecutiveFailureStreak } from '../os/execution-budget.js';
 import { formatMissionTaskTrace, readMissionTaskTrace } from '../os/mission-plan-trace.js';
 import { getMissionDetail } from '../os/orchestrator.js';
 
@@ -38,6 +39,12 @@ try {
   const openCount = (items: Array<{ status: string }>): number => items.filter((item) => OPEN_STATUSES.has(item.status)).length;
   const executed = result.ticks.filter((tick) => tick.action === 'executed');
   const items = executed.map((tick) => tick.backlogId).filter((id): id is string => Boolean(id));
+  // Why the breaker was open or shut, in the line rather than only in the sealed store.
+  // The count alone could not tell a block that found nothing to do from a block that was
+  // refused before it looked, and on 14 December it was the second: ten failures left by
+  // an older build stopped the drain for good. Both numbers are printed, and the commit
+  // the count stopped at is named, so a reader can see the boundary without the key.
+  const streak = consecutiveFailureStreak(workspaceId);
   console.log(`QUEUE_DRAIN ${JSON.stringify({
     workspaceId,
     masterId: result.after.masterId,
@@ -59,6 +66,18 @@ try {
     drained: result.drained,
     stoppedBecause: result.stoppedBecause,
     blockedBy: result.blockedBy,
+    streak: {
+      headCommit: streak.headCommit,
+      counted: streak.counted,
+      discarded: streak.discarded,
+      limit: streak.limit,
+      boundary: streak.boundary,
+      why: streak.discarded > 0
+        ? `discarded ${streak.discarded} consecutive failure(s) recorded at ${streak.boundary?.commit ?? 'unrecorded'}, not at the running commit ${streak.headCommit}: they were produced by other code, so they do not arm the breaker`
+        : streak.counted >= streak.limit
+          ? `${streak.counted} consecutive failure(s) recorded at the running commit ${streak.headCommit} reached the limit of ${streak.limit}`
+          : `${streak.counted} consecutive failure(s) at the running commit ${streak.headCommit}, below the limit of ${streak.limit}`,
+    },
     budgetMs,
     spentMs: Date.now() - startedAtMs,
     queue: summarizeQueue(result.after),

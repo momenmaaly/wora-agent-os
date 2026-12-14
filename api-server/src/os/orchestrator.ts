@@ -29,7 +29,7 @@ import { verifyIndependently } from './independent-verification.js';
 import { redactSecrets } from './secrets.js';
 import { assessConvergence, applyConvergenceRequirement } from './convergence.js';
 import { readExpectedFailure, assessExpectedFailure } from './expected-failure.js';
-import { chainBudgetStatus } from './execution-budget.js';
+import { chainBudgetStatus, currentCommit } from './execution-budget.js';
 import { missingComponents as convergenceMissingComponents } from './chain-distance.js';
 import { openTaskToolInput, sealTaskToolInput } from '../security/task-fields.js';
 import { collectCandidateLessons } from './lessons.js';
@@ -2286,8 +2286,8 @@ function finalizeMission(missionId: string, actor: string): void {
   // terminal status so an observer cannot see `completed` with a live lease.
   clearMissionLeases(mission.workspace_id, missionId);
   clearMissionLease(mission.workspace_id, missionId);
-  db.prepare('UPDATE os_missions SET status = ?, summary = ?, artifact_id = ?, outcome_status = ?, outcome_evidence = ?, updated_at = ? WHERE id = ?')
-    .run(status, allDone ? `${tasks.length} task(s) completed with evidence. ${outcomeNote}` : `Finished with unresolved tasks — see failed/blocked below. ${outcomeNote}`, artifactId, outcomeStatus, JSON.stringify(outcome).slice(0, 120_000), nowIso(), missionId);
+  db.prepare('UPDATE os_missions SET status = ?, summary = ?, artifact_id = ?, outcome_status = ?, outcome_evidence = ?, commit_sha = ?, updated_at = ? WHERE id = ?')
+    .run(status, allDone ? `${tasks.length} task(s) completed with evidence. ${outcomeNote}` : `Finished with unresolved tasks — see failed/blocked below. ${outcomeNote}`, artifactId, outcomeStatus, JSON.stringify(outcome).slice(0, 120_000), currentCommit(), nowIso(), missionId);
     // Only convergence components go in this column. Degradation is a separate
     // fact and lives in outcome_status; mixing it in here made "missing" lie.
     db.prepare('UPDATE os_missions SET convergence_components_missing = ? WHERE id = ?')
@@ -2322,8 +2322,8 @@ export function markInterruptedMissions(workspaceId?: string): number {
       .run(nowIso(), mission.id);
     db.prepare("UPDATE os_runs SET status = 'interrupted', finished_at = ?, summary = 'Interrupted by process restart' WHERE mission_id = ? AND status = 'running'")
       .run(nowIso(), mission.id);
-    db.prepare("UPDATE os_missions SET status = 'failed', summary = 'Interrupted by a process restart — resume the mission to continue from completed tasks.', updated_at = ? WHERE id = ?")
-      .run(nowIso(), mission.id);
+    db.prepare("UPDATE os_missions SET status = 'failed', summary = 'Interrupted by a process restart — resume the mission to continue from completed tasks.', commit_sha = ?, updated_at = ? WHERE id = ?")
+      .run(currentCommit(), nowIso(), mission.id);
     audit(db, { workspaceId: mission.workspace_id, actor: 'system', action: 'mission.interrupted', subject: mission.id, detail: { reason: 'process restart' } });
     // The mission will never reach finalizeMission, so without this it would be
     // the one kind of mission that leaves no artifact and no outcome evidence.
