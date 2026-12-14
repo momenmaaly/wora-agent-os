@@ -262,3 +262,28 @@ test('the default master mission seeds a real blocked dependency and does not ex
   assert.ok(snapshot.backlog.some((item) => item.status === 'blocked' && /persistent isolated host/u.test(item.blockerReason)));
   assert.ok(snapshot.backlog.some((item) => item.status === 'pending' || item.status === 'ready'));
 });
+
+test('a configured planner admits model-requiring work, which is what starved the queue', async () => {
+  // The registry only marks a model verified after a discovery probe, and no block ever
+  // probes, so gating on "verified" alone blocked every research item with
+  // model_unavailable while a working key sat in the environment. A configured planner is
+  // the fact that matters: it can answer.
+  const ws = workspace();
+  const master = registerMasterMission(ws, masterSpec('planner', [{
+    title: 'Planner-backed work', priority: 100,
+    backlog: [{ title: 'Research item that needs a model', objective: 'Summarize a research question that needs a model to plan.', kind: 'research', track: 'generic', priority: 200, requiresModel: true }],
+  }]), 'owner');
+  const saved = { ...process.env };
+  try {
+    process.env['WORA_PLANNER_PROVIDER'] = 'openai-compatible';
+    process.env['WORA_PLANNER_BASE_URL'] = 'http://127.0.0.1:9/v1';
+    process.env['WORA_PLANNER_MODEL'] = 'test-model';
+    process.env['WORA_PLANNER_API_KEY'] = 'test-key';
+    const tick = await missionRuntimeTick({ workspaceId: ws, masterId: master.id, actor: 'test', execute: false });
+    assert.equal(tick.action, 'created', `expected the model-requiring item to be admitted, got ${tick.action}: ${tick.reason}`);
+    assert.equal(listBacklog(ws, master.id)[0]!.status, 'running');
+  } finally {
+    for (const key of ['WORA_PLANNER_PROVIDER', 'WORA_PLANNER_BASE_URL', 'WORA_PLANNER_MODEL', 'WORA_PLANNER_API_KEY']) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
+});

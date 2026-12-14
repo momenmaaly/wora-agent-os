@@ -182,3 +182,23 @@ test('a passing suite carries no note and no tail, because there is nothing to e
   assert.equal(report.suiteNote, '');
   assert.deepEqual(report.suiteTail, []);
 });
+
+test('the suite is asked for TAP, not for whatever reporter the runner defaults to', async () => {
+  // The producer decides what becomes work by reading the suite's output. Reading a
+  // human format meant a real failure went invisible for two nights.
+  const { suiteEnv } = await import('./health-producer.js');
+  const env = suiteEnv({ NODE_OPTIONS: '--max-old-space-size=4096' } as NodeJS.ProcessEnv);
+  assert.match(String(env['NODE_OPTIONS']), /--test-reporter=tap/u);
+  assert.match(String(env['NODE_OPTIONS']), /max-old-space-size=4096/u, 'an existing NODE_OPTIONS is kept, not replaced');
+
+  let seen: NodeJS.ProcessEnv | undefined;
+  produceHealth({
+    workspaceId: 'ws-reporter', commit: 'c1', apiDir: '/home/runner/work/api-server', repoDir: 'repo',
+    run: (command: string, args: string[], options: { cwd: string; timeoutMs: number; env?: NodeJS.ProcessEnv }) => {
+      if (command === 'npm' && args[0] === 'test') seen = options.env;
+      return { code: 0, output: '', timedOut: false };
+    },
+    file: () => null,
+  });
+  assert.match(String(seen?.['NODE_OPTIONS']), /--test-reporter=tap/u, 'the suite run carries the reporter flag');
+});

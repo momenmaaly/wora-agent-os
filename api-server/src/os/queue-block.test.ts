@@ -19,7 +19,8 @@ process.env['WORA_OS_ROLE'] = 'worker';
 process.env['WORA_WORKSPACE'] = path.join(TMP, 'workspace');
 process.env['WORA_RESOURCE_MIN_FREE_DISK_MB'] = '0';
 
-const { readQueue, seedQueueItem, drainQueue } = await import('./queue-block.js');
+const { readQueue, seedQueueItem, drainQueue, summarizeQueue } = await import('./queue-block.js');
+const { registerMasterMission } = await import('./mission-runtime.js');
 
 test('a queued item is executed by one drain, and the queue says so before and after', { timeout: 60_000 }, async () => {
   const ws = 'queue-block-drain';
@@ -66,3 +67,31 @@ test('an empty queue is reported rather than failing', async () => {
 });
 
 test.after(() => { rmSync(TMP, { recursive: true, force: true }); });
+
+test('a drain stops on an item that cannot run in this block instead of spending every tick blocking another', async () => {
+  // On 14 December three ticks turned three ready items into blocked ones and executed
+  // nothing, while four ready items never got a tick. A reason the block cannot clear has
+  // to stop the drain and be named, not be discovered by burning the cap.
+  const ws = 'queue-block-starvation';
+  const master = registerMasterMission(ws, {
+    key: 'starvation', title: 'Starvation', objective: 'Show that blocked work does not eat the tick cap.',
+    objectives: [{
+      title: 'Model work', priority: 100, milestones: [],
+      backlog: [
+        { title: 'Needs a model 1', objective: 'Summarize one research question.', kind: 'research', track: 'generic', priority: 200, requiresModel: true },
+        { title: 'Needs a model 2', objective: 'Summarize another research question.', kind: 'research', track: 'generic', priority: 190, requiresModel: true },
+        { title: 'Needs a model 3', objective: 'Summarize a third research question.', kind: 'research', track: 'generic', priority: 180, requiresModel: true },
+      ],
+    }],
+  }, 'test');
+  const result = await drainQueue({ workspaceId: ws, actor: 'test', maxTicks: 3, budgetMs: 30_000, execute: true });
+  assert.match(result.stoppedBecause, /cannot run in this block/u, result.stoppedBecause);
+  assert.ok(result.blockedBy && /model_unavailable/u.test(result.blockedBy), `expected the model gate to be named, got ${result.blockedBy}`);
+  assert.equal(result.ticks.length, 1, 'the first blocking tick ends the drain; the cap is not spent on the rest');
+  const blocked = result.after.items.filter((item) => item.status === 'blocked');
+  assert.equal(blocked.length, 1, 'only one item is turned blocked; the other two stay ready for the next block');
+  assert.equal(result.after.items.filter((item) => item.status === 'ready').length, 2);
+  const summary = summarizeQueue(result.after) as { items: Array<Record<string, unknown>> };
+  assert.ok(summary.items.some((item) => typeof item['blockedBecause'] === 'string'), 'a blocked item carries its reason into the QUEUE_DRAIN line');
+  assert.equal(master.id, result.after.masterId);
+});

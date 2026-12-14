@@ -27,7 +27,7 @@ const budgetMs = Math.max(60_000, Number(process.env['WORA_HEALTH_BUDGET_MS'] ??
 const startedAt = Date.now();
 
 const run: Runner = (command, args, options) => {
-  const result = spawnSync(command, args, { cwd: options.cwd, encoding: 'utf8', timeout: options.timeoutMs, maxBuffer: 64 * 1024 * 1024 });
+  const result = spawnSync(command, args, { cwd: options.cwd, encoding: 'utf8', timeout: options.timeoutMs, maxBuffer: 64 * 1024 * 1024, env: options.env ?? process.env });
   const timedOut = Boolean(result.error && (result.error as NodeJS.ErrnoException).code === 'ETIMEDOUT');
   return { code: timedOut ? 124 : (typeof result.status === 'number' ? result.status : 1), output: `${result.stdout ?? ''}${result.stderr ?? ''}`, timedOut };
 };

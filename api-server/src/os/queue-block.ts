@@ -63,6 +63,8 @@ export interface DrainResult {
   ticks: QueueTick[];
   drained: boolean;
   stoppedBecause: string;
+  /** The reason that stopped the drain early because an item cannot run in this block. */
+  blockedBy: string | null;
 }
 
 /** The statuses a drain can still act on. Exported so a caller measures the queue the same way this does. */
@@ -153,6 +155,13 @@ export async function drainQueue(input: {
   const before = readQueue(input.workspaceId);
   const ticks: QueueTick[] = [];
   let stoppedBecause = 'nothing left to do';
+  /* A tick that blocks an item for a reason the block cannot clear - no model, no budget,
+     resource pressure - must not spend the next tick on the next item to block it too.
+     That is what happened on 14 December: three ticks, three items turned from ready to
+     blocked, nothing executed, and four ready items never reached. The drain now stops and
+     says which reason stopped it, so a stopped block explains itself in one line. */
+  const permanentBlock = (reason: string): boolean => /^(model_unavailable|budget:|resource:|chain:)/u.test(reason);
+  let blockedBy: string | null = null;
   for (let tick = 1; tick <= maxTicks; tick += 1) {
     const queue = readQueue(input.workspaceId);
     if (!queue.items.some((item) => OPEN_STATUSES.has(item.status))) { stoppedBecause = 'the queue has nothing pending, ready or running'; break; }
@@ -166,12 +175,17 @@ export async function drainQueue(input: {
       missionId: result.missionId,
       reconciled: { ...result.reconciled },
     });
+    if (result.action === 'blocked' && permanentBlock(String(result.reason ?? ''))) {
+      blockedBy = String(result.reason ?? '').slice(0, 200);
+      stoppedBecause = `an item cannot run in this block: ${blockedBy}`;
+      break;
+    }
     if (tick === maxTicks) stoppedBecause = `tick cap of ${maxTicks} reached`;
   }
   const after = readQueue(input.workspaceId);
   const wasOpen = before.items.some((item) => OPEN_STATUSES.has(item.status));
   const stillOpen = after.items.some((item) => OPEN_STATUSES.has(item.status));
-  return { before, after, ticks, drained: wasOpen && !stillOpen, stoppedBecause };
+  return { before, after, ticks, drained: wasOpen && !stillOpen, stoppedBecause, blockedBy };
 }
 
 /** The counts a log may carry: ids, statuses, counts. Never output or reasons. */
@@ -180,11 +194,14 @@ export function summarizeQueue(snapshot: QueueSnapshot): Record<string, unknown>
     workspaceId: snapshot.workspaceId,
     masterId: snapshot.masterId,
     masterStatus: snapshot.masterStatus,
-    /* The same rule as the log: an item at the gate is awaiting approval, not running. */
+    /* The same rule as the log: an item at the gate is awaiting approval, not running.
+       A blocked item carries its reason, because a reader has to be able to tell a queue
+       that is waiting from a queue that cannot move without opening the database. */
     items: snapshot.items.map((item) => ({
       id: item.id,
       status: item.missionId && snapshot.missions.some((mission) => mission.id === item.missionId && mission.status === 'awaiting_approval') ? 'awaiting_approval' : item.status,
       missionId: item.missionId, attempts: item.attempts, requiresModel: item.requiresModel,
+      ...(item.blockerReason ? { blockedBecause: item.blockerReason.slice(0, 200) } : {}),
     })),
     missions: snapshot.missions.map((mission) => ({ id: mission.id, status: mission.status, artifactId: mission.artifactId, outcomeStatus: mission.outcomeStatus })),
   };
