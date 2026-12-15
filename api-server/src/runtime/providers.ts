@@ -161,12 +161,22 @@ export const processProvider: RuntimeProvider = {
         error: `the working directory does not exist: ${cwd}`,
       };
     }
-    const limits = { as: 6 * 1024 * 1024 * 1024, cpu: Math.ceil(timeoutMs / 1000), nofile: 512, nproc: 4096 };
+    /* The memory limit is resident, not address space. `--as` caps the virtual address
+       space, and V8 reserves a large virtual region for the WebAssembly cage, so every
+       Node process that touched WASM died with "WebAssembly.instantiate(): Out of memory:
+       Cannot allocate Wasm memory for new instance" - and the test runner reports that as
+       a failed test. cloud.verify_artifact runs its command twice and needs the second
+       run to pass, so a correct repair could never prove out: the drive failed with
+       "without it the command exited 1 (expected non-zero), with it the command exited 1
+       (expected 0)" on a patch that had applied cleanly and passed the targeted test.
+       Resident memory is the resource worth capping, and it is the one the old limit was
+       trying to cap. */
+    const limits = { rss: 6 * 1024 * 1024 * 1024, cpu: Math.ceil(timeoutMs / 1000), nofile: 512, nproc: 4096 };
     const command = PRLIMIT
       ? PRLIMIT
       : '/bin/sh';
     const args = PRLIMIT
-      ? [`--as=${limits.as}`, `--cpu=${limits.cpu}`, `--nofile=${limits.nofile}`, `--nproc=${limits.nproc}`, '--', '/bin/sh', '-lc', input.command]
+      ? [`--rss=${limits.rss}`, `--cpu=${limits.cpu}`, `--nofile=${limits.nofile}`, `--nproc=${limits.nproc}`, '--', '/bin/sh', '-lc', input.command]
       : ['-lc', input.command];
     const home = dir;
     const child = spawn(command, args, {

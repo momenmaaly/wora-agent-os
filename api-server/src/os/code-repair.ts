@@ -313,6 +313,12 @@ export function testCommandFor(cwd: string, relativeTestPath: string): { command
   } catch { /* no readable manifest: the Node runner is the fallback */ }
   const absolute = path.join(cwd, relativeTestPath);
   const args = existsSync(absolute) && statSync(absolute).isDirectory() ? ['--test'] : ['--test', relativeTestPath];
+  /* This repository's tests are TypeScript run under tsx. `node --test` cannot resolve a
+     './x.js' import to the './x.ts' file beside it, so a repair of a .ts test died at stage
+     'test' with ERR_MODULE_NOT_FOUND whatever the patch did - every repair, every time. The
+     runner is chosen from the file, not from the repository's language: a .mjs test still
+     goes to node. */
+  if (/\.(?:ts|tsx)$/iu.test(relativeTestPath)) return { command: 'npx', args: ['tsx', ...args], via: 'node-test' };
   return { command: process.execPath, args, via: 'node-test' };
 }
 
