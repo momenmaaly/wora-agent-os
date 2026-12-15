@@ -41,7 +41,7 @@ import { replanTaskInput } from './task-replan.js';
 import { recordAttempt, priorAttemptBrief } from './attempt-ledger.js';
 import { candidateLogLines } from './candidate-log.js';
 import { runMissionCandidates, landingGap, type MissionCandidateOutcome } from './repair-candidates.js';
-import { repairPlanViolations } from './repair-plan-guard.js';
+import { repairPlanViolations, isRepairObjective, toolCanChangeSource } from './repair-plan-guard.js';
 import { anchorTaskInput } from './plan-working-directory.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
 import { cleanupMissionSessions } from '../runtime/cloud.js';
@@ -2183,6 +2183,19 @@ function backlogRequiresModel(workspaceId: string, missionId: string): boolean {
   } catch { return false; }
 }
 
+/**
+ * The kind of backlog item this mission answers, if it answers one. A recovery item's whole
+ * purpose is to recover a failed item, which is why it is read separately from the objective
+ * text: "Diagnose and recover: make the failing check pass" does not contain the word repair.
+ */
+function backlogItemKind(workspaceId: string, missionId: string): string | null {
+  try {
+    const row = getOsDb().prepare('SELECT kind FROM os_master_mission_backlog WHERE workspace_id = ? AND mission_id = ? LIMIT 1')
+      .get(workspaceId, missionId) as { kind?: string | null } | undefined;
+    return row?.kind ? String(row.kind) : null;
+  } catch { return null; }
+}
+
 function finalizeMission(missionId: string, actor: string): void {
   const db = getOsDb();
   const mission = db.prepare('SELECT * FROM os_missions WHERE id = ?').get(missionId) as { id: string; workspace_id: string; objective: string; status: string; created_at: string };
@@ -2257,6 +2270,16 @@ function finalizeMission(missionId: string, actor: string): void {
   const planSource = deterministicPlanFor(mission.workspace_id, missionId);
   const requiresModelPlan = backlogRequiresModel(mission.workspace_id, missionId);
   const deterministicPlanLie = requiresModelPlan && planSource.deterministic;
+  /* A mission whose job is to change source and whose plan has no task able to change any
+     has produced nothing about its objective, whatever its tasks reported. Block 35
+     recorded three recovery missions completed on a one-task text.extract_summary plan:
+     the createMission guard refuses that plan for an objective that says "repair", and a
+     recovery item says "diagnose and recover", which the guard's reading does not match -
+     so the record claimed work that changed nothing. The rule is the outcome, not the
+     wording: no task in the plan can write, so the mission cannot be complete. */
+  const changeObjective = isRepairObjective(String(mission.objective ?? '')) || backlogItemKind(mission.workspace_id, missionId) === 'recovery';
+  const planCanChangeSource = tasks.some((task) => typeof task.tool === 'string' && task.tool && toolCanChangeSource(task.tool));
+  const emptyChangeMission = changeObjective && !planCanChangeSource;
   // Completed work without retained verification is reported as an unverified
   // outcome, not silently upgraded to verified. Missing evidence does not make
   // already-completed work disappear; the outcome field carries that caveat.
@@ -2269,12 +2292,14 @@ function finalizeMission(missionId: string, actor: string): void {
   const citationGap = gatedOutcome.checks.some((check) => check.id === 'citation-gap' && check.status === 'not_run');
   const onlyUnreadableSourcesFailed = tasks.every((task) => task.status === 'completed' || (task.tool === 'web.fetch_read' && task.status === 'failed'));
   if (citationGap && onlyUnreadableSourcesFailed && status === 'failed') status = 'partial';
-  if (deterministicPlanLie) {
+  if (deterministicPlanLie || emptyChangeMission) {
     status = 'failed';
     outcomeStatus = 'degraded';
   }
   const outcomeNote = deterministicPlanLie
     ? `Failed: this item requires a model, and the plan came from the deterministic planner (${planSource.reason}). A deterministic plan cannot complete a model-required mission.`
+    : emptyChangeMission
+    ? `Failed: this mission exists to change source, and no task in its plan could write to a file (${planSource.deterministic ? `the plan came from the deterministic planner: ${planSource.reason}` : 'the plan named no writing tool'}). Nothing about its objective was produced.`
     : outcomeStatus === 'degraded'
     ? `Outcome degraded: ${degradation}`
     : gatedOutcome.status === 'verified'
