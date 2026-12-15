@@ -56,6 +56,13 @@ export interface RuntimeExecResult {
   timedOut: boolean;
   truncated: boolean;
   provider: RuntimeProvider['id'];
+  /**
+   * Set when the command could not be started at all - a missing working directory, a
+   * binary that is not there. The spawn error used to be swallowed into `signal: SIGTERM`,
+   * which made "the process never ran" indistinguishable from "something killed it", and
+   * left an expected-failure check saying only that no exit code was reported.
+   */
+  error?: string;
 }
 
 export interface RuntimeCreateInput {
@@ -164,8 +171,10 @@ export const processProvider: RuntimeProvider = {
       try { process.kill(-child.pid!, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* exited */ } }
     }, timeoutMs);
     timer.unref?.();
-    const result = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
-      child.once('error', () => resolve({ code: null, signal: 'SIGTERM' }));
+    const result = await new Promise<{ code: number | null; signal: NodeJS.Signals | null; error?: string }>((resolve) => {
+      // A spawn failure is not a signal and must not be reported as one. The errno code
+      // and message are the only record that the command never ran.
+      child.once('error', (err: NodeJS.ErrnoException) => resolve({ code: null, signal: null, error: `${err.code ? `${err.code}: ` : ''}${err.message}` }));
       // 'close', not 'exit': exit fires while stdout may still have buffered
       // chunks in flight, and reading the buffers then loses short output.
       child.once('close', (code, signal) => resolve({ code, signal }));
@@ -178,6 +187,7 @@ export const processProvider: RuntimeProvider = {
       exitCode: timedOut ? null : result.code, signal: result.signal,
       stdout: stdoutText, stderr: stderrText, durationMs: Date.now() - started,
       timedOut, truncated: outState.total >= MAX_OUTPUT || errState.total >= MAX_OUTPUT, provider: 'process',
+      ...(result.error ? { error: result.error } : {}),
     };
   },
   async stop() { /* no persistent process is created by the process provider */ },

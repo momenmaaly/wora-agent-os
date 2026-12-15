@@ -51,6 +51,28 @@ function outputText(output: Record<string, unknown>): string {
 }
 
 /**
+ * Why a run reported no exit code, in words a reader can act on.
+ *
+ * "The command reported no exit code" is true and useless: a command that timed out, a
+ * command that could not be started at all, and a tool whose output never carried an exit
+ * code field are three different defects, and block 34 could not tell them apart from the
+ * line it got. Each of those states leaves a different mark on the output, so the mark is
+ * read here rather than guessed at.
+ */
+function noExitCodeReason(output: unknown): string {
+  if (!isRecord(output)) return `the tool output was ${output === null ? 'null' : typeof output}, so there was nothing to read`;
+  if (output['timedOut'] === true) {
+    const ms = typeof output['durationMs'] === 'number' ? ` after ${output['durationMs']} ms` : '';
+    return `the command timed out${ms} and was killed`;
+  }
+  if (typeof output['error'] === 'string' && output['error'].trim()) return `the command could not be started: ${output['error'].slice(0, 200)}`;
+  const signal = output['signal'];
+  if (typeof signal === 'string' && signal.trim()) return `the command was killed by ${signal}`;
+  const keys = Object.keys(output).sort().join(', ');
+  return `the tool output carries no exitCode field (it has: ${keys || 'nothing'})`;
+}
+
+/**
  * Check a run against its declared failure. `observed` is the exit code the
  * runtime reported; a run with no exit code cannot satisfy a declaration.
  */
@@ -62,7 +84,7 @@ export function assessExpectedFailure(
   const issues: string[] = [];
   const code = typeof observed === 'number' ? observed : null;
   if (code === null) {
-    issues.push(`Expected exit code ${expect.exitCode} but the command reported no exit code`);
+    issues.push(`Expected exit code ${expect.exitCode} but the command reported no exit code: ${noExitCodeReason(output)}`);
   } else if (code !== expect.exitCode) {
     issues.push(`Expected exit code ${expect.exitCode} but the command exited ${code}`);
   }
