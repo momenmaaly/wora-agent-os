@@ -41,6 +41,8 @@ import {
   type BlockMissionRow, type BlockQueueRun, type BlockState, type BlockStopReason,
 } from '../os/block-state.js';
 
+import { drainBudgetFor } from '../os/drain-budget.js';
+
 const selfTest = process.argv.includes('--self-test');
 const DIR = process.env['WORA_BLOCK_DIR'] ?? path.join(os.tmpdir(), 'wora-block');
 const DB = path.join(DIR, 'wora-os.db');
@@ -58,13 +60,9 @@ const HEALTH_BUDGET_MS = Math.max(120_000, Number(process.env['WORA_HEALTH_BUDGE
 // Read from the fixture, never kept as a second copy here.
 const DEFECTS = JSON.parse(execFileSync('npx', ['tsx', 'src/scripts/window-run.ts', '--list-defects'], { encoding: 'utf8' }).trim()) as string[];
 
-/**
- * The drain's own cap: two percent of the block, floored at 30 seconds and capped
- * at two minutes. The fixture fallback needs room inside the block's budget, and a
- * drain that can eat the whole block makes a skipped fixture indistinguishable
- * from a block with nothing to do.
- */
-const DRAIN_BUDGET_MS = Math.min(120_000, Math.max(30_000, Math.round(BUDGET_MINUTES * 60_000 * 0.02)));
+/* The drain's budget is derived from the block's own deadline, not capped at two minutes:
+   see os/drain-budget.ts. Block 49551230789 spent 141592 ms of a 120000 ms budget on two
+   missions and stopped with 30 items open, in a block with five and a half hours left. */
 /* Twelve, not three. Three was chosen when the queue was expected to be short; on
    14 December it was not. Block 29 executed the three oldest items - all of them filed by
    earlier blocks and blocked for hours - spent its whole cap on them, and never reached
@@ -170,17 +168,22 @@ function labelled<T>(output: string, prefix: string): T | null {
  * it. Every way this can go wrong becomes a recorded failure: a non-zero exit, a
  * missing line, a line that will not parse.
  */
-function runQueueDrain(): BlockQueueRun {
+function runQueueDrain(blockStartedAtMs: number): BlockQueueRun {
   const startedAtMs = Date.now();
+  const budget = drainBudgetFor({
+    blockMinutes: BUDGET_MINUTES, startedAtMs: blockStartedAtMs, nowMs: startedAtMs,
+    healthBudgetMs: HEALTH_BUDGET_MS, checkpointMs: CHECKPOINT_MS,
+  });
+  console.log(`QUEUE_BUDGET ${JSON.stringify({ budgetMs: budget.budgetMs, remainingMs: budget.remainingMs, reserveMs: budget.reserveMs, floored: budget.floored, reason: budget.reason })}`);
   const env = {
     ...process.env,
     WORA_BLOCK_DB: DB,
     WORA_QUEUE_MAX_TICKS: String(DRAIN_MAX_TICKS),
-    WORA_QUEUE_BUDGET_MS: String(DRAIN_BUDGET_MS),
+    WORA_QUEUE_BUDGET_MS: String(budget.budgetMs),
   };
   const failed = (failure: string): BlockQueueRun => ({
     ok: false, executed: 0, items: [], drained: false, openAfter: 0, itemsBefore: 0,
-    failure, budgetMs: DRAIN_BUDGET_MS, spentMs: Date.now() - startedAtMs,
+    failure, budgetMs: budget.budgetMs, spentMs: Date.now() - startedAtMs,
   });
   let output = '';
   try {
@@ -220,7 +223,7 @@ function runQueueDrain(): BlockQueueRun {
     openAfter: Number(parsed['openAfter'] ?? 0) || 0,
     itemsBefore: Number(parsed['itemsBefore'] ?? 0) || 0,
     failure: null,
-    budgetMs: DRAIN_BUDGET_MS,
+    budgetMs: budget.budgetMs,
     spentMs: Number(parsed['spentMs'] ?? Date.now() - startedAtMs) || Date.now() - startedAtMs,
   };
 }
@@ -262,7 +265,7 @@ async function main(): Promise<void> {
   /* The queue next: a block's job is the work that is waiting, including the work it
      just filed. The fixture loop below is a liveness check for a queue with nothing
      takeable in it. */
-  const queueRun = selfTest ? null : runQueueDrain();
+  const queueRun = selfTest ? null : runQueueDrain(startedAtMs);
   if (queueRun) state = recordQueueRun(state, queueRun);
   state = checkpoint(state, `block-${BLOCK_INDEX}-queue`);
   const decision = blockQueueDecision(queueRun);

@@ -69,7 +69,7 @@ test('the block prepares the repository before it drains the queue', async () =>
   // are pinned the way the generator-before-drain order is pinned.
   const source = readFileSync(new URL('../scripts/block-run.ts', import.meta.url), 'utf8');
   const repo = source.indexOf('src/scripts/prepare-workspace-repo.ts');
-  const drain = source.indexOf('const queueRun = selfTest ? null : runQueueDrain();');
+  const drain = source.indexOf('const queueRun = selfTest ? null : runQueueDrain(startedAtMs);');
   assert.ok(repo > 0, 'block-run.ts must prepare the workspace repository');
   assert.ok(drain > 0, 'block-run.ts must still call the drain');
   assert.ok(repo < drain, 'the repository has to exist before the drain plans anything against it');

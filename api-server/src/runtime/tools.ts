@@ -20,6 +20,7 @@ import {
   browserType, browserWait, closeBrowserSession, createBrowserSession, getBrowserSession, listBrowserSessions,
 } from './browser.js';
 import { commandFinancialIntent, financialIntent } from './financial.js';
+import { CLOUD_EXEC_DEFAULT_TIMEOUT_MS } from './providers.js';
 import { assertRuntimeSessionAccess, canAccessRuntimeSession } from './auth.js';
 import { dispatchLocalJob, findLocalWorker, type LocalDispatchResult } from '../os/local-workers.js';
 import { normalizeCapabilities } from '../os/governance.js';
@@ -185,14 +186,14 @@ const execTool: ToolDefinition = {
     const route = routeRequest(input.target, input.requiredCapabilities, ['shell']);
     const payload = { command: input.command, cwd: input.cwd, timeoutMs: input.timeoutMs, artifactPaths: input.artifactPaths };
     if (route.localOnly) {
-      const local = await runLocalTool(ctx, 'shell', payload, route.capabilities, input.timeoutMs ?? 60_000);
+      const local = await runLocalTool(ctx, 'shell', payload, route.capabilities, input.timeoutMs ?? CLOUD_EXEC_DEFAULT_TIMEOUT_MS);
       return { ...(local.output && typeof local.output === 'object' ? local.output as Record<string, unknown> : { result: local.output }), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, artifactIds: local.artifactIds, isolated: false };
     }
     if (!input.sessionId && input.target !== 'cloud' && !(await cloudIsOperational())) {
       if (!findLocalWorker(ctx.workspaceId, route.capabilities)) {
         throw new Error('Cloud computer is unavailable and no authenticated local worker with the required capability is online');
       }
-      const local = await runLocalTool(ctx, 'shell', payload, route.capabilities, input.timeoutMs ?? 60_000);
+      const local = await runLocalTool(ctx, 'shell', payload, route.capabilities, input.timeoutMs ?? CLOUD_EXEC_DEFAULT_TIMEOUT_MS);
       return { ...(local.output && typeof local.output === 'object' ? local.output as Record<string, unknown> : { result: local.output }), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, artifactIds: local.artifactIds, isolated: false };
     }
     const session = await ensureComputer(ctx, input.sessionId);
