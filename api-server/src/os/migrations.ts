@@ -1112,6 +1112,17 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS idx_os_master_events_master ON os_master_mission_events(master_id, created_at DESC)');
     },
   },
+  {
+    /* A column added to the baseline schema reaches a created store and never a
+       restored one: runVersionedMigrations only runs a migration whose version is
+       above PRAGMA user_version, and only those up() functions call baseline(). Block
+       33 of 15 December failed on exactly that - "no such column: commit_sha" - because
+       the store it restored was created by the build before this column existed, while
+       every test that creates a store had the column from CREATE TABLE. */
+    version: 30,
+    name: 'mission-commit-sha',
+    up: (db, baseline) => baseline(db),
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {
