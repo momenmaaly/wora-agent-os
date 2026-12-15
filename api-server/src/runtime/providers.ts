@@ -143,10 +143,24 @@ export const processProvider: RuntimeProvider = {
     return { workspaceDir: input.dir, container: null, isolated: false, network: 'host' };
   },
   async exec(input) {
+    const startedAt = Date.now();
     const dir = sessionWorkspace(input.workspaceId, input.sessionId);
     const cwd = input.cwd ? path.resolve(dir, input.cwd) : dir;
     if (cwd !== dir && !cwd.startsWith(dir + path.sep)) throw new Error('Command cwd escapes the runtime session');
     const timeoutMs = Math.min(Math.max(input.timeoutMs ?? 30_000, 1_000), 120_000);
+    /* A missing working directory is reported as a missing working directory. Node raises
+       ENOENT against the executable when the cwd does not exist, which made a missing
+       folder look like a missing binary for a day: block 35 said "spawn /usr/bin/prlimit
+       ENOENT" for every command, and the directory it named in the same log was the one
+       that was actually absent. */
+    if (!existsSync(cwd)) {
+      return {
+        sessionId: input.sessionId, command: input.command, cwd: input.cwd ?? '.',
+        exitCode: null, signal: null, stdout: '', stderr: '', durationMs: Date.now() - startedAt,
+        timedOut: false, truncated: false, provider: 'process',
+        error: `the working directory does not exist: ${cwd}`,
+      };
+    }
     const limits = { as: 6 * 1024 * 1024 * 1024, cpu: Math.ceil(timeoutMs / 1000), nofile: 512, nproc: 4096 };
     const command = PRLIMIT
       ? PRLIMIT
@@ -158,7 +172,7 @@ export const processProvider: RuntimeProvider = {
     const child = spawn(command, args, {
       cwd, env: SAFE_ENV(home), detached: true, stdio: ['ignore', 'pipe', 'pipe'],
     });
-    const started = Date.now();
+    const started = startedAt;
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
     const outState = { total: 0 };
