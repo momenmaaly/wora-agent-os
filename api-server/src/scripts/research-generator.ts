@@ -89,9 +89,15 @@ if (!master) {
   const ordered = [...promoted].sort((a, b) => (a.id === seed.item?.id ? -1 : b.id === seed.item?.id ? 1 : 0));
   for (const item of ordered.slice(0, MAX_FILED_PER_BLOCK)) {
     const backlog = addBacklogItem(workspaceId, master.id, {
-      title: `Research: ${item.kind} (${item.id})`,
+      /* What this item actually does is summarise text with a frequency-based extractor, and
+         that plan is deterministic by design. Filing it requiresModel: true made the record
+         report a contradiction as a failure: the item required a model, its plan could not
+         have one, so every one of these was recorded failed with its task completed - twelve
+         of twelve in one window, all of them work that had happened. The flag is false, and
+         the title says summarise rather than research, because that is what runs. */
+      title: `Summarise: ${item.kind} (${item.id})`,
       objective: missionObjectiveFor({ id: item.id, suggestedKind: item.kind, sourceKind: item.id === seed.item?.id ? 'owner-question' : 'objective' }),
-      kind: 'research', requiresModel: true, priority: item.id === seed.item?.id ? 200 : 90,
+      kind: 'research', requiresModel: false, priority: item.id === seed.item?.id ? 200 : 90,
     }, actor);
     filed += 1;
     filedIds.push(backlog.id);
