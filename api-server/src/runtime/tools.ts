@@ -20,7 +20,7 @@ import {
   browserType, browserWait, closeBrowserSession, createBrowserSession, getBrowserSession, listBrowserSessions,
 } from './browser.js';
 import { commandFinancialIntent, financialIntent } from './financial.js';
-import { CLOUD_EXEC_DEFAULT_TIMEOUT_MS } from './providers.js';
+import { CLOUD_EXEC_DEFAULT_TIMEOUT_MS, CLOUD_EXEC_MAX_TIMEOUT_MS, CLOUD_EXEC_MIN_TIMEOUT_MS } from './providers.js';
 import { assertRuntimeSessionAccess, canAccessRuntimeSession } from './auth.js';
 import { dispatchLocalJob, findLocalWorker, type LocalDispatchResult } from '../os/local-workers.js';
 import { normalizeCapabilities } from '../os/governance.js';
@@ -119,13 +119,13 @@ const expectSchema = z.object({
   exitCode: z.number().int().min(0).max(255),
   outputIncludes: z.string().min(1).max(500).optional(),
 }).strict();
-const execSchema = z.object({ command: z.string().min(1).max(4000), sessionId: z.string().max(120).optional(), cwd: z.string().max(500).optional(), timeoutMs: z.number().int().min(1000).max(120000).optional(), artifactPaths: z.array(z.string().max(500)).max(20).optional(), expect: expectSchema.optional(), ...targetSchema.shape }).strict();
+const execSchema = z.object({ command: z.string().min(1).max(4000), sessionId: z.string().max(120).optional(), cwd: z.string().max(500).optional(), timeoutMs: z.number().int().min(CLOUD_EXEC_MIN_TIMEOUT_MS).max(CLOUD_EXEC_MAX_TIMEOUT_MS).optional(), artifactPaths: z.array(z.string().max(500)).max(20).optional(), expect: expectSchema.optional(), ...targetSchema.shape }).strict();
 const verifyArtifactSchema = z.object({
   path: z.string().min(1).max(500),
   command: z.string().min(1).max(2_000),
   cwd: z.string().max(500).optional(),
   sessionId: z.string().max(120).optional(),
-  timeoutMs: z.number().int().min(1_000).max(120_000).optional(),
+  timeoutMs: z.number().int().min(CLOUD_EXEC_MIN_TIMEOUT_MS).max(CLOUD_EXEC_MAX_TIMEOUT_MS).optional(),
 }).strict();
 
 const writeSchema = z.object({ path: z.string().min(1).max(500), content: z.string().max(2_000_000), sessionId: z.string().max(120).optional(), ...targetSchema.shape }).strict();

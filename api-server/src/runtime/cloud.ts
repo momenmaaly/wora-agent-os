@@ -12,7 +12,7 @@ import { redactSecrets } from '../os/secrets.js';
 import { resolveSessionPath } from './paths.js';
 import { workspacePath } from '../os/workspace.js';
 import { censusDirectory, censusLine } from './mount-census.js';
-import { dockerProvider, processProvider, type RuntimeDetection, type RuntimeExecResult, type RuntimeLimits, type RuntimeProvider } from './providers.js';
+import { CLOUD_EXEC_DEFAULT_TIMEOUT_MS, CLOUD_EXEC_MAX_TIMEOUT_MS, CLOUD_EXEC_MIN_TIMEOUT_MS, dockerProvider, processProvider, type RuntimeDetection, type RuntimeExecResult, type RuntimeLimits, type RuntimeProvider } from './providers.js';
 import { assertRuntimeSessionAccess, canAccessRuntimeSession } from './auth.js';
 
 export type RuntimeKind = 'computer' | 'browser';
@@ -37,7 +37,13 @@ export interface RuntimeSession {
   endedAt: string | null;
 }
 
-const DEFAULT_LIMITS: RuntimeLimits = { cpus: 1, memoryMb: 512, pids: 128, timeoutMs: 30_000, diskMb: 512 };
+/**
+ * The command limit lives in one place: providers.ts. The session's default was a second
+ * 30_000, and execComputer applied it as a cap, so a declared 120 s limit became 30 s at the
+ * point of use - the provider's default was never reached, and a test asserting the declared
+ * value passed while every command still died at 30 s.
+ */
+const DEFAULT_LIMITS: RuntimeLimits = { cpus: 1, memoryMb: 512, pids: 128, timeoutMs: CLOUD_EXEC_DEFAULT_TIMEOUT_MS, diskMb: 512 };
 const configuredMaxSessions = Number(process.env['WORA_CLOUD_MAX_SESSIONS'] ?? 8);
 export const MAX_SESSIONS_PER_WORKSPACE = Number.isInteger(configuredMaxSessions) && configuredMaxSessions > 0 ? configuredMaxSessions : 8;
 
@@ -138,7 +144,7 @@ export async function createComputerSession(input: {
     cpus: clamp(input.limits?.cpus ?? DEFAULT_LIMITS.cpus, 0.25, 2),
     memoryMb: clamp(input.limits?.memoryMb ?? DEFAULT_LIMITS.memoryMb, 128, 2048),
     pids: clamp(input.limits?.pids ?? DEFAULT_LIMITS.pids, 16, 512),
-    timeoutMs: clamp(input.limits?.timeoutMs ?? DEFAULT_LIMITS.timeoutMs, 1_000, 120_000),
+    timeoutMs: clamp(input.limits?.timeoutMs ?? DEFAULT_LIMITS.timeoutMs, CLOUD_EXEC_MIN_TIMEOUT_MS, CLOUD_EXEC_MAX_TIMEOUT_MS),
     diskMb: clamp(input.limits?.diskMb ?? DEFAULT_LIMITS.diskMb, 64, 2048),
   };
   const ttlMinutes = clamp(input.ttlMinutes ?? 60, 1, 24 * 60);
