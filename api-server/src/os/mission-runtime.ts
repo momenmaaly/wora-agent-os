@@ -90,6 +90,8 @@ export interface BacklogItem {
   requiresModel: boolean;
   recoveryOf: string | null;
   blockerReason: string;
+  /** Every failure this item has had, oldest first. `blockerReason` is the latest. */
+  failureHistory: Array<{ attempt: number; at: string; blocker: string }>;
   evidence: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
@@ -204,7 +206,8 @@ function backlogView(row: Record<string, unknown>): BacklogItem {
     missionId: row['mission_id'] ? String(row['mission_id']) : null, attempts: Number(row['attempts'] ?? 0),
     maxAttempts: Number(row['max_attempts'] ?? 2), requiresModel: Number(row['requires_model'] ?? 0) === 1,
     recoveryOf: row['recovery_of'] ? String(row['recovery_of']) : null,
-    blockerReason: String(row['blocker_reason'] ?? ''), evidence: parseJson<Record<string, unknown>>(String(row['evidence'] ?? '{}'), {}),
+    blockerReason: String(row['blocker_reason'] ?? ''),
+    failureHistory: parseJson<Array<{ attempt: number; at: string; blocker: string }>>(String(row['failure_history'] ?? '[]'), []), evidence: parseJson<Record<string, unknown>>(String(row['evidence'] ?? '{}'), {}),
     createdAt: String(row['created_at']), updatedAt: String(row['updated_at']), completedAt: row['completed_at'] ? String(row['completed_at']) : null,
   };
 }
@@ -551,6 +554,7 @@ function failBacklogItem(item: BacklogItem, detail: ReturnType<typeof getMission
      reports success: a proof item that passes by doing something else proves
      nothing. */
   if (carriedPlan) {
+    appendFailureHistory(db, item.id, `prescribed_plan_failed: ${message}`.slice(0, 500), attempts);
     db.prepare("UPDATE os_master_mission_backlog SET status = 'failed', blocker_reason = ?, evidence = ?, updated_at = ? WHERE id = ?")
       .run(`prescribed_plan_failed: ${message}`.slice(0, 500), JSON.stringify({ ...evidence, prescribedPlanFailed: true }), nowIso(), item.id);
     recordMasterEvent(item.masterId, item.workspaceId, 'backlog.failed', { classification, missionId: item.missionId, reason: 'prescribed_plan_failed', attempts, maxAttempts }, item.id);
@@ -558,12 +562,14 @@ function failBacklogItem(item: BacklogItem, detail: ReturnType<typeof getMission
     return 'failed';
   }
   if (retryable && attempts < maxAttempts) {
+    appendFailureHistory(db, item.id, `retryable_${classification}: ${message}`.slice(0, 500), attempts);
     db.prepare("UPDATE os_master_mission_backlog SET status = 'ready', mission_id = NULL, blocker_reason = ?, evidence = ?, updated_at = ? WHERE id = ?")
       .run(`retryable_${classification}: ${message}`.slice(0, 500), JSON.stringify(evidence), nowIso(), item.id);
     recordMasterEvent(item.masterId, item.workspaceId, 'backlog.retry', { classification, attempts: item.attempts, maxAttempts: item.maxAttempts }, item.id);
     return 'retried';
   }
   if (item.kind !== 'recovery') {
+    appendFailureHistory(db, item.id, `mission_${detail?.status ?? 'failed'}: ${message}`.slice(0, 500), attempts);
     db.prepare("UPDATE os_master_mission_backlog SET status = 'failed', blocker_reason = ?, evidence = ?, updated_at = ? WHERE id = ?")
       .run(`mission_${detail?.status ?? 'failed'}: ${message}`.slice(0, 500), JSON.stringify(evidence), nowIso(), item.id);
     createRecoveryItem(item, message);
@@ -571,6 +577,7 @@ function failBacklogItem(item: BacklogItem, detail: ReturnType<typeof getMission
     audit(db, { workspaceId: item.workspaceId, actor, action: 'mission_runtime.backlog.failed', subject: item.id, detail: { missionId: item.missionId, classification } });
     return 'recovered';
   }
+  appendFailureHistory(db, item.id, `recovery_failed_${classification}: ${message}`.slice(0, 500), attempts);
   db.prepare("UPDATE os_master_mission_backlog SET status = 'blocked', blocker_reason = ?, evidence = ?, updated_at = ? WHERE id = ?")
     .run(`recovery_failed_${classification}: ${message}`.slice(0, 500), JSON.stringify(evidence), nowIso(), item.id);
   recordMasterEvent(item.masterId, item.workspaceId, 'backlog.blocked', { classification, missionId: item.missionId }, item.id);
@@ -633,6 +640,33 @@ function reconcileMaster(workspaceId: string, master: MasterMission, actor: stri
     db.prepare("UPDATE os_master_missions SET status = 'blocked', updated_at = ? WHERE id = ? AND status = 'active'").run(nowIso(), master.id);
   }
   return { completed, failed, retried, recovered, resumed };
+}
+
+/**
+ * Every failure an item has had, appended and never replaced.
+ *
+ * `blocker_reason` is the latest failure, which is what every existing reader wants. It is
+ * also the only copy of the reason an item failed, and the next attempt overwrites it: block
+ * 37 failed an item at the 30-second exec wall, retried it in the same block, and the retry's
+ * reason replaced the timeout - which is why an afternoon went into a cause the record had
+ * already erased. The history keeps both, capped, each entry stamped with the attempt that
+ * produced it and when.
+ */
+export const FAILURE_HISTORY_CAP = 10;
+
+export function appendFailureHistory(db: ReturnType<typeof getOsDb>, itemId: string, blocker: string, attempt: number): void {
+  const row = db.prepare('SELECT failure_history FROM os_master_mission_backlog WHERE id = ?').get(itemId) as { failure_history?: string } | undefined;
+  if (!row) return;
+  let history: unknown[] = [];
+  try { const parsed = JSON.parse(String(row.failure_history ?? '[]')) as unknown; if (Array.isArray(parsed)) history = parsed; } catch { history = []; }
+  history.push({ attempt: Number.isFinite(attempt) ? attempt : 0, at: nowIso(), blocker: String(blocker).slice(0, 300) });
+  db.prepare('UPDATE os_master_mission_backlog SET failure_history = ? WHERE id = ?')
+    .run(JSON.stringify(history.slice(-FAILURE_HISTORY_CAP)), itemId);
+}
+
+export function backlogFailureHistory(itemId: string): Array<{ attempt: number; at: string; blocker: string }> {
+  const row = getOsDb().prepare('SELECT failure_history FROM os_master_mission_backlog WHERE id = ?').get(itemId) as { failure_history?: string } | undefined;
+  try { const parsed = JSON.parse(String(row?.failure_history ?? '[]')) as unknown; return Array.isArray(parsed) ? parsed as Array<{ attempt: number; at: string; blocker: string }> : []; } catch { return []; }
 }
 
 /**
