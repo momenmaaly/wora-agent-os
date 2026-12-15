@@ -1087,6 +1087,7 @@ export const MIGRATIONS: Migration[] = [
         attempts INTEGER NOT NULL DEFAULT 0,
         max_attempts INTEGER NOT NULL DEFAULT 2,
         rearm_count INTEGER NOT NULL DEFAULT 0,
+        failure_history TEXT NOT NULL DEFAULT '[]',
         requires_model INTEGER NOT NULL DEFAULT 0,
         recovery_of TEXT,
         blocker_reason TEXT NOT NULL DEFAULT '',
@@ -1133,6 +1134,19 @@ export const MIGRATIONS: Migration[] = [
     up: (db, baseline) => {
       baseline(db);
       addColumn(db, 'os_master_mission_backlog', 'rearm_count', 'INTEGER NOT NULL DEFAULT 0');
+    },
+  },
+  {
+    /* Why an item failed has to survive the next attempt at it. Block 37 failed an item at
+       the 30 s exec wall, retried it inside the same block, and the retry overwrote the
+       blocker - so an afternoon went into chasing a cause the record had already erased.
+       The history is appended, never replaced; blocker_reason stays the latest for every
+       reader that exists today. */
+    version: 32,
+    name: 'backlog-failure-history',
+    up: (db, baseline) => {
+      baseline(db);
+      addColumn(db, 'os_master_mission_backlog', 'failure_history', "TEXT NOT NULL DEFAULT '[]'");
     },
   },
 ];
