@@ -107,6 +107,8 @@ const PRLIMIT = existsSync('/usr/bin/prlimit') ? '/usr/bin/prlimit' : '';
  * timeout nobody can see is the same defect as a limit nobody can see, so the default is
  * named here, and the value actually used is written onto every exec result.
  */
+export const CLOUD_EXEC_MIN_TIMEOUT_MS = 1_000;
+export const CLOUD_EXEC_MAX_TIMEOUT_MS = 120_000;
 export const CLOUD_EXEC_DEFAULT_TIMEOUT_MS = 120_000;
 export function dockerCliEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { PATH: process.env['PATH'] ?? '/usr/local/bin:/usr/bin:/bin' };
@@ -162,7 +164,7 @@ export const processProvider: RuntimeProvider = {
     const dir = sessionWorkspace(input.workspaceId, input.sessionId);
     const cwd = input.cwd ? path.resolve(dir, input.cwd) : dir;
     if (cwd !== dir && !cwd.startsWith(dir + path.sep)) throw new Error('Command cwd escapes the runtime session');
-    const timeoutMs = Math.min(Math.max(input.timeoutMs ?? CLOUD_EXEC_DEFAULT_TIMEOUT_MS, 1_000), 120_000);
+    const timeoutMs = Math.min(Math.max(input.timeoutMs ?? CLOUD_EXEC_DEFAULT_TIMEOUT_MS, CLOUD_EXEC_MIN_TIMEOUT_MS), CLOUD_EXEC_MAX_TIMEOUT_MS);
     /* A missing working directory is reported as a missing working directory. Node raises
        ENOENT against the executable when the cwd does not exist, which made a missing
        folder look like a missing binary for a day: block 35 said "spawn /usr/bin/prlimit
@@ -285,7 +287,7 @@ export const dockerProvider: RuntimeProvider = {
     const session = getRuntimeSessionForProvider(input.workspaceId, input.sessionId);
     const container = String(session?.metadata?.['container'] ?? '');
     if (!container) throw new Error('Docker session has no container');
-    const timeoutMs = Math.min(Math.max(input.timeoutMs ?? CLOUD_EXEC_DEFAULT_TIMEOUT_MS, 1_000), 120_000);
+    const timeoutMs = Math.min(Math.max(input.timeoutMs ?? CLOUD_EXEC_DEFAULT_TIMEOUT_MS, CLOUD_EXEC_MIN_TIMEOUT_MS), CLOUD_EXEC_MAX_TIMEOUT_MS);
     const seconds = Math.ceil(timeoutMs / 1000);
     const cwd = input.cwd ? path.posix.normalize(`/workspace/${input.cwd}`) : '/workspace';
     if (!cwd.startsWith('/workspace')) throw new Error('Command cwd escapes the runtime session');
