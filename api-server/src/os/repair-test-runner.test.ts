@@ -55,6 +55,21 @@ function run(command: { command: string; args: string[] }, cwd: string): { code:
   }
 }
 
+/**
+ * The runner's counts, in either reporter. Node prints TAP (`# pass 1`) when it is not
+ * attached to a terminal and the spec reporter (`ℹ pass 1`) when it is - and the CI shard
+ * that runs these files redirects the child to a log, where it printed spec. The claim
+ * being checked is the count, not the reporter, so both are read.
+ */
+function counts(output: string): { pass: number; fail: number } {
+  const clean = output.replace(/\u001b\[[0-9;]*m/gu, '');
+  const read = (label: string): number => {
+    const found = clean.match(new RegExp(`^(?:#|ℹ) ${label} (\\d+)$`, 'mu'));
+    return found ? Number(found[1]) : -1;
+  };
+  return { pass: read('pass'), fail: read('fail') };
+}
+
 after(() => { rmSync(TMP, { recursive: true, force: true }); });
 
 test('a TypeScript test is run by a runner that can resolve its imports', () => {
@@ -63,7 +78,8 @@ test('a TypeScript test is run by a runner that can resolve its imports', () => 
   assert.equal(command.via, 'node-test');
   const result = run(command, root);
   assert.equal(result.code, 0, `the targeted test must run in a repair copy: ${result.output.slice(-800)}`);
-  assert.match(result.output, /# pass 1\b/u, `the test itself must have run: ${result.output.slice(-800)}`);
+  assert.equal(counts(result.output).pass, 1, `the test itself must have run: ${result.output.slice(-800)}`);
+  assert.equal(counts(result.output).fail, 0, `nothing failed: ${result.output.slice(-800)}`);
   assert.doesNotMatch(result.output, /ERR_MODULE_NOT_FOUND/u, 'node --test cannot resolve a .js specifier to a .ts file');
 });
 
@@ -72,7 +88,7 @@ test('a failing TypeScript test still reports its failure through that runner', 
   const command = testCommandFor(root, testPath);
   const result = run(command, root);
   assert.notEqual(result.code, 0, `a failing assertion must not come back green: ${result.output.slice(-800)}`);
-  assert.match(result.output, /# fail 1\b/u, `the runner must report the failing test: ${result.output.slice(-800)}`);
+  assert.equal(counts(result.output).fail, 1, `the runner must report the failing test: ${result.output.slice(-800)}`);
   assert.doesNotMatch(result.output, /ERR_MODULE_NOT_FOUND/u, 'the failure must be the assertion, not a module resolution error');
 });
 
