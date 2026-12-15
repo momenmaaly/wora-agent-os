@@ -1,7 +1,105 @@
 {
-  "writtenAt": "2026-12-15T13:40:01.135Z",
-  "runId": "49551230789",
+  "writtenAt": "2026-12-15T14:31:12.802Z",
+  "runId": "49560593820",
   "missions": [
+    {
+      "id": "msn_22e788fd51774621",
+      "status": "failed",
+      "updatedAt": "2026-12-15T14:19:58.315Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_e459f71a17474be2",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_72b55985517f40c6",
+      "status": "failed",
+      "updatedAt": "2026-12-15T14:19:58.176Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_d5ea3d03ed574c36",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_b4d5592db7444e3f",
+      "status": "failed",
+      "updatedAt": "2026-12-15T14:19:57.917Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_ddd1a57c441f457c",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_204deb8bc3154378",
+      "status": "failed",
+      "updatedAt": "2026-12-15T14:19:57.780Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_51e5020636cf4622",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_7c04758e35a448e7",
+      "status": "failed",
+      "updatedAt": "2026-12-15T14:19:50.940Z",
+      "taskCount": 3,
+      "tasks": [
+        {
+          "id": "tsk_b97c40b700214916",
+          "tool": "cloud.exec",
+          "status": "failed"
+        },
+        {
+          "id": "tsk_2a143f0493634dca",
+          "tool": "code.repair",
+          "status": "blocked"
+        },
+        {
+          "id": "tsk_56326cee158e4db4",
+          "tool": "cloud.verify_artifact",
+          "status": "blocked"
+        }
+      ]
+    },
+    {
+      "id": "msn_7de7bf2309034aa6",
+      "status": "failed",
+      "updatedAt": "2026-12-15T14:17:52.630Z",
+      "taskCount": 3,
+      "tasks": [
+        {
+          "id": "tsk_1363f2bcd44949df",
+          "tool": "cloud.exec",
+          "status": "failed"
+        },
+        {
+          "id": "tsk_2256360553694a4c",
+          "tool": "code.repair",
+          "status": "blocked"
+        },
+        {
+          "id": "tsk_e976b15f50d34ab4",
+          "tool": "cloud.verify_artifact",
+          "status": "blocked"
+        }
+      ]
+    },
     {
       "id": "msn_3b899ab28c404663",
       "status": "failed",
@@ -114,163 +212,10 @@
           "status": "blocked"
         }
       ]
-    },
-    {
-      "id": "msn_6d9d1950a18547ef",
-      "status": "failed",
-      "updatedAt": "2026-12-15T12:10:30.860Z",
-      "taskCount": 4,
-      "tasks": [
-        {
-          "id": "tsk_aa4476a9c74142ec",
-          "tool": "cloud.list_files",
-          "status": "completed"
-        },
-        {
-          "id": "tsk_156dc58a3ff44521",
-          "tool": "cloud.exec",
-          "status": "failed"
-        },
-        {
-          "id": "tsk_d27314c088e94eff",
-          "tool": "code.repair",
-          "status": "blocked"
-        },
-        {
-          "id": "tsk_033ebb94a05c427e",
-          "tool": "cloud.verify_artifact",
-          "status": "blocked"
-        }
-      ]
-    },
-    {
-      "id": "msn_7724c09580844b34",
-      "status": "failed",
-      "updatedAt": "2026-12-15T12:10:13.693Z",
-      "taskCount": 4,
-      "tasks": [
-        {
-          "id": "tsk_9e915a7790a3496e",
-          "tool": "cloud.list_files",
-          "status": "failed"
-        },
-        {
-          "id": "tsk_37bd9defa8e04594",
-          "tool": "cloud.exec",
-          "status": "blocked"
-        },
-        {
-          "id": "tsk_cd2c4cdd80654eee",
-          "tool": "code.repair",
-          "status": "blocked"
-        },
-        {
-          "id": "tsk_93e9372a2b1d45a8",
-          "tool": "cloud.verify_artifact",
-          "status": "blocked"
-        }
-      ]
-    },
-    {
-      "id": "msn_55ab8bc17f9a40c2",
-      "status": "failed",
-      "updatedAt": "2026-12-15T12:10:02.048Z",
-      "taskCount": 3,
-      "tasks": [
-        {
-          "id": "tsk_07fe0eb0de124c3c",
-          "tool": "cloud.exec",
-          "status": "failed"
-        },
-        {
-          "id": "tsk_68cbc96f250a494b",
-          "tool": "code.repair",
-          "status": "blocked"
-        },
-        {
-          "id": "tsk_2a6ba37927084fb7",
-          "tool": "cloud.verify_artifact",
-          "status": "blocked"
-        }
-      ]
-    },
-    {
-      "id": "msn_8a4190d16e39413d",
-      "status": "failed",
-      "updatedAt": "2026-12-15T12:09:50.005Z",
-      "taskCount": 3,
-      "tasks": [
-        {
-          "id": "tsk_77e1f110e34046df",
-          "tool": "cloud.exec",
-          "status": "failed"
-        },
-        {
-          "id": "tsk_795950c0ec2142de",
-          "tool": "code.repair",
-          "status": "blocked"
-        },
-        {
-          "id": "tsk_30e4adf21722416c",
-          "tool": "cloud.verify_artifact",
-          "status": "blocked"
-        }
-      ]
-    },
-    {
-      "id": "msn_68a611bf03344c2e",
-      "status": "failed",
-      "updatedAt": "2026-12-15T07:08:04.748Z",
-      "taskCount": 4,
-      "tasks": [
-        {
-          "id": "tsk_58925edd6cd944d1",
-          "tool": "cloud.list_files",
-          "status": "completed"
-        },
-        {
-          "id": "tsk_324a8dd70115400d",
-          "tool": "cloud.exec",
-          "status": "failed"
-        },
-        {
-          "id": "tsk_c43eddfea5db44e8",
-          "tool": "code.repair",
-          "status": "blocked"
-        },
-        {
-          "id": "tsk_cc9ce33149614f2d",
-          "tool": "cloud.verify_artifact",
-          "status": "blocked"
-        }
-      ]
-    },
-    {
-      "id": "msn_e03c6cd0e5e549b9",
-      "status": "failed",
-      "updatedAt": "2026-12-15T07:07:55.700Z",
-      "taskCount": 3,
-      "tasks": [
-        {
-          "id": "tsk_725f3fc36a544242",
-          "tool": "cloud.exec",
-          "status": "failed"
-        },
-        {
-          "id": "tsk_3ca4684acf0e4455",
-          "tool": "code.repair",
-          "status": "blocked"
-        },
-        {
-          "id": "tsk_14f8c278eefa441b",
-          "tool": "cloud.verify_artifact",
-          "status": "blocked"
-        }
-      ]
     }
   ],
   "queue": {
-    "depth": 31
+    "depth": 23
   },
   "agents": [
     {
