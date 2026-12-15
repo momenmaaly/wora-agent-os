@@ -1,0 +1,11 @@
+{
+  "_comment": "Shape of a private case spec. Every value here is a placeholder; no real case is described by this file.",
+  "index": 0,
+  "path": "<path/to/module>.ts",
+  "old": "<the exact preimage text, taken from the base commit>",
+  "new": "<the exact replacement text that makes the module faulty>",
+  "calls": [
+    ["<exported function name>", [{"<argument>": "<value>"}]]
+  ],
+  "why": "<one paragraph, in terms of the module's own documented behaviour, saying why the observed output is wrong>"
+}
