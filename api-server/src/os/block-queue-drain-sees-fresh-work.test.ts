@@ -72,7 +72,7 @@ test('the block runs the generator before the drain, which is the order this dep
   // block does not use.
   const source = readFileSync(new URL('../scripts/block-run.ts', import.meta.url), 'utf8');
   const generator = source.indexOf("src/scripts/research-generator.ts");
-  const drain = source.indexOf('const queueRun = selfTest ? null : runQueueDrain();');
+  const drain = source.indexOf('const queueRun = selfTest ? null : runQueueDrain(startedAtMs);');
   assert.ok(generator > 0, 'block-run.ts must still run the research generator');
   assert.ok(drain > 0, 'block-run.ts must still call the drain');
   assert.ok(generator < drain, 'the generator has to run before the drain, or its filings wait for the next block');
