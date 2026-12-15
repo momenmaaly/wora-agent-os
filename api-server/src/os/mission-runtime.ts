@@ -669,6 +669,14 @@ export function backlogFailureHistory(itemId: string): Array<{ attempt: number; 
   try { const parsed = JSON.parse(String(row?.failure_history ?? '[]')) as unknown; return Array.isArray(parsed) ? parsed as Array<{ attempt: number; at: string; blocker: string }> : []; } catch { return []; }
 }
 
+/**
+ * How many refused plans an item may collect before it stops being offered. A refusal is
+ * bounded because the planner already retries once with the violation as feedback: a
+ * second refusal is the same plan being produced again, and three of those is a defect for
+ * a person, not a queue item to keep spending plans on.
+ */
+const PLAN_REFUSAL_CAP = 3;
+
 function claimBacklogItem(workspaceId: string, itemId: string): BacklogItem | null {
   const db = getOsDb();
   const result = db.prepare("UPDATE os_master_mission_backlog SET status = 'running', attempts = attempts + 1, mission_id = NULL, blocker_reason = '', updated_at = ? WHERE workspace_id = ? AND id = ? AND status IN ('pending','ready') AND mission_id IS NULL")
@@ -759,16 +767,32 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
         ...(plan ? { plan } : {}),
       });
   } catch (error) {
-    // A plan the repair guard refuses never becomes a mission. The item is failed with the
-    // refusal as its reason rather than left ready, so the queue does not retry a plan that
-    // cannot work, and the block reports a refusal instead of a mission that did nothing.
+    /* A plan the repair guard refuses never becomes a mission, and the item is not the
+       thing that failed: a refused plan is a planning failure. It is blocked with the
+       refusal and the attempt the claim already counted, so the defect it names keeps an
+       owner instead of dying in 'failed' with nothing filed against it - which is what
+       happened to eight items in block 34, where the health finding still pointed at a
+       dead row and nothing was ever filed again.
+       Blocked items are not in OPEN_STATUSES and nextReadyBacklog takes pending and ready
+       only, so the drain cannot take it again inside this block; the only way back is a
+       deliberate retryBacklogItem, which is what makes the count below a real bound rather
+       than a number that moves on its own. */
     const refusal = error as Error & { code?: string };
     if (refusal.code !== 'repair_plan_refused') throw error;
     const message = refusal.message.replace(/^plan refused: /u, '').slice(0, 900);
-    getOsDb().prepare("UPDATE os_master_mission_backlog SET status = 'failed', blocker_reason = ?, updated_at = ? WHERE id = ?")
-      .run(`repair_plan_refused: ${message}`.slice(0, 1000), nowIso(), item.id);
-    recordMasterEvent(item.masterId, item.workspaceId, 'backlog.refused', { backlogId: item.id, reason: 'repair_plan_refused', detail: message.slice(0, 500) }, item.id);
-    audit(getOsDb(), { workspaceId: item.workspaceId, actor, action: 'mission_runtime.plan.refused', subject: item.id, detail: { reason: 'repair_plan_refused' } });
+    const db = getOsDb();
+    const stored = db.prepare('SELECT evidence FROM os_master_mission_backlog WHERE id = ?').get(item.id) as { evidence?: string } | undefined;
+    let evidence: Record<string, unknown> = {};
+    try { evidence = JSON.parse(String(stored?.evidence ?? '{}')) as Record<string, unknown>; } catch { evidence = {}; }
+    const refusals = Number(evidence['planRefusals'] ?? 0) + 1;
+    const exhausted = refusals >= PLAN_REFUSAL_CAP;
+    const reason = exhausted
+      ? `repair_plan_refused: ${message} (refused ${refusals} times, the cap; it is out of the re-plannable set and needs an owner)`
+      : `repair_plan_refused: ${message} (refusal ${refusals} of ${PLAN_REFUSAL_CAP})`;
+    db.prepare('UPDATE os_master_mission_backlog SET status = ?, blocker_reason = ?, evidence = ?, updated_at = ? WHERE id = ?')
+      .run(exhausted ? 'failed' : 'blocked', reason.slice(0, 1000), JSON.stringify({ ...evidence, planRefusals: refusals, planRefusedAt: nowIso() }), nowIso(), item.id);
+    recordMasterEvent(item.masterId, item.workspaceId, exhausted ? 'backlog.defect' : 'backlog.refused', { backlogId: item.id, reason: 'repair_plan_refused', refusals, cap: PLAN_REFUSAL_CAP, detail: message.slice(0, 500) }, item.id);
+    audit(db, { workspaceId: item.workspaceId, actor, action: 'mission_runtime.plan.refused', subject: item.id, detail: { reason: 'repair_plan_refused', refusals, cap: PLAN_REFUSAL_CAP, exhausted } });
     return null;
   }
   getOsDb().prepare('UPDATE os_master_mission_backlog SET mission_id = ?, status = ?, evidence = ?, updated_at = ? WHERE id = ?')

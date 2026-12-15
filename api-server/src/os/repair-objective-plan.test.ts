@@ -24,6 +24,7 @@ process.env['WORA_RESOURCE_MIN_FREE_DISK_MB'] = '0';
 const { buildPlan, createMission, asksToCreateAgent } = await import('./orchestrator.js');
 const { objectiveFor } = await import('./health-findings.js');
 const { seedQueueItem, drainQueue } = await import('./queue-block.js');
+const { retryBacklogItem } = await import('./mission-runtime.js');
 const { createServer } = await import('node:http');
 const { ensureSeedAgents } = await import('./registry.js');
 const { resetOsDbForTests, getOsDb } = await import('./db.js');
@@ -67,20 +68,57 @@ test('a repair objective whose plan cannot change source is refused where a plan
   );
 });
 
-test('the queue fails the item with the refusal, and no mission is created for it', { timeout: 60_000 }, async () => {
+test('the queue blocks the item with the refusal, and no mission is created for it', { timeout: 60_000 }, async () => {
   const ws = 'refuse-queue';
   const seeded = seedQueueItem({ workspaceId: ws, actor: 'test' });
   // The seeded item's objective is a repair of the queue fixture; make it the health
   // producer's own text so this runs the string block 30 ran.
   getOsDb().prepare('UPDATE os_master_mission_backlog SET objective = ? WHERE id = ?').run(FILED[0]!, seeded.item.id);
-  const result = await drainQueue({ workspaceId: ws, actor: 'test', maxTicks: 2 });
+  // Three ticks against one item: a refused plan is a planning failure, not an item
+  // failure, so the item is blocked rather than failed - and blocked is not in
+  // OPEN_STATUSES, so the second and third ticks must not touch it at all.
+  const result = await drainQueue({ workspaceId: ws, actor: 'test', maxTicks: 3 });
   const item = result.after.items.find((entry) => entry.id === seeded.item.id)!;
-  assert.equal(item.status, 'failed', `expected the item failed with the refusal, got ${item.status}`);
+  assert.equal(item.status, 'blocked', `expected the item blocked with the refusal, got ${item.status}`);
   assert.match(String(item.blockerReason ?? ''), /repair_plan_refused/u);
   assert.match(String(item.blockerReason ?? ''), /nothing in this plan can change source/u);
+  assert.match(String(item.blockerReason ?? ''), /refusal 1 of 3/u, 'the refusal count is on the item');
+  assert.equal(item.attempts, 1, 'the claim counts the attempt once, and a second tick must not touch the item');
   assert.equal(item.missionId, null, 'a refused plan must not become a mission');
   const missions = getOsDb().prepare('SELECT id FROM os_missions WHERE workspace_id = ?').all(ws) as Array<{ id: string }>;
   assert.deepEqual(missions, [], 'no mission may be created for a refused plan');
+  const refusedTicks = result.ticks.filter((tick) => tick.backlogId === seeded.item.id);
+  assert.equal(refusedTicks.length, 1, `the item must be refused once per block, not once per tick: ${JSON.stringify(result.ticks.map((tick) => [tick.tick, tick.action, tick.backlogId]))}`);
+});
+
+test('a plan refused three times becomes a defect with an owner and stops being offered', { timeout: 90_000 }, async () => {
+  const ws = 'refuse-cap';
+  const seeded = seedQueueItem({ workspaceId: ws, actor: 'test' });
+  getOsDb().prepare('UPDATE os_master_mission_backlog SET objective = ? WHERE id = ?').run(FILED[0]!, seeded.item.id);
+  const itemOf = () => {
+    const row = getOsDb().prepare('SELECT status, blocker_reason, attempts, evidence FROM os_master_mission_backlog WHERE id = ?').get(seeded.item.id) as { status: string; blocker_reason: string; attempts: number; evidence: string };
+    return row;
+  };
+  for (let refusal = 1; refusal <= 3; refusal += 1) {
+    await drainQueue({ workspaceId: ws, actor: 'test', maxTicks: 1 });
+    const row = itemOf();
+    const count = Number((JSON.parse(row.evidence || '{}') as { planRefusals?: number }).planRefusals ?? 0);
+    assert.equal(count, refusal, `refusal ${refusal} must be counted on the item`);
+    if (refusal < 3) {
+      assert.equal(row.status, 'blocked', `after refusal ${refusal} the item is blocked and re-plannable by an owner`);
+      assert.match(row.blocker_reason, new RegExp(`refusal ${refusal} of 3`, 'u'));
+      retryBacklogItem(ws, seeded.item.id, 'test');
+      assert.equal(itemOf().status, 'ready', 'only a deliberate retry returns it to the queue');
+    }
+  }
+  const final = itemOf();
+  assert.equal(final.status, 'failed', 'the third refusal takes it out of the re-plannable set');
+  assert.match(final.blocker_reason, /refused 3 times, the cap; it is out of the re-plannable set and needs an owner/u);
+  const defects = getOsDb().prepare("SELECT detail FROM os_master_mission_events WHERE workspace_id = ? AND event = 'backlog.defect'").all(ws) as Array<{ detail: string }>;
+  assert.equal(defects.length, 1, 'the defect is filed once, by name, rather than left silent');
+  assert.match(defects[0]!.detail, /repair_plan_refused/u);
+  await drainQueue({ workspaceId: ws, actor: 'test', maxTicks: 1 });
+  assert.equal(itemOf().attempts, 3, 'a defect is not offered again, so no fourth attempt is spent on it');
 });
 
 test('a queued repair item is planned by the model, names its file, and the record says both', { timeout: 90_000 }, async () => {
