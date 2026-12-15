@@ -1,7 +1,104 @@
 {
-  "writtenAt": "2026-12-14T21:14:22.043Z",
-  "runId": "49392106827",
+  "writtenAt": "2026-12-15T07:14:39.856Z",
+  "runId": "49485064942",
   "missions": [
+    {
+      "id": "msn_68a611bf03344c2e",
+      "status": "failed",
+      "updatedAt": "2026-12-15T07:08:04.748Z",
+      "taskCount": 4,
+      "tasks": [
+        {
+          "id": "tsk_58925edd6cd944d1",
+          "tool": "cloud.list_files",
+          "status": "completed"
+        },
+        {
+          "id": "tsk_324a8dd70115400d",
+          "tool": "cloud.exec",
+          "status": "failed"
+        },
+        {
+          "id": "tsk_c43eddfea5db44e8",
+          "tool": "code.repair",
+          "status": "blocked"
+        },
+        {
+          "id": "tsk_cc9ce33149614f2d",
+          "tool": "cloud.verify_artifact",
+          "status": "blocked"
+        }
+      ]
+    },
+    {
+      "id": "msn_e03c6cd0e5e549b9",
+      "status": "failed",
+      "updatedAt": "2026-12-15T07:07:55.700Z",
+      "taskCount": 3,
+      "tasks": [
+        {
+          "id": "tsk_725f3fc36a544242",
+          "tool": "cloud.exec",
+          "status": "failed"
+        },
+        {
+          "id": "tsk_3ca4684acf0e4455",
+          "tool": "code.repair",
+          "status": "blocked"
+        },
+        {
+          "id": "tsk_14f8c278eefa441b",
+          "tool": "cloud.verify_artifact",
+          "status": "blocked"
+        }
+      ]
+    },
+    {
+      "id": "msn_d4e58976eee641fc",
+      "status": "failed",
+      "updatedAt": "2026-12-15T07:07:47.504Z",
+      "taskCount": 3,
+      "tasks": [
+        {
+          "id": "tsk_9b67f65bf4694532",
+          "tool": "cloud.exec",
+          "status": "failed"
+        },
+        {
+          "id": "tsk_568cd8e8770642ab",
+          "tool": "code.repair",
+          "status": "blocked"
+        },
+        {
+          "id": "tsk_2bcf518d53f4408c",
+          "tool": "cloud.verify_artifact",
+          "status": "blocked"
+        }
+      ]
+    },
+    {
+      "id": "msn_639336c704f14968",
+      "status": "failed",
+      "updatedAt": "2026-12-15T07:07:39.872Z",
+      "taskCount": 3,
+      "tasks": [
+        {
+          "id": "tsk_fd6bb614e6234f7c",
+          "tool": "cloud.exec",
+          "status": "failed"
+        },
+        {
+          "id": "tsk_c63d3832333c4b82",
+          "tool": "code.repair",
+          "status": "blocked"
+        },
+        {
+          "id": "tsk_2207846f63914634",
+          "tool": "cloud.verify_artifact",
+          "status": "blocked"
+        }
+      ]
+    },
     {
       "id": "msn_4771499b36374dde",
       "status": "failed",
@@ -105,67 +202,10 @@
           "status": "completed"
         }
       ]
-    },
-    {
-      "id": "msn_b7243878b6814105",
-      "status": "failed",
-      "updatedAt": "2026-12-14T10:59:44.256Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_068a303f75ad4ec7",
-          "tool": "agents.create",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "id": "msn_6d0071c31c454441",
-      "status": "failed",
-      "updatedAt": "2026-12-14T10:59:43.355Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_57af78b0b8394205",
-          "tool": "agents.create",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "id": "msn_57fd363b987e4c0f",
-      "status": "completed",
-      "updatedAt": "2026-12-14T05:57:42.013Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_eef5eb0cf024405b",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "id": "msn_8c457b9c76d24f26",
-      "status": "completed",
-      "updatedAt": "2026-12-14T05:57:41.867Z",
-      "taskCount": 2,
-      "tasks": [
-        {
-          "id": "tsk_bdbd6e2a98354b7e",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        },
-        {
-          "id": "tsk_b165dbdc6ab24de5",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
     }
   ],
   "queue": {
-    "depth": 31
+    "depth": 32
   },
   "agents": [
     {
