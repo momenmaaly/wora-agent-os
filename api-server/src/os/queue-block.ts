@@ -84,21 +84,49 @@ export const OPEN_STATUSES = new Set(['pending', 'ready', 'running']);
 export const REARM_CAP = 1;
 const TIMEOUT_BLOCKER = /timed out after \d+ ms and was killed/u;
 
-export function rearmTimeoutFailures(workspaceId: string, actor: string): Array<{ id: string; blocker: string }> {
+export interface RearmReport {
+  /** Failed engineering items the drain could have considered. */
+  candidates: number;
+  /** How many of them carried a blocker that names a command timeout. */
+  timeoutShaped: number;
+  /** How many were actually put back in the queue. */
+  rearmed: Array<{ id: string; blocker: string }>;
+  /** Timeout-shaped items already at the cap: the trigger matched, the cap refused. */
+  atCap: Array<{ id: string; blocker: string }>;
+  /** Blockers that did not match the pattern at all, so a zero is never silent. */
+  unmatched: string[];
+}
+
+export function rearmTimeoutFailures(workspaceId: string, actor: string): RearmReport {
   const db = getOsDb();
+  /* No rearm_count filter in the query on purpose. Filtering there would hide the
+     difference between "nothing matched the pattern" and "everything that matched was
+     already re-armed", and that difference is the whole point: a regex that stops matching
+     the stored text fails exactly the way the timeout itself did, silently. */
   const rows = db.prepare(
-    "SELECT id, master_id, blocker_reason, rearm_count FROM os_master_mission_backlog WHERE workspace_id = ? AND status = 'failed' AND kind = 'engineering' AND rearm_count < ?",
-  ).all(workspaceId, REARM_CAP) as Array<{ id: string; master_id: string; blocker_reason: string; rearm_count: number }>;
-  const rearmed: Array<{ id: string; blocker: string }> = [];
+    "SELECT id, master_id, blocker_reason, rearm_count FROM os_master_mission_backlog WHERE workspace_id = ? AND status = 'failed' AND kind = 'engineering'",
+  ).all(workspaceId) as Array<{ id: string; master_id: string; blocker_reason: string; rearm_count: number }>;
+  const report: RearmReport = { candidates: rows.length, timeoutShaped: 0, rearmed: [], atCap: [], unmatched: [] };
   for (const row of rows) {
-    if (!TIMEOUT_BLOCKER.test(String(row.blocker_reason ?? ''))) continue;
+    const blocker = String(row.blocker_reason ?? '');
+    if (!TIMEOUT_BLOCKER.test(blocker)) {
+      const seen = blocker.slice(0, 200);
+      if (seen && !report.unmatched.includes(seen)) report.unmatched.push(seen);
+      continue;
+    }
+    report.timeoutShaped += 1;
+    if (row.rearm_count >= REARM_CAP) { report.atCap.push({ id: row.id, blocker: blocker.slice(0, 200) }); continue; }
     db.prepare("UPDATE os_master_mission_backlog SET status = 'ready', mission_id = NULL, rearm_count = rearm_count + 1, updated_at = ? WHERE id = ? AND status = 'failed'")
       .run(nowIso(), row.id);
-    recordMasterEvent(String(row.master_id), workspaceId, 'backlog.rearmed', { previousBlocker: String(row.blocker_reason ?? '').slice(0, 300), rearmCount: row.rearm_count + 1 }, row.id);
-    rearmed.push({ id: row.id, blocker: String(row.blocker_reason ?? '').slice(0, 200) });
+    recordMasterEvent(String(row.master_id), workspaceId, 'backlog.rearmed', { previousBlocker: blocker.slice(0, 300), rearmCount: row.rearm_count + 1 }, row.id);
+    report.rearmed.push({ id: row.id, blocker: blocker.slice(0, 200) });
   }
-  if (rearmed.length) console.log(`BACKLOG_REARMED ${JSON.stringify({ workspaceId, actor, count: rearmed.length, cap: REARM_CAP, items: rearmed })}`);
-  return rearmed;
+  /* Printed on every drain, including when every count is zero. A line that only appears
+     when something was re-armed cannot tell "nothing needed it" from "the pattern matched
+     nothing". The unmatched list is the real blocker text, so the pattern can be checked
+     against it instead of against a guess. */
+  console.log(`BACKLOG_REARMED ${JSON.stringify({ workspaceId, actor, cap: REARM_CAP, candidates: report.candidates, timeoutShaped: report.timeoutShaped, rearmed: report.rearmed.length, atCap: report.atCap.length, unmatched: report.unmatched.slice(0, 5) })}`);
+  return report;
 }
 
 const entry = (item: BacklogItem): QueueEntry => ({

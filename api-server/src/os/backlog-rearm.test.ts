@@ -46,8 +46,11 @@ const OTHER = 'mission_failed: the patch did not apply: hunk 1 rejected';
 test('a failed item whose blocker names the command timeout is re-armed, and one for another reason is not', () => {
   const timedOut = failedItem('timeout item', TIMEOUT);
   const other = failedItem('other item', OTHER);
-  const rearmed = rearmTimeoutFailures(WS, 'test');
-  assert.deepEqual(rearmed.map((row) => row.id), [timedOut], 'only the timeout blocker is re-armed');
+  const report = rearmTimeoutFailures(WS, 'test');
+  assert.deepEqual(report.rearmed.map((row) => row.id), [timedOut], 'only the timeout blocker is re-armed');
+  assert.equal(report.timeoutShaped, 1, 'one candidate carried a timeout-shaped blocker');
+  assert.ok(report.candidates >= 2, 'the report counts every failed engineering item, so a zero can be read');
+  assert.ok(report.unmatched.some((text) => text.includes('the patch did not apply')), 'the blocker that did not match is kept, so the pattern can be checked against the real text');
   assert.equal(statusOf(timedOut).status, 'ready');
   assert.equal(statusOf(timedOut).rearm_count, 1);
   assert.equal(statusOf(other).status, 'failed', 'a cause that was never fixed stays failed');
@@ -56,8 +59,9 @@ test('a failed item whose blocker names the command timeout is re-armed, and one
 
 test('the cap holds: an item that has been re-armed once is not re-armed again', () => {
   const again = failedItem('timeout item again', TIMEOUT, REARM_CAP);
-  const rearmed = rearmTimeoutFailures(WS, 'test');
-  assert.equal(rearmed.some((row) => row.id === again), false, 'one re-arm, ever');
+  const report = rearmTimeoutFailures(WS, 'test');
+  assert.equal(report.rearmed.some((row) => row.id === again), false, 'one re-arm, ever');
+  assert.ok(report.atCap.some((row) => row.id === again), 'a match refused by the cap is reported as atCap, not as nothing');
   assert.equal(statusOf(again).status, 'failed');
   assert.equal(REARM_CAP, 1, 'the cap is one, stated here so a change to it is visible');
 });
