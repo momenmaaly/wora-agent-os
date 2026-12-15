@@ -249,6 +249,16 @@ async function main(): Promise<void> {
     researchOk = researchRun.code === 0 && researchResult !== null;
     if (!researchOk) console.log(`research generator: NOT OK (exit ${researchRun.code})`);
   }
+  /* The repository the missions work in, before anything is planned. The health producer
+     has always built this copy, but it runs at the end of the block; the drain runs at the
+     start, so block 35's five model plans pointed their commands at a directory that did
+     not exist yet and died at task one with a spawn ENOENT. A planner that correctly names
+     the repository is not a planner that can make it appear. */
+  if (!selfTest) {
+    const repoRun = runChildScript('src/scripts/prepare-workspace-repo.ts', { WORA_OS_DB: DB }, 600_000);
+    if (repoRun.output.trim()) process.stdout.write(`${repoRun.output.trim()}\n`);
+    if (repoRun.code !== 0) console.log('repository copy: NOT OK — missions will have no repository to work in this block');
+  }
   /* The queue next: a block's job is the work that is waiting, including the work it
      just filed. The fixture loop below is a liveness check for a queue with nothing
      takeable in it. */

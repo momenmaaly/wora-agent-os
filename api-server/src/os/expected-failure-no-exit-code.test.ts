@@ -42,6 +42,25 @@ test('a command that never starts is named as a start failure, not as a signal',
   assert.match(check.evidence, /reported no exit code: the command could not be started/u, check.evidence);
 });
 
+test('a missing working directory is named as a missing directory, not as a missing binary', async () => {
+  // Block 35's line was "could not be started: ENOENT: spawn /usr/bin/prlimit ENOENT" for
+  // every command, while the same log showed the directory that did not exist. Node raises
+  // ENOENT against the executable when the cwd is absent, so the provider now checks first.
+  const result = await processProvider.exec({
+    sessionId: 'missing-cwd-session',
+    workspaceId: 'no-exit-code-missing-cwd',
+    command: 'echo hello',
+    cwd: 'repo/wora-agent-os',
+    timeoutMs: 5_000,
+  });
+  assert.equal(result.exitCode, null);
+  assert.match(String(result.error ?? ''), /the working directory does not exist: .*repo\/wora-agent-os/u, String(result.error));
+  assert.doesNotMatch(String(result.error ?? ''), /prlimit/u, 'the executable is not what was missing');
+
+  const check = assessExpectedFailure({ exitCode: 1 }, result);
+  assert.match(check.evidence, /could not be started: the working directory does not exist/u, check.evidence);
+});
+
 test('a command that times out says so, with how long it ran', async () => {
   const result = await processProvider.exec({
     sessionId: 'timeout-session',
