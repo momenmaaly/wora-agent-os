@@ -1086,6 +1086,7 @@ export const MIGRATIONS: Migration[] = [
         mission_id TEXT,
         attempts INTEGER NOT NULL DEFAULT 0,
         max_attempts INTEGER NOT NULL DEFAULT 2,
+        rearm_count INTEGER NOT NULL DEFAULT 0,
         requires_model INTEGER NOT NULL DEFAULT 0,
         recovery_of TEXT,
         blocker_reason TEXT NOT NULL DEFAULT '',
@@ -1122,6 +1123,17 @@ export const MIGRATIONS: Migration[] = [
     version: 30,
     name: 'mission-commit-sha',
     up: (db, baseline) => baseline(db),
+  },
+  {
+    /* How many times an item has been put back in the queue after a failure whose cause
+       has since been fixed. The cap is in queue-block.ts, and it is what stops a re-arm
+       from becoming a loop that hides inside the fix for a loop. */
+    version: 31,
+    name: 'backlog-rearm-count',
+    up: (db, baseline) => {
+      baseline(db);
+      addColumn(db, 'os_master_mission_backlog', 'rearm_count', 'INTEGER NOT NULL DEFAULT 0');
+    },
   },
 ];
 

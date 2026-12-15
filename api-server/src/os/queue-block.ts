@@ -13,11 +13,10 @@
  * module) and the caller owns what may be printed: the summaries here carry ids,
  * statuses and counts, never task output or a mission's reason text.
  */
-import { getOsDb } from './db.js';
+import { getOsDb, nowIso } from './db.js';
 import {
   addBacklogItem, getActiveMasterMission, listBacklog, listMasterMissions, missionRuntimeTick,
-  registerMasterMission, type BacklogItem,
-} from './mission-runtime.js';
+  registerMasterMission, recordMasterEvent, type BacklogItem } from './mission-runtime.js';
 import { inspectWorkerWorkspace } from './worker-workspace.js';
 
 export interface QueueEntry {
@@ -69,6 +68,38 @@ export interface DrainResult {
 
 /** The statuses a drain can still act on. Exported so a caller measures the queue the same way this does. */
 export const OPEN_STATUSES = new Set(['pending', 'ready', 'running']);
+
+/**
+ * A failed item is not open, so the drain walks past it for good. That is how the 30-second
+ * exec wall deleted work instead of failing it: the two assertion items that died at
+ * "the command timed out after 30016 ms and was killed" left the queue's view entirely, and
+ * the next block ran research items at priority 90 while the work the fix was for sat in
+ * `failed`.
+ *
+ * So a block re-arms exactly the items whose blocker names a command timeout this build now
+ * handles - nothing else, no matter how it failed. The cap is REARM_CAP per item: one
+ * re-arm, ever. A cause that is genuinely fixed gets its second chance, and an item that
+ * fails again for a different reason stays failed rather than cycling.
+ */
+export const REARM_CAP = 1;
+const TIMEOUT_BLOCKER = /timed out after \d+ ms and was killed/u;
+
+export function rearmTimeoutFailures(workspaceId: string, actor: string): Array<{ id: string; blocker: string }> {
+  const db = getOsDb();
+  const rows = db.prepare(
+    "SELECT id, master_id, blocker_reason, rearm_count FROM os_master_mission_backlog WHERE workspace_id = ? AND status = 'failed' AND kind = 'engineering' AND rearm_count < ?",
+  ).all(workspaceId, REARM_CAP) as Array<{ id: string; master_id: string; blocker_reason: string; rearm_count: number }>;
+  const rearmed: Array<{ id: string; blocker: string }> = [];
+  for (const row of rows) {
+    if (!TIMEOUT_BLOCKER.test(String(row.blocker_reason ?? ''))) continue;
+    db.prepare("UPDATE os_master_mission_backlog SET status = 'ready', mission_id = NULL, rearm_count = rearm_count + 1, updated_at = ? WHERE id = ? AND status = 'failed'")
+      .run(nowIso(), row.id);
+    recordMasterEvent(String(row.master_id), workspaceId, 'backlog.rearmed', { previousBlocker: String(row.blocker_reason ?? '').slice(0, 300), rearmCount: row.rearm_count + 1 }, row.id);
+    rearmed.push({ id: row.id, blocker: String(row.blocker_reason ?? '').slice(0, 200) });
+  }
+  if (rearmed.length) console.log(`BACKLOG_REARMED ${JSON.stringify({ workspaceId, actor, count: rearmed.length, cap: REARM_CAP, items: rearmed })}`);
+  return rearmed;
+}
 
 const entry = (item: BacklogItem): QueueEntry => ({
   id: item.id,
@@ -152,6 +183,7 @@ export async function drainQueue(input: {
   const budgetMs = Math.max(1_000, input.budgetMs ?? 180_000);
   const execute = input.execute ?? true;
   const startedAt = Date.now();
+  rearmTimeoutFailures(input.workspaceId, input.actor);
   const before = readQueue(input.workspaceId);
   const ticks: QueueTick[] = [];
   let stoppedBecause = 'nothing left to do';
