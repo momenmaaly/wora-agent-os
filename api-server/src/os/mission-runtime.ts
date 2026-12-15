@@ -90,6 +90,8 @@ export interface BacklogItem {
   requiresModel: boolean;
   recoveryOf: string | null;
   blockerReason: string;
+  /** Every failure this item has had, oldest first. `blockerReason` is the latest. */
+  failureHistory: Array<{ attempt: number; at: string; blocker: string }>;
   evidence: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
@@ -204,7 +206,8 @@ function backlogView(row: Record<string, unknown>): BacklogItem {
     missionId: row['mission_id'] ? String(row['mission_id']) : null, attempts: Number(row['attempts'] ?? 0),
     maxAttempts: Number(row['max_attempts'] ?? 2), requiresModel: Number(row['requires_model'] ?? 0) === 1,
     recoveryOf: row['recovery_of'] ? String(row['recovery_of']) : null,
-    blockerReason: String(row['blocker_reason'] ?? ''), evidence: parseJson<Record<string, unknown>>(String(row['evidence'] ?? '{}'), {}),
+    blockerReason: String(row['blocker_reason'] ?? ''),
+    failureHistory: parseJson<Array<{ attempt: number; at: string; blocker: string }>>(String(row['failure_history'] ?? '[]'), []), evidence: parseJson<Record<string, unknown>>(String(row['evidence'] ?? '{}'), {}),
     createdAt: String(row['created_at']), updatedAt: String(row['updated_at']), completedAt: row['completed_at'] ? String(row['completed_at']) : null,
   };
 }

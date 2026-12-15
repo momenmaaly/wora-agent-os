@@ -24,7 +24,7 @@ process.env['WORA_RESOURCE_MIN_FREE_DISK_MB'] = '0';
 mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true });
 
 const { getOsDb } = await import('./db.js');
-const { registerMasterMission, getActiveMasterMission, addBacklogItem, appendFailureHistory, backlogFailureHistory, FAILURE_HISTORY_CAP } = await import('./mission-runtime.js');
+const { registerMasterMission, getActiveMasterMission, addBacklogItem, appendFailureHistory, backlogFailureHistory, listBacklog, FAILURE_HISTORY_CAP } = await import('./mission-runtime.js');
 
 const WS = 'history-ws';
 registerMasterMission(WS, { key: 'history-key', title: 'History', objective: 'Keep every failure', objectives: [{ title: 'Work', priority: 100, milestones: [], backlog: [] }] }, 'test');
@@ -47,6 +47,10 @@ test('a timeout failure and a later failure for another reason are both readable
   assert.match(history[1]!.blocker, /repair_plan_refused/u);
   assert.equal(history[1]!.attempt, 2);
   assert.match(blockerOf(), /repair_plan_refused/u, 'the current blocker stays the latest, for every reader that exists today');
+  // A history nobody can read is the same as no history, so it is on the item itself.
+  const viewed = listBacklog(WS, master.id).find((row) => row.id === item.id);
+  assert.equal(viewed?.failureHistory.length, 2, 'the item a page or an API reads carries both failures');
+  assert.match(viewed!.failureHistory[0]!.blocker, /timed out after 30016 ms/u);
 });
 
 test('the history is capped, keeping the most recent failures', () => {

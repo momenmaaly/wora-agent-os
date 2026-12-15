@@ -42,6 +42,7 @@ import {
 } from '../os/block-state.js';
 
 import { drainBudgetFor } from '../os/drain-budget.js';
+import { executionBudgetSnapshot } from '../os/execution-budget.js';
 
 const selfTest = process.argv.includes('--self-test');
 const DIR = process.env['WORA_BLOCK_DIR'] ?? path.join(os.tmpdir(), 'wora-block');
@@ -265,6 +266,28 @@ async function main(): Promise<void> {
   /* The queue next: a block's job is the work that is waiting, including the work it
      just filed. The fixture loop below is a liveness check for a queue with nothing
      takeable in it. */
+  /* Four caps, four measurements, printed on every block whether or not one of them fired.
+     A line that only appears when a cap blocks cannot say which cap would have fired first,
+     and the only evidence we had for which one binds was arithmetic on mission counts.
+     Measurements only: no verdict, no interpretation. */
+  if (!selfTest) {
+    const budgetWorkspace = (process.env['WORA_OS_WORKSPACE_ID'] ?? '').trim();
+    try {
+      if (!budgetWorkspace) throw new Error('WORA_OS_WORKSPACE_ID is not set, so no workspace usage could be read');
+      const budget = executionBudgetSnapshot(budgetWorkspace);
+      console.log(`BUDGET ${JSON.stringify({
+        workspaceId: budgetWorkspace,
+        missionsToday: budget.usage.missionsToday, maxMissionsPerDay: budget.limits.maxMissionsPerDay,
+        taskRunsToday: budget.usage.taskRunsToday, maxTaskRunsPerDay: budget.limits.maxMissionsPerDay * budget.limits.maxTaskRunsPerMission,
+        aiTokensToday: budget.usage.aiTokensToday, maxAiTokensPerDay: budget.limits.maxAiTokensPerDay,
+        costUsdToday: budget.usage.costUsdToday, maxCostUsdPerDay: budget.limits.maxCostUsdPerDay,
+        researchRuntimeMinutesToday: budget.usage.researchRuntimeMinutesToday, maxResearchRuntimeMinutesPerDay: budget.limits.maxResearchRuntimeMinutesPerDay,
+        allowed: budget.allowed,
+      })}`);
+    } catch (error) {
+      console.log(`BUDGET_UNAVAILABLE ${JSON.stringify({ workspaceId: budgetWorkspace || null, error: error instanceof Error ? error.message.slice(0, 200) : String(error) })}`);
+    }
+  }
   const queueRun = selfTest ? null : runQueueDrain(startedAtMs);
   if (queueRun) state = recordQueueRun(state, queueRun);
   state = checkpoint(state, `block-${BLOCK_INDEX}-queue`);
