@@ -69,6 +69,20 @@ jobs:
           failed=()
           timed_out=()
           mkdir -p /tmp/os-failed-logs
+          # Per-test JSON, written by the run itself. The reporter is a second destination
+          # next to the normal output: `--test-reporter=tap` to stdout is what the log
+          # already was, and the extra one writes one JSON line per test to its own file,
+          # uploaded below. It has to be safe to add: if the reporter does not load, the
+          # files still run exactly as before rather than every file in the shard turning
+          # red for a missing file. `node -e import(...)` is that check.
+          mkdir -p /tmp/os-results
+          json_on=0
+          if node -e "import('./src/scripts/test-json-reporter.mjs')" >/dev/null 2>&1; then
+            echo "per-test json: on"
+            json_on=1
+          else
+            echo "::warning::src/scripts/test-json-reporter.mjs did not load; running without per-test json"
+          fi
           # On a FAIL or TIMEOUT, show the end of that file's own log in the job output
           # and keep a capped copy (last 200000 bytes) for the artifact step below.
           show_log() {
@@ -85,7 +99,16 @@ jobs:
             # file (continual-lab) killed the shard with exit 124 and no TIMEOUT line,
             # no summary, and the other 14 files in the shard never ran.
             code=0
-            timeout "$PER_FILE_SECONDS" npx tsx --test "$f" > "/tmp/$(basename "$f").log" 2>&1 || code=$?
+            # The tap reporter and its stdout destination are named explicitly so the log
+            # is byte-for-byte what it was before the JSON destination existed; without the
+            # flags node picks tap by itself only because stdout is not a terminal here.
+            # A destination is only ever passed together with the reporter it belongs to.
+            flags=(--test-reporter=tap --test-reporter-destination=stdout)
+            if [ "$json_on" -eq 1 ]; then
+              flags+=(--test-reporter=./src/scripts/test-json-reporter.mjs
+                      --test-reporter-destination="/tmp/os-results/$(basename "$f").jsonl")
+            fi
+            timeout "$PER_FILE_SECONDS" npx tsx --test "${flags[@]}" "$f" > "/tmp/$(basename "$f").log" 2>&1 || code=$?
             took=$((SECONDS - start))
             if [ "$code" -eq 0 ]; then
               echo "ok      ${took}s  $f"
@@ -116,3 +139,13 @@ jobs:
           path: /tmp/os-failed-logs
           retention-days: 7
           if-no-files-found: ignore
+      # Always, not only on failure: the rows are the record of what ran, and a green run
+      # is part of the history a repeated failure is counted against.
+      - name: Upload per-test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: os-test-results-shard-${{ matrix.shard }}
+          path: /tmp/os-results/*.jsonl
+          if-no-files-found: warn
+          retention-days: 90
