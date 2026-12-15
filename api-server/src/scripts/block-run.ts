@@ -41,6 +41,8 @@ import {
   type BlockMissionRow, type BlockQueueRun, type BlockState, type BlockStopReason,
 } from '../os/block-state.js';
 
+import { drainBudgetFor } from '../os/drain-budget.js';
+
 const selfTest = process.argv.includes('--self-test');
 const DIR = process.env['WORA_BLOCK_DIR'] ?? path.join(os.tmpdir(), 'wora-block');
 const DB = path.join(DIR, 'wora-os.db');
