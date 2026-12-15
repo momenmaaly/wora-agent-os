@@ -55,6 +55,8 @@ export interface RuntimeExecResult {
   durationMs: number;
   timedOut: boolean;
   truncated: boolean;
+  /** The limit this command actually ran under, so a reader never has to guess it. */
+  timeoutMs: number;
   provider: RuntimeProvider['id'];
   /**
    * Set when the command could not be started at all - a missing working directory, a
@@ -93,6 +95,19 @@ export interface RuntimeProvider {
 }
 
 const PRLIMIT = existsSync('/usr/bin/prlimit') ? '/usr/bin/prlimit' : '';
+
+/**
+ * How long a command may run when the caller names no limit.
+ *
+ * This was an implicit 30_000 in the provider and an implicit 60_000 on the local path, and
+ * neither value appeared anywhere a reader could see it. Block 49551230789 died on it: the
+ * model planned `npx tsx --test src/os/queue-failure-path.test.ts` with no timeoutMs, the
+ * command was killed at 30 s, the exec task reported "the command timed out after 30017 ms
+ * and was killed", and both code.repair tasks behind it were blocked having never run. A
+ * timeout nobody can see is the same defect as a limit nobody can see, so the default is
+ * named here, and the value actually used is written onto every exec result.
+ */
+export const CLOUD_EXEC_DEFAULT_TIMEOUT_MS = 120_000;
 export function dockerCliEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { PATH: process.env['PATH'] ?? '/usr/local/bin:/usr/bin:/bin' };
   for (const key of ['DOCKER_HOST', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH', 'DOCKER_API_VERSION']) {
@@ -147,7 +162,7 @@ export const processProvider: RuntimeProvider = {
     const dir = sessionWorkspace(input.workspaceId, input.sessionId);
     const cwd = input.cwd ? path.resolve(dir, input.cwd) : dir;
     if (cwd !== dir && !cwd.startsWith(dir + path.sep)) throw new Error('Command cwd escapes the runtime session');
-    const timeoutMs = Math.min(Math.max(input.timeoutMs ?? 30_000, 1_000), 120_000);
+    const timeoutMs = Math.min(Math.max(input.timeoutMs ?? CLOUD_EXEC_DEFAULT_TIMEOUT_MS, 1_000), 120_000);
     /* A missing working directory is reported as a missing working directory. Node raises
        ENOENT against the executable when the cwd does not exist, which made a missing
        folder look like a missing binary for a day: block 35 said "spawn /usr/bin/prlimit
@@ -157,7 +172,7 @@ export const processProvider: RuntimeProvider = {
       return {
         sessionId: input.sessionId, command: input.command, cwd: input.cwd ?? '.',
         exitCode: null, signal: null, stdout: '', stderr: '', durationMs: Date.now() - startedAt,
-        timedOut: false, truncated: false, provider: 'process',
+        timedOut: false, truncated: false, timeoutMs, provider: 'process',
         error: `the working directory does not exist: ${cwd}`,
       };
     }
@@ -210,7 +225,7 @@ export const processProvider: RuntimeProvider = {
       sessionId: input.sessionId, command: input.command, cwd: path.relative(dir, cwd) || '.',
       exitCode: timedOut ? null : result.code, signal: result.signal,
       stdout: stdoutText, stderr: stderrText, durationMs: Date.now() - started,
-      timedOut, truncated: outState.total >= MAX_OUTPUT || errState.total >= MAX_OUTPUT, provider: 'process',
+      timedOut, truncated: outState.total >= MAX_OUTPUT || errState.total >= MAX_OUTPUT, timeoutMs, provider: 'process',
       ...(result.error ? { error: result.error } : {}),
     };
   },
@@ -270,7 +285,7 @@ export const dockerProvider: RuntimeProvider = {
     const session = getRuntimeSessionForProvider(input.workspaceId, input.sessionId);
     const container = String(session?.metadata?.['container'] ?? '');
     if (!container) throw new Error('Docker session has no container');
-    const timeoutMs = Math.min(Math.max(input.timeoutMs ?? 30_000, 1_000), 120_000);
+    const timeoutMs = Math.min(Math.max(input.timeoutMs ?? CLOUD_EXEC_DEFAULT_TIMEOUT_MS, 1_000), 120_000);
     const seconds = Math.ceil(timeoutMs / 1000);
     const cwd = input.cwd ? path.posix.normalize(`/workspace/${input.cwd}`) : '/workspace';
     if (!cwd.startsWith('/workspace')) throw new Error('Command cwd escapes the runtime session');
@@ -282,7 +297,7 @@ export const dockerProvider: RuntimeProvider = {
       return {
         sessionId: input.sessionId, command: input.command, cwd: path.relative('/workspace', cwd) || '.',
         exitCode: 0, signal: null, stdout, stderr, durationMs: Date.now() - started, timedOut: false,
-        truncated: stdout.length >= MAX_OUTPUT || stderr.length >= MAX_OUTPUT, provider: 'docker',
+        truncated: stdout.length >= MAX_OUTPUT || stderr.length >= MAX_OUTPUT, timeoutMs, provider: 'docker',
       };
     } catch (error) {
       const err = error as { stdout?: string; stderr?: string; killed?: boolean; signal?: string; code?: string };
@@ -291,7 +306,7 @@ export const dockerProvider: RuntimeProvider = {
         sessionId: input.sessionId, command: input.command, cwd: path.relative('/workspace', cwd) || '.',
         exitCode: typeof err.code === 'number' ? err.code : null, signal: err.signal ?? null,
         stdout: err.stdout ?? '', stderr: err.stderr ?? '', durationMs: Date.now() - started,
-        timedOut, truncated: false, provider: 'docker',
+        timedOut, truncated: false, timeoutMs, provider: 'docker',
       };
     }
   },
