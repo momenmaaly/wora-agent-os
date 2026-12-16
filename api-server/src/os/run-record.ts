@@ -51,7 +51,10 @@ export function recordRunOutcome(write: RunOutcomeWrite): RecordResult {
   if (!row) return { written: false, contradiction: `run ${write.runId} does not exist` };
   const taskStatus = String(row.taskStatus ?? 'unknown');
   const deniesWork = DENIAL_STATUSES.has(write.status);
-  if (deniesWork && (taskStatus === 'completed' || row.runStatus === 'completed')) {
+  // A cancelled run is an outcome too: a late writer must not turn it into a failure any more
+  // than it may turn a completed one into a failure.
+  const settled = new Set(['completed', 'cancelled']);
+  if (deniesWork && (settled.has(taskStatus) || settled.has(row.runStatus))) {
     const contradiction = describeContradiction(write.runId, String(row.taskId), taskStatus, write.status, write.summary);
     db.prepare('UPDATE os_runs SET issues = ? WHERE id = ?')
       .run(JSON.stringify([...(write.issues ?? []), contradiction]), write.runId);
