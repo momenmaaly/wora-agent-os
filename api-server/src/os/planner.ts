@@ -757,6 +757,20 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
   }
 
   const reason: PlannerFallbackReason = lastFailure?.timedOut ? 'provider_timeout' : 'provider_error';
+  /* Every provider that was tried, in order, with its own error - on a line of its own.
+     A refusal carries this list joined by '; ' and the block keeps 160 characters of a tick's
+     reason, so the second provider's error was always past the cut: on 16 December every
+     model-routed repair read "provider_error: google gemini-2.5-flash: HTTP 429" and nothing
+     could say whether groq had been tried and had also failed, which is the difference between
+     a dead provider and a dead chain. One line, printed every time the fallback is a provider
+     failure, so the answer does not depend on where a message gets truncated. */
+  if (chain.length) {
+    console.log(`PLANNER_CHAIN ${JSON.stringify({
+      reason,
+      tried: chain.map((step) => ({ provider: step.provider, model: step.model, error: step.error.slice(0, 200) })),
+      count: chain.length,
+    })}`);
+  }
   return fallback(
     reason,
     chain.map((step) => `${step.provider} ${step.model}: ${step.error}`),
