@@ -193,7 +193,13 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
     const row = open.get(fingerprint);
     if (!row) { notFiled.push({ file: path, kind: failure.kind, why: 'not open after recording' }); continue; }
     if (row.backlogId) { notFiled.push({ file: path, kind: failure.kind, why: `already filed as ${row.backlogId}` }); continue; }
-    const id = input.file?.({ ...failure, file: path }, objectiveFor({ kind: failure.kind, file: path, fingerprint }, input.repoDir), titleFor({ file: path, kind: failure.kind }));
+    /* The measured frame travels into the objective, and it is the only source path the
+       planner is given: derived from the failure's own stack, never from the test's name. */
+    const id = input.file?.(
+      { ...failure, file: path },
+      objectiveFor({ kind: failure.kind, file: path, fingerprint, ...(failure.sourceFrame ? { sourceFrame: failure.sourceFrame } : {}) }, input.repoDir),
+      titleFor({ file: path, kind: failure.kind }),
+    );
     if (id) { linkBacklogItem(input.workspaceId, fingerprint, id); filed += 1; filedList.push({ file: path, kind: failure.kind, backlogId: id }); }
     else notFiled.push({ file: path, kind: failure.kind, why: 'nothing filed' });
   }
