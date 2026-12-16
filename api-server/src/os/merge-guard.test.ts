@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeDecision } from './merge-guard.js';
+import { dockerRuntimeExcuse, mergeDecision, mergeGate } from './merge-guard.js';
 
 const done = { name: 'WORA CI', status: 'completed', head_sha: 'abc1234' };
 
@@ -26,4 +26,48 @@ test('other workflows and older commits do not block a merge', () => {
   assert.equal(mergeDecision([{ name: 'Wora pacer', status: 'in_progress', head_sha: 'abc1234' }]).allowed, true);
   // A run on an older commit has already been superseded by the tree being merged into.
   assert.equal(mergeDecision([{ name: 'WORA CI', status: 'in_progress', head_sha: 'old9999' }], 'abc1234').allowed, true);
+});
+
+/* ─── The one named red a merge may go past ─── */
+const green = [{ name: 'api (22)', conclusion: 'success' }, { name: 'api (24)', conclusion: 'success' }, { name: 'client (22)', conclusion: 'success' }, { name: 'client (24)', conclusion: 'success' }];
+const registryLine = '2026-12-16T20:46:44.2990763Z #3 ERROR: failed to authorize: failed to fetch oauth token: unexpected status from GET request to https://auth.docker.io/token: 401 Unauthorized: incorrect username or password';
+const rateLimitLine = '2026-12-16T21:00:14.7095588Z #3 ERROR: failed to authorize: failed to fetch oauth token: unexpected status from POST request to https://auth.docker.io/token: 429 Too Many Requests: too many failed login attempts for username or IP address';
+
+test('the docker red is excused only when it is the one failing job and no project code ran in it', () => {
+  const jobs = [...green, { name: 'docker-runtime', conclusion: 'failure' }];
+  const ok = dockerRuntimeExcuse(jobs, `npm ci\n${registryLine}`);
+  assert.equal(ok.excused, true, ok.why);
+  assert.match(ok.line, /incorrect username or password/u, 'the exact log line travels with the exception');
+  assert.equal(dockerRuntimeExcuse(jobs, rateLimitLine).excused, true, 'the rate-limit lockout is the same cause');
+});
+
+test('a second failing job, another job, or a log without the signature is not excused', () => {
+  const jobs = [...green, { name: 'docker-runtime', conclusion: 'failure' }];
+  const twoFailures = dockerRuntimeExcuse([...jobs, { name: 'api (24)', conclusion: 'failure' }], registryLine);
+  assert.equal(twoFailures.excused, false);
+  assert.match(twoFailures.why, /exactly one/u);
+  const otherJob = dockerRuntimeExcuse([...green, { name: 'api (24)', conclusion: 'failure' }], registryLine);
+  assert.equal(otherJob.excused, false);
+  assert.match(otherJob.why, /names only docker-runtime/u);
+  const noSignature = dockerRuntimeExcuse(jobs, 'npm ci\nsome other failure');
+  assert.equal(noSignature.excused, false);
+  assert.match(noSignature.why, /no Docker Hub token-endpoint/u);
+});
+
+test('a test step in that job means our code ran, so the red stands', () => {
+  const jobs = [...green, { name: 'docker-runtime', conclusion: 'failure' }];
+  const ranTests = dockerRuntimeExcuse(jobs, `${registryLine}\nnpx tsx --test src/runtime/runtime-docker.test.ts`);
+  assert.equal(ranTests.excused, false);
+  assert.match(ranTests.why, /runs project code/u);
+});
+
+test('the gate never excuses a red in the os tests workflow, whatever the job log says', () => {
+  const runs = [
+    { name: 'WORA CI', status: 'completed', head_sha: 'abc1234' },
+    { name: 'WORA os tests', status: 'completed', head_sha: 'abc1234' },
+  ];
+  const jobs = [...green, { name: 'docker-runtime', conclusion: 'failure' }];
+  const gate = mergeGate({ runs, headSha: 'abc1234', jobs, jobLog: registryLine });
+  assert.equal(gate.allowed, false, 'a red os-tests workflow blocks the merge even with a docker signature in hand');
+  assert.equal(gate.excuse, null);
 });
