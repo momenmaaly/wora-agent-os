@@ -77,3 +77,28 @@ test('the clock cannot invent a queue stop reason: the queue decides those, not 
     missionsRun: 0, maxMissions: 24, startedAtMs: 0, budgetMinutes: 330, nowMs: 60_000, nextDefect: 'parse',
   }), null);
 });
+
+/**
+ * A budget stop is a fact about the block, not about the item in front of it.
+ *
+ * Block 40 spent twelve ticks on "execution budget stop: daily mission limit reached
+ * (24/24)" because that reason was not in the drain's list of reasons that stop it. Each
+ * tick took the next ready item, was refused by the same limit, and the block went on to
+ * report a spent budget. The string below is the one that block printed.
+ */
+test('a budget stop ends the drain instead of spending every tick on it', async () => {
+  const { isPermanentBlockReason } = await import('./queue-block.js');
+  assert.equal(
+    isPermanentBlockReason('execution budget stop: daily mission limit reached (24/24)'),
+    true,
+    'the reason block 40 printed must stop the drain after one tick',
+  );
+  assert.equal(isPermanentBlockReason('execution budget stop: daily task-run limit reached (960)'), true);
+  // The three that were already there still stop it.
+  for (const reason of ['model_unavailable: no verified local model', 'resource: disk below the floor', 'chain: consecutive failure limit reached (10/10)']) {
+    assert.equal(isPermanentBlockReason(reason), true, reason);
+  }
+  // A reason that is about one item still lets the drain try the next item.
+  assert.equal(isPermanentBlockReason('repair_plan_refused: nothing in this plan can change source'), false);
+  assert.equal(isPermanentBlockReason('backlog item was claimed by another worker'), false);
+});

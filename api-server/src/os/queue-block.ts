@@ -199,6 +199,20 @@ export function seedQueueItem(input: { workspaceId: string; actor: string; key?:
 }
 
 /**
+ * Whether a tick's reason is one the block cannot clear by trying the next item.
+ *
+ * `execution budget stop:` was missing from this list, and block 40 is what that cost:
+ * twelve ticks, each blocked at "daily mission limit reached (24/24)", each treated as a
+ * fact about one item rather than about the whole drain, so the drain walked every tick
+ * it had and the block reported a spent budget. A budget stop is a fact about the block,
+ * not about the item in front of it, and the same is true of the three that were already
+ * here. Exported so a test can ask about the exact string a block printed.
+ */
+export function isPermanentBlockReason(reason: string): boolean {
+  return /^(model_unavailable|budget:|resource:|chain:|execution budget stop:)/u.test(reason);
+}
+
+/**
  * Drain the queue the way a runner should: read it, tick with execution on until
  * nothing is ready or running, then read it again. `execute: false` exists so a
  * test can measure the worker's current behaviour against this one; the script
@@ -220,7 +234,7 @@ export async function drainQueue(input: {
      That is what happened on 14 December: three ticks, three items turned from ready to
      blocked, nothing executed, and four ready items never reached. The drain now stops and
      says which reason stopped it, so a stopped block explains itself in one line. */
-  const permanentBlock = (reason: string): boolean => /^(model_unavailable|budget:|resource:|chain:)/u.test(reason);
+  const permanentBlock = isPermanentBlockReason;
   let blockedBy: string | null = null;
   for (let tick = 1; tick <= maxTicks; tick += 1) {
     const queue = readQueue(input.workspaceId);
