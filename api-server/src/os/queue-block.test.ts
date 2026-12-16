@@ -138,3 +138,37 @@ test('the block line can say how many items have spent their re-arms for good', 
 
   assert.equal(rearmCapCount(ws), 1, 'one blocked item is at the cap; the one with a re-arm left and the ready item are not');
 });
+
+test('the cap line says how many distinct defects are behind the items parked there', async () => {
+  // 50 items at the cap is not a number until a reader knows whether it is 50 defects or six
+  // filed many times. The distinct count comes from the findings the items were filed from; an
+  // item with no finding behind it is counted separately rather than folded in as one defect.
+  const { rearmCapSummary, REARM_CAP } = await import('./queue-block.js');
+  const { registerMasterMission, addBacklogItem } = await import('./mission-runtime.js');
+  const { recordHealthRun, linkBacklogItem, listFindings } = await import('./health-findings.js');
+  const { getOsDb } = await import('./db.js');
+  const ws = 'queue-block-cap-fingerprints';
+  const master = registerMasterMission(ws, {
+    key: 'cap-fingerprints', title: 'Cap fingerprints', objective: 'Break the parked set down by defect.',
+    objectives: [{ title: 'Cap', priority: 100, milestones: [], backlog: [] }],
+  }, 'test');
+  recordHealthRun({ workspaceId: ws, commit: 'c1', reproduced: [
+    { kind: 'test-assertion', file: 'src/os/a.test.ts', test: 'one', detail: 'x !== 1' },
+    { kind: 'test-assertion', file: 'src/os/a.test.ts', test: 'two', detail: 'y !== 2' },
+  ], flaky: [] });
+  const findings = listFindings(ws, 'open');
+  assert.equal(findings.length, 2);
+  const first = addBacklogItem(ws, master.id, { title: 'A one', objective: 'Summarize a.', kind: 'engineering', status: 'blocked', blockerReason: 'repair_plan_refused: parked' }, 'test');
+  const second = addBacklogItem(ws, master.id, { title: 'A one again', objective: 'Summarize a again.', kind: 'engineering', status: 'blocked', blockerReason: 'repair_plan_refused: parked' }, 'test');
+  const orphan = addBacklogItem(ws, master.id, { title: 'No finding', objective: 'Summarize b.', kind: 'engineering', status: 'blocked', blockerReason: 'repair_plan_refused: parked' }, 'test');
+  // A finding points at one item, so the interesting split is: one item that came from a
+  // measured failure, and two that did not.
+  linkBacklogItem(ws, findings[0]!.fingerprint, first.id);
+  for (const id of [first.id, second.id, orphan.id]) {
+    getOsDb().prepare('UPDATE os_master_mission_backlog SET rearm_count = ? WHERE id = ?').run(REARM_CAP, id);
+  }
+  const summary = rearmCapSummary(ws);
+  assert.equal(summary.atCap, 3, 'three items are parked for good');
+  assert.equal(summary.distinctFingerprints, 1, 'one measured defect is behind them');
+  assert.equal(summary.withoutFingerprint, 2, 'the two with no finding behind them are counted on their own, not as defects');
+});

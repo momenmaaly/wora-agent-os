@@ -16,7 +16,7 @@
  *   WORA_QUEUE_MAX_TICKS   how many ticks one block may spend (default 3)
  *   WORA_QUEUE_BUDGET_MS   the cap for the whole drain (default 120000)
  */
-import { drainQueue, OPEN_STATUSES, summarizeQueue, budgetDisagreement, rearmCapCount } from '../os/queue-block.js';
+import { drainQueue, OPEN_STATUSES, summarizeQueue, budgetDisagreement, rearmCapSummary } from '../os/queue-block.js';
 import { consecutiveFailureStreak, executionBudgetSnapshot } from '../os/execution-budget.js';
 import { getOsDb } from '../os/db.js';
 import { formatMissionTaskTrace, readMissionTaskTrace } from '../os/mission-plan-trace.js';
@@ -90,6 +90,7 @@ try {
   // an older build stopped the drain for good. Both numbers are printed, and the commit
   // the count stopped at is named, so a reader can see the boundary without the key.
   const streak = consecutiveFailureStreak(workspaceId);
+  const capSummary = rearmCapSummary(workspaceId);
   console.log(`QUEUE_DRAIN ${JSON.stringify({
     workspaceId,
     masterId: result.after.masterId,
@@ -114,7 +115,12 @@ try {
     /* The items that have spent their re-arms and will never be asked again. Printed as one
        number so a rise is visible without opening the store; the mechanism itself is not
        changed by this line. */
-    atRearmCap: rearmCapCount(workspaceId),
+    atRearmCap: capSummary.atCap,
+    /* The same line answers the question the count alone cannot: is this 50 defects, or a few
+       defects filed many times? An item with no health finding behind it has no fingerprint and
+       is counted on its own rather than folded in. */
+    atRearmCapDistinctFingerprints: capSummary.distinctFingerprints,
+    atRearmCapWithoutFingerprint: capSummary.withoutFingerprint,
     streak: {
       headCommit: streak.headCommit,
       counted: streak.counted,

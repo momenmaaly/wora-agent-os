@@ -96,10 +96,35 @@ export const REARM_CAP = 1;
  * a cap or a place work goes to die - if it is 38 today and 45 tomorrow, the cap is not holding.
  */
 export function rearmCapCount(workspaceId: string): number {
-  const row = getOsDb().prepare(
+  return rearmCapSummary(workspaceId).atCap;
+}
+
+/**
+ * The items at the cap, and how many distinct defects are behind them.
+ *
+ * 50 is not a number until a reader knows whether it is 50 defects or six defects filed eight
+ * times: if it is six, the cap is doing its job on a small set, and if it is 50 the queue is
+ * filling with things nothing will ever ask again. An item that did not come from a health
+ * finding has no fingerprint, and is counted separately rather than folded into the distinct
+ * count as if it were one.
+ */
+export function rearmCapSummary(workspaceId: string): { atCap: number; distinctFingerprints: number; withoutFingerprint: number } {
+  const db = getOsDb();
+  const atCap = Number((db.prepare(
     "SELECT COUNT(*) AS n FROM os_master_mission_backlog WHERE workspace_id = ? AND status = 'blocked' AND rearm_count >= ?",
-  ).get(workspaceId, REARM_CAP) as { n?: number } | undefined;
-  return Number(row?.n ?? 0);
+  ).get(workspaceId, REARM_CAP) as { n?: number } | undefined)?.n ?? 0);
+  const linked = db.prepare(
+    `SELECT COUNT(DISTINCT h.fingerprint) AS prints, COUNT(*) AS items
+       FROM os_health_findings h
+       JOIN os_master_mission_backlog b ON b.id = h.backlog_id
+      WHERE h.workspace_id = ? AND b.status = 'blocked' AND b.rearm_count >= ?`,
+  ).get(workspaceId, REARM_CAP) as { prints?: number; items?: number } | undefined;
+  const withFingerprint = Number(linked?.items ?? 0);
+  return {
+    atCap,
+    distinctFingerprints: Number(linked?.prints ?? 0),
+    withoutFingerprint: Math.max(0, atCap - withFingerprint),
+  };
 }
 const TIMEOUT_BLOCKER = /timed out after \d+ ms and was killed/u;
 
