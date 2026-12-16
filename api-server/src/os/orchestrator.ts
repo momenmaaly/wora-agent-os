@@ -1150,6 +1150,30 @@ const digest = (value: unknown, cap = 6000): string => {
   try { const s = JSON.stringify(value); return s.length > cap ? `${s.slice(0, cap)}…[truncated ${s.length - cap} chars]` : s; } catch { return '[unserializable]'; }
 };
 
+/**
+ * A stale writer's rejection, recorded without rewriting an outcome that already happened.
+ *
+ * The run row is the record of what a task actually did. Two workers can reach it: the one
+ * that owns the lease and commits, and one whose lease moved underneath it. When the late
+ * writer overwrote the row, a completed task and a mission reporting "completed with
+ * evidence" carried a run that said "Result rejected: lease was lost before commit" - the
+ * record contradicted itself on the one question this phase has to answer. So the late
+ * writer marks a run failed only while it is still open, and otherwise appends its reason to
+ * that run's issues: the work was done and the commit was lost is a different statement from
+ * the work never happened, and the row keeps both.
+ */
+export function recordStaleCommitRejection(input: { runId: string; reason: string; evidence: unknown }): { rewritten: boolean } {
+  const db = getOsDb();
+  const rewritten = db.prepare(`UPDATE os_runs SET status = ?, finished_at = ?, summary = ?, evidence = ?, issues = ?
+    WHERE id = ? AND status NOT IN ('completed', 'cancelled')`)
+    .run('failed', nowIso(), 'Result rejected: lease was lost before commit', JSON.stringify(input.evidence).slice(0, 60_000), JSON.stringify([input.reason]), input.runId);
+  if (Number(rewritten.changes) === 0) {
+    db.prepare('UPDATE os_runs SET issues = ? WHERE id = ?').run(JSON.stringify([input.reason]), input.runId);
+    return { rewritten: false };
+  }
+  return { rewritten: true };
+}
+
 export async function executeMission(missionId: string, actor = 'orchestrator', options: { workerId?: string; leaseTtlMs?: number; maxAttempts?: number; concurrency?: number; workerMode?: boolean; missionLeaseOwner?: string; missionLeaseTtlMs?: number; skipMissionLease?: boolean } = {}): Promise<void> {
   const db = getOsDb();
   const mission = db.prepare('SELECT id, workspace_id, status FROM os_missions WHERE id = ?').get(missionId) as { id: string; workspace_id: string; status: string } | undefined;
@@ -1613,9 +1637,17 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
       const commitLease = getTaskLease(mission.workspace_id, task.id);
       if (!commitLease || commitLease.ownerId !== workerId || commitLease.expiresAt <= Date.now()) {
         const staleReason = 'lease_lost_before_commit — the task lease expired or was reassigned before the result could be committed';
-        db.prepare('UPDATE os_runs SET status = ?, finished_at = ?, summary = ?, evidence = ?, issues = ? WHERE id = ?')
-          .run('failed', nowIso(), 'Result rejected: lease was lost before commit', JSON.stringify(lastEvidence).slice(0, 60_000), JSON.stringify([staleReason]), runId);
-        db.prepare('UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ?').run('blocked', staleReason, nowIso(), task.id);
+        /* A stale writer does not get to rewrite an outcome that already happened.
+           On 16 December the resumed worker completed this task and the mission reported
+           "1 task(s) completed with evidence", while the run row for the same work said
+           "Result rejected: lease was lost before commit" - two writers on one row, and the
+           late one won. The row is the record of what happened, so the guard is in the
+           WHERE: a run that is already completed or cancelled keeps its status, and this
+           rejection is appended to its issues instead of replacing its result. A run that
+           is still open is marked failed exactly as before. */
+        recordStaleCommitRejection({ runId, reason: staleReason, evidence: lastEvidence });
+        db.prepare("UPDATE os_tasks SET status = ?, detail = ?, updated_at = ? WHERE id = ? AND status NOT IN ('completed', 'cancelled')")
+          .run('blocked', staleReason, nowIso(), task.id);
         checkpointTask({ workspaceId: mission.workspace_id, taskId: task.id, missionId, runId, attempt, status: 'blocked', output: lastOutput, evidence: lastEvidence, checkpoint: { reason: 'lease_lost_before_commit' } });
         audit(db, { workspaceId: mission.workspace_id, actor: 'orchestrator', action: 'task.lease.commit_rejected', subject: task.id, detail: { missionId, runId, ownerId: workerId } });
         failed = true;
