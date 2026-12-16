@@ -104,3 +104,56 @@ export function repairPlanViolations(objective: string, tasks: GuardTask[]): Rep
   }
   return [];
 }
+
+/**
+ * A plan may not assert output it has never seen.
+ *
+ * On 16 December three repair plans put a cloud.exec first with
+ * `expect.outputIncludes: "test-assertion"`, a literal the model invented about a test run it
+ * had not made: the command ran, printed real test output, and the task failed on the invented
+ * predicate. A task that fails on a predicate nobody could have satisfied is indistinguishable
+ * from a task that fails on the work, which is exactly the distinction a repair has to keep.
+ *
+ * The rule applies where the plan was written by a model, and to the literal alone: a plan
+ * may assert an exit code, which is a fact about the run, and a marker that came from the
+ * evidence it was handed (a fixture's own defect marker, a finding's recorded failure text).
+ * Anything else is a guess, so it is refused at planning time, with the task named, and the
+ * acceptance that actually matters - that the named test fails - is checked against the
+ * per-test result rather than a string match on stdout.
+ *
+ * This is deliberately not part of repairPlanViolations: a fixture or a caller that hands
+ * createMission a plan it wrote itself is not a model guessing, and refusing those would
+ * forbid the reproduce-a-defect step the whole repair path depends on.
+ */
+export function inventedAcceptanceViolations(objective: string, tasks: GuardTask[], evidenceText = ''): RepairGuardViolation[] {
+  if (!REPAIR_OBJECTIVE.test(objective)) return [];
+  const seen = `${objective}\n${evidenceText}`;
+  /* A plan may not assert output it has never seen. On 16 December three repair plans put a
+     cloud.exec first with `expect.outputIncludes: "test-assertion"`, a literal the model
+     invented about a test run it had not made: the command ran, printed real test output, and
+     the task failed on the invented predicate. A task that fails on a predicate nobody could
+     have satisfied is indistinguishable from a task that fails on the work, which is exactly
+     the distinction a repair has to keep. The exit code is a fact the plan can state; a
+     literal in the output is a guess, so it is refused here, at planning time, with the task
+     named - and the acceptance that actually matters, that the named test fails, is checked
+     against the per-test result rather than a string match on stdout. */
+  const invented = tasks
+    .map((task, index) => ({ task, index }))
+    .filter(({ task }) => {
+      const expect = (task.toolInput ?? {})['expect'] as Record<string, unknown> | undefined;
+      const literal = typeof expect?.['outputIncludes'] === 'string' ? String(expect['outputIncludes']).trim() : '';
+      // A marker the plan was handed is evidence; a marker it invented is a guess. The
+      // objective carries the finding's own recorded failure text, so a literal that came
+      // from the evidence appears there and is allowed.
+      return literal.length > 0 && !seen.includes(literal);
+    });
+  if (invented.length) {
+    return invented.map(({ task, index }) => ({
+      index,
+      message: `tasks.${index}: this objective is a repair, and its acceptance asserts output the plan has not seen ("${String(((task.toolInput ?? {})['expect'] as Record<string, unknown>)['outputIncludes']).slice(0, 80)}"). A repair plan may assert an exit code, which is a fact about the run; it may not assert a string in output it has not produced, and nothing in the objective or the evidence it was given contains that literal. State the failure as the named test failing and let the per-test result be the evidence.`,
+    }));
+  }
+
+  return [];
+}
+

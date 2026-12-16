@@ -43,7 +43,7 @@ import { candidateLogLines } from './candidate-log.js';
 import { runMissionCandidates, landingGap, candidateCount, type MissionCandidateOutcome } from './repair-candidates.js';
 import { shouldWave, dispatchWave, type WaveBundle } from './wave-dispatch.js';
 import { findingTestForBacklogItem } from './health-findings.js';
-import { repairPlanViolations, isRepairObjective, toolCanChangeSource } from './repair-plan-guard.js';
+import { repairPlanViolations, inventedAcceptanceViolations, isRepairObjective, toolCanChangeSource } from './repair-plan-guard.js';
 import { anchorTaskInput } from './plan-working-directory.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
 import { cleanupMissionSessions } from '../runtime/cloud.js';
@@ -1004,6 +1004,20 @@ ${clarifications.map((entry) => `- ${entry.questionId}: ${entry.answer}`).join('
   else if (input.track === 'composite' || input.track === 'generic') outcome = deterministicOutcome('not_applicable');
   else outcome = await runModelPlanner({ objective: planningObjective, workspaceId: input.workspaceId, track: input.track, deterministic });
 
+  /* A model plan for a repair is checked here, at planning time, before it can become a
+     mission: a plan that asserts a literal it was never shown fails on a predicate nobody
+     could satisfy, which reads exactly like a task that failed on the work. The check lives
+     at this boundary rather than in createMission because a plan written by a caller or a
+     fixture is not a model guessing, and the reproduce-a-defect step those plans contain
+     depends on being able to declare a marker it knows. */
+  if (outcome.modelPlanAccepted && isRepairObjective(planningObjective)) {
+    const invented = inventedAcceptanceViolations(planningObjective, outcome.tasks as never);
+    if (invented.length) {
+      const refusal = new Error(`plan refused: ${invented.map((violation) => violation.message).join(' ')}`) as Error & { code?: string };
+      refusal.code = 'repair_plan_refused';
+      throw refusal;
+    }
+  }
   const missionId = createMission({
     ...input,
     plan: outcome.modelPlanAccepted ? outcome.tasks : undefined,

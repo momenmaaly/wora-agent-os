@@ -119,13 +119,20 @@ const expectSchema = z.object({
   exitCode: z.number().int().min(0).max(255),
   outputIncludes: z.string().min(1).max(500).optional(),
 }).strict();
-const execSchema = z.object({ command: z.string().min(1).max(4000), sessionId: z.string().max(120).optional(), cwd: z.string().max(500).optional(), timeoutMs: z.number().int().min(CLOUD_EXEC_MIN_TIMEOUT_MS).max(CLOUD_EXEC_MAX_TIMEOUT_MS).optional(), artifactPaths: z.array(z.string().max(500)).max(20).optional(), expect: expectSchema.optional(), ...targetSchema.shape }).strict();
+/* A plan that asks for longer than the runtime allows is clamped and told so, rather than
+   rejected before it runs. On 16 December a repair plan asked for more than 120000 ms to run a
+   test and the task died as "Invalid input for cloud.exec: timeoutMs: Too big" - a validation
+   error standing where the work should have been, and the code.repair behind it never ran. The
+   ceiling here is only a guard against absurd input; the runtime's own maximum is what a
+   command actually gets, and execTimeout() below is where that is decided. */
+const EXEC_TIMEOUT_ACCEPTED_MAX_MS = 3_600_000;
+const execSchema = z.object({ command: z.string().min(1).max(4000), sessionId: z.string().max(120).optional(), cwd: z.string().max(500).optional(), timeoutMs: z.number().int().min(CLOUD_EXEC_MIN_TIMEOUT_MS).max(EXEC_TIMEOUT_ACCEPTED_MAX_MS).optional(), artifactPaths: z.array(z.string().max(500)).max(20).optional(), expect: expectSchema.optional(), ...targetSchema.shape }).strict();
 const verifyArtifactSchema = z.object({
   path: z.string().min(1).max(500),
   command: z.string().min(1).max(2_000),
   cwd: z.string().max(500).optional(),
   sessionId: z.string().max(120).optional(),
-  timeoutMs: z.number().int().min(CLOUD_EXEC_MIN_TIMEOUT_MS).max(CLOUD_EXEC_MAX_TIMEOUT_MS).optional(),
+  timeoutMs: z.number().int().min(CLOUD_EXEC_MIN_TIMEOUT_MS).max(EXEC_TIMEOUT_ACCEPTED_MAX_MS).optional(),
 }).strict();
 
 const writeSchema = z.object({ path: z.string().min(1).max(500), content: z.string().max(2_000_000), sessionId: z.string().max(120).optional(), ...targetSchema.shape }).strict();
@@ -162,6 +169,20 @@ async function runLocalBrowserTool(ctx: ToolContext, tool: string, input: Record
   });
 }
 
+/**
+ * The timeout a command actually gets, and whether it was clamped to get there.
+ *
+ * A caller may ask for longer than the runtime allows; the runtime's maximum is what it gets,
+ * and the difference is reported rather than swallowed. This is the point of use: the number
+ * returned here is the one handed to execComputer, so a limit changed in the constants is
+ * visible where it applies instead of only where it is declared.
+ */
+export function execTimeout(requested?: number): { requestedMs: number | null; usedMs: number; clamped: boolean } {
+  const asked = typeof requested === 'number' && Number.isFinite(requested) ? Math.floor(requested) : null;
+  const used = Math.min(Math.max(asked ?? CLOUD_EXEC_DEFAULT_TIMEOUT_MS, CLOUD_EXEC_MIN_TIMEOUT_MS), CLOUD_EXEC_MAX_TIMEOUT_MS);
+  return { requestedMs: asked, usedMs: used, clamped: asked !== null && asked !== used };
+}
+
 const startTool: ToolDefinition = {
   id: 'cloud.computer_start', name: 'Start Cloud Computer', description: 'Starts a real isolated cloud computer session using the configured runtime provider. Returns a session ID for shell and file tools.',
   inputSchema: { type: 'object', properties: { kind: { enum: ['computer', 'browser'] }, ttlMinutes: { type: 'number' }, allowNetwork: { type: 'boolean' } }, additionalProperties: false },
@@ -184,7 +205,8 @@ const execTool: ToolDefinition = {
   },
   async execute(input: z.infer<typeof execSchema>, ctx) {
     const route = routeRequest(input.target, input.requiredCapabilities, ['shell']);
-    const payload = { command: input.command, cwd: input.cwd, timeoutMs: input.timeoutMs, artifactPaths: input.artifactPaths };
+    const timeout = execTimeout(input.timeoutMs);
+    const payload = { command: input.command, cwd: input.cwd, timeoutMs: timeout.usedMs, artifactPaths: input.artifactPaths };
     if (route.localOnly) {
       const local = await runLocalTool(ctx, 'shell', payload, route.capabilities, input.timeoutMs ?? CLOUD_EXEC_DEFAULT_TIMEOUT_MS);
       return { ...(local.output && typeof local.output === 'object' ? local.output as Record<string, unknown> : { result: local.output }), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, artifactIds: local.artifactIds, isolated: false };
@@ -197,7 +219,7 @@ const execTool: ToolDefinition = {
       return { ...(local.output && typeof local.output === 'object' ? local.output as Record<string, unknown> : { result: local.output }), environment: 'local', provider: 'local-worker', deviceId: local.deviceId, jobId: local.jobId, artifactIds: local.artifactIds, isolated: false };
     }
     const session = await ensureComputer(ctx, input.sessionId);
-    const result = await execComputer({ workspaceId: ctx.workspaceId, actor: principal(ctx), sessionId: session.id, command: input.command, cwd: input.cwd, timeoutMs: input.timeoutMs });
+    const result = await execComputer({ workspaceId: ctx.workspaceId, actor: principal(ctx), sessionId: session.id, command: input.command, cwd: input.cwd, timeoutMs: timeout.usedMs });
     const artifactIds: string[] = [];
     const base = path.resolve(sessionWorkingDirectory(session));
     for (const relative of input.artifactPaths ?? []) {
