@@ -46,11 +46,24 @@ export const SUITE_REPORTER_ENV = '--test-reporter=tap';
  * workspace are removed here and each test uses its own temp paths, which is how they pass.
  */
 export const SUITE_SCRUBBED_ENV = ['WORA_OS_DB', 'WORA_OS_ROLE', 'WORA_WORKSPACE', 'WORA_WORKSPACE_ID', 'WORA_OS_WORKSPACE_ID'];
-export function suiteEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const existing = (env['NODE_OPTIONS'] ?? '').trim();
+/**
+ * The suite's environment: the block's store keys removed, the TAP reporter added.
+ *
+ * The reporter is a measuring instrument, not part of the tree. It belongs to the suite run
+ * because the producer reads that output, and it does not belong to the isolation re-run: on
+ * 16 December the re-run was given this environment, and seven src/os/test-json-reporter.test.ts
+ * assertions were filed as reproduced that pass 7/7 under the default reporter and fail under
+ * --test-reporter=tap. The re-run measures the file, so it gets the store scrub without the
+ * instrument: `scrubbedEnv`.
+ */
+export function scrubbedEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const scrubbed: NodeJS.ProcessEnv = { ...env };
   for (const key of SUITE_SCRUBBED_ENV) delete scrubbed[key];
-  return { ...scrubbed, NODE_OPTIONS: `${existing} ${SUITE_REPORTER_ENV}`.trim() };
+  return scrubbed;
+}
+export function suiteEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const existing = (env['NODE_OPTIONS'] ?? '').trim();
+  return { ...scrubbedEnv(env), NODE_OPTIONS: `${existing} ${SUITE_REPORTER_ENV}`.trim() };
 }
 
 export interface ProduceInput {
@@ -141,7 +154,7 @@ export function reproducedOnRetry(failure: HealthFailure, input: Pick<ProduceInp
      were filed as reproduced that pass in a clean environment on both the tree before and after
      that day's merges. A retest is only an isolation check if it runs where the suite ran. */
   const result = input.run('npx', ['tsx', '--test', relative], {
-    cwd: input.apiDir, timeoutMs: input.retestTimeoutMs ?? 300_000, env: suiteEnv(),
+    cwd: input.apiDir, timeoutMs: input.retestTimeoutMs ?? 300_000, env: scrubbedEnv(),
   });
   if (result.code === 0) return false;
   const again = parseTestFailures(String(result.output ?? ''), false);

@@ -255,22 +255,18 @@ test('the suite does not inherit the store the loop is running from', async () =
   assert.match(String(env['NODE_OPTIONS']), new RegExp(SUITE_REPORTER_ENV.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'u'));
 });
 
-test('the isolation re-run is given the scrubbed environment, not the block\'s store', () => {
-  // The suite was scrubbed of WORA_OS_DB and the re-run was not, so the file that decided
-  // "reproduced" ran against the live store the block was using. Four files were filed as
-  // reproduced on 16 December that pass in a clean environment on the tree before and after
-  // that day's merges: the re-run was measuring its own environment, not the file.
-  const before = process.env['WORA_OS_DB'];
-  process.env['WORA_OS_DB'] = '/home/runner/work/_temp/wora-block/wora-os.db';
-  let retestEnv: NodeJS.ProcessEnv | undefined;
+function retestEnvWith(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv | undefined {
+  const saved = { ...process.env };
+  let seen: NodeJS.ProcessEnv | undefined;
   try {
+    Object.assign(process.env, env);
     produceHealth({
       workspaceId: 'ws-retest-env', commit: 'c1', apiDir: '/home/runner/work/api-server', repoDir: 'repo',
       run: (command: string, args: string[], options: { cwd: string; timeoutMs: number; env?: NodeJS.ProcessEnv }) => {
         if (command === 'npm' && args[0] === 'test') return failWith(TAP_FAIL);
         if (command === 'npm' && args[0] === 'run') return pass;
         if (command === 'npx' && args.includes('--test') && args.length === 3) {
-          retestEnv = options.env;
+          seen = options.env;
           return { code: 1, output: TAP_FAIL, timedOut: false };
         }
         return pass;
@@ -278,9 +274,26 @@ test('the isolation re-run is given the scrubbed environment, not the block\'s s
       file: () => null,
     });
   } finally {
-    if (before === undefined) delete process.env['WORA_OS_DB']; else process.env['WORA_OS_DB'] = before;
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
   }
-  assert.ok(retestEnv, 'the file was re-run in a fresh process');
-  assert.equal(retestEnv['WORA_OS_DB'], undefined, 'the re-run does not inherit the live store');
-  assert.match(String(retestEnv['NODE_OPTIONS']), /--test-reporter=tap/u, 'it runs in the same mode as the suite');
+  return seen;
+}
+
+// Two tests, not one, on purpose: the next person to touch suiteEnv will break whichever
+// property is not asserted, and a single test would not say which one broke.
+test('the isolation re-run does not inherit the store the loop is running from', () => {
+  const env = retestEnvWith({ WORA_OS_DB: '/home/runner/work/_temp/wora-block/wora-os.db' });
+  assert.ok(env, 'the file was re-run in a fresh process');
+  assert.equal(env['WORA_OS_DB'], undefined, 'the re-run does not inherit the live store');
+});
+
+test('the isolation re-run does not carry the suite\'s reporter', () => {
+  // The reporter is how the producer reads the suite, not part of the file's environment.
+  // Seven test-json-reporter assertions pass 7/7 under the default reporter and fail under
+  // --test-reporter=tap; giving the flag to the re-run filed them as reproduced.
+  const env = retestEnvWith({ NODE_OPTIONS: '--max-old-space-size=4096' });
+  assert.ok(env, 'the file was re-run in a fresh process');
+  assert.doesNotMatch(String(env['NODE_OPTIONS'] ?? ''), /--test-reporter/u, 'the re-run does not carry the suite reporter');
+  assert.match(String(env['NODE_OPTIONS']), /max-old-space-size=4096/u, 'and it keeps the flags it was given');
 });
