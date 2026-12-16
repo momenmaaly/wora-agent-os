@@ -39,7 +39,7 @@ try {
       failed.push({ table, reason: error instanceof Error ? error.message.slice(0, 160) : String(error) });
     }
   }
-  console.log(`STORE_ROW_COUNTS ${JSON.stringify({ dbPath, tables: counts.length ? Object.keys(counts).length : 0, rows: counts, failed })}`);
+  console.log(`STORE_ROW_COUNTS ${JSON.stringify({ dbPath, tables: Object.keys(counts).length, rows: counts, failed })}`);
 } catch (error) {
   console.log(`STORE_ROW_COUNTS_UNAVAILABLE ${JSON.stringify({ dbPath, reason: error instanceof Error ? error.message.slice(0, 200) : String(error) })}`);
 } finally {
