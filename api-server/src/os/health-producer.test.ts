@@ -324,3 +324,52 @@ test('a path is checked against the copy the mission gets, not against the check
     assert.equal(exists('../../../etc/passwd'), false, 'a path that leaves the copy is not a file in it');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('two tests in one file that fail together and pass alone are filed, not binned as flaky', () => {
+  // src/os/test-json-reporter.test.ts had all seven of its tests fail together in every suite
+  // run on 16 December and pass when run alone. The harness called that flaky, and a flake is
+  // never work, so a real order-dependence sat in the bin that files nothing for a whole day.
+  const twoInOneFile = [
+    'TAP version 13',
+    'not ok 4 - parses a padded integer',
+    '  ---',
+    "  location: '/home/runner/work/api-server/src/os/thing.test.ts:12:3'",
+    '  error: |-',
+    '    NaN !== 0',
+    '  code: ERR_ASSERTION',
+    '  ...',
+    'not ok 5 - parses a negative integer',
+    '  ---',
+    "  location: '/home/runner/work/api-server/src/os/thing.test.ts:20:3'",
+    '  error: |-',
+    '    NaN !== -1',
+    '  code: ERR_ASSERTION',
+    '  ...',
+    '1..5',
+    '# tests 5',
+    '# fail 2',
+  ].join('\n');
+  const filed: string[] = [];
+  const report = produceHealth({
+    workspaceId: 'ws-order', commit: 'c1', apiDir: '/home/runner/work/api-server', repoDir: 'repo',
+    run: runner({ suite: failWith(twoInOneFile), retestCode: 0 }),
+    file: (_failure, _objective, title: string) => { filed.push(title); return `bkl_${filed.length}`; },
+  });
+  assert.equal(report.orderDependent, 2, 'both failures in the shared file are order-dependent');
+  assert.deepEqual(report.orderDependentList.map((entry) => entry.file), ['src/os/thing.test.ts', 'src/os/thing.test.ts']);
+  assert.equal(report.flaky, 0, 'a group that fails together is not a flake');
+  assert.equal(report.filed, 2, 'and it is filed, because it is real work with a cause');
+  assert.equal(filed.length, 2);
+  assert.equal(listFindings('ws-order', 'open').length, 2);
+  assert.equal(listFindings('ws-order', 'flaky').length, 0);
+  const [finding] = listFindings('ws-order', 'open');
+  assert.match(finding!.detail, /order-dependent: 2 tests in this file/u, 'the record says which case it is');
+
+  // One test that passes alone is still a flake and still never work.
+  const single = produceHealth({
+    workspaceId: 'ws-order-single', commit: 'c1', apiDir: '/home/runner/work/api-server', repoDir: 'repo',
+    run: runner({ suite: failWith(TAP_FAIL), retestCode: 0 }), file: () => null,
+  });
+  assert.equal(single.orderDependent, 0);
+  assert.equal(single.flaky, 1);
+});

@@ -70,7 +70,11 @@ before(() => {
       `--test-reporter-destination=${OUT}`,
       FIXTURE,
     ],
-    { encoding: 'utf8', env, timeout: 60_000 },
+    // The child is a whole node run of its own, and the suite runs many files at once: 60 s was
+    // enough alone and not enough under load, so all seven tests in this file failed together
+    // whenever the box was busy. The failure named "no rows were written", which described the
+    // symptom. A longer wall and a named cause is the fix: a killed child says it was killed.
+    { encoding: 'utf8', env, timeout: 240_000 },
   );
   rows = existsSync(OUT)
     ? readFileSync(OUT, 'utf8')
@@ -91,6 +95,9 @@ test('the reporter writes a file without changing the run result or its normal o
   // The fixture fails three leaf tests, so the run must still exit non-zero: a reporter
   // that swallowed a failure would be worse than no reporter.
   assert.notEqual(run.status, 0, 'the run must still exit non-zero when a test fails');
+  if (run.signal || run.error) {
+    assert.fail(`the child run did not finish: signal ${String(run.signal)}, error ${String(run.error?.message ?? run.error)}; stderr: ${String(run.stderr).slice(0, 500)}`);
+  }
   assert.ok(rows.length > 0, `no rows were written; stderr: ${String(run.stderr).slice(0, 500)}`);
   // The spec reporter still produced its normal output on stdout.
   assert.match(String(run.stdout), /throws a TypeError/);

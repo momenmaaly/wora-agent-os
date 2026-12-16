@@ -256,6 +256,8 @@ export function recordHealthRun(input: {
   commit: string;
   reproduced: HealthFailure[];
   flaky: HealthFailure[];
+  /** Failed as a group and passed alone: open work, filed like a reproduced failure. */
+  orderDependent?: HealthFailure[];
   now?: string;
 }): RecordResult {
   const db = getOsDb();
@@ -282,6 +284,7 @@ export function recordHealthRun(input: {
     else result.refreshed += 1;
   };
   for (const failure of input.reproduced) write(failure, 'open');
+  for (const failure of input.orderDependent ?? []) write(failure, 'open');
   for (const failure of input.flaky) write(failure, 'flaky');
   for (const row of known.values()) {
     if (row.state === 'closed' || seen.has(row.fingerprint)) continue;
