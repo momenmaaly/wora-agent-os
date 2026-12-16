@@ -100,12 +100,13 @@ test('the same failure is one row, a flake is never work, and a gone failure clo
 const pass = { code: 0, output: '', timedOut: false };
 const failWith = (output: string) => ({ code: 1, output, timedOut: false });
 
-function runner(options: { suite: { code: number; output: string; timedOut: boolean }; retestCode: number }) {
+function runner(options: { suite: { code: number; output: string; timedOut: boolean }; retestCode: number; retestOutput?: string }) {
   return (command: string, args: string[]) => {
     if (command === 'npx' && args[0] === 'tsc') return pass;
     if (command === 'npm' && args[0] === 'test') return options.suite;
     if (command === 'npm' && args[0] === 'run') return pass;
-    if (command === 'npx' && args.includes('--test-name-pattern')) return { code: options.retestCode, output: '', timedOut: false };
+    // The isolation re-run: the whole file, a fresh process, no name pattern.
+    if (command === 'npx' && args.includes('--test') && args.length === 3) return { code: options.retestCode, output: options.retestOutput ?? '', timedOut: false };
     return pass;
   };
 }
@@ -153,6 +154,25 @@ test('a failure that does not happen twice is recorded as flaky and never filed'
   assert.equal(report.flakyList[0]?.file, 'src/os/thing.test.ts', 'the file is named, repository-relative');
   assert.ok((report.flakyList[0]?.test ?? '').length > 0, 'the test that flaked is named');
   assert.match(report.flakyList[0]?.why ?? '', /passed when the same test was run alone again/u);
+});
+
+test('a file that fails in isolation on a different test is not that test\'s defect', () => {
+  /* On 16 December fifteen files were reported as reproduced while every one of them passed
+     when its file was run whole. The isolation re-run used a name pattern, so it was a
+     different run mode rather than an isolation check. This is the rule that replaces it: the
+     same named test must fail again, in a fresh process, running its whole file. A file that
+     fails on some other test is the same shared-state evidence, and it is one defect. */
+  const filed: string[] = [];
+  const otherTestFails = String(TAP_FAIL).replace('parses a padded integer', 'some other test entirely');
+  const report = produceHealth({
+    workspaceId: 'ws-pollution', commit: 'c1', apiDir: '/home/runner/work/api-server', repoDir: 'repo',
+    run: runner({ suite: failWith(TAP_FAIL), retestCode: 1, retestOutput: otherTestFails }),
+    file: (_failure, _objective, title: string) => { filed.push(title); return 'bkl_y'; },
+  });
+  assert.equal(report.filed, 0, 'nothing is filed against this test');
+  assert.equal(filed.length, 0);
+  assert.equal(report.reproduced, 0);
+  assert.equal(report.flaky, 1, 'it is recorded as not reproduced by this test, which is what it is');
 });
 
 test('a typecheck failure is filed without a re-run, because it is deterministic', () => {
