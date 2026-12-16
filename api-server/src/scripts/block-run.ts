@@ -45,6 +45,8 @@ import { drainBudgetFor } from '../os/drain-budget.js';
 import { executionBudgetSnapshot } from '../os/execution-budget.js';
 
 const selfTest = process.argv.includes('--self-test');
+/** The block's own reading of the daily mission counter, kept so the drain's can be compared to it. */
+let budgetReading: { workspaceId: string; missionsToday: number; maxMissionsPerDay: number } | null = null;
 const DIR = process.env['WORA_BLOCK_DIR'] ?? path.join(os.tmpdir(), 'wora-block');
 const DB = path.join(DIR, 'wora-os.db');
 const STATE_FILE = path.join(DIR, 'block-state.json');
@@ -207,6 +209,24 @@ function runQueueDrain(blockStartedAtMs: number): BlockQueueRun {
     }
     return failed((reason ?? caught.message ?? 'the drain child failed').slice(0, 300));
   }
+  /* The two readings of the daily mission counter are compared on every drain, not only when a
+     refusal happens. Block 45 printed "missionsToday 0" in BUDGET and "missionsToday 24" in the
+     queue view, same workspace, same store, seconds apart, and nothing faulted because nothing
+     was refused. Two readings of one counter that disagree are the fault, whatever the queue
+     did afterwards, so both are printed with the store each one came from. */
+  const viewLine = output.split('\n').reverse().find((row) => row.startsWith('QUEUE_BUDGET_VIEW '));
+  if (viewLine && budgetReading) {
+    try {
+      const view = JSON.parse(viewLine.slice('QUEUE_BUDGET_VIEW '.length)) as { missionsToday?: number; maxMissionsPerDay?: number; dbPath?: string };
+      if (typeof view.missionsToday === 'number' && view.missionsToday !== budgetReading.missionsToday) {
+        console.log(`BUDGET_READING_DISAGREEMENT ${JSON.stringify({
+          block: { workspaceId: budgetReading.workspaceId, dbPath: DB, missionsToday: budgetReading.missionsToday, maxMissionsPerDay: budgetReading.maxMissionsPerDay },
+          queueView: { dbPath: view.dbPath ?? null, missionsToday: view.missionsToday, maxMissionsPerDay: view.maxMissionsPerDay ?? null },
+          note: 'two readings of the daily mission counter in one block, both taken before the drain ran',
+        })}`);
+      }
+    } catch { /* an unparseable view line is the drain's own fault to report */ }
+  }
   const line = output.split('\n').reverse().find((row) => row.startsWith('QUEUE_DRAIN '));
   if (!line) return failed('the drain child printed no QUEUE_DRAIN line');
   let parsed: Record<string, unknown>;
@@ -284,6 +304,7 @@ async function main(): Promise<void> {
     try {
       if (!budgetWorkspace) throw new Error('WORA_OS_WORKSPACE_ID is not set, so no workspace usage could be read');
       const budget = executionBudgetSnapshot(budgetWorkspace);
+      budgetReading = { workspaceId: budgetWorkspace, missionsToday: budget.usage.missionsToday, maxMissionsPerDay: budget.limits.maxMissionsPerDay };
       console.log(`BUDGET ${JSON.stringify({
         workspaceId: budgetWorkspace,
         // The store this reading came from. Block 40's two readings could not be compared
