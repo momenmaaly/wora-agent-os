@@ -1821,10 +1821,10 @@ const codeRepairTool: ToolDefinition = {
   environment: 'host',
   timeoutMs: 120_000,
   async execute(input: z.infer<typeof codeRepairSchema>, ctx) {
-    // sourcePath is the drawer's input, not the repair engine's: it says which file the
-    // model was shown. Repairing is unchanged by it, so it is taken out here rather than
-    // handed to an engine that has no use for it.
-    const { sourcePath: _sourcePath, ...repair } = input;
+    // sourcePath is handed on: the engine does not patch with it, but it decides the width of
+    // the regression run (the directory of the module under test). Dropping it is how a repair
+    // ended up proving itself against one file and calling that a regression.
+    const repair = { ...input };
     // A bare name in `repo` is not an owner/repo checkout request; resolve it in
     // the workspace instead of sending it to the mirror.
     const bareRepo = input.repo && !/^[^/]+\/[^/]+$/u.test(input.repo) ? resolveRequestedRepo(ctx.workspaceId, input.repo) : null;
