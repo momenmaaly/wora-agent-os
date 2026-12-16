@@ -434,6 +434,15 @@ async function main(): Promise<void> {
     // The research generator has already run, before the drain: what it files is capped
     // at what one drain can finish, and the drain is what picks it up in this same block.
     }
+    /* What the store holds, per table, at the end of the block: the answer to "did anything
+       outside the drain write here", read from inside the store and printed into the log.
+       Read-only, so it cannot take a writer lease on the database it is describing. */
+    try {
+      const countsRun = runChildScript('src/scripts/store-row-counts.ts', { WORA_OS_DB: DB }, 60_000);
+      if (countsRun.output.trim()) process.stdout.write(`${countsRun.output.trim()}\n`);
+    } catch (error) {
+      console.log(`STORE_ROW_COUNTS_UNAVAILABLE ${JSON.stringify({ reason: error instanceof Error ? error.message.slice(0, 200) : String(error) })}`);
+    }
   } finally {
     clearInterval(timer);
     state = closeBlock(state, new Date().toISOString());
