@@ -233,10 +233,20 @@ export interface BudgetReading {
  * that is the budget doing its job, and the drain stops after one tick either way.
  */
 export function budgetDisagreement(pre: BudgetReading, ticks: Array<{ action: string; reason?: string | null }>): string | null {
-  const refused = ticks.find((tick) => tick.action === 'blocked' && /^execution budget stop:/u.test(String(tick.reason ?? '')));
-  if (!refused) return null;
+  const refusedAt = ticks.findIndex((tick) => tick.action === 'blocked' && /^execution budget stop:/u.test(String(tick.reason ?? '')));
+  if (refusedAt < 0) return null;
   if (!pre.allowed) return null;
-  return `the block read the budget as allowed (${pre.missionsToday} mission(s) today, no stop reason) and the drain was refused by the same limit: ${String(refused.reason ?? '').slice(0, 200)}`;
+  /* The drain's own work spends the same budget, and it spends it inside this drain: block 43
+     read 15 missions used, executed 9, and was then refused at "daily mission limit reached
+     (24/24)" - 15 plus 9 is 24, so the second reading was the first one plus the work between
+     them. Comparing the two as if they were taken at one instant made the cap look like a
+     contradiction and stopped the block on its own arithmetic. A refusal is only a
+     disagreement when the cap it names is above what the drain itself could have reached. */
+  const executedBefore = ticks.slice(0, refusedAt).filter((tick) => tick.action === 'executed').length;
+  const cap = Number(/\((\d+)\/(\d+)\)/u.exec(String(ticks[refusedAt]?.reason ?? ''))?.[2] ?? Number.NaN);
+  if (Number.isFinite(cap) && pre.missionsToday + executedBefore >= cap) return null;
+  const refused = ticks[refusedAt];
+  return `the block read the budget as allowed (${pre.missionsToday} mission(s) today, no stop reason) and the drain was refused by the same limit: ${String(refused?.reason ?? '').slice(0, 200)}`;
 }
 
 /**
