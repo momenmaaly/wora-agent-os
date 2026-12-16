@@ -18,6 +18,7 @@ import {
   addBacklogItem, getActiveMasterMission, listBacklog, listMasterMissions, missionRuntimeTick,
   registerMasterMission, recordMasterEvent, type BacklogItem } from './mission-runtime.js';
 import { inspectWorkerWorkspace } from './worker-workspace.js';
+import { isRepairObjective } from './repair-plan-guard.js';
 
 export interface QueueEntry {
   id: string;
@@ -147,13 +148,26 @@ export function rearmTimeoutFailures(workspaceId: string, actor: string): RearmR
 export function rearmPlanRefusals(workspaceId: string, actor: string): RearmReport {
   const db = getOsDb();
   const rows = db.prepare(
-    "SELECT id, master_id, blocker_reason, rearm_count FROM os_master_mission_backlog WHERE workspace_id = ? AND status = 'blocked' AND blocker_reason LIKE 'repair_plan_refused:%'",
-  ).all(workspaceId) as Array<{ id: string; master_id: string; blocker_reason: string; rearm_count: number }>;
+    "SELECT id, master_id, objective, evidence, blocker_reason, rearm_count FROM os_master_mission_backlog WHERE workspace_id = ? AND status = 'blocked' AND blocker_reason LIKE 'repair_plan_refused:%'",
+  ).all(workspaceId) as Array<{ id: string; master_id: string; objective: string; evidence: string | null; blocker_reason: string; rearm_count: number }>;
   const report: RearmReport = { candidates: rows.length, timeoutShaped: rows.length, rearmed: [], atCap: [], unmatched: [] };
   for (const row of rows) {
     if (row.rearm_count >= REARM_CAP) { report.atCap.push({ id: row.id, blocker: String(row.blocker_reason ?? '').slice(0, 200) }); continue; }
-    db.prepare("UPDATE os_master_mission_backlog SET status = 'ready', blocker_reason = '', mission_id = NULL, rearm_count = rearm_count + 1, updated_at = ? WHERE id = ? AND status = 'blocked'")
-      .run(nowIso(), row.id);
+    /* A rearm's job is to make the item eligible again, not to pin the plan that was just
+       refused. A prescribed plan suppresses the model route (mission-runtime's planWithModel
+       is false when the item already carries one), so an item rearmed with its plan still
+       attached goes straight back to the deterministic builder and is refused for the same
+       reason, every block, forever. The plan is cleared for repair objectives only: everything
+       else is planned deterministically anyway and its prescribed plan is how it is meant to run. */
+    let evidence = String(row.evidence ?? '{}');
+    if (isRepairObjective(String(row.objective ?? ''))) {
+      try {
+        const parsed = JSON.parse(evidence) as Record<string, unknown>;
+        if ('plan' in parsed) { delete parsed['plan']; evidence = JSON.stringify(parsed); }
+      } catch { /* unreadable evidence is left alone rather than replaced */ }
+    }
+    db.prepare("UPDATE os_master_mission_backlog SET status = 'ready', blocker_reason = '', mission_id = NULL, evidence = ?, rearm_count = rearm_count + 1, updated_at = ? WHERE id = ? AND status = 'blocked'")
+      .run(evidence, nowIso(), row.id);
     recordMasterEvent(String(row.master_id), workspaceId, 'backlog.rearmed', { previousBlocker: String(row.blocker_reason ?? '').slice(0, 300), rearmCount: row.rearm_count + 1, reason: 'repair_plan_refused' }, row.id);
     report.rearmed.push({ id: row.id, blocker: String(row.blocker_reason ?? '').slice(0, 200) });
   }
