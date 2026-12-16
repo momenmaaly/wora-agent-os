@@ -68,3 +68,19 @@ test('a repair refused after the model failed names the failure, not just the fa
   assert.match(refusal.message, /the model plan was not used: provider_error/u, `the refusal must name the fallback: ${refusal.message}`);
   assert.match(refusal.message, /HTTP 500/u, 'and the provider error it fell back from');
 });
+
+test('the cause is in the first clause, inside the 160 characters the block log keeps', async () => {
+  // Block 53 recorded the note at the end of the refusal, and the drain slices a tick's reason
+  // to 160 characters - so "the model plan was not used" appeared zero times in the whole log.
+  // A cause past the truncation point is the same defect as no cause at all.
+  status = 500;
+  let refusal: (Error & { code?: string }) | null = null;
+  try {
+    await createPlannedMission({ workspaceId: WS, objective: REPAIR, actor: 'test', requestedBy: 'test' });
+  } catch (error) {
+    refusal = error as Error & { code?: string };
+  }
+  assert.ok(refusal);
+  assert.ok(refusal.message.startsWith('the model plan was not used: provider_error'), `the cause must lead: ${refusal.message.slice(0, 200)}`);
+  assert.ok(refusal.message.slice(0, 160).includes('provider_error'), 'and it must survive the slice the block log applies');
+});
