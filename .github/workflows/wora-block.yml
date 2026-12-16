@@ -63,6 +63,15 @@ on:
         type: choice
         options: [auto, self-test, real]
         default: auto
+      health_files:
+        description: Scope a health-only run to these test files (space-separated, relative to api-server). Empty means the victim set the 16 December failures named
+        required: false
+        default: ''
+      health_only:
+        description: Run only the scoped health measurement and exit. No block, no missions, no spend - a read that names the machine and the failure text
+        required: false
+        type: boolean
+        default: false
       rerun_defect:
         description: Deliberate re-run of one fixture defect (add, clamp, slug, unique, parse) even if its recorded verdict is passed. The run is not recorded in the block state, so it cannot change a recorded verdict; the result is in the log line RERUN and the summary
         required: false
@@ -228,8 +237,34 @@ jobs:
             echo "- **FORCED run**: started by hand with force=true, the five-hour gate was skipped. Not a scheduled block." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # A scoped health measurement, for questions that need the runner's own machine.
+      # The whole suite takes about seven minutes and one process, which no sandbox can
+      # reproduce, and pollution and load look different in the failure text - so this prints
+      # the machine, the exit code and the failures, and nothing else.
+      - name: Scoped health measurement
+        if: inputs.health_only
+        working-directory: api-server
+        env:
+          WORA_HEALTH_FILES: ${{ inputs.health_files }}
+        run: |
+          set +e
+          FILES="${WORA_HEALTH_FILES}"
+          if [ -z "$FILES" ]; then
+            FILES="src/os/budget-concurrency.test.ts src/os/execution-budget.test.ts src/os/expected-failure.test.ts src/os/lease-commit.test.ts src/os/phase7_1.test.ts src/os/process-recovery.test.ts src/os/queue-failure-path.test.ts src/os/universal-intelligence.test.ts"
+          fi
+          echo "MACHINE_BEFORE nproc=$(nproc) memMB=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo) load=$(cat /proc/loadavg)"
+          echo "SCOPE_FILES $FILES"
+          started=$(date +%s)
+          npx tsx --test $FILES > "${RUNNER_TEMP}/scope.log" 2>&1
+          code=$?
+          took=$(( $(date +%s) - started ))
+          echo "MACHINE_AFTER load=$(cat /proc/loadavg)"
+          echo "SCOPE_RESULT exit=${code} seconds=${took} files=$(echo $FILES | wc -w)"
+          grep -E '^not ok|^# fail|^# pass|Error:|AssertionError|EADDRINUSE|SQLite writer lease|timed out' "${RUNNER_TEMP}/scope.log" | head -80
+          exit 0
+
       - name: Run the block
-        if: steps.gate.outputs.due == 'true'
+        if: steps.gate.outputs.due == 'true' && !inputs.health_only
         id: block
         working-directory: api-server
         env:
@@ -296,7 +331,7 @@ jobs:
         # store, and the checkpoint is uploaded again so the next block can see it. Without
         # that second upload the record would live only in this runner's copy and the next
         # block, five hours later, would send again.
-        if: steps.gate.outputs.due == 'true'
+        if: steps.gate.outputs.due == 'true' && !inputs.health_only
         working-directory: api-server
         env:
           WORA_OS_DB: ${{ runner.temp }}/wora-block/wora-os.db
@@ -373,7 +408,7 @@ jobs:
           fi
 
       - name: Assert the checkpoint holds what this run wrote
-        if: steps.gate.outputs.due == 'true'
+        if: steps.gate.outputs.due == 'true' && !inputs.health_only
         working-directory: api-server
         run: |
           set -u
@@ -401,7 +436,7 @@ jobs:
         # must show what this run actually saw, not what it meant to do. It does
         # not run when the read-back failed, because a state file written from a
         # guess is worse than no file at all, and the page works without one.
-        if: steps.gate.outputs.due == 'true'
+        if: steps.gate.outputs.due == 'true' && !inputs.health_only
         working-directory: api-server
         env:
           WORA_OS_DB: ${{ runner.temp }}/wora-verify/wora-os.db
