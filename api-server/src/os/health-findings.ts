@@ -25,6 +25,18 @@ export interface HealthFailure {
   test: string;
   /** The assertion or compiler message, trimmed. Never used in an objective. */
   detail: string;
+  /**
+   * The innermost stack frame that belongs to this repository, as `path:line`.
+   *
+   * This is the measured answer to "which file does this failure come from", and it is the
+   * only one the producer has. The test file names the check, not the code: a test that
+   * exercises the planner and the API has no module of its own, and a planner that derives
+   * a source path from the test's name invents one. On 16 December two repairs did exactly
+   * that and ran against src/os/lease-commit.ts and src/os/universal-intelligence.ts, files
+   * that have never existed. TAP prints the stack; the first frame inside the repository is
+   * where the failure actually happened.
+   */
+  sourceFrame?: string;
 }
 
 export type FindingState = 'open' | 'flaky' | 'closed';
@@ -88,9 +100,52 @@ export function parseTestFailures(output: string, timedOut = false): HealthFailu
       const inline = /^\s*error: '?([^']+)'?\s*$/u.exec(line);
       if (inline) { detail.push((inline[1] ?? '').trim()); break; }
     }
-    failures.push({ kind: timedOut ? 'test-timeout' : 'test-assertion', file, test, detail: normalizeDetail(detail.join(' ')) });
+    const sourceFrame = sourceFrameOf(lines, index, file);
+    failures.push({
+      kind: timedOut ? 'test-timeout' : 'test-assertion', file, test, detail: normalizeDetail(detail.join(' ')),
+      ...(sourceFrame ? { sourceFrame } : {}),
+    });
   }
   return failures;
+}
+
+/**
+ * The innermost in-repo frame of a TAP failure's stack.
+ *
+ * TAP carries the stack under `stack: |-` in the same block as the failure. Frames are
+ * skipped when they are node internals, inside node_modules, or not a repository path, so
+ * what comes back is the first line of this repository's own code that the failure ran
+ * through - the file a repair belongs in, measured from the failure itself.
+ */
+export function sourceFrameOf(lines: string[], headIndex: number, testFile = ''): string | null {
+  const start = lines.findIndex((line, index) => index > headIndex && index < headIndex + 40 && /^\s*stack: \|-?\s*$/u.test(line));
+  if (start < 0) return null;
+  for (let cursor = start + 1; cursor < Math.min(lines.length, start + 24); cursor += 1) {
+    const line = lines[cursor] ?? '';
+    // Node prints most frames as "at fn (file:line:col)" and the innermost one as
+    // "fn (file:line:col)" with no "at", so both shapes are frames.
+    const frame = /^\s+(?:at\s+)?(?:.*?\s\()?(\S+?):(\d+):(\d+)\)?\s*$/u.exec(line);
+    if (!frame) continue;
+    let file = (frame[1] ?? '').replace(/^file:\/\//u, '');
+    if (!file || file.startsWith('node:')) continue;
+    if (file.includes('node_modules')) continue;
+    /* Node prints absolute paths. The repository root this objective is relative to is the
+       api-server directory, so an absolute path is cut there rather than dropped: dropping
+       it is how a measured frame would turn into no frame at all. */
+    const marker = '/api-server/';
+    const cut = file.lastIndexOf(marker);
+    if (cut >= 0) file = file.slice(cut + marker.length);
+    else if (file.startsWith('/') || file.includes('\\')) continue;
+    if (file.split('/').includes('..')) continue;
+    // The failing test's own file is where the check lives, not where the defect does, and
+    // a repair may not edit it: the first frame in another file is the one that matters.
+    const testRel = testFile.includes('/api-server/')
+      ? testFile.slice(testFile.lastIndexOf('/api-server/') + '/api-server/'.length)
+      : testFile;
+    if (testRel && (file === testRel || file.endsWith(`/${testRel}`))) continue;
+    return `${file}:${frame[2]}`;
+  }
+  return null;
 }
 
 /** `tsc --noEmit` lines: file(line,col): error TS1234: message. */
@@ -125,9 +180,16 @@ export function parseBuildFailures(output: string): HealthFailure[] {
  * The objective we write, from fields we chose. It names the repository copy, the
  * file, the failure class and the fingerprint, and nothing the repository wrote.
  */
-export function objectiveFor(finding: Pick<HealthFailure, 'kind' | 'file'> & { fingerprint: string }, repoDir: string): string {
+export function objectiveFor(finding: Pick<HealthFailure, 'kind' | 'file'> & { fingerprint: string; sourceFrame?: string }, repoDir: string): string {
+  /* The source path is stated when it was measured, and the planner is told not to invent
+     one when it was not. A test's own name is not evidence about where the code lives: the
+     two repairs of 16 December derived src/os/lease-commit.ts and
+     src/os/universal-intelligence.ts from their test files' names, and neither file exists. */
+  const source = finding.sourceFrame
+    ? ` The innermost frame in this repository is ${finding.sourceFrame}, and that is the file the fix belongs in.`
+    : ' No frame inside this repository was recorded, so the file the fix belongs in is not known: say that it cannot be located and stop, rather than naming a path you have not seen.';
   return `Make one failing check pass in the repository copy at ${repoDir}, and change no test file. `
-    + `The check fails in ${finding.file} (failure class ${finding.kind}, reference ${finding.fingerprint.slice(0, 8)}). `
+    + `The check fails in ${finding.file} (failure class ${finding.kind}, reference ${finding.fingerprint.slice(0, 8)}).${source} `
     + `Run that file's tests to see the failure yourself; do not trust any description of it. `
     + `Acceptance: that test unchanged and green, and the rest of the suite still green. `
     + 'A patch that edits the test file does not count as a fix.';
