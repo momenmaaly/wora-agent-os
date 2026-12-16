@@ -135,8 +135,13 @@ export function reproducedOnRetry(failure: HealthFailure, input: Pick<ProduceInp
      So a failure is reproduced only when the same named test fails again in a fresh process
      running its whole file. A file that fails here but on a different test is also not this
      test's defect: it is the same shared-state evidence. */
+  /* The same environment the suite gets. The suite was scrubbed of WORA_OS_DB and the block's
+     other store keys, and the retest was not, so it ran the file against the live store path the
+     block is using - the leak this was meant to close, one layer in. On 16 December four files
+     were filed as reproduced that pass in a clean environment on both the tree before and after
+     that day's merges. A retest is only an isolation check if it runs where the suite ran. */
   const result = input.run('npx', ['tsx', '--test', relative], {
-    cwd: input.apiDir, timeoutMs: input.retestTimeoutMs ?? 300_000,
+    cwd: input.apiDir, timeoutMs: input.retestTimeoutMs ?? 300_000, env: suiteEnv(),
   });
   if (result.code === 0) return false;
   const again = parseTestFailures(String(result.output ?? ''), false);
