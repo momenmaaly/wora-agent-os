@@ -19,6 +19,14 @@ concurrency:
 jobs:
   api:
     runs-on: ubuntu-latest
+    # Node 24 has hung twice in one day on `npm test` (21 and 37 minutes) while Node 22 finished
+    # in six to eight; both cleared on a re-run. This bound is not the shortcut that was rejected:
+    # a timeout that makes a hang pass by retrying until green hides the defect. This one makes the
+    # hang fail loudly at fifteen minutes - double the normal range - with the job red, so the
+    # merge guard stops the merge and the hang is visible in a third of the time. The defect
+    # itself (what the suite still holds open when the last test finishes on Node 24) is its own
+    # piece of work.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
