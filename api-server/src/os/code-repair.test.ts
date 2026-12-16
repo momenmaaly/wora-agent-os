@@ -381,6 +381,9 @@ test('a repair records the regression width, its path and how many tests ran', a
   assert.equal(regression.path, 'src');
   assert.equal(regression.code, 0);
   assert.equal(regression.tests, 1, 'the count is in the evidence, so the claim does not need a summary');
+  const after = result.evidence['after'] as { mode: string; covered: string; tests: number | null };
+  assert.equal(after.mode, 'file-wins', 'the evidence names which runner mode ran the targeted test');
+  assert.notEqual(after.covered, 'not-covered', 'and it is never recorded as having run something else instead');
 });
 
 test('a regression run that cannot finish inside the budget is refused, not narrowed', async () => {

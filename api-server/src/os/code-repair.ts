@@ -338,12 +338,31 @@ export async function run(command: string, args: string[], options: { cwd: strin
  * falls back to the Node test runner on the named path. The placeholder script
  * `npm init` writes ("no test specified") is not a test command.
  */
-export function testCommandFor(cwd: string, relativeTestPath: string): { command: string; args: string[]; via: 'package-script' | 'node-test' } {
+export function testCommandFor(cwd: string, relativeTestPath: string): { command: string; args: string[]; via: 'package-script' | 'node-test'; mode: 'file-wins' | 'script' } {
+  const requested = path.join(cwd, relativeTestPath);
+  /* Only a file that is a test is run as one. A repository that hands us a module path
+     (test/calc.js with a script that knows what to do with it) keeps the script: node would
+     run that file as its own subtest, which is the shape that once made a defect look fixed. */
+  const namesATestFile = /\.(?:test|spec)\./iu.test(relativeTestPath)
+    && existsSync(requested) && statSync(requested).isFile();
+  /* A declared script used to win for every path, including a path to one file, and this
+     repository's script is a four-step chain: the targeted run was the whole suite under a
+     sixty-second cap, so every repair timed out at stage test. `npm test -- <path>` does not
+     fix that - npm appends the argument to the last command in the chain, so the other three
+     steps still run the full set (measured: the same 16 tests, plus the file run by plain node,
+     which cannot resolve a .js specifier to a .ts file). So a path that names a real file is
+     run as that file; a directory or the repository root still goes to the script, which is
+     what the script is for. */
+  if (namesATestFile) {
+    const typescript = /\.(?:ts|tsx)$/iu.test(relativeTestPath);
+    const args = typescript ? ['tsx', '--test', relativeTestPath] : ['--test', relativeTestPath];
+    return { command: typescript ? 'npx' : process.execPath, args, via: 'node-test', mode: 'file-wins' };
+  }
   try {
     const manifest = JSON.parse(readFileSync(path.join(cwd, 'package.json'), 'utf8')) as { scripts?: { test?: unknown } };
     const script = manifest.scripts?.test;
     if (typeof script === 'string' && script.trim() && !/no test specified/iu.test(script)) {
-      return { command: 'npm', args: ['test', '--silent'], via: 'package-script' };
+      return { command: 'npm', args: ['test', '--silent'], via: 'package-script', mode: 'script' };
     }
   } catch { /* no readable manifest: the Node runner is the fallback */ }
   const absolute = path.join(cwd, relativeTestPath);
@@ -353,8 +372,8 @@ export function testCommandFor(cwd: string, relativeTestPath: string): { command
      'test' with ERR_MODULE_NOT_FOUND whatever the patch did - every repair, every time. The
      runner is chosen from the file, not from the repository's language: a .mjs test still
      goes to node. */
-  if (/\.(?:ts|tsx)$/iu.test(relativeTestPath)) return { command: 'npx', args: ['tsx', ...args], via: 'node-test' };
-  return { command: process.execPath, args, via: 'node-test' };
+  if (/\.(?:ts|tsx)$/iu.test(relativeTestPath)) return { command: 'npx', args: ['tsx', ...args], via: 'node-test', mode: 'script' };
+  return { command: process.execPath, args, via: 'node-test', mode: 'script' };
 }
 
 /**
@@ -403,11 +422,49 @@ export function readPrePatchRun(input: { code: number; output: string; testPath:
   return { kind: 'passed', tests };
 }
 
-async function runNodeTests(cwd: string, testPath: string, timeoutMs = 60_000): Promise<{ code: number; output: string; timedOut: boolean }> {
+/**
+ * Whether the command that ran actually covered the path it was asked about.
+ *
+ * A runner that accepts a path and ignores it is how "the targeted test passed" came to mean
+ * three different things. TAP names the file in its subtest header and in every failure
+ * location, and the spec reporter prints a location line, so the path appearing in the output
+ * is the evidence that this file was part of what executed.
+ */
+export type PathCoverage = 'covered' | 'not-covered' | 'unproven';
+
+/**
+ * Whether the command that ran covered the path it was asked about: three answers, not two.
+ *
+ * "covered" is the path appearing in the output. "not-covered" is a file we asked the runner
+ * to execute by name and whose name never appears - that run did not execute it. "unproven" is
+ * a script that runs the whole tree: it very likely ran the file, and nothing in its output
+ * says so, and calling that covered would be a claim without evidence. Only "not-covered"
+ * refuses a repair; "unproven" is recorded as what it is.
+ */
+export function commandCoversPath(output: string, relativePath: string, mode: 'file-wins' | 'script'): PathCoverage {
+  const normalized = output.replace(/\\/gu, '/');
+  const bare = relativePath.replace(/^\.\//u, '');
+  const stem = bare.replace(/\.(?:ts|tsx|mjs|cjs|js)$/iu, '');
+  if (normalized.includes(bare) || (stem.length > 3 && normalized.includes(stem))) return 'covered';
+  /* A passing run under the spec reporter names no files at all, so silence is not evidence
+     of non-coverage. It is evidence only when the output does name files and ours is not one
+     of them - then something else ran in its place. */
+  const namedOtherFiles = /[\w./-]+\.(?:test|spec)\.(?:ts|tsx|mjs|cjs|js)/u.test(normalized);
+  if (mode === 'file-wins' && namedOtherFiles) return 'not-covered';
+  return 'unproven';
+}
+
+async function runNodeTests(cwd: string, testPath: string, timeoutMs = 60_000): Promise<{
+  code: number; output: string; timedOut: boolean; covered: PathCoverage; mode: 'file-wins' | 'script'; command: string;
+}> {
   const relative = safeRelative(testPath, 'testPath');
   const plan = testCommandFor(cwd, relative);
   const result = await run(plan.command, plan.args, { cwd, timeout: timeoutMs });
-  return { code: result.code, output: `${result.stdout}${result.stderr}`.trim().slice(0, 8_000), timedOut: result.timedOut };
+  const output = `${result.stdout}${result.stderr}`.trim();
+  return {
+    code: result.code, output: output.slice(0, 8_000), timedOut: result.timedOut,
+    covered: commandCoversPath(output, relative, plan.mode), mode: plan.mode, command: `${plan.command} ${plan.args.join(' ')}`.trim(),
+  };
 }
 
 export async function repairRepository(input: CodeRepairInput): Promise<CodeRepairResult> {
@@ -459,7 +516,15 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     stage = 'reproduce';
     const before = await runNodeTests(temp, input.testPath);
     const reading = readPrePatchRun({ code: before.code, output: before.output, testPath: input.testPath });
-    evidence['before'] = { code: before.code, timedOut: before.timedOut, reading: reading.kind, tests: 'tests' in reading ? reading.tests : null, output: before.output };
+    evidence['before'] = {
+      code: before.code, timedOut: before.timedOut, reading: reading.kind, tests: 'tests' in reading ? reading.tests : null,
+      output: before.output, mode: before.mode, command: before.command, covered: before.covered,
+    };
+    /* A command that did not cover the path cannot have reproduced the defect, and the
+       count is the thing that says so. Refused by name rather than read as a failure. */
+    if (before.covered === 'not-covered') {
+      throw new Error(`Defect was not reproduced: the command that ran did not cover ${input.testPath} (mode ${before.mode}, command "${before.command}"). A run that ignored the path proves nothing about the defect.`);
+    }
     // Exit 0 means a test passed only when a test ran and it was a test. The three
     // other ways to exit 0 are named as what they are, never as "the test passes":
     // a repair pointed at the source file must not report the defect as gone.
@@ -562,7 +627,10 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     stage = 'test';
     const after = await runNodeTests(temp, input.testPath);
     const afterTests = readTestCount(after.output);
-    evidence['after'] = { code: after.code, timedOut: after.timedOut, tests: afterTests, output: after.output };
+    evidence['after'] = {
+      code: after.code, timedOut: after.timedOut, tests: afterTests, output: after.output,
+      mode: after.mode, command: after.command, covered: after.covered,
+    };
     // The same hole on the other side: a post-patch run that executed nothing, or that
     // ran the file itself, is not a fix that passed. A null count is left alone, so a
     // runner that prints no count is not failed by this check.

@@ -92,11 +92,16 @@ test('a failing TypeScript test still reports its failure through that runner', 
   assert.doesNotMatch(result.output, /ERR_MODULE_NOT_FOUND/u, 'the failure must be the assertion, not a module resolution error');
 });
 
-test('a declared test script still wins over the file extension', () => {
+test('a declared test script still wins for a directory, and a test file wins for itself', () => {
   const { root } = copyWithTypeScriptTest('tsx-declared', 'assert.equal(value, 1);');
   writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'declared', scripts: { test: 'node -e "process.exit(0)"' } }));
-  const command = testCommandFor(root, 'api-server/src/thing.test.ts');
-  assert.equal(command.via, 'package-script', 'a repository that declares how its tests run is still obeyed');
+  /* The first clause is unchanged: a directory or the repository root is the script's job.
+     The second clause is the 16 December decision - a path that names a test file is run as
+     that file, because this repository's script is a four-step chain and running it to check
+     one file timed out every repair at stage test. */
+  assert.equal(testCommandFor(root, '.').via, 'package-script', 'a repository that declares how its tests run is still obeyed for the whole tree');
+  assert.equal(testCommandFor(root, 'api-server').via, 'package-script', 'a directory is still the script');
+  assert.equal(testCommandFor(root, 'api-server/src/thing.test.ts').via, 'node-test', 'a test file that exists is run as that file');
 });
 
 test('a JavaScript test is still run by node itself', () => {
@@ -105,4 +110,24 @@ test('a JavaScript test is still run by node itself', () => {
   const command = testCommandFor(root, 'thing.test.mjs');
   assert.equal(command.command, process.execPath, 'nothing about a .mjs test needs tsx');
   assert.equal(run(command, root).code, 0);
+});
+
+test('a test file that exists is run as that file, and the mode says which it was', () => {
+  const { root, testPath } = copyWithTypeScriptTest('tsx-mode', 'assert.equal(value, 1);');
+  writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'declared', scripts: { test: 'node -e "process.exit(0)"' } }));
+  const command = testCommandFor(root, testPath);
+  assert.equal(command.mode, 'file-wins', 'the script cannot be trusted to run one file in this repository');
+  assert.equal(command.command, 'npx');
+  assert.deepEqual(command.args, ['tsx', '--test', testPath]);
+  // A path that is not a test is the script's business: node would run it as its own subtest.
+  writeFileSync(path.join(root, 'api-server', 'src', 'module.js'), 'export const x = 1;\n');
+  assert.equal(testCommandFor(root, 'api-server/src/module.js').mode, 'script');
+});
+
+test('the runner says whether the command covered the path, and "unproven" is not "covered"', async () => {
+  const { commandCoversPath } = await import('./code-repair.js');
+  assert.equal(commandCoversPath('# Subtest: src/os/thing.test.ts\nok 1', 'src/os/thing.test.ts', 'file-wins'), 'covered');
+  assert.equal(commandCoversPath('# Subtest: src/os/other.test.ts\nok 1', 'src/os/thing.test.ts', 'file-wins'), 'not-covered', 'files ran and ours was not one of them');
+  assert.equal(commandCoversPath('# tests 3\n# pass 3', 'src/os/thing.test.ts', 'file-wins'), 'unproven', 'a passing spec run names no files, so silence is not a refusal');
+  assert.equal(commandCoversPath('# tests 3\n# pass 3', 'src/os/thing.test.ts', 'script'), 'unproven', 'a whole-tree script is not evidence that this file ran');
 });
