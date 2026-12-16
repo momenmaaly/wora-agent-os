@@ -70,6 +70,28 @@ export function repairPlanViolations(objective: string, tasks: GuardTask[]): Rep
   // it is the stricter one.
   const evidenceWrites = protectedWriteViolations(objective, tasks);
   if (evidenceWrites.length) return evidenceWrites.map((violation) => ({ index: violation.index, message: violation.message }));
+  /* A plan may not assert output it has never seen. On 16 December three repair plans put a
+     cloud.exec first with `expect.outputIncludes: "test-assertion"`, a literal the model
+     invented about a test run it had not made: the command ran, printed real test output, and
+     the task failed on the invented predicate. A task that fails on a predicate nobody could
+     have satisfied is indistinguishable from a task that fails on the work, which is exactly
+     the distinction a repair has to keep. The exit code is a fact the plan can state; a
+     literal in the output is a guess, so it is refused here, at planning time, with the task
+     named - and the acceptance that actually matters, that the named test fails, is checked
+     against the per-test result rather than a string match on stdout. */
+  const invented = tasks
+    .map((task, index) => ({ task, index }))
+    .filter(({ task }) => {
+      const expect = (task.toolInput ?? {})['expect'] as Record<string, unknown> | undefined;
+      return typeof expect?.['outputIncludes'] === 'string' && String(expect['outputIncludes']).trim().length > 0;
+    });
+  if (invented.length) {
+    return invented.map(({ task, index }) => ({
+      index,
+      message: `tasks.${index}: this objective is a repair, and its acceptance asserts output the plan has not seen ("${String(((task.toolInput ?? {})['expect'] as Record<string, unknown>)['outputIncludes']).slice(0, 80)}"). A repair plan may assert an exit code, which is a fact about the run; it may not assert a string in output it has not produced. State the failure as the named test failing and let the per-test result be the evidence.`,
+    }));
+  }
+
   const hasRepair = tasks.some((task) => task.tool === 'code.repair');
   const writes = tasks
     .map((task, index) => ({ task, index }))

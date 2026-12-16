@@ -108,6 +108,16 @@ const PRLIMIT = existsSync('/usr/bin/prlimit') ? '/usr/bin/prlimit' : '';
  * named here, and the value actually used is written onto every exec result.
  */
 export const CLOUD_EXEC_MIN_TIMEOUT_MS = 1_000;
+/**
+ * A declared limit is applied, not asserted.
+ *
+ * Every caller that exceeds one of these gets the limit and is told so; none of them gets an
+ * error for asking. Three failures in this project were the same shape: a session default that
+ * was not the one in use, a plan whose longer timeout was refused by validation instead of
+ * clamped, and a five-hour block that treated a budget it had printed as unused as spent. The
+ * only exception is a limit whose whole point is safety - then the error must name the safe
+ * value, because "too big" tells the caller nothing it can act on.
+ */
 export const CLOUD_EXEC_MAX_TIMEOUT_MS = 120_000;
 export const CLOUD_EXEC_DEFAULT_TIMEOUT_MS = 120_000;
 export function dockerCliEnv(): NodeJS.ProcessEnv {

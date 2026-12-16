@@ -87,3 +87,33 @@ test('a non-repair objective is untouched by the positive requirement', async ()
     { tool: 'agents.create', toolInput: { name: 'Support Agent' } },
   ]), [], 'creating an agent is the right plan for a non-repair objective');
 });
+
+/**
+ * A repair plan may not assert output it has never seen.
+ *
+ * On 16 December three repair plans put a cloud.exec first with
+ * expect.outputIncludes "test-assertion" - a literal the model invented about a test run it
+ * had not made. The command ran, printed real output, and the task failed on the invented
+ * predicate, so code.repair behind it never ran and the failure looked like the work.
+ */
+test('an acceptance that asserts a literal in output the plan has not seen is refused, naming the task', async () => {
+  const { repairPlanViolations } = await import('./repair-plan-guard.js');
+  const tasks = [
+    { tool: 'cloud.exec', toolInput: { command: 'npx tsx --test src/os/x.test.ts', expect: { exitCode: 1, outputIncludes: 'test-assertion' } } },
+    { tool: 'code.repair', toolInput: { repoPath: 'repo', patch: '--- a/x\n+++ b/x\n', testPath: 'src/os/x.test.ts', sourcePath: 'src/os/x.ts' } },
+  ];
+  const violations = repairPlanViolations('repair the failing test', tasks);
+  assert.equal(violations.length, 1, JSON.stringify(violations));
+  assert.equal(violations[0]?.index, 0);
+  assert.match(violations[0]!.message, /asserts output the plan has not seen/u);
+  assert.match(violations[0]!.message, /test-assertion/u);
+});
+
+test('an acceptance that asserts only an exit code is allowed', async () => {
+  const { repairPlanViolations } = await import('./repair-plan-guard.js');
+  const tasks = [
+    { tool: 'cloud.exec', toolInput: { command: 'npx tsx --test src/os/x.test.ts', expect: { exitCode: 1 } } },
+    { tool: 'code.repair', toolInput: { repoPath: 'repo', patch: '--- a/x\n+++ b/x\n', testPath: 'src/os/x.test.ts', sourcePath: 'src/os/x.ts' } },
+  ];
+  assert.deepEqual(repairPlanViolations('repair the failing test', tasks), []);
+});
