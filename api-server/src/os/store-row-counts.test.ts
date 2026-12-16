@@ -37,7 +37,9 @@ test('every table is counted, and the reader leaves the store exactly as it foun
     assert.equal(result.code, 0, result.out.slice(-500));
     const line = result.out.split('\n').find((row) => row.startsWith('STORE_ROW_COUNTS '));
     assert.ok(line, `no STORE_ROW_COUNTS line: ${result.out.slice(-500)}`);
-    const parsed = JSON.parse(line!.slice('STORE_ROW_COUNTS '.length)) as { rows: Record<string, number>; failed: unknown[] };
+    const parsed = JSON.parse(line!.slice('STORE_ROW_COUNTS '.length)) as { tables: number; rows: Record<string, number>; failed: unknown[] };
+    // The count of tables is a field of its own; it must not read zero while rows is full.
+    assert.equal(parsed.tables, 2);
     assert.equal(parsed.rows['alpha'], 2);
     assert.equal(parsed.rows['beta'], 1);
     assert.deepEqual(parsed.failed, []);

@@ -24,7 +24,7 @@ import { recordAiUsage } from './usage.js';
 import { redactSecrets } from './secrets.js';
 import { findLocalWorker } from './local-workers.js';
 import type { PlanTask } from './orchestrator.js';
-import { repairPlanViolations } from './repair-plan-guard.js';
+import { isRepairObjective, repairPlanViolations } from './repair-plan-guard.js';
 import { extractPaths, repairContextForObjective } from './repair-context.js';
 import { workspacePath } from './workspace.js';
 import { isChatCapableModel } from './model-capability.js';
@@ -311,6 +311,27 @@ function plannerCatalog(workspaceId: string, compact = false) {
   };
 }
 
+/**
+ * The tools a repair can actually be made with, asked of the registry rather than listed here.
+ *
+ * A repair objective used to be told, in one rule among twenty, that a fix is planned with
+ * code.repair. Twelve drain ticks in one block then planned cloud.exec or cloud.list_files for a
+ * repair and were refused, so the rule was there and the choice did not follow it. This names the
+ * set on its own, for repair objectives only: a general catalogue in every prompt would make every
+ * other objective slower for nothing.
+ */
+export function repairToolSet(workspaceId = 'wora-preview'): string {
+  const tools = listTools(workspaceId).filter((tool) => tool.permission === 'workspace:write');
+  if (!tools.length) return '';
+  const lines = tools.map((tool) => `- ${tool.id}: ${String(tool.description ?? '').replace(/\s+/gu, ' ').trim().slice(0, 160)}`);
+  return [
+    'THIS OBJECTIVE IS A REPAIR. Its plan must contain at least one task whose tool can change a file.',
+    'These are the only tools that can, and a plan without one of them is refused:',
+    ...lines,
+    'code.repair takes repoPath, defect, patch (a unified diff), testPath and sourcePath; sourcePath is the file the fix belongs in.',
+  ].join('\n');
+}
+
 export function buildPlannerMessages(objective: string, workspaceId = 'wora-preview', opts: { compact?: boolean; feedback?: string } = {}): { system: string; user: string } {
   const system = [
     'You are the WORA mission planner. Decompose one owner objective into a small, executable task graph.',
@@ -357,6 +378,7 @@ export function buildPlannerMessages(objective: string, workspaceId = 'wora-prev
     objective.slice(0, 4000),
     'OBJECTIVE>>>',
     ...(repair?.context.text ? ['', repair.context.text] : []),
+    ...(isRepairObjective(objective) ? ['', repairToolSet(workspaceId)] : []),
     // A rejected plan is sent back once with the reasons, so the model can fix
     // the plan instead of the mission falling straight to the deterministic one.
     ...(opts.feedback ? ['', 'YOUR PREVIOUS PLAN WAS REJECTED. Fix these and return the corrected plan:', opts.feedback.slice(0, 2000)] : []),
@@ -659,6 +681,9 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
   const chain: PlannerChainStep[] = [];
   let lastFailure: { cfg: PlannerConfig; detail: string; timedOut: boolean } | null = null;
 
+  // Both plan attempts' errors are kept: the second prompt carries the first set as feedback, and a
+  // refusal that reported only the last set would hide what the model was told and ignored.
+  const rejected: string[] = [];
   for (const attempt of attempts) {
     let feedback = '';
     // Two plan attempts per provider: a rejected plan goes back once with the
@@ -700,8 +725,9 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
       const guard = repairPlanViolations(input.objective, validated.tasks.map((task) => ({ tool: task.tool ?? null, toolInput: (task.toolInput ?? null) as Record<string, unknown> | null })));
       const planErrors = [...validated.errors, ...guard.map((violation) => violation.message)];
       if (planErrors.length) {
+        rejected.push(...planErrors.map((error) => `try ${String(planTry)}: ${error}`));
         if (planTry === 1) { feedback = planErrors.join('\n'); continue; }
-        return fallback('unsafe_plan_rejected', planErrors.slice(0, 12), base);
+        return fallback('unsafe_plan_rejected', rejected.slice(0, 12), base);
       }
       const anchoredTasks = anchorArtifactToRepository(workspacePath(input.workspaceId), input.objective,
         anchorExecToRepository(workspacePath(input.workspaceId), input.objective, validated.tasks).tasks).tasks;
