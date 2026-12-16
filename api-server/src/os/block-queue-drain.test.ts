@@ -126,3 +126,16 @@ test('a budget the block read as allowed and the drain was refused by is a disag
   // A drain that executed work never disagreed about anything.
   assert.equal(budgetDisagreement({ allowed: true, missionsToday: 0, stopReason: null }, [{ action: 'executed', reason: 'executed "x"' }]), null);
 });
+
+test('a refusal the drain reached by its own work is the cap working, not a disagreement', async () => {
+  const { budgetDisagreement } = await import('./queue-block.js');
+  // Block 43: the block read 15 missions used, the drain executed 9, and the tenth tick was
+  // refused at 24/24. 15 plus 9 is the cap, so nothing contradicted anything.
+  const ticks = [
+    ...Array.from({ length: 9 }, (_, index) => ({ action: 'executed', reason: `executed "research ${index}"` })),
+    { action: 'blocked', reason: 'execution budget stop: daily mission limit reached (24/24)' },
+  ];
+  assert.equal(budgetDisagreement({ allowed: true, missionsToday: 15, stopReason: null }, ticks), null);
+  // One mission short of the cap, the refusal still contradicts the reading.
+  assert.ok(budgetDisagreement({ allowed: true, missionsToday: 14, stopReason: null }, ticks), 'the same ticks from a reading of 14 do not reach the cap, so the refusal is a fault');
+});
