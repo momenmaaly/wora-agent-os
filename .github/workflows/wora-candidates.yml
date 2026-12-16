@@ -1,0 +1,109 @@
+# A candidate wave: several independent repairs of one defect, one runner each.
+#
+# The block draws the candidates (it is the only place with the model), writes them to
+# wave/bundle.json on a scratch branch, and dispatches this workflow with that branch. Every
+# lane here runs tests only: no model, no key, no spend. A lane applies one patch to its own
+# checkout of the base commit, sees the target fail before it, sees it pass after, runs the
+# suite, and prints a verdict built by the same function every other lane uses.
+#
+# One run in flight at a time is deliberate: our own concurrent runs are the contention on
+# the account's runner slots, and a wave that queues behind itself measures nothing.
+name: WORA candidate wave
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_ref:
+        description: branch holding wave/bundle.json
+        required: true
+      legs:
+        description: how many candidates to run (clamped to the bundle)
+        required: true
+        default: '12'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wora-candidates
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      commit: ${{ steps.plan.outputs.commit }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.bundle_ref }}
+      - id: plan
+        name: Read the bundle
+        run: |
+          set -u
+          if [ ! -f wave/bundle.json ]; then
+            echo "::error::wave/bundle.json is not on ${{ inputs.bundle_ref }}"
+            exit 1
+          fi
+          node -e '
+            const fs = require("node:fs");
+            const bundle = JSON.parse(fs.readFileSync("wave/bundle.json", "utf8"));
+            const want = Math.max(1, Number(process.env.WANT || "1"));
+            const count = Math.min(want, Array.isArray(bundle.candidates) ? bundle.candidates.length : 0);
+            if (!count) { console.log("::error::the bundle holds no candidates"); process.exit(1); }
+            const indexes = Array.from({ length: count }, (_, index) => index);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({ index: indexes })}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `commit=${bundle.commit || "HEAD"}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `count=${count}\n`);
+            console.log(`wave: ${count} candidate(s) against ${bundle.commit || "HEAD"} in ${bundle.testPath}`);
+          '
+        env:
+          WANT: ${{ inputs.legs }}
+      - name: Upload the bundle for the lanes
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave-bundle
+          path: wave/bundle.json
+          retention-days: 7
+
+  leg:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    defaults:
+      run:
+        working-directory: api-server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: wave-bundle
+          path: ${{ runner.temp }}/wave
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+      - run: npm ci
+      - name: Run this lane
+        env:
+          WORA_CANDIDATE_BUNDLE: ${{ runner.temp }}/wave/bundle.json
+          WORA_CANDIDATE_INDEX: ${{ matrix.index }}
+          WORA_CANDIDATE_TIMEOUT_MS: '900000'
+        run: npx tsx src/scripts/candidate-leg.ts
+      - name: Keep this lane's verdict
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-verdict-${{ matrix.index }}
+          path: |
+            api-server/candidate-verdict.json
+          if-no-files-found: warn
+          retention-days: 30
