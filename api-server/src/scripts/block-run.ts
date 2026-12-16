@@ -43,6 +43,7 @@ import {
 
 import { drainBudgetFor } from '../os/drain-budget.js';
 import { executionBudgetSnapshot } from '../os/execution-budget.js';
+import { childEnv } from '../os/child-env.js';
 
 const selfTest = process.argv.includes('--self-test');
 /** The block's own reading of the daily mission counter, kept so the drain's can be compared to it. */
@@ -150,7 +151,7 @@ function runOne(defect: string): { row: ChildRow | null; crash: string | null } 
  */
 function runChildScript(script: string, env: Record<string, string>, timeoutMs: number): { code: number; output: string } {
   try {
-    const output = execFileSync('npx', ['tsx', script], { encoding: 'utf8', timeout: timeoutMs, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const output = execFileSync('npx', ['tsx', script], { encoding: 'utf8', timeout: timeoutMs, env: childEnv(env), stdio: ['ignore', 'pipe', 'pipe'] });
     return { code: 0, output };
   } catch (error) {
     const caught = error as { status?: number; stdout?: string; stderr?: string; message?: string };
