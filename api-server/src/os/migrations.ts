@@ -1149,6 +1149,40 @@ export const MIGRATIONS: Migration[] = [
       addColumn(db, 'os_master_mission_backlog', 'failure_history', "TEXT NOT NULL DEFAULT '[]'");
     },
   },
+  {
+    /* The machine writes down what it expects before it runs, and the record keeps the
+       expectation beside the outcome so a reader can see when they disagreed.
+
+       A mission that only ever comes back 'held' has a column that decorates the page and
+       proves nothing, so the verdict is a comparison of two recorded values and not a
+       restatement of the outcome: expected_outcome is written once, before the first task
+       runs, and outcome_status is written by the finalize path. expectation_verdict is the
+       comparison, written only at finalize.
+
+       Immutability is a trigger rather than a promise: the first write sets the expectation,
+       and every later write to those three columns is refused by the database, whatever code
+       path attempts it. A comment would only name the paths that existed when it was written.
+
+       requested_by on the backlog item is the other half: an item the machine proposed is
+       still an ordinary item, and the record has to say who asked for it, or 'the machine
+       chose this work' is a claim with no row behind it. */
+    version: 33,
+    name: 'mission-expectation',
+    up: (db, baseline) => {
+      baseline(db);
+      addColumn(db, 'os_master_mission_backlog', 'requested_by', "TEXT NOT NULL DEFAULT 'owner'");
+      addColumn(db, 'os_missions', 'expectation', 'TEXT');
+      addColumn(db, 'os_missions', 'expected_outcome', 'TEXT');
+      addColumn(db, 'os_missions', 'expectation_at', 'TEXT');
+      addColumn(db, 'os_missions', 'expectation_verdict', "TEXT NOT NULL DEFAULT 'unknown'");
+      db.exec(`CREATE TRIGGER IF NOT EXISTS os_missions_expectation_immutable
+        BEFORE UPDATE OF expectation, expected_outcome, expectation_at ON os_missions
+        WHEN OLD.expectation IS NOT NULL
+        BEGIN
+          SELECT RAISE(ABORT, 'the expectation is written before the first task runs and cannot change after it');
+        END`);
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {
