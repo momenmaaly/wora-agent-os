@@ -33,9 +33,24 @@ export type Runner = (command: string, args: string[], options: { cwd: string; t
  * reporter cannot blind the producer again.
  */
 export const SUITE_REPORTER_ENV = '--test-reporter=tap';
+/**
+ * The environment the suite runs in.
+ *
+ * The block that runs this producer has WORA_OS_DB pointing at its own live store, and the
+ * suite inherited it: every test that does not set a store of its own opened the block's real
+ * database and took a writer lease on it, which collided with the block's own lease. On 16
+ * December that produced fifteen "reproduced" failures in files that pass in every other
+ * environment - the error text was literally "SQLite writer lease is held by runnervm5g69j:6992"
+ * in three of them - and the loop would have tried to repair the tests rather than the cause.
+ * A test run must not write to the store the loop is running from, so the store and the
+ * workspace are removed here and each test uses its own temp paths, which is how they pass.
+ */
+export const SUITE_SCRUBBED_ENV = ['WORA_OS_DB', 'WORA_OS_ROLE', 'WORA_WORKSPACE', 'WORA_WORKSPACE_ID', 'WORA_OS_WORKSPACE_ID'];
 export function suiteEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const existing = (env['NODE_OPTIONS'] ?? '').trim();
-  return { ...env, NODE_OPTIONS: `${existing} ${SUITE_REPORTER_ENV}`.trim() };
+  const scrubbed: NodeJS.ProcessEnv = { ...env };
+  for (const key of SUITE_SCRUBBED_ENV) delete scrubbed[key];
+  return { ...scrubbed, NODE_OPTIONS: `${existing} ${SUITE_REPORTER_ENV}`.trim() };
 }
 
 export interface ProduceInput {
