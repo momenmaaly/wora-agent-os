@@ -19,6 +19,12 @@ import path from 'node:path';
 
 const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-exec-effective-'));
 process.env['NODE_ENV'] = 'test';
+/* Its own store, the way every other test that opens the OS database has one. Without this
+   the session was created against the shared database and the writer lease was a race with
+   whatever else the shard was running: on 16 December three of these tests failed on
+   "SQLite writer lease is held by ...:6992" and read as a broken exec limit. */
+process.env['WORA_OS_DB'] = path.join(TMP, 'wora-os.db');
+process.env['WORA_OS_ROLE'] = 'worker';
 process.env['WORA_WORKSPACE'] = path.join(TMP, 'workspace');
 process.env['WORA_RESOURCE_MIN_FREE_DISK_MB'] = '0';
 mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true });
