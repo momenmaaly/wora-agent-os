@@ -133,6 +133,10 @@ try {
           ? `${streak.counted} consecutive failure(s) recorded at the running commit ${streak.headCommit} reached the limit of ${streak.limit}`
           : `${streak.counted} consecutive failure(s) at the running commit ${streak.headCommit}, below the limit of ${streak.limit}`,
     },
+    /* Both bounds, printed side by side, so the next block says which one is binding instead
+       of us reasoning about it afterwards. */
+    ticksUsed: result.ticks.length,
+    maxTicks,
     budgetMs,
     spentMs: Date.now() - startedAtMs,
     queue: summarizeQueue(result.after),

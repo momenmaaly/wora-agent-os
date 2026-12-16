@@ -74,7 +74,15 @@ const DEFECTS = JSON.parse(execFileSync('npx', ['tsx', 'src/scripts/window-run.t
    2-minute budget. A block that files work it never looks at is the defect the owner
    named. The budget still bounds the drain: twelve ticks cannot run past it, and a drain
    that stops on the budget says so. */
-const DRAIN_MAX_TICKS = 12;
+/* A hundred, which cannot bind in a normal block. This is a backstop against a loop that does
+   not terminate - a tool that returns instantly and re-queues its own item - not a decision
+   about which items a block looks at. The budget is the bound that decides how long a block
+   runs, and block 53 showed the difference: 12 ticks spent 0.098% of a four-and-a-half-hour
+   budget and left 47 of 59 open items unlooked at. The 14 December raise from 3 to 12 was the
+   right instinct on the wrong lever: a block that files work it never looks at is a defect, and
+   the answer is to look at more, not to cap how much it looks at. If this number ever binds,
+   the drain is not terminating and that is a defect to fix, not a cap to raise. */
+const DRAIN_MAX_TICKS = 100;
 
 mkdirSync(DIR, { recursive: true });
 
