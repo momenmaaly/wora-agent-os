@@ -1145,7 +1145,11 @@ printedLine: ${printedLine}`
     if (refusal.code === 'repair_plan_refused' && !outcome.modelPlanAccepted) {
       const why = outcome.fallbackReason ?? 'no reason recorded';
       const errors = outcome.validationErrors.slice(0, 4).join('; ');
-      refusal.message = `${refusal.message} (the model plan was not used: ${why}${errors ? `: ${errors}` : ''})`;
+      /* First, not last. The drain slices a tick's reason to 160 characters for its log line,
+         and the note appended at the end was cut off in every refusal of block 53 - the cause
+         was recorded where nothing could read it. A cause that only exists past the truncation
+         point is the same defect as no cause at all. */
+      refusal.message = `the model plan was not used: ${why}${errors ? `: ${errors}` : ''} - ${refusal.message}`;
     }
     throw refusal;
   }

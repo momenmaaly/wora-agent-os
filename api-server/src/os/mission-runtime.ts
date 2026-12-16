@@ -805,10 +805,12 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
     /* Why the model was not asked, when it was not. A prescribed plan suppresses the model
        route, and the refusal used to describe the plan while hiding that fact - which is how
        six rearmed items were refused twice a block without anyone seeing the loop. */
+    /* The note goes first for the same reason: the block's tick line keeps 160 characters, so a
+       cause written after a long plan description is a cause nobody reads. */
     const routeNote = !planWithModel && plan
-      ? ' The item carried a prescribed plan from a rearm, so it was not planned by a model.'
+      ? 'The item carried a prescribed plan from a rearm, so it was not planned by a model. '
       : '';
-    const message = `${refusal.message.replace(/^plan refused: /u, '')}${routeNote}`.slice(0, 900);
+    const message = `${routeNote}${refusal.message.replace(/^plan refused: /u, '')}`.slice(0, 900);
     const db = getOsDb();
     const stored = db.prepare('SELECT evidence FROM os_master_mission_backlog WHERE id = ?').get(item.id) as { evidence?: string } | undefined;
     let evidence: Record<string, unknown> = {};
