@@ -28,6 +28,7 @@ import { newId } from './db.js';
 import { workspacePath } from './workspace.js';
 import { MAX_SOURCE_CHARS } from './patch-author.js';
 import { unifiedDiffFromFiles } from './unified-diff.js';
+import { shouldWave, type WaveBundle, type WaveDispatchResult } from './wave-dispatch.js';
 
 /** The shape `runTool` returns, kept structural so this module needs no tool registry. */
 export interface ToolRunResult {
@@ -114,6 +115,17 @@ export interface MissionCandidateRequest {
   objective: string;
   tool: string;
   baseInput: Record<string, unknown>;
+  /**
+   * The failing test's own title, read from the health finding.
+   *
+   * A lane decides red-before and green-after by that name, and it is the one thing the
+   * repair input does not carry. It is kept out of every tool input on purpose: the rule
+   * that nothing from the repository's own text reaches a mission input still holds, and
+   * this name is only used to compare two runs of the same file.
+   */
+  targetTest?: string;
+  /** Run the candidates as a wave, one lane each. Absent means the in-process fan-out. */
+  wave?: (bundle: WaveBundle) => Promise<WaveDispatchResult>;
   /** True when the task needs an approval: candidates are then not drawn at all. */
   approvalRequired: boolean;
   /** Default from `WORA_REPAIR_CANDIDATES`, else 3. 1 disables the fan-out. */
@@ -257,6 +269,44 @@ export async function runMissionCandidates(request: MissionCandidateRequest): Pr
   const lineup: CandidateSpec[] = [planned, ...generated.candidates];
   if (generated.candidates.length < 1) {
     return skipped('no drawn candidate survived the gates, so the planned repair ran instead', { considered: generated.candidates.length, dropped: generated.dropped });
+  }
+
+  /* A wave, when the caller asked for one and there is something for a lane to compare.
+     The drawn candidates go to their own runners, one each, and the winner the wave chose is
+     the only one this mission then runs - so the work that lands is the work that proved
+     itself in a lane, and the mission still gets its own review and verification on top.
+     Any failure here falls through to the in-process fan-out below, which is what every
+     mission did before this existed. */
+  const waveRefusal = request.wave && request.targetTest
+    ? shouldWave(process.env, { candidates: lineup.length, approvalRequired: request.approvalRequired })
+    : 'no wave runner or no target test';
+  if (request.wave && request.targetTest && !waveRefusal) {
+    const withPatches = lineup
+      .map((spec) => ({ id: spec.id, patch: typeof spec.toolInput['patch'] === 'string' ? String(spec.toolInput['patch']) : '' }))
+      .filter((spec) => spec.patch);
+    if (withPatches.length >= 2) {
+      const dispatched = await request.wave({
+        commit: process.env['WORA_BLOCK_COMMIT'] ?? 'HEAD',
+        testPath: String(request.baseInput['testPath'] ?? ''),
+        target: request.targetTest,
+        candidates: withPatches,
+      });
+      const winner = dispatched.choice.winnerId;
+      const winnerSpec = winner ? lineup.find((spec) => spec.id === winner) : null;
+      if (!dispatched.failure && winnerSpec) {
+        const winnerInput = { ...winnerSpec.toolInput };
+        const result = await request.runTool(winnerInput);
+        const verdict = ownVerdict(result);
+        return {
+          used: true, result, input: { ...winnerInput, landedInto: missionRepo }, verified: verdict.ok,
+          record: {
+            considered: lineup.length, wave: true, runId: dispatched.runId, branch: dispatched.branch,
+            choice: dispatched.choice,
+            verdicts: dispatched.verdicts.map((entry: { id: string; ok: boolean; reason?: string }) => ({ id: entry.id, ok: entry.ok, reason: entry.reason })),
+          },
+        };
+      }
+    }
   }
 
   // One copy of the repository per candidate. Pointed at one shared repository,

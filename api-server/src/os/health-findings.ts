@@ -285,3 +285,19 @@ export function recordHealthRun(input: {
 export function linkBacklogItem(workspaceId: string, fingerprint: string, backlogId: string): void {
   getOsDb().prepare('UPDATE os_health_findings SET backlog_id = ? WHERE workspace_id = ? AND fingerprint = ?').run(backlogId, workspaceId, fingerprint);
 }
+
+/**
+ * The failing test's own title for a backlog item, or null when the item did not come from a
+ * health finding.
+ *
+ * A wave lane decides red-before and green-after by that name, and it is the one thing the
+ * repair input does not carry. It is read here, from the finding the producer filed, rather
+ * than from anything a model wrote - and it is never put into a tool input.
+ */
+export function findingTestForBacklogItem(workspaceId: string, backlogId: string): string | null {
+  if (!backlogId) return null;
+  const row = getOsDb().prepare('SELECT test_name FROM os_health_findings WHERE workspace_id = ? AND backlog_id = ? LIMIT 1')
+    .get(workspaceId, backlogId) as { test_name?: string } | undefined;
+  const test = String(row?.test_name ?? '').trim();
+  return test || null;
+}
