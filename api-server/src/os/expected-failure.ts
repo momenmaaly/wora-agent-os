@@ -73,6 +73,30 @@ function noExitCodeReason(output: unknown): string {
 }
 
 /**
+ * What actually ran, so a timeout is a measurement and not a mystery.
+ *
+ * Two cloud.exec tasks died on 16 December with "the command timed out after 120015 ms" and
+ * "exited with unknown", and neither the block log nor the run's own row recorded the command,
+ * the directory or a line of output. A timeout with no command in it cannot be diagnosed: the
+ * suite script and one slow file look identical from the outside. This carries the command,
+ * the directory it ran in, the elapsed time, the exit state and the last lines of output into
+ * the issue the block already prints.
+ */
+export function describeCommandRun(input: unknown, output: unknown): string {
+  const command = isRecord(input) && typeof input['command'] === 'string' && input['command'].trim()
+    ? input['command'].trim().slice(0, 300) : '(no command was recorded on the task)';
+  const cwd = isRecord(input) && typeof input['cwd'] === 'string' && input['cwd'].trim() ? input['cwd'].trim() : 'workspace root';
+  const elapsed = isRecord(output) && typeof output['durationMs'] === 'number' ? `${output['durationMs']} ms` : 'elapsed not reported';
+  const state = !isRecord(output) ? 'no output object'
+    : output['timedOut'] === true ? 'timed out and was killed'
+      : typeof output['exitCode'] === 'number' ? `exit ${output['exitCode']}`
+        : typeof output['signal'] === 'string' ? `killed by ${output['signal']}` : 'no exit code reported';
+  const text = isRecord(output) ? outputText(output) : '';
+  const tail = text.split('\n').map((line) => line.trim()).filter(Boolean).slice(-3).join(' / ').slice(-300);
+  return `command "${command}" (cwd ${cwd}, ${elapsed}, ${state})${tail ? `; last output: ${tail}` : '; no output was captured'}`;
+}
+
+/**
  * Check a run against its declared failure. `observed` is the exit code the
  * runtime reported; a run with no exit code cannot satisfy a declaration.
  */
