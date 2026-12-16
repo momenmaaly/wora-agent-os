@@ -121,3 +121,36 @@ test('a rejected repair plan goes back to the model once, and the corrected plan
   assert.equal(outcome.tasks[0]?.tool, 'code.repair');
   assert.equal(outcome.fallbackReason, null);
 });
+
+test('a provider fallback prints every provider it tried, on its own line', async () => {
+  // The refusal joined the whole chain into one string and the block kept 160 characters of it,
+  // so the second provider's error was always past the cut: every model-routed repair on
+  // 16 December read "provider_error: google gemini-2.5-flash: HTTP 429" and nothing could say
+  // whether the secondary had been tried. This line is printed where the truncation cannot
+  // reach it.
+  const { runModelPlanner, PlannerHttpError } = await import('./planner.js');
+  process.env['WORA_PLANNER_PROVIDER'] = 'google';
+  process.env['WORA_PLANNER_MODEL'] = 'gemini-2.5-flash';
+  process.env['GEMINI_API_KEY'] = 'test-google-key';
+  delete process.env['GROQ_API_KEY'];
+  const lines: string[] = [];
+  const original = console.log;
+  console.log = (line?: unknown) => { lines.push(String(line)); };
+  try {
+    const outcome = await runModelPlanner({
+      objective: 'Inspect my computer',
+      workspaceId: 'planner-chain-line',
+      deterministic: () => [],
+      invoke: async () => { throw new PlannerHttpError(429, 'quota exceeded'); },
+    } as never);
+    assert.equal(outcome.fallbackReason, 'provider_error');
+  } finally {
+    console.log = original;
+  }
+  const chainLine = lines.find((line) => line.startsWith('PLANNER_CHAIN '));
+  assert.ok(chainLine, `no PLANNER_CHAIN line was printed: ${lines.join(' | ').slice(0, 300)}`);
+  const parsed = JSON.parse(chainLine.slice('PLANNER_CHAIN '.length)) as { reason: string; tried: Array<{ provider: string; error: string }>; count: number };
+  assert.equal(parsed.reason, 'provider_error');
+  assert.ok(parsed.count >= 1);
+  assert.match(parsed.tried[0]!.error, /HTTP 429/u, 'each provider carries its own error, not a joined string');
+});
