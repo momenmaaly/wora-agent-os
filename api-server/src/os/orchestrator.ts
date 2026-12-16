@@ -869,7 +869,7 @@ export function createMission(input: {
     toolInput: (task.toolInput ?? null) as Record<string, unknown> | null,
   })));
   if (planRefusals.length) {
-    const refusal = new Error(`plan refused: ${planRefusals.map((violation) => violation.message).join(' ')}`) as Error & { code?: string };
+    const refusal = new Error(planRefusalMessage(planRefusals, input.planProvenance)) as Error & { code?: string };
     refusal.code = 'repair_plan_refused';
     throw refusal;
   }
@@ -1004,6 +1004,30 @@ export function missingSourcePaths(
     if (!isFile) missing.push({ path: sourcePath, reason: 'no such file in the repository copy' });
   }
   return missing;
+}
+
+/**
+ * Why a plan was refused, and where the plan came from.
+ *
+ * Block 51 refused twelve repair items on the deterministic planner's plan and the reason named
+ * only the plan, not the fact that no model had been asked or that the provider had failed: the
+ * same shape as a timeout with no command in it, one layer up. The provenance is part of the
+ * refusal now - source, fallback reason, validation errors and the provider chain - so the next
+ * reader does not have to guess whether the model was consulted.
+ */
+export function planRefusalMessage(
+  violations: Array<{ message: string }>,
+  provenance?: { source?: string; provider?: string | null; model?: string | null; fallbackReason?: string | null; validationErrors?: string[]; providerChain?: Array<{ provider: string; model: string; error: string }> } | null,
+): string {
+  const body = violations.map((violation) => violation.message).join(' ');
+  if (!provenance) return `plan refused: ${body}`;
+  const source = provenance.source === 'model' ? 'the model' : 'the deterministic planner';
+  const fallback = provenance.fallbackReason ? `, fallback ${provenance.fallbackReason}` : '';
+  const errors = provenance.validationErrors?.length ? `: ${provenance.validationErrors.slice(0, 3).join('; ')}` : '';
+  const via = provenance.provider ? ` via ${provenance.provider}/${provenance.model ?? 'unknown'}` : '';
+  const chain = provenance.providerChain?.length
+    ? ` (provider chain: ${provenance.providerChain.map((step) => `${step.provider}/${step.model}: ${step.error}`).join('; ')})` : '';
+  return `plan refused: ${body} [plan came from ${source}${via}${fallback}${errors}${chain}]`;
 }
 
 export async function createPlannedMission(input: {
