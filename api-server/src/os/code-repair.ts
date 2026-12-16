@@ -27,7 +27,42 @@ export interface CodeRepairInput {
   patch: string;
   testPath: string;
   regressionPath?: string;
+  /** The file the fix belongs in, when the plan measured one. Decides the regression width. */
+  sourcePath?: string;
+  /** How long the regression run may take. A run that cannot finish is refused, not narrowed. */
+  regressionTimeoutMs?: number;
   actor: string;
+}
+
+export type RegressionWidth = 'supplied' | 'module-directory' | 'suite';
+
+/**
+ * How wide the regression run is, decided before it runs and recorded in the evidence.
+ *
+ * One file is not a regression check: a patch that fixes its test and breaks the module next
+ * to it would pass. The whole suite is the other extreme and turns every repair into a timeout.
+ * So the width is the directory of the module under test, the plan may widen it, and when the
+ * module's directory is the repository root the suite is the only width left - and that is
+ * recorded as the suite rather than left to look like a directory.
+ */
+export function regressionPlanFor(input: {
+  testPath: string;
+  sourcePath?: string;
+  regressionPath?: string;
+  exists?: (repositoryPath: string) => boolean;
+}): { path: string; width: RegressionWidth; reason: string } {
+  if (input.regressionPath) {
+    return { path: input.regressionPath, width: 'supplied', reason: 'the plan named the regression path' };
+  }
+  const subject = (input.sourcePath ?? input.testPath).replace(/\\/gu, '/');
+  const directory = subject.split('/').slice(0, -1).join('/');
+  if (!directory || directory === '.') {
+    return { path: '.', width: 'suite', reason: 'the module under test is at the repository root, so the suite is the only width available' };
+  }
+  if (input.exists && !input.exists(directory)) {
+    return { path: '.', width: 'suite', reason: `the module directory ${directory} is not in the copy, so the suite is the only width available` };
+  }
+  return { path: directory, width: 'module-directory', reason: `the directory of the module under test (${directory})` };
 }
 
 export interface RepairCheck { id: string; status: 'passed' | 'failed'; evidence: string; }
@@ -368,10 +403,10 @@ export function readPrePatchRun(input: { code: number; output: string; testPath:
   return { kind: 'passed', tests };
 }
 
-async function runNodeTests(cwd: string, testPath: string): Promise<{ code: number; output: string; timedOut: boolean }> {
+async function runNodeTests(cwd: string, testPath: string, timeoutMs = 60_000): Promise<{ code: number; output: string; timedOut: boolean }> {
   const relative = safeRelative(testPath, 'testPath');
   const plan = testCommandFor(cwd, relative);
-  const result = await run(plan.command, plan.args, { cwd, timeout: 60_000 });
+  const result = await run(plan.command, plan.args, { cwd, timeout: timeoutMs });
   return { code: result.code, output: `${result.stdout}${result.stderr}`.trim().slice(0, 8_000), timedOut: result.timedOut };
 }
 
@@ -543,10 +578,18 @@ export async function repairRepository(input: CodeRepairInput): Promise<CodeRepa
     if (afterEmpty) throw new Error(`Targeted tests ran nothing after the patch (testPath "${input.testPath}"), so the fix is not shown to pass`);
 
     stage = 'regression';
-    const regressionPath = input.regressionPath ?? (existsSync(path.join(temp, 'test')) ? 'test' : input.testPath);
-    const regression = await runNodeTests(temp, regressionPath);
-    evidence['regression'] = { path: regressionPath, code: regression.code, timedOut: regression.timedOut, output: regression.output };
-    checks.push({ id: 'regression-tests', status: regression.code === 0 ? 'passed' : 'failed', evidence: regression.code === 0 ? `regression path ${regressionPath} passed` : regression.output.slice(0, 500) });
+    const width = regressionPlanFor({ testPath: input.testPath, ...(input.sourcePath ? { sourcePath: input.sourcePath } : {}), ...(input.regressionPath ? { regressionPath: input.regressionPath } : {}), exists: (candidate) => existsSync(path.join(temp, candidate)) });
+    const regression = await runNodeTests(temp, width.path, input.regressionTimeoutMs ?? 300_000);
+    /* The width, the count and the outcome travel together, so the claim writes itself: a
+       narrow run reported as a wide one is the failure this system keeps removing. */
+    evidence['regression'] = {
+      path: width.path, width: width.width, reason: width.reason, code: regression.code,
+      timedOut: regression.timedOut, tests: readTestCount(regression.output), output: regression.output,
+    };
+    if (regression.timedOut) {
+      throw new Error(`Regression path too wide for the budget, not run to completion: ${width.path} (${width.width} width, ${String(input.regressionTimeoutMs ?? 300_000)} ms). The repair is refused rather than narrowed back to the test file.`);
+    }
+    checks.push({ id: 'regression-tests', status: regression.code === 0 ? 'passed' : 'failed', evidence: regression.code === 0 ? `regression path ${width.path} (${width.width}) passed, ${readTestCount(regression.output) ?? 'count not reported'} test(s)` : regression.output.slice(0, 500) });
     if (regression.code !== 0) throw new Error('Regression tests failed after the patch');
 
     stage = 'verify';

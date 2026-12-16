@@ -9,7 +9,7 @@ const TMP = mkdtempSync(path.join(os.tmpdir(), 'wora-repair-'));
 process.env['WORA_OS_DB'] = ':memory:';
 process.env['WORA_WORKSPACE'] = path.join(TMP, 'workspace');
 process.env['NODE_ENV'] = 'test';
-const { repairRepository, inspectRepository, validatePatch, readTestCount, readPrePatchRun } = await import('./code-repair.js');
+const { repairRepository, inspectRepository, validatePatch, readTestCount, readPrePatchRun, regressionPlanFor } = await import('./code-repair.js');
 const { workspacePath } = await import('./workspace.js');
 const { resetOsDbForTests } = await import('./db.js');
 const WS = 'repair-workspace';
@@ -344,4 +344,53 @@ test('a patch that edits the test it is judged by is refused', async () => {
     testPath: 'test/calc.test.mjs', regressionPath: 'test', actor: 'repair-test',
   });
   assert.ok(honest.checks.some((check) => check.id === 'test-unchanged' && check.status === 'passed'));
+});
+
+test('the regression width is the module directory, never the one file', () => {
+  const fromSource = regressionPlanFor({ testPath: 'src/os/thing.test.ts', sourcePath: 'src/os/thing.ts' });
+  assert.equal(fromSource.path, 'src/os');
+  assert.equal(fromSource.width, 'module-directory');
+  const fromTest = regressionPlanFor({ testPath: 'src/os/thing.test.ts' });
+  assert.equal(fromTest.path, 'src/os', 'with no source path the test file names the directory');
+  const supplied = regressionPlanFor({ testPath: 'src/os/thing.test.ts', sourcePath: 'src/os/thing.ts', regressionPath: 'src' });
+  assert.equal(supplied.width, 'supplied', 'the plan may widen it');
+  assert.equal(supplied.path, 'src');
+  const atRoot = regressionPlanFor({ testPath: 'thing.test.ts', sourcePath: 'thing.ts' });
+  assert.equal(atRoot.width, 'suite', 'a module at the repository root leaves only the suite');
+  assert.equal(atRoot.path, '.');
+  const missing = regressionPlanFor({ testPath: 'src/gone/thing.test.ts', sourcePath: 'src/gone/thing.ts', exists: () => false });
+  assert.equal(missing.width, 'suite', 'a directory that is not in the copy is not claimed as the width');
+  assert.match(missing.reason, /not in the copy/u);
+});
+
+test('a repair records the regression width, its path and how many tests ran', async () => {
+  const root = path.join(workspacePath(WS), 'module-dir');
+  mkdirSync(path.join(root, 'src'), { recursive: true });
+  mkdirSync(path.join(root, '.git'), { recursive: true });
+  writeFileSync(path.join(root, '.git', 'HEAD'), 'ref: refs/heads/feature/repair\n');
+  writeFileSync(path.join(root, 'src', 'calc.js'), BUG);
+  writeFileSync(path.join(root, 'src', 'calc.test.mjs'), TEST.replace('../calc.js', './calc.js'));
+  const modulePatch = `--- a/src/calc.js\n+++ b/src/calc.js\n@@ -1 +1 @@\n-export function add(a, b) { return a - b; }\n+export function add(a, b) { return a + b; }\n`;
+  const result = await repairRepository({
+    workspaceId: WS, repoPath: 'module-dir', defect: 'add() subtracts', patch: modulePatch,
+    testPath: 'src/calc.test.mjs', sourcePath: 'src/calc.js', actor: 'repair-test',
+  });
+  assert.equal(result.ok, true, result.error);
+  const regression = result.evidence['regression'] as { path: string; width: string; tests: number | null; code: number };
+  assert.equal(regression.width, 'module-directory');
+  assert.equal(regression.path, 'src');
+  assert.equal(regression.code, 0);
+  assert.equal(regression.tests, 1, 'the count is in the evidence, so the claim does not need a summary');
+});
+
+test('a regression run that cannot finish inside the budget is refused, not narrowed', async () => {
+  const root = repo('too-wide');
+  const result = await repairRepository({
+    workspaceId: WS, repoPath: 'too-wide', defect: 'add() subtracts', patch: PATCH,
+    testPath: 'test/calc.test.mjs', regressionPath: 'test', regressionTimeoutMs: 1, actor: 'repair-test',
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.stage, 'regression');
+  assert.match(String(result.error), /Regression path too wide for the budget, not run to completion/u);
+  assert.equal(readFileSync(path.join(root, 'calc.js'), 'utf8'), BUG, 'a refused repair never lands in the tree');
 });
