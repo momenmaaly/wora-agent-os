@@ -125,9 +125,8 @@ export function repairPlanViolations(objective: string, tasks: GuardTask[]): Rep
  * createMission a plan it wrote itself is not a model guessing, and refusing those would
  * forbid the reproduce-a-defect step the whole repair path depends on.
  */
-export function inventedAcceptanceViolations(objective: string, tasks: GuardTask[], evidenceText = ''): RepairGuardViolation[] {
+export function inventedAcceptanceViolations(objective: string, tasks: GuardTask[]): RepairGuardViolation[] {
   if (!REPAIR_OBJECTIVE.test(objective)) return [];
-  const seen = `${objective}\n${evidenceText}`;
   /* A plan may not assert output it has never seen. On 16 December three repair plans put a
      cloud.exec first with `expect.outputIncludes: "test-assertion"`, a literal the model
      invented about a test run it had not made: the command ran, printed real test output, and
@@ -141,11 +140,13 @@ export function inventedAcceptanceViolations(objective: string, tasks: GuardTask
     .map((task, index) => ({ task, index }))
     .filter(({ task }) => {
       const expect = (task.toolInput ?? {})['expect'] as Record<string, unknown> | undefined;
+      // No escape hatch. On 16 December a plan asserted expect.outputIncludes "test-assertion",
+      // and the word appears in the objective because it is the health finding's *kind*: a
+      // guess dressed as evidence. A plan may assert an exit code and the status of a named
+      // test read from the per-test JSON. A string in output it has not seen is a guess
+      // however it got there, so the literal is refused whatever the objective contains.
       const literal = typeof expect?.['outputIncludes'] === 'string' ? String(expect['outputIncludes']).trim() : '';
-      // A marker the plan was handed is evidence; a marker it invented is a guess. The
-      // objective carries the finding's own recorded failure text, so a literal that came
-      // from the evidence appears there and is allowed.
-      return literal.length > 0 && !seen.includes(literal);
+      return literal.length > 0;
     });
   if (invented.length) {
     return invented.map(({ task, index }) => ({

@@ -118,14 +118,15 @@ test('an acceptance that asserts only an exit code is allowed', async () => {
   assert.deepEqual(repairPlanViolations('repair the failing test', tasks), []);
 });
 
-test('a marker the plan was handed is evidence, so it is allowed', async () => {
+test('there is no escape hatch: a literal in the objective is still a guess about output', async () => {
   const { inventedAcceptanceViolations } = await import('./repair-plan-guard.js');
   const tasks = [
     { tool: 'cloud.exec', toolInput: { command: 'node --test test/math.test.mjs', expect: { exitCode: 1, outputIncludes: 'EXPECTED-FAILURE-MATH' } } },
     { tool: 'code.repair', toolInput: { repoPath: 'repo', patch: '--- a/x\n+++ b/x\n', testPath: 'test/math.test.mjs', sourcePath: 'src/math.mjs' } },
   ];
-  // The objective is the evidence a plan is given: a literal that appears there came from
-  // the finding, not from the model's imagination.
-  assert.deepEqual(inventedAcceptanceViolations('repair the add() defect; the failing run printed EXPECTED-FAILURE-MATH', tasks), []);
-  assert.equal(inventedAcceptanceViolations('repair the add() defect', tasks).length, 1, 'the same plan against an objective that never showed the marker is refused');
+  // On 16 December the literal "test-assertion" appeared in the objective because it is the
+  // finding's kind, and a plan asserting it passed the guard and then failed on output that
+  // never contained it. Appearing in the objective is not evidence about a command's output.
+  assert.equal(inventedAcceptanceViolations('repair the add() defect; the failing run printed EXPECTED-FAILURE-MATH', tasks).length, 1);
+  assert.equal(inventedAcceptanceViolations('repair the add() defect', tasks).length, 1);
 });
