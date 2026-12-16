@@ -16,8 +16,9 @@
  *   WORA_QUEUE_MAX_TICKS   how many ticks one block may spend (default 3)
  *   WORA_QUEUE_BUDGET_MS   the cap for the whole drain (default 120000)
  */
-import { drainQueue, OPEN_STATUSES, summarizeQueue } from '../os/queue-block.js';
-import { consecutiveFailureStreak } from '../os/execution-budget.js';
+import { drainQueue, OPEN_STATUSES, summarizeQueue, budgetDisagreement } from '../os/queue-block.js';
+import { consecutiveFailureStreak, executionBudgetSnapshot } from '../os/execution-budget.js';
+import { getOsDb } from '../os/db.js';
 import { formatMissionTaskTrace, readMissionTaskTrace } from '../os/mission-plan-trace.js';
 import { getMissionDetail } from '../os/orchestrator.js';
 
@@ -34,8 +35,52 @@ if (!workspaceId) {
   process.exit(2);
 }
 
+/* The drain's own reading of the limit it is about to be judged by, printed with the
+   store it was read from. Block 40's log held one budget line, printed by the block
+   before the drain, and the drain then refused twelve ticks against a limit that line
+   said was unused: with no second reading there was nothing to compare it with, and the
+   block called the refusal a spent budget. The breakdown says which rows the count came
+   from, so a count that disagrees can be attributed to the rows rather than to the limit. */
+const dayStart = new Date();
+dayStart.setUTCHours(0, 0, 0, 0);
+const since = dayStart.toISOString();
+const preDrain = executionBudgetSnapshot(workspaceId);
+const db = getOsDb();
+const count = (sql: string, ...params: Array<string | number>): number =>
+  Number((db.prepare(sql).get(...params) as { n?: number } | undefined)?.n ?? 0);
+const todayByRequester: Record<string, number> = {};
+for (const row of db.prepare('SELECT requested_by AS by, COUNT(*) AS n FROM os_missions WHERE workspace_id = ? AND created_at >= ? GROUP BY requested_by').all(workspaceId, since) as Array<{ by?: string; n?: number }>) {
+  todayByRequester[String(row.by ?? 'unknown')] = Number(row.n ?? 0);
+}
+console.log(`QUEUE_BUDGET_VIEW ${JSON.stringify({
+  workspaceId,
+  dbPath: process.env['WORA_OS_DB'] ?? null,
+  allowed: preDrain.allowed,
+  stopReason: preDrain.stopReason,
+  missionsToday: preDrain.usage.missionsToday,
+  maxMissionsPerDay: preDrain.limits.maxMissionsPerDay,
+  todayByRequester,
+  missionsAllTime: count('SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ?', workspaceId),
+  missionsLast24h: count('SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ? AND created_at >= ?', workspaceId, new Date(Date.now() - 86_400_000).toISOString()),
+  dayStart: since,
+})}`);
+
 try {
   const result = await drainQueue({ workspaceId, actor: 'block-queue-drain', maxTicks, budgetMs, execute: true });
+  /* A disagreement is a fault in the reading, so it is printed with both numbers and the
+     step exits non-zero. The block reads a non-zero exit as a queue failure and stops on
+     it, which is what makes the next occurrence a stop rather than five idle hours. */
+  const disagreement = budgetDisagreement({ allowed: preDrain.allowed, missionsToday: preDrain.usage.missionsToday, stopReason: preDrain.stopReason }, result.ticks);
+  if (disagreement) {
+    console.log(`QUEUE_BUDGET_DISAGREEMENT ${JSON.stringify({
+      workspaceId,
+      dbPath: process.env['WORA_OS_DB'] ?? null,
+      preDrain: { allowed: preDrain.allowed, stopReason: preDrain.stopReason, missionsToday: preDrain.usage.missionsToday, maxMissionsPerDay: preDrain.limits.maxMissionsPerDay, todayByRequester },
+      drain: { executed: result.ticks.filter((tick) => tick.action === 'executed').length, refused: result.ticks.filter((tick) => tick.action === 'blocked').length, blockedBy: result.ticks.find((tick) => tick.action === 'blocked')?.reason ?? null },
+      fault: disagreement,
+    })}`);
+    process.exitCode = 3;
+  }
   const openCount = (items: Array<{ status: string }>): number => items.filter((item) => OPEN_STATUSES.has(item.status)).length;
   const executed = result.ticks.filter((tick) => tick.action === 'executed');
   const items = executed.map((tick) => tick.backlogId).filter((id): id is string => Boolean(id));

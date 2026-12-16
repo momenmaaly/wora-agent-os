@@ -194,8 +194,17 @@ function runQueueDrain(blockStartedAtMs: number): BlockQueueRun {
     const caught = error as { stdout?: string; stderr?: string; message?: string };
     if (caught.stdout?.trim()) process.stdout.write(caught.stdout);
     if (caught.stderr?.trim()) process.stderr.write(caught.stderr);
-    const line = String(caught.stdout ?? '').split('\n').reverse().find((row) => row.startsWith('QUEUE_DRAIN_FAILED '));
+    const stdout = String(caught.stdout ?? '');
+    const line = stdout.split('\n').reverse().find((row) => row.startsWith('QUEUE_DRAIN_FAILED '));
     const reason = line ? (JSON.parse(line.slice('QUEUE_DRAIN_FAILED '.length)) as { failure?: string }).failure : undefined;
+    /* The drain exits non-zero when its own budget reading contradicts the one printed
+       above it. That is a fault in the reading, not a spent budget, so the block stops on
+       it with the drain's own words rather than reporting a queue it could not drain. */
+    const disagreement = stdout.split('\n').reverse().find((row) => row.startsWith('QUEUE_BUDGET_DISAGREEMENT '));
+    if (disagreement) {
+      const parsed = JSON.parse(disagreement.slice('QUEUE_BUDGET_DISAGREEMENT '.length)) as { fault?: string };
+      return failed(`budget disagreement: ${String(parsed.fault ?? 'the two readings disagree').slice(0, 260)}`);
+    }
     return failed((reason ?? caught.message ?? 'the drain child failed').slice(0, 300));
   }
   const line = output.split('\n').reverse().find((row) => row.startsWith('QUEUE_DRAIN '));
@@ -277,6 +286,9 @@ async function main(): Promise<void> {
       const budget = executionBudgetSnapshot(budgetWorkspace);
       console.log(`BUDGET ${JSON.stringify({
         workspaceId: budgetWorkspace,
+        // The store this reading came from. Block 40's two readings could not be compared
+        // because only one of them was printed and neither named its store.
+        dbPath: DB,
         missionsToday: budget.usage.missionsToday, maxMissionsPerDay: budget.limits.maxMissionsPerDay,
         taskRunsToday: budget.usage.taskRunsToday, maxTaskRunsPerDay: budget.limits.maxMissionsPerDay * budget.limits.maxTaskRunsPerMission,
         aiTokensToday: budget.usage.aiTokensToday, maxAiTokensPerDay: budget.limits.maxAiTokensPerDay,
