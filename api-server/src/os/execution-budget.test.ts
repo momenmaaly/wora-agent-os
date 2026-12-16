@@ -18,7 +18,7 @@ test('execution budget stops new autonomous work at real persisted limits', asyn
   db.prepare(`INSERT INTO os_missions (id, workspace_id, objective, status, requested_by, summary, created_at, updated_at)
     VALUES (?, ?, ?, 'failed', 'autonomy', '', ?, ?)`).run(newId('msn'), WS, 'Budgeted mission', nowIso(), nowIso());
 
-  assert.equal(getExecutionBudget(WS).maxMissionsPerDay, 24);
+  assert.equal(getExecutionBudget(WS).maxMissionsPerDay, 48, 'the owner raised the throughput guard to 48 on 16 December; the money guards are unchanged');
   setExecutionBudget(WS, { maxMissionsPerDay: 1 }, 'owner');
   const blocked = executionBudgetSnapshot(WS);
   assert.equal(blocked.allowed, false);
@@ -170,4 +170,23 @@ test('an active run lease cannot evade the runtime limit while its cycle is stil
   assert.equal(snapshot.usage.researchRuntimeActiveMinutesToday, 1, 'the older active run start must not be hidden by the newer cycle start');
   assert.equal(snapshot.allowed, false);
   assert.match(String(snapshot.stopReason), /research runtime limit/u);
+});
+
+test('a runner that states the throughput limit in its environment wins over a stored budget', async () => {
+  const { getExecutionBudget, setExecutionBudget } = await import('./execution-budget.js');
+  const WS = 'budget-env-test';
+  // A stored budget is the workspace's own configuration and normally wins over the default.
+  setExecutionBudget(WS, { maxMissionsPerDay: 24 }, 'test');
+  assert.equal(getExecutionBudget(WS).maxMissionsPerDay, 24, 'the stored value is honoured');
+  // The runner that restores a checkpointed store cannot change that value from a commit, so it
+  // states the limit it is running under, and that is the number every BUDGET line prints.
+  process.env['WORA_BUDGET_MAX_MISSIONS_PER_DAY'] = '48';
+  try {
+    assert.equal(getExecutionBudget(WS).maxMissionsPerDay, 48);
+    // Nothing else moves: the money guards stay where the owner left them.
+    const budget = getExecutionBudget(WS);
+    assert.equal(budget.maxAiTokensPerDay, 2_000_000);
+    assert.equal(budget.maxCostUsdPerDay, 5);
+    assert.equal(budget.maxResearchRuntimeMinutesPerDay, 180);
+  } finally { delete process.env['WORA_BUDGET_MAX_MISSIONS_PER_DAY']; }
 });
