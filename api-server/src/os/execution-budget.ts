@@ -51,9 +51,14 @@ export interface ExecutionBudgetSnapshot {
   limitations: string[];
 }
 
+/* The throughput guard. On 16 December it idled the loop for sixteen hours at 24/24 while the
+   money guards (tokens, cost, research minutes) sat untouched, and the owner raised it to 48 with
+   that reasoning: a free-tier planner spends no money until a money guard says it does, so a
+   throughput number that stops the work is a guard protecting nothing. The money guards are
+   unchanged and they are the ones that would actually stop a spend. */
 const DEFAULT_BUDGET: ExecutionBudget = {
   enabled: true,
-  maxMissionsPerDay: 24,
+  maxMissionsPerDay: 48,
   maxTaskRunsPerMission: 40,
   maxAiTokensPerDay: 2_000_000,
   maxResearchRuntimeMinutesPerDay: 180,
@@ -67,12 +72,27 @@ function boundedNumber(value: unknown, fallback: number, min: number, max: numbe
   return typeof value === 'number' && Number.isFinite(value) ? Math.min(Math.max(value, min), max) : fallback;
 }
 
+/**
+ * The operator's own throughput limit, when the runner sets one.
+ *
+ * A stored budget wins over the default, which is right for a workspace someone configured. A
+ * runner that restores a checkpointed store cannot change a stored value from a commit, so it
+ * states the limit it is running under in its own environment and that wins: the operator is
+ * the one starting this block, and the number is printed with every BUDGET line either way.
+ */
+function envMissionsPerDay(): number | null {
+  const raw = Number(process.env['WORA_BUDGET_MAX_MISSIONS_PER_DAY'] ?? '');
+  if (!Number.isFinite(raw) || raw < 1) return null;
+  return Math.floor(Math.min(raw, 1_000));
+}
+
 export function getExecutionBudget(workspaceId: string): ExecutionBudget {
   const row = getOsDb().prepare('SELECT value FROM os_settings WHERE workspace_id = ? AND key = ?').get(workspaceId, EXECUTION_BUDGET_KEY) as { value?: string } | undefined;
   const parsed = parseJson<Partial<ExecutionBudget>>(row?.value, {});
+  const envMissions = envMissionsPerDay();
   return {
     enabled: parsed.enabled !== false,
-    maxMissionsPerDay: Math.floor(boundedNumber(parsed.maxMissionsPerDay, DEFAULT_BUDGET.maxMissionsPerDay, 1, 1_000)),
+    maxMissionsPerDay: envMissions ?? Math.floor(boundedNumber(parsed.maxMissionsPerDay, DEFAULT_BUDGET.maxMissionsPerDay, 1, 1_000)),
     maxTaskRunsPerMission: Math.floor(boundedNumber(parsed.maxTaskRunsPerMission, DEFAULT_BUDGET.maxTaskRunsPerMission, 1, 10_000)),
     maxAiTokensPerDay: Math.floor(boundedNumber(parsed.maxAiTokensPerDay, DEFAULT_BUDGET.maxAiTokensPerDay, 1_000, 1_000_000_000)),
     maxResearchRuntimeMinutesPerDay: Math.floor(boundedNumber(parsed.maxResearchRuntimeMinutesPerDay, DEFAULT_BUDGET.maxResearchRuntimeMinutesPerDay, 1, 1_440)),

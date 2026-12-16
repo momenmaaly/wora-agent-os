@@ -236,6 +236,11 @@ jobs:
           WORA_BLOCK_DIR: ${{ runner.temp }}/wora-block
           WORA_BLOCK_MINUTES: ${{ inputs.minutes || '330' }}
           WORA_BLOCK_MAX_MISSIONS: ${{ inputs.missions || '24' }}
+          # The throughput guard, raised from 24 to 48 by the owner on 16 December: at 24 the
+          # loop idled for sixteen hours while the money guards (tokens, cost, research
+          # minutes) sat untouched. The block states the limit it runs under here because a
+          # restored store can carry a stored budget, and a commit cannot change a stored value.
+          WORA_BUDGET_MAX_MISSIONS_PER_DAY: '48'
           WORA_BLOCK_CHECKPOINT_SECONDS: '300'
           WORA_BLOCK_INDEX: ${{ steps.restore.outputs.BLOCK_INDEX || '1' }}
           WORA_BLOCK_COMMIT: ${{ github.sha }}
