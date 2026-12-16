@@ -16,7 +16,7 @@ import { ensureLabMasterMission, LAB_OBJECTIVE } from '../os/lab-objective.js';
 import { ensureSeedQuestion, SEED_QUESTION } from '../os/lab-seed-question.js';
 import { generateResearchBacklog, insertResearchCandidate, promoteBacklogItem } from '../os/research-loop.js';
 import { MAX_FILED_PER_BLOCK, missionObjectiveFor, parseProposals, proposalPrompt } from '../os/research-generation.js';
-import { invokeProvider, resolvePlannerConfig } from '../os/planner.js';
+import { invokeWithProviderChain, resolvePlannerConfig, PlannerHttpError } from '../os/planner.js';
 
 const workspaceId = (process.env['WORA_OS_WORKSPACE_ID'] ?? 'window').trim() || 'window';
 const actor = 'research-generator';
@@ -43,7 +43,9 @@ if ('error' in config) {
 } else {
   try {
     const prompt = proposalPrompt(LAB_OBJECTIVE, wanted);
-    const reply = await invokeProvider(config, prompt.system, prompt.user);
+    // The chain, not one provider: a 429 from the primary must not end the work while a
+    // second configured provider is answering.
+    const { reply, provider, model } = await invokeWithProviderChain(prompt.system, prompt.user);
     const verdict = parseProposals(reply.text);
     rejected.push(...verdict.rejected);
     for (const proposal of verdict.accepted) {
@@ -57,9 +59,12 @@ if ('error' in config) {
       if (item) created.push({ id: item.id, title: item.title, kind: item.suggestedKind, source: 'objective' });
       else rejected.push({ title: proposal.title, reason: 'the same question is already in the backlog' });
     }
-    console.log(`RESEARCH_PROPOSED ${JSON.stringify({ model: config.model, proposed: verdict.accepted.length + verdict.rejected.length, accepted: verdict.accepted.length })}`);
+    console.log(`RESEARCH_PROPOSED ${JSON.stringify({ provider, model, proposed: verdict.accepted.length + verdict.rejected.length, accepted: verdict.accepted.length })}`);
   } catch (error) {
-    console.log(`RESEARCH_PLANNER failed=${JSON.stringify(error instanceof Error ? error.message.slice(0, 200) : String(error))}`);
+    // The body, not only the status: a 429's own text names the quota and the window it
+    // resets in, and without it a rate limit and a misconfiguration read the same.
+    const detail = error instanceof PlannerHttpError ? `${error.message}: ${error.detail.slice(0, 300)}` : error instanceof Error ? error.message.slice(0, 300) : String(error);
+    console.log(`RESEARCH_PLANNER failed=${JSON.stringify(detail)}`);
   }
 }
 

@@ -235,6 +235,57 @@ export function secondaryPlannerConfig(primary: PlannerConfig, env: NodeJS.Proce
   };
 }
 
+/**
+ * One prompt, every provider the environment offers, in order.
+ *
+ * `runModelPlanner` walks the primary and then the secondary; every other caller used to
+ * resolve one provider and call it once, so a 429 from the primary ended the work even though
+ * a second key was configured and answering. The research generator was that caller: block 43's
+ * only planner line is RESEARCH_PLANNER failed="Planner provider returned HTTP 429" while
+ * GROQ_API_KEY was set in the same job. This is the chain, for callers that are not the planner.
+ */
+export async function invokeWithProviderChain(
+  system: string,
+  user: string,
+  env: NodeJS.ProcessEnv = process.env,
+  /** Injected transport, so the chain can be tested without a network or a key. */
+  invoke: (cfg: PlannerConfig, system: string, user: string) => Promise<ProviderReply> = invokeProvider,
+): Promise<{ reply: ProviderReply; provider: string; model: string; chain: PlannerChainStep[] }> {
+  const primary = resolvePlannerConfig(env);
+  if ('error' in primary) throw new Error(primary.error);
+  const attempts = [primary];
+  const secondary = secondaryPlannerConfig(primary, env);
+  if (secondary) attempts.push(secondary);
+  const chain: PlannerChainStep[] = [];
+  let lastError: unknown = null;
+  for (const attempt of attempts) {
+    try {
+      // Two attempts per provider on a 429 or a 503, with the same backoff the planner uses.
+      let reply: ProviderReply | null = null;
+      let lastRetryable: unknown = null;
+      for (let tryIndex = 1; tryIndex <= 2; tryIndex += 1) {
+        try { reply = await invoke(attempt, system, user); break; }
+        catch (error) {
+          lastRetryable = error;
+          const retryable = error instanceof PlannerHttpError && (error.status === 429 || error.status === 503);
+          if (!retryable || tryIndex === 2) throw error;
+          await new Promise((resolve) => { setTimeout(resolve, 500 * tryIndex); });
+        }
+      }
+      if (!reply) throw lastRetryable ?? new Error('the provider returned no reply');
+      return { reply, provider: attempt.provider, model: attempt.model, chain };
+    } catch (error) {
+      lastError = error;
+      chain.push({
+        provider: attempt.provider,
+        model: attempt.model,
+        error: error instanceof PlannerHttpError ? `HTTP ${error.status}${error.detail ? `: ${error.detail.slice(0, 200)}` : ''}` : error instanceof Error ? error.message.slice(0, 200) : String(error),
+      });
+    }
+  }
+  throw lastError ?? new Error('no planner provider answered');
+}
+
 /* ─── Catalog handed to the model ───────────────────────── */
 /**
  * `compact` is the fallback shape for a provider with a small tokens-per-minute
@@ -579,7 +630,10 @@ export async function runModelPlanner(input: {
  * planned it. Retry the transient case a bounded number of times first.
  */
 function retryableProviderError(error: unknown): boolean {
-  return error instanceof PlannerHttpError && error.status === 503;
+  // 429 is the provider saying "not now", which is exactly what a retry is for; it used to
+  // fall straight through to the deterministic plan, so one rate-limited minute turned every
+  // repair objective in that block into a refused plan.
+  return error instanceof PlannerHttpError && (error.status === 503 || error.status === 429);
 }
 
 async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user: string): Promise<ProviderReply> {
