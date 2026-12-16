@@ -170,5 +170,6 @@ test('the cap line says how many distinct defects are behind the items parked th
   const summary = rearmCapSummary(ws);
   assert.equal(summary.atCap, 3, 'three items are parked for good');
   assert.equal(summary.distinctFingerprints, 1, 'one measured defect is behind them');
-  assert.equal(summary.withoutFingerprint, 2, 'the two with no finding behind them are counted on their own, not as defects');
+  assert.equal(summary.withLinkedFinding, 1, 'one of the three still has its finding linked');
+  assert.equal(summary.withoutLinkedFinding, 2, 'the two with no finding behind them are counted on their own, not as defects');
 });
