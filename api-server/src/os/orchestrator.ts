@@ -1095,7 +1095,17 @@ ${clarifications.map((entry) => `- ${entry.questionId}: ${entry.answer}`).join('
       throw refusal;
     }
   }
-  const missionId = createMission({
+  /* Why the model's plan is not the one being used, when it is not.
+     A repair objective takes the model route, so a refusal here means the model was asked and
+     did not produce an accepted plan - and the plan that follows is the deterministic one, which
+     for a repair can only be refused as "nothing in this plan can change source". That sentence
+     describes the fallback and hides the reason for it: block 52 refused four model-routed items
+     with it and could not say whether the model answered badly, timed out, or was never reached.
+     The note names the fallback and the model's own errors, and changes nothing else about what
+     the mission does. */
+  let missionId: string;
+  try {
+  missionId = createMission({
     ...input,
     plan: outcome.modelPlanAccepted ? outcome.tasks : undefined,
     planProvenance: {
@@ -1111,6 +1121,15 @@ ${clarifications.map((entry) => `- ${entry.questionId}: ${entry.answer}`).join('
       risks: outcome.risks,
     },
   });
+  } catch (error) {
+    const refusal = error as Error & { code?: string };
+    if (refusal.code === 'repair_plan_refused' && !outcome.modelPlanAccepted) {
+      const why = outcome.fallbackReason ?? 'no reason recorded';
+      const errors = outcome.validationErrors.slice(0, 4).join('; ');
+      refusal.message = `${refusal.message} (the model plan was not used: ${why}${errors ? `: ${errors}` : ''})`;
+    }
+    throw refusal;
+  }
   return { missionId, planner: plannerRecord(outcome) };
 }
 
