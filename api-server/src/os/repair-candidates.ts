@@ -18,6 +18,7 @@
  *     approval given for the first one, and running it anyway would be the exact
  *     self-deception this work exists to remove.
  */
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { generateCandidates, type CandidateDrawer, type CandidateDraw } from './candidate-generation.js';
@@ -162,9 +163,10 @@ export function landingGap(candidates: { used: boolean; verified: boolean; recor
   if (!candidates.used || !candidates.record) return null;
   if (candidates.record['winner'] == null) return null;
   if (candidates.verified) return null;
-  const landing = (candidates.record['landing'] ?? null) as { applied?: boolean; stderr?: string } | null;
-  const reason = landing?.stderr?.trim() || 'no reason recorded';
-  return `the winning candidate's diff did not land in the mission repository: ${reason}`;
+  const landing = (candidates.record['landing'] ?? null) as { applied?: boolean; stderr?: string; disagreement?: string | null; detail?: string } | null;
+  const reason = landing?.disagreement?.trim() || landing?.stderr?.trim() || 'no reason recorded';
+  const measured = landing?.detail?.trim() ? ` [${landing.detail}]` : '';
+  return `the winning candidate's diff did not land in the mission repository: ${reason}${measured}`;
 }
 
 /** How far a `code.repair` run got, used only to choose which failure to keep. */
@@ -204,10 +206,64 @@ function copyRepository(source: string, target: string): void {
   }
 }
 
-/** Applies the winner's proved diff to the mission's own repository, once. */
-async function landDiff(repo: string, diff: string): Promise<{ applied: boolean; stderr: string }> {
+/** The repository-relative paths a unified diff writes. */
+export function diffTargets(diff: string): string[] {
+  const paths = new Set<string>();
+  for (const line of diff.split('\n')) {
+    const match = /^\+\+\+ (?:b\/)?(.+?)(?:\t.*)?$/u.exec(line);
+    const target = match?.[1];
+    if (target && target !== '/dev/null') paths.add(target);
+  }
+  return [...paths];
+}
+
+function contentHash(repo: string, relative: string): string {
+  try { return createHash('sha256').update(readFileSync(path.join(repo, relative))).digest('hex').slice(0, 12); } catch { return 'absent'; }
+}
+
+export interface LandingResult {
+  applied: boolean;
+  /** The child's own exit code, kept beside the measurement rather than standing in for it. */
+  exitCode: number;
+  targets: string[];
+  changed: string[];
+  /** path:before->after for every target, so a reader sees the tree, not the exit code. */
+  detail: string;
+  /** Set when the two records disagree: the command failed and the tree still changed. */
+  disagreement: string | null;
+  stderr: string;
+}
+
+/**
+ * Applies the winner's proved diff to the mission's own repository, once.
+ *
+ * Landing is decided by measuring the tree, not by the child's exit code. On 16 December a
+ * mission recorded `landed=no` while the defect it had just repaired was gone from its
+ * repository four seconds later: the work happened and the record denied it. Whichever way
+ * that happened, an exit code is not evidence about a tree, so every target path is hashed
+ * before and after the apply and both numbers are recorded. A command that fails while
+ * changing files is a disagreement, and it is named as one instead of reading as "nothing
+ * landed".
+ */
+export async function landDiff(repo: string, diff: string): Promise<LandingResult> {
+  const targets = diffTargets(diff);
+  const before = new Map(targets.map((target) => [target, contentHash(repo, target)]));
   const landed = await run('git', ['apply', '-p1', '--ignore-whitespace', '--whitespace=nowarn'], { cwd: repo, timeout: 20_000, input: diff });
-  return landed.code === 0 ? { applied: true, stderr: '' } : { applied: false, stderr: landed.stderr.slice(0, 400) };
+  const changed = targets.filter((target) => before.get(target) !== contentHash(repo, target));
+  const detail = targets.map((target) => `${target}:${before.get(target)}->${contentHash(repo, target)}`).join(' ');
+  const disagreement = landed.code !== 0 && changed.length > 0
+    ? `git apply exited ${landed.code} but ${changed.length} file(s) changed in the mission repository (${changed.join(', ')})`
+    : null;
+  const applied = changed.length > 0 || (landed.code === 0 && targets.length > 0);
+  return {
+    applied,
+    exitCode: landed.code,
+    targets,
+    changed,
+    detail,
+    disagreement,
+    stderr: landed.code === 0 ? '' : landed.stderr.slice(0, 400),
+  };
 }
 
 /** `code.repair` reports its own verification in the output; that verdict is the candidate's. */
@@ -347,13 +403,13 @@ export async function runMissionCandidates(request: MissionCandidateRequest): Pr
       },
     });
 
-    let landing: { applied: boolean; stderr: string } = { applied: false, stderr: 'no candidate verified, so nothing was landed' };
+    let landing: LandingResult = { applied: false, exitCode: -1, targets: [], changed: [], detail: '', disagreement: null, stderr: 'no candidate verified, so nothing was landed' };
     if (run.winner) {
       const output = (results.get(run.winner.id)?.output ?? null) as { diff?: unknown } | null;
       const diff = typeof output?.diff === 'string' ? output.diff : '';
       landing = diff.trim()
         ? await landDiff(missionRoot, diff)
-        : { applied: false, stderr: 'the winning candidate produced no diff to land' };
+        : { applied: false, exitCode: -1, targets: [], changed: [], detail: '', disagreement: null, stderr: 'the winning candidate produced no diff to land' };
     }
 
     const record: Record<string, unknown> = {
