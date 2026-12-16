@@ -110,10 +110,23 @@ export function reproducedOnRetry(failure: HealthFailure, input: Pick<ProduceInp
   if (failure.kind !== 'test-assertion' && failure.kind !== 'test-timeout') return true;
   const relative = safeRepoPath(failure.file);
   if (!relative || !failure.test) return true;
-  const result = input.run('npx', ['tsx', '--test', '--test-name-pattern', escapePattern(failure.test), relative], {
+  /* The whole file, in a fresh process, with no name pattern.
+     This used to re-run only the named test with --test-name-pattern. On 16 December fifteen
+     files were reported as reproduced that way and every one of them passed when the file was
+     run whole, alone and in pairs: the re-run was a different run mode, not an isolation check,
+     and a repair mission told to fix one of those assertions would have gone into that file's
+     logic and found nothing wrong. The defect is that the files interfere when they share a
+     process, and that is one defect, not fifteen.
+     So a failure is reproduced only when the same named test fails again in a fresh process
+     running its whole file. A file that fails here but on a different test is also not this
+     test's defect: it is the same shared-state evidence. */
+  const result = input.run('npx', ['tsx', '--test', relative], {
     cwd: input.apiDir, timeoutMs: input.retestTimeoutMs ?? 300_000,
   });
-  return result.code !== 0;
+  if (result.code === 0) return false;
+  const again = parseTestFailures(String(result.output ?? ''), false);
+  if (!again.length) return true;
+  return again.some((entry) => entry.test === failure.test);
 }
 
 /** A repository-relative path: TAP prints an absolute one, and an objective needs neither. */
