@@ -1011,6 +1011,15 @@ ${clarifications.map((entry) => `- ${entry.questionId}: ${entry.answer}`).join('
      at this boundary rather than in createMission because a plan written by a caller or a
      fixture is not a model guessing, and the reproduce-a-defect step those plans contain
      depends on being able to declare a marker it knows. */
+  /* A model plan that failed validation is refused here, with the model's own errors, rather
+     than falling through to the deterministic plan: for a repair objective that plan can only be
+     refused as "nothing in this plan can change source", which tells the reader nothing about
+     what the model got wrong and spends the attempt learning it. */
+  if (!outcome.modelPlanAccepted && isRepairObjective(planningObjective) && outcome.fallbackReason === 'unsafe_plan_rejected' && outcome.validationErrors.length) {
+    const refusal = new Error(`plan refused: the model's plan was rejected: ${outcome.validationErrors.slice(0, 6).join('; ')}`) as Error & { code?: string };
+    refusal.code = 'repair_plan_refused';
+    throw refusal;
+  }
   if (outcome.modelPlanAccepted && isRepairObjective(planningObjective)) {
     const invented = inventedAcceptanceViolations(planningObjective, outcome.tasks as never);
     if (invented.length) {
