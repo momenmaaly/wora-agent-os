@@ -40,7 +40,9 @@ import { applyAdaptiveReplan, alternativeForTask, planAdaptation, assignmentToLp
 import { replanTaskInput } from './task-replan.js';
 import { recordAttempt, priorAttemptBrief } from './attempt-ledger.js';
 import { candidateLogLines } from './candidate-log.js';
-import { runMissionCandidates, landingGap, type MissionCandidateOutcome } from './repair-candidates.js';
+import { runMissionCandidates, landingGap, candidateCount, type MissionCandidateOutcome } from './repair-candidates.js';
+import { shouldWave, dispatchWave, type WaveBundle } from './wave-dispatch.js';
+import { findingTestForBacklogItem } from './health-findings.js';
 import { repairPlanViolations, isRepairObjective, toolCanChangeSource } from './repair-plan-guard.js';
 import { anchorTaskInput } from './plan-working-directory.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
@@ -1556,10 +1558,29 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
       // One plan is one draw. For a repair, draw several, keep the one that
       // proves itself, and record why each loser lost. The mission's own review
       // and independent verification below still run on whichever result wins.
+      /* A repair can be run as a wave: the drawn candidates go to their own runners and the
+         one that proved itself is the one this mission runs. The failing test's title comes
+         from the finding the producer filed for this mission's backlog item, never from the
+         model, and it is used only to compare two runs of the same file. Everything about
+         this is optional: no finding, no token, or the wave switched off leaves the
+         in-process fan-out exactly as it was. */
+      const waveTarget = ((): string | null => {
+        try {
+          const item = db.prepare('SELECT id FROM os_master_mission_backlog WHERE mission_id = ? LIMIT 1').get(missionId) as { id?: string } | undefined;
+          return item?.id ? findingTestForBacklogItem(mission.workspace_id, item.id) : null;
+        } catch {
+          return null;
+        }
+      })();
+      const waveRunner = waveTarget && shouldWave(process.env, { candidates: candidateCount(), approvalRequired }) === null
+        ? (bundle: WaveBundle) => dispatchWave({ bundle, repository: String(process.env['GITHUB_REPOSITORY'] ?? ''), token: String(process.env['GITHUB_TOKEN'] ?? '') })
+        : undefined;
       const candidates = task.tool
         ? await runMissionCandidates({
             workspaceId: mission.workspace_id, objective: task.objective, tool: task.tool,
             baseInput: plannedInput, approvalRequired,
+            ...(waveTarget ? { targetTest: waveTarget } : {}),
+            ...(waveRunner ? { wave: waveRunner } : {}),
             runTool: (input) => runTool(task.tool as string, input, ctx),
           }).catch((error): MissionCandidateOutcome => ({
             used: false, result: null, input: null, verified: false,

@@ -58,3 +58,14 @@ test('an objective names the measured frame, and says it cannot locate one when 
   assert.match(without, /cannot be located and stop/u);
   assert.doesNotMatch(without, /sourcePath is/u);
 });
+
+test('the failing test\'s title is read from the finding the producer filed', async () => {
+  const { findingTestForBacklogItem } = await import('./health-findings.js');
+  const { getOsDb } = await import('./db.js');
+  // A finding as the producer writes it, with a backlog item linked to it.
+  getOsDb().prepare(`INSERT OR REPLACE INTO os_health_findings (id, workspace_id, fingerprint, kind, file, test_name, detail, state, commit_sha, backlog_id, first_seen_at, last_seen_at, closed_at)
+    VALUES ('hfd_test', 'wave-read', 'fp1', 'test-assertion', 'src/os/x.test.ts', 'adds two numbers', 'detail', 'open', 'abc1234', 'bkl_test', '2026-12-16T00:00:00Z', '2026-12-16T00:00:00Z', NULL)`).run();
+  assert.equal(findingTestForBacklogItem('wave-read', 'bkl_test'), 'adds two numbers');
+  assert.equal(findingTestForBacklogItem('wave-read', 'bkl_other'), null);
+  assert.equal(findingTestForBacklogItem('wave-read', ''), null);
+});
