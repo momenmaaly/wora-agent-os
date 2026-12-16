@@ -234,6 +234,11 @@ jobs:
         working-directory: api-server
         env:
           WORA_BLOCK_DIR: ${{ runner.temp }}/wora-block
+          # A repair's candidates run as a wave, one lane each, when the item came from a
+          # health finding (its failing test's name is what a lane compares) and there is a
+          # token to dispatch with. Every failure of the wave falls back to the in-process
+          # fan-out, so this costs a dispatch attempt and never a repair.
+          WORA_WAVE: '1'
           WORA_BLOCK_MINUTES: ${{ inputs.minutes || '330' }}
           WORA_BLOCK_MAX_MISSIONS: ${{ inputs.missions || '24' }}
           WORA_BLOCK_CHECKPOINT_SECONDS: '300'
