@@ -236,3 +236,21 @@ test('the suite is asked for TAP, not for whatever reporter the runner defaults 
   });
   assert.match(String(seen?.['NODE_OPTIONS']), /--test-reporter=tap/u, 'the suite run carries the reporter flag');
 });
+
+test('the suite does not inherit the store the loop is running from', async () => {
+  const { suiteEnv, SUITE_REPORTER_ENV } = await import('./health-producer.js');
+  // The block exports its own store; a test that opens it takes a writer lease on the live
+  // database and collides with the block. Fifteen failures on 16 December came from this.
+  const env = suiteEnv({
+    PATH: '/usr/bin', WORA_OS_DB: '/home/runner/work/_temp/wora-block/wora-os.db',
+    WORA_OS_ROLE: 'worker', WORA_WORKSPACE: '/home/runner/work/_temp/wora-block/workspace',
+    WORA_OS_WORKSPACE_ID: 'window', NODE_OPTIONS: '--max-old-space-size=4096',
+  });
+  assert.equal(env['WORA_OS_DB'], undefined, 'the store is not passed down');
+  assert.equal(env['WORA_OS_ROLE'], undefined);
+  assert.equal(env['WORA_WORKSPACE'], undefined);
+  assert.equal(env['WORA_OS_WORKSPACE_ID'], undefined);
+  assert.equal(env['PATH'], '/usr/bin', 'everything else is left alone');
+  assert.match(String(env['NODE_OPTIONS']), /--max-old-space-size=4096/u, 'the caller options survive');
+  assert.match(String(env['NODE_OPTIONS']), new RegExp(SUITE_REPORTER_ENV.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'u'));
+});
