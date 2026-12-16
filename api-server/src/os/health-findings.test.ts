@@ -55,7 +55,13 @@ test('an objective names the measured frame, and says it cannot locate one when 
   const withFrame = objectiveFor({ kind: 'test-assertion', file: 'api-server/src/os/x.test.ts', fingerprint: 'abcdef1234567890', sourceFrame: 'api-server/src/os/orchestrator.ts:2299' }, 'repo/wora-agent-os');
   assert.match(withFrame, /innermost frame in this repository is api-server\/src\/os\/orchestrator\.ts:2299/u);
   const without = objectiveFor({ kind: 'test-assertion', file: 'api-server/src/os/x.test.ts', fingerprint: 'abcdef1234567890' }, 'repo/wora-agent-os');
-  assert.match(without, /cannot be located and stop/u);
+  /* The wording moved with the decision on 16 December: the objective used to tell the mission
+     to stop when it could not name a file, and it now tells it to locate the module first. A
+     repair that spends one step looking is cheap; a patch refused on a fabricated path spends
+     the whole mission and teaches nothing. The assertion moves with the decision rather than
+     being relaxed: the objective still may not name a path it was not given. */
+  assert.match(without, /Do not name a path you have not seen/u);
+  assert.match(without, /locating the module/u);
   assert.doesNotMatch(without, /sourcePath is/u);
 });
 
