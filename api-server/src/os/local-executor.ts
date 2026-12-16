@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { financialIntent } from '../runtime/financial.js';
 import { closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { dependencyCacheEnv } from './dependency-cache.js';
 
 const MAX_OUTPUT = 256 * 1024;
 const MAX_READ = 1_000_000;
@@ -43,6 +44,10 @@ function safeEnv(root: string): NodeJS.ProcessEnv {
     LANG: 'C.UTF-8',
     LC_ALL: 'C.UTF-8',
     CI: '1',
+    /* This is the tool the model reaches for first, and the copy it runs in shares its
+       node_modules with the parent by symlink. A package manager's cache would be written
+       there, into a directory every concurrent mission is using. */
+    ...dependencyCacheEnv(root),
   };
 }
 

@@ -13,6 +13,7 @@ import path from 'node:path';
 import { audit, getOsDb, newId } from './db.js';
 import { resolveInWorkspace, workspacePath } from './workspace.js';
 import { redactSecrets } from './secrets.js';
+import { dependencyCacheEnv } from './dependency-cache.js';
 
 const MAX_PATCH_BYTES = 256_000;
 const MAX_PATCH_FILES = 12;
@@ -315,9 +316,11 @@ function rejectedHunks(dir: string): string[] {
   return out;
 }
 
-export async function run(command: string, args: string[], options: { cwd: string; timeout: number; input?: string }): Promise<{ code: number; stdout: string; stderr: string; timedOut: boolean }> {
+export async function run(command: string, args: string[], options: { cwd: string; timeout: number; input?: string; env?: NodeJS.ProcessEnv }): Promise<{ code: number; stdout: string; stderr: string; timedOut: boolean }> {
   return new Promise((resolve) => {
-    const child = execFile(command, args, { cwd: options.cwd, timeout: options.timeout, maxBuffer: 1_048_576, env: { PATH: process.env['PATH'] ?? '/usr/local/bin:/usr/bin:/bin', NODE_ENV: 'test' } }, (error, stdout, stderr) => {
+    /* The base environment stays minimal on purpose - a repair must not see the store - and a
+       caller may add to it, which is how the cache variables reach the runner. */
+    const child = execFile(command, args, { cwd: options.cwd, timeout: options.timeout, maxBuffer: 1_048_576, env: { PATH: process.env['PATH'] ?? '/usr/local/bin:/usr/bin:/bin', NODE_ENV: 'test', ...(options.env ?? {}) } }, (error, stdout, stderr) => {
       const err = error as (NodeJS.ErrnoException & { code?: number; killed?: boolean }) | null;
       resolve({
         code: typeof err?.code === 'number' ? err.code : err ? 1 : 0,
@@ -459,7 +462,9 @@ async function runNodeTests(cwd: string, testPath: string, timeoutMs = 60_000): 
 }> {
   const relative = safeRelative(testPath, 'testPath');
   const plan = testCommandFor(cwd, relative);
-  const result = await run(plan.command, plan.args, { cwd, timeout: timeoutMs });
+  /* A test run's caches go inside this copy, not into the node_modules link the copy shares
+     with the parent: that directory is shared with every concurrent mission. */
+  const result = await run(plan.command, plan.args, { cwd, timeout: timeoutMs, env: dependencyCacheEnv(cwd) });
   const output = `${result.stdout}${result.stderr}`.trim();
   return {
     code: result.code, output: output.slice(0, 8_000), timedOut: result.timedOut,

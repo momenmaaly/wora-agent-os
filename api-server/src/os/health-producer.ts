@@ -20,6 +20,7 @@ import { redactSecrets } from './secrets.js';
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import { workspacePath } from './workspace.js';
+import { dependencyCacheEnv } from './dependency-cache.js';
 
 export interface CommandResult { code: number; output: string; timedOut: boolean }
 export type Runner = (command: string, args: string[], options: { cwd: string; timeoutMs: number; env?: NodeJS.ProcessEnv }) => CommandResult;
@@ -157,7 +158,7 @@ export function reproducedOnRetry(failure: HealthFailure, input: Pick<ProduceInp
      were filed as reproduced that pass in a clean environment on both the tree before and after
      that day's merges. A retest is only an isolation check if it runs where the suite ran. */
   const result = input.run('npx', ['tsx', '--test', relative], {
-    cwd: input.apiDir, timeoutMs: input.retestTimeoutMs ?? 300_000, env: scrubbedEnv(),
+    cwd: input.apiDir, timeoutMs: input.retestTimeoutMs ?? 300_000, env: { ...scrubbedEnv(), ...dependencyCacheEnv(input.apiDir) },
   });
   if (result.code === 0) return false;
   const again = parseTestFailures(String(result.output ?? ''), false);
@@ -195,7 +196,7 @@ export interface HealthMeasurement {
  */
 export function measureHealth(input: ProduceInput): HealthMeasurement {
   const typecheck = input.run('npx', ['tsc', '--noEmit', '-p', 'tsconfig.json'], { cwd: input.apiDir, timeoutMs: input.typecheckTimeoutMs ?? 600_000 });
-  const suite = input.run('npm', ['test', '--silent'], { cwd: input.apiDir, timeoutMs: input.suiteTimeoutMs ?? 2_700_000, env: suiteEnv() });
+  const suite = input.run('npm', ['test', '--silent'], { cwd: input.apiDir, timeoutMs: input.suiteTimeoutMs ?? 2_700_000, env: { ...suiteEnv(), ...dependencyCacheEnv(input.apiDir) } });
   const build = input.run('npm', ['run', 'build', '--silent'], { cwd: input.apiDir, timeoutMs: input.buildTimeoutMs ?? 900_000 });
 
   // A check that ran out of time says nothing about the tree: its output is a partial
