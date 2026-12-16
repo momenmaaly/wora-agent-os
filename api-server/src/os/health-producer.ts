@@ -113,6 +113,9 @@ export interface HealthReport {
   failures: number;
   reproduced: number;
   flaky: number;
+  /** Failures that failed as a group and passed alone: filed, because they are real work. */
+  orderDependent: number;
+  orderDependentList: Array<{ file: string; kind: string; test: string }>;
   filed: number;
   /**
    * The failures that went into the queue, named with the item each one became. The
@@ -185,6 +188,12 @@ export interface HealthMeasurement {
   failures: HealthFailure[];
   reproduced: HealthFailure[];
   flaky: HealthFailure[];
+  /**
+   * Failures that passed alone but failed as a group: two or more tests in one file failing
+   * in the suite run and every one of them passing when run by itself is not a flake, it is
+   * the file's tests sharing state. It gets filed, because a flake is never work and this is.
+   */
+  orderDependent: HealthFailure[];
 }
 
 /**
@@ -212,9 +221,26 @@ export function measureHealth(input: ProduceInput): HealthMeasurement {
   ].map((failure) => ({ ...failure, file: relativeTo(failure.file, input.apiDir) }));
 
   const reproduced: HealthFailure[] = [];
-  const flaky: HealthFailure[] = [];
+  const passedAlone: HealthFailure[] = [];
   for (const failure of failures) {
-    if (reproducedOnRetry(failure, input)) reproduced.push(failure); else flaky.push(failure);
+    if (reproducedOnRetry(failure, input)) reproduced.push(failure); else passedAlone.push(failure);
+  }
+  /* One test that passes alone is a flake and is never work. Two or more in the same file,
+     all of them failing together in the suite and all passing alone, is a different fact: the
+     file's tests share state, so the suite order decides the result. That is a defect with a
+     cause, and calling it flaky put it in the bin that files nothing - which is where the
+     seven tests of src/os/test-json-reporter.test.ts sat in every block on 16 December. */
+  const aloneByFile = new Map<string, number>();
+  for (const failure of passedAlone) aloneByFile.set(failure.file, (aloneByFile.get(failure.file) ?? 0) + 1);
+  const orderDependent: HealthFailure[] = [];
+  const flaky: HealthFailure[] = [];
+  for (const failure of passedAlone) {
+    const together = aloneByFile.get(failure.file) ?? 0;
+    if (together < 2) { flaky.push(failure); continue; }
+    orderDependent.push({
+      ...failure,
+      detail: `order-dependent: ${together} tests in this file failed together in the suite run and every one of them passed when run alone. The suite order decides the result, so this is shared state in the file rather than a one-off failure.`,
+    });
   }
 
   return {
@@ -223,7 +249,7 @@ export function measureHealth(input: ProduceInput): HealthMeasurement {
     suiteExit: suite.code,
     suiteOutput: suite.output,
     build: build.code === 0 ? 'pass' : 'fail',
-    truncated, failures, reproduced, flaky,
+    truncated, failures, reproduced, flaky, orderDependent,
   };
 }
 
@@ -239,7 +265,10 @@ export function sourceExistsIn(root: string): (repoPath: string) => boolean {
 }
 
 export function recordHealth(input: ProduceInput, measured: HealthMeasurement): HealthReport {
-  const recorded = recordHealthRun({ workspaceId: input.workspaceId, commit: input.commit, reproduced: measured.reproduced, flaky: measured.flaky, now: input.now });
+  const recorded = recordHealthRun({
+    workspaceId: input.workspaceId, commit: input.commit,
+    reproduced: measured.reproduced, flaky: measured.flaky, orderDependent: measured.orderDependent, now: input.now,
+  });
 
   const notFiled: HealthReport['notFiled'] = [];
   const filedList: HealthReport['filedList'] = [];
@@ -249,7 +278,7 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
   const open = new Map(listFindings(input.workspaceId, 'open').map((row) => [row.fingerprint, row]));
   /* A measured frame is only handed on when it is a file in the copy the mission gets. */
   const sourceExists = sourceExistsIn(path.resolve(workspacePath(input.workspaceId), input.repoDir));
-  for (const failure of measured.reproduced) {
+  for (const failure of [...measured.reproduced, ...measured.orderDependent]) {
     const fingerprint = fingerprintOf(failure);
     const path = safeRepoPath(failure.file);
     if (!path) { notFiled.push({ file: failure.file, kind: failure.kind, why: 'the path is not one we will put in an objective' }); continue; }
@@ -288,6 +317,12 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
     failures: measured.failures.length,
     reproduced: measured.reproduced.length,
     flaky: recorded.flaky,
+    orderDependent: measured.orderDependent.length,
+    orderDependentList: measured.orderDependent.map((failure) => ({
+      file: safeRepoPath(failure.file) ?? failure.file,
+      kind: failure.kind,
+      test: failure.test ?? '',
+    })),
     flakyList: measured.flaky.map((failure) => ({
       file: safeRepoPath(failure.file) ?? failure.file,
       kind: failure.kind,
