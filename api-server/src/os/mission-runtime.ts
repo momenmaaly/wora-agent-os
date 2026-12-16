@@ -765,6 +765,16 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
         correlationId: `mission-runtime:${item.masterId}:${item.id}`,
         chainId,
         ...(plan ? { plan } : {}),
+        /* The deterministic route's provenance travels with its plan, so a refusal from it can
+           say why the model was not asked: a prescribed plan, an objective that is not a repair,
+           or a repair item the route simply did not take. Without it the refusal describes the
+           plan and hides the route, which is how twelve refusals a block read as one wall. */
+        planProvenance: {
+          source: 'deterministic' as const, provider: null, model: null, latencyMs: 0,
+          fallbackReason: plan ? 'prescribed_plan'
+            : isRepairObjective(item.objective) ? 'model_route_not_taken' : 'not_a_repair_objective',
+          validationErrors: [], promptHash: null, modelPlanAccepted: false,
+        },
       });
   } catch (error) {
     /* A plan the repair guard refuses never becomes a mission, and the item is not the
