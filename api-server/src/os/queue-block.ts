@@ -108,7 +108,7 @@ export function rearmCapCount(workspaceId: string): number {
  * finding has no fingerprint, and is counted separately rather than folded into the distinct
  * count as if it were one.
  */
-export function rearmCapSummary(workspaceId: string): { atCap: number; distinctFingerprints: number; withoutFingerprint: number } {
+export function rearmCapSummary(workspaceId: string): { atCap: number; withLinkedFinding: number; distinctFingerprints: number; withoutLinkedFinding: number } {
   const db = getOsDb();
   const atCap = Number((db.prepare(
     "SELECT COUNT(*) AS n FROM os_master_mission_backlog WHERE workspace_id = ? AND status = 'blocked' AND rearm_count >= ?",
@@ -119,11 +119,17 @@ export function rearmCapSummary(workspaceId: string): { atCap: number; distinctF
        JOIN os_master_mission_backlog b ON b.id = h.backlog_id
       WHERE h.workspace_id = ? AND b.status = 'blocked' AND b.rearm_count >= ?`,
   ).get(workspaceId, REARM_CAP) as { prints?: number; items?: number } | undefined;
-  const withFingerprint = Number(linked?.items ?? 0);
+  const withLinkedFinding = Number(linked?.items ?? 0);
+  /* The rest cannot be split any further, and that is itself the finding: recordHealthRun
+     clears a finding's backlog_id when the finding closes, so an item whose measurement was
+     later closed looks exactly like an item that was never measured at all. Until the close
+     path keeps the link and marks it stale, "never measured" and "measured, then closed" are
+     one bucket, and this count is the honest size of it. */
   return {
     atCap,
+    withLinkedFinding,
     distinctFingerprints: Number(linked?.prints ?? 0),
-    withoutFingerprint: Math.max(0, atCap - withFingerprint),
+    withoutLinkedFinding: Math.max(0, atCap - withLinkedFinding),
   };
 }
 const TIMEOUT_BLOCKER = /timed out after \d+ ms and was killed/u;

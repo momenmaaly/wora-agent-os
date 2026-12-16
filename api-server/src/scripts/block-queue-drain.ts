@@ -120,7 +120,10 @@ try {
        defects filed many times? An item with no health finding behind it has no fingerprint and
        is counted on its own rather than folded in. */
     atRearmCapDistinctFingerprints: capSummary.distinctFingerprints,
-    atRearmCapWithoutFingerprint: capSummary.withoutFingerprint,
+    atRearmCapWithLinkedFinding: capSummary.withLinkedFinding,
+    /* One bucket, not two, and the comment in rearmCapSummary says why: a closed finding's link
+       is cleared, so "never measured" and "measured, then closed" cannot be told apart yet. */
+    atRearmCapWithoutLinkedFinding: capSummary.withoutLinkedFinding,
     streak: {
       headCommit: streak.headCommit,
       counted: streak.counted,
