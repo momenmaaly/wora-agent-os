@@ -86,6 +86,21 @@ export const OPEN_STATUSES = new Set(['pending', 'ready', 'running']);
  * fails again for a different reason stays failed rather than cycling.
  */
 export const REARM_CAP = 1;
+
+/**
+ * How many blocked items have spent their re-arms and will never be asked again.
+ *
+ * The re-arm reports count the items each pass walked past, but nothing counted the set as a
+ * set, and a set nothing counts is a set nothing notices: on 16 December 38 of 60 open items
+ * were in it. This is the number the block line carries so a reader can see whether the cap is
+ * a cap or a place work goes to die - if it is 38 today and 45 tomorrow, the cap is not holding.
+ */
+export function rearmCapCount(workspaceId: string): number {
+  const row = getOsDb().prepare(
+    "SELECT COUNT(*) AS n FROM os_master_mission_backlog WHERE workspace_id = ? AND status = 'blocked' AND rearm_count >= ?",
+  ).get(workspaceId, REARM_CAP) as { n?: number } | undefined;
+  return Number(row?.n ?? 0);
+}
 const TIMEOUT_BLOCKER = /timed out after \d+ ms and was killed/u;
 
 export interface RearmReport {
