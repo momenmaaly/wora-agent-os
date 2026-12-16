@@ -1,7 +1,72 @@
 {
-  "writtenAt": "2026-12-16T18:36:20.922Z",
-  "runId": "49871924803",
+  "writtenAt": "2026-12-16T22:05:45.174Z",
+  "runId": "49914858778",
   "missions": [
+    {
+      "id": "msn_86ea88b1f42f455c",
+      "status": "failed",
+      "updatedAt": "2026-12-16T21:57:43.192Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_971805f720704c8c",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_23dedeee41654ab4",
+      "status": "failed",
+      "updatedAt": "2026-12-16T21:57:42.953Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_723625c138fc4fbd",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_a1495b4e75914092",
+      "status": "failed",
+      "updatedAt": "2026-12-16T21:57:42.636Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_25d7b0154b904393",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_22a87c1797e04c37",
+      "status": "failed",
+      "updatedAt": "2026-12-16T21:57:42.184Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_7050db1e6175470d",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_ae67f7fbd56549ca",
+      "status": "failed",
+      "updatedAt": "2026-12-16T21:57:41.863Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_859f4e6bc8f74897",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
     {
       "id": "msn_aeb3789ca90349f6",
       "status": "failed",
@@ -162,105 +227,10 @@
           "status": "blocked"
         }
       ]
-    },
-    {
-      "id": "msn_24b6a4e05ee54c1d",
-      "status": "failed",
-      "updatedAt": "2026-12-16T08:27:10.993Z",
-      "taskCount": 3,
-      "tasks": [
-        {
-          "id": "tsk_8fc467c2d2aa4db5",
-          "tool": "cloud.exec",
-          "status": "failed"
-        },
-        {
-          "id": "tsk_c87cdde487f04d90",
-          "tool": "code.repair",
-          "status": "blocked"
-        },
-        {
-          "id": "tsk_e9f5f38c60634172",
-          "tool": "cloud.verify_artifact",
-          "status": "blocked"
-        }
-      ]
-    },
-    {
-      "id": "msn_7b689402a478477d",
-      "status": "failed",
-      "updatedAt": "2026-12-16T08:22:56.811Z",
-      "taskCount": 3,
-      "tasks": [
-        {
-          "id": "tsk_59f5bdc3a1144d83",
-          "tool": "cloud.exec",
-          "status": "failed"
-        },
-        {
-          "id": "tsk_b491a230ecbf4008",
-          "tool": "code.repair",
-          "status": "blocked"
-        },
-        {
-          "id": "tsk_3b41d38fc1594954",
-          "tool": "cloud.verify_artifact",
-          "status": "blocked"
-        }
-      ]
-    },
-    {
-      "id": "msn_7ce8ede455324972",
-      "status": "failed",
-      "updatedAt": "2026-12-16T08:18:49.891Z",
-      "taskCount": 3,
-      "tasks": [
-        {
-          "id": "tsk_ee01294e08c64d58",
-          "tool": "cloud.exec",
-          "status": "failed"
-        },
-        {
-          "id": "tsk_bbb97e0b885c40d0",
-          "tool": "code.repair",
-          "status": "blocked"
-        },
-        {
-          "id": "tsk_93427bfff3224022",
-          "tool": "cloud.verify_artifact",
-          "status": "blocked"
-        }
-      ]
-    },
-    {
-      "id": "msn_8021cc61f7ed4d72",
-      "status": "failed",
-      "updatedAt": "2026-12-16T05:33:21.761Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_3aa24b09ce5b4025",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "id": "msn_17e3ac73b47c4c6b",
-      "status": "failed",
-      "updatedAt": "2026-12-16T05:33:21.640Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_7a5d7369e875409b",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
     }
   ],
   "queue": {
-    "depth": 61
+    "depth": 68
   },
   "agents": [
     {
