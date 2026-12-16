@@ -156,7 +156,23 @@ async function main(): Promise<void> {
         planProvenance: { source: 'model', provider: 'self-test', model: 'self-test' } as never,
       });
     } else {
-      ({ missionId } = await createPlannedMission({ workspaceId: WORKSPACE_ID, objective, actor: WORKSPACE_ID }));
+      /* The marker is handed over as a field rather than described in the objective, because a
+         plan may assert only what it was handed as an observable - and the caller that writes
+         the fixture is the one that knows the line. */
+      try {
+        ({ missionId } = await createPlannedMission({ workspaceId: WORKSPACE_ID, objective, actor: WORKSPACE_ID, observable: { printedLine: defect.marker } }));
+      } catch (error) {
+        /* A refused plan is a fact about the plan, not a crash: it is recorded against this
+           defect with its reason and the window moves on. Run 49891637075 exited 1 on an
+           uncaught refusal, which is a path with no handling and reads as neither a red test
+           nor a green run. */
+        const refusal = error as Error & { code?: string };
+        if (refusal.code !== 'repair_plan_refused') throw error;
+        const reason = refusal.message.replace(/^plan refused: /u, '').slice(0, 400);
+        console.log(`WINDOW_PLAN_REFUSED ${JSON.stringify({ defect: defect.id, reason })}`);
+        results.push({ id: defect.id, missionId: '', defect: defect.id, status: 'refused', outcome: 'refused', proof: false, verdict: 'degraded', reason });
+        continue;
+      }
     }
     await executeMission(missionId, WORKSPACE_ID);
     // The verdict is the gated one: verifyMissionOutcome alone can say verified for

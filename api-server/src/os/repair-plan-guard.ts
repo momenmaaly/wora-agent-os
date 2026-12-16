@@ -125,7 +125,20 @@ export function repairPlanViolations(objective: string, tasks: GuardTask[]): Rep
  * createMission a plan it wrote itself is not a model guessing, and refusing those would
  * forbid the reproduce-a-defect step the whole repair path depends on.
  */
-export function inventedAcceptanceViolations(objective: string, tasks: GuardTask[]): RepairGuardViolation[] {
+export interface RepairObservable {
+  /**
+   * The line the failing command is known to print, handed to the planner as a field.
+   *
+   * This is the only literal a repair plan may assert on output, and the only reason it can:
+   * it came from the caller that knows it - a fixture's own defect marker, a harness's printed
+   * line - rather than from a sentence in the objective. Prose cannot tell "the test prints
+   * this" from "this phrase appears somewhere in the text", which is why a substring match
+   * against the objective was the wrong rule and was refused.
+   */
+  printedLine?: string;
+}
+
+export function inventedAcceptanceViolations(objective: string, tasks: GuardTask[], observable?: RepairObservable): RepairGuardViolation[] {
   if (!REPAIR_OBJECTIVE.test(objective)) return [];
   /* A plan may not assert output it has never seen. On 16 December three repair plans put a
      cloud.exec first with `expect.outputIncludes: "test-assertion"`, a literal the model
@@ -136,23 +149,35 @@ export function inventedAcceptanceViolations(objective: string, tasks: GuardTask
      literal in the output is a guess, so it is refused here, at planning time, with the task
      named - and the acceptance that actually matters, that the named test fails, is checked
      against the per-test result rather than a string match on stdout. */
+  const known = (observable?.printedLine ?? '').trim();
   const invented = tasks
     .map((task, index) => ({ task, index }))
     .filter(({ task }) => {
       const expect = (task.toolInput ?? {})['expect'] as Record<string, unknown> | undefined;
-      // No escape hatch. On 16 December a plan asserted expect.outputIncludes "test-assertion",
-      // and the word appears in the objective because it is the health finding's *kind*: a
-      // guess dressed as evidence. A plan may assert an exit code and the status of a named
-      // test read from the per-test JSON. A string in output it has not seen is a guess
-      // however it got there, so the literal is refused whatever the objective contains.
       const literal = typeof expect?.['outputIncludes'] === 'string' ? String(expect['outputIncludes']).trim() : '';
-      return literal.length > 0;
+      if (!literal.length) return false;
+      // The one literal a plan may assert is the one it was handed as an observable, and only
+      // on an exact match. A word that appears in the objective because it is the failure
+      // class, or any other phrase in the prose, is still a guess dressed as evidence.
+      return !(known.length > 0 && literal === known);
     });
   if (invented.length) {
-    return invented.map(({ task, index }) => ({
-      index,
-      message: `tasks.${index}: this objective is a repair, and its acceptance asserts output the plan has not seen ("${String(((task.toolInput ?? {})['expect'] as Record<string, unknown>)['outputIncludes']).slice(0, 80)}"). A repair plan may assert an exit code, which is a fact about the run; it may not assert a string in output it has not produced, and nothing in the objective or the evidence it was given contains that literal. State the failure as the named test failing and let the per-test result be the evidence.`,
-    }));
+    return invented.map(({ task, index }) => {
+      const literal = String(((task.toolInput ?? {})['expect'] as Record<string, unknown>)['outputIncludes']).slice(0, 80);
+      /* The message says which case it is. It used to assert that the objective did not contain
+         the literal, which was false when the objective handed the model the marker in a
+         sentence - a refusal that states a fact it did not check is worse than the refusal. */
+      const inProse = objective.includes(literal);
+      const which = known.length > 0
+        ? `the observable handed to this plan is ${JSON.stringify(known.slice(0, 80))}, and this asserts something else`
+        : inProse
+          ? 'that literal appears in the objective only as prose, and prose is not an observable'
+          : 'nothing in the objective or in the observable handed to this plan contains that literal';
+      return {
+        index,
+        message: `tasks.${index}: this objective is a repair, and its acceptance asserts output the plan has not seen ("${literal}"). ${which}. A repair plan may assert an exit code, which is a fact about the run, or the printed line the caller handed it as an observable; anything else is a guess. State the failure as the named test failing and let the per-test result be the evidence.`,
+      };
+    });
   }
 
   return [];
