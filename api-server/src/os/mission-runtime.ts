@@ -750,6 +750,15 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
      the deterministic builder plans correctly, and the guard still refuses a model plan that
      cannot change source, so the routing does not bypass it. */
   const planWithModel = !plan && isRepairObjective(item.objective) && item.kind !== 'recovery';
+  /* One line per item, from the place that chooses the route.
+     Three findings in three blocks - the rearm loop, the prescribed-plan note, the provenance of
+     a deterministic refusal - were all answers to one question asked one item at a time: why did
+     this repair item not reach a model plan. The question is answered here now, for every item,
+     in the same line the block already prints. */
+  console.log(routeTraceLine({
+    backlogId: item.id, objective: item.objective, kind: item.kind,
+    planWithModel, prescribed: Boolean(plan), repairObjective: isRepairObjective(item.objective),
+  }));
   let missionId: string;
   try {
     missionId = planWithModel
@@ -822,6 +831,33 @@ async function executeMissionForItem(item: BacklogItem, actor: string): Promise<
   } finally {
     releaseMissionLease({ workspaceId, missionId: item.missionId, ownerId: owner });
   }
+}
+
+export interface RouteTraceInput {
+  backlogId: string;
+  objective: string;
+  kind?: string | null;
+  planWithModel: boolean;
+  prescribed: boolean;
+  repairObjective: boolean;
+}
+
+/**
+ * Which route an item took, and why, in one line.
+ *
+ * The reason is chosen in the same order the decision is: a recovery item is not a repair, a
+ * non-repair objective is planned deterministically by design, a prescribed plan suppresses the
+ * model, and everything else goes to the model. Printing it beside the choice is what turns
+ * twelve refusals a block into one readable answer.
+ */
+export function routeTraceLine(input: RouteTraceInput): string {
+  const route = input.planWithModel ? 'model' : 'deterministic';
+  const reason = input.planWithModel ? 'repair_objective'
+    : input.kind === 'recovery' ? 'recovery_item'
+      : !input.repairObjective ? 'not_a_repair_objective'
+        : input.prescribed ? 'prescribed_plan'
+          : 'model_route_not_taken';
+  return `ROUTE ${JSON.stringify({ backlogId: input.backlogId, route, reason, objective: String(input.objective ?? '').slice(0, 160) })}`;
 }
 
 export async function missionRuntimeTick(input: {
