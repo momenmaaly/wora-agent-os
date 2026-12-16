@@ -67,6 +67,10 @@ on:
         description: Scope a health-only run to these test files (space-separated, relative to api-server). Empty means the victim set the 16 December failures named
         required: false
         default: ''
+      health_command:
+        description: Run this command instead of a file list in a health-only run (e.g. "npm test --silent"). Same trust as any other input to this workflow
+        required: false
+        default: ''
       health_only:
         description: Run only the scoped health measurement and exit. No block, no missions, no spend - a read that names the machine and the failure text
         required: false
@@ -246,6 +250,7 @@ jobs:
         working-directory: api-server
         env:
           WORA_HEALTH_FILES: ${{ inputs.health_files }}
+          WORA_HEALTH_COMMAND: ${{ inputs.health_command }}
         run: |
           set +e
           FILES="${WORA_HEALTH_FILES}"
@@ -255,12 +260,21 @@ jobs:
           echo "MACHINE_BEFORE nproc=$(nproc) memMB=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo) load=$(cat /proc/loadavg)"
           echo "SCOPE_FILES $FILES"
           started=$(date +%s)
-          npx tsx --test $FILES > "${RUNNER_TEMP}/scope.log" 2>&1
+          if [ -n "${WORA_HEALTH_COMMAND}" ]; then
+            # The producer's suite is a chain of processes, not a file list: npm test runs
+            # lib/security/studio/director/skills, then test-safe-os.mjs (which is what runs
+            # src/os), then extensions/runtime, then two scripts. A file list cannot ask the
+            # question the chain asks, so this runs the command itself.
+            echo "SCOPE_COMMAND ${WORA_HEALTH_COMMAND}"
+            sh -c "${WORA_HEALTH_COMMAND}" > "${RUNNER_TEMP}/scope.log" 2>&1
+          else
+            npx tsx --test $FILES > "${RUNNER_TEMP}/scope.log" 2>&1
+          fi
           code=$?
           took=$(( $(date +%s) - started ))
           echo "MACHINE_AFTER load=$(cat /proc/loadavg)"
           echo "SCOPE_RESULT exit=${code} seconds=${took} files=$(echo $FILES | wc -w)"
-          grep -E '^not ok|^# fail|^# pass|Error:|AssertionError|EADDRINUSE|SQLite writer lease|timed out' "${RUNNER_TEMP}/scope.log" | head -80
+          grep -E '^not ok|^# fail|^# pass|^STEP |^LEFT_OVER |^SCOPE_COMMAND|Error:|AssertionError|EADDRINUSE|SQLite writer lease|timed out' "${RUNNER_TEMP}/scope.log" | head -160
           exit 0
 
       - name: Run the block
