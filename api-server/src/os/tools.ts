@@ -9,7 +9,7 @@
  */
 import { repairRepository } from './code-repair.js';
 import { withCheckout } from './repo-checkout.js';
-import { syncMirror, pushPatch, patchFingerprint } from './repo-sync.js';
+import { syncMirror, pushPatch, patchFingerprint, gitToken } from './repo-sync.js';
 import { authorPatch } from './patch-author.js';
 import { z } from 'zod';
 import os from 'node:os';
@@ -1768,6 +1768,31 @@ function singleWorkspaceRepo(workspaceId: string): string | null {
   }
 }
 
+/**
+ * The repository copy the block prepared, if the workspace has one.
+ *
+ * A block copies the committed tree into its workspace before anything is planned, and that
+ * copy is what its missions work in. A repair that arrives with an owner/repo name goes to
+ * the mirror instead, which needs a git token to fetch - and without one it refuses, which
+ * is what both repairs of 16 December died on. The copy is the tree the block already has,
+ * so the repair uses it rather than asking for a credential it must not have.
+ */
+function preparedWorkspaceRepo(workspaceId: string, requested: string): string | null {
+  try {
+    const root = workspacePath(workspaceId);
+    const base = path.join(root, 'repo');
+    const name = requested.split('/').pop() ?? '';
+    const candidate = name ? path.join(base, name) : '';
+    if (candidate && existsSync(path.join(candidate, '.git'))) return path.relative(root, candidate);
+    const copies = readdirSync(base, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(path.join(base, entry.name, '.git')))
+      .map((entry) => entry.name);
+    return copies.length === 1 ? path.relative(root, path.join(base, copies[0]!)) : null;
+  } catch {
+    return null;
+  }
+}
+
 function resolveRequestedRepo(workspaceId: string, requested: string): string | null {
   if (!requested) return null;
   try {
@@ -1803,7 +1828,14 @@ const codeRepairTool: ToolDefinition = {
     // A bare name in `repo` is not an owner/repo checkout request; resolve it in
     // the workspace instead of sending it to the mirror.
     const bareRepo = input.repo && !/^[^/]+\/[^/]+$/u.test(input.repo) ? resolveRequestedRepo(ctx.workspaceId, input.repo) : null;
-    const result = input.repo && !bareRepo
+    /* Without a git token a mirror checkout cannot fetch, so an owner/repo name is served
+       from the copy the block already prepared. With a token the checkout is used as before:
+       this changes nothing where fetching was possible, and needs no credential where it was
+       not. The repair engine copies the tree again before it touches anything. */
+    const prepared = input.repo && !bareRepo && !gitToken() ? preparedWorkspaceRepo(ctx.workspaceId, input.repo) : null;
+    const result = prepared
+      ? await repairRepository({ workspaceId: ctx.workspaceId, actor: ctx.actor, ...repair, repoPath: prepared })
+      : input.repo && !bareRepo
       // The checkout is the repoPath: the mission edits a copy, and the tool
       // releases it even when repair throws.
       ? await withCheckout(
