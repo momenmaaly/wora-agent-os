@@ -17,6 +17,9 @@ import {
   parseTypecheckFailures, recordHealthRun, safeRepoPath, titleFor, type HealthFailure,
 } from './health-findings.js';
 import { redactSecrets } from './secrets.js';
+import { statSync } from 'node:fs';
+import path from 'node:path';
+import { workspacePath } from './workspace.js';
 
 export interface CommandResult { code: number; output: string; timedOut: boolean }
 export type Runner = (command: string, args: string[], options: { cwd: string; timeoutMs: number; env?: NodeJS.ProcessEnv }) => CommandResult;
@@ -210,6 +213,17 @@ export function measureHealth(input: ProduceInput): HealthMeasurement {
   };
 }
 
+/** A repository-relative path, resolved against the copy the mission is pointed at. */
+export function sourceExistsIn(root: string): (repoPath: string) => boolean {
+  const base = path.resolve(root);
+  return (repoPath: string) => {
+    const full = path.resolve(base, 'api-server', repoPath);
+    // A path that escapes the copy is not a file in it.
+    if (!full.startsWith(base + path.sep)) return false;
+    try { return statSync(full).isFile(); } catch { return false; }
+  };
+}
+
 export function recordHealth(input: ProduceInput, measured: HealthMeasurement): HealthReport {
   const recorded = recordHealthRun({ workspaceId: input.workspaceId, commit: input.commit, reproduced: measured.reproduced, flaky: measured.flaky, now: input.now });
 
@@ -219,6 +233,8 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
   // File the ones that are open and unlinked. The same fingerprint is one item until it
   // closes or changes, so a block five hours later does not file it again.
   const open = new Map(listFindings(input.workspaceId, 'open').map((row) => [row.fingerprint, row]));
+  /* A measured frame is only handed on when it is a file in the copy the mission gets. */
+  const sourceExists = sourceExistsIn(path.resolve(workspacePath(input.workspaceId), input.repoDir));
   for (const failure of measured.reproduced) {
     const fingerprint = fingerprintOf(failure);
     const path = safeRepoPath(failure.file);
@@ -230,7 +246,7 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
        planner is given: derived from the failure's own stack, never from the test's name. */
     const id = input.file?.(
       { ...failure, file: path },
-      objectiveFor({ kind: failure.kind, file: path, fingerprint, ...(failure.sourceFrame ? { sourceFrame: failure.sourceFrame } : {}) }, input.repoDir),
+      objectiveFor({ kind: failure.kind, file: path, fingerprint, ...(failure.sourceFrame ? { sourceFrame: failure.sourceFrame } : {}) }, input.repoDir, sourceExists),
       titleFor({ file: path, kind: failure.kind }),
     );
     if (id) { linkBacklogItem(input.workspaceId, fingerprint, id); filed += 1; filedList.push({ file: path, kind: failure.kind, backlogId: id }); }
