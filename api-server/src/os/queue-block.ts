@@ -129,6 +129,38 @@ export function rearmTimeoutFailures(workspaceId: string, actor: string): RearmR
   return report;
 }
 
+/**
+ * Re-arm the items parked by a refused repair plan.
+ *
+ * On 16 December 26 items sat blocked with "repair_plan_refused: ... it plans
+ * text.extract_summary" and rearmTimeoutFailures never matched them, because a refused plan is
+ * not a timeout. Nothing ever asked them again: the tree's own failing tests were filed and then
+ * parked for good. A refusal is a verdict about the plan, not about the defect, and the plan can
+ * change - the provider chain, the planning-time acceptance check and the model route for
+ * repairs all changed after those refusals were written.
+ *
+ * Bounded twice, and neither bound is reset here: the item's own planRefusals count keeps
+ * climbing toward the mission-runtime cap (past it the item is 'failed', not 'blocked', and
+ * stops matching), and rearm_count is capped here. A re-arm that is refused again costs one
+ * refusal, so the loop terminates on its own.
+ */
+export function rearmPlanRefusals(workspaceId: string, actor: string): RearmReport {
+  const db = getOsDb();
+  const rows = db.prepare(
+    "SELECT id, master_id, blocker_reason, rearm_count FROM os_master_mission_backlog WHERE workspace_id = ? AND status = 'blocked' AND blocker_reason LIKE 'repair_plan_refused:%'",
+  ).all(workspaceId) as Array<{ id: string; master_id: string; blocker_reason: string; rearm_count: number }>;
+  const report: RearmReport = { candidates: rows.length, timeoutShaped: rows.length, rearmed: [], atCap: [], unmatched: [] };
+  for (const row of rows) {
+    if (row.rearm_count >= REARM_CAP) { report.atCap.push({ id: row.id, blocker: String(row.blocker_reason ?? '').slice(0, 200) }); continue; }
+    db.prepare("UPDATE os_master_mission_backlog SET status = 'ready', blocker_reason = '', mission_id = NULL, rearm_count = rearm_count + 1, updated_at = ? WHERE id = ? AND status = 'blocked'")
+      .run(nowIso(), row.id);
+    recordMasterEvent(String(row.master_id), workspaceId, 'backlog.rearmed', { previousBlocker: String(row.blocker_reason ?? '').slice(0, 300), rearmCount: row.rearm_count + 1, reason: 'repair_plan_refused' }, row.id);
+    report.rearmed.push({ id: row.id, blocker: String(row.blocker_reason ?? '').slice(0, 200) });
+  }
+  console.log(`BACKLOG_REARMED_PLANS ${JSON.stringify({ workspaceId, actor, cap: REARM_CAP, candidates: report.candidates, rearmed: report.rearmed.length, atCap: report.atCap.length })}`);
+  return report;
+}
+
 const entry = (item: BacklogItem): QueueEntry => ({
   id: item.id,
   title: item.title,
@@ -263,6 +295,7 @@ export async function drainQueue(input: {
   const execute = input.execute ?? true;
   const startedAt = Date.now();
   rearmTimeoutFailures(input.workspaceId, input.actor);
+  rearmPlanRefusals(input.workspaceId, input.actor);
   const before = readQueue(input.workspaceId);
   const ticks: QueueTick[] = [];
   let stoppedBecause = 'nothing left to do';
