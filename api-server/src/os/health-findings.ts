@@ -312,3 +312,15 @@ export function findingTestForBacklogItem(workspaceId: string, backlogId: string
   const test = String(row?.test_name ?? '').trim();
   return test || null;
 }
+
+/**
+ * The whole finding behind a backlog item, for the expectation the machine writes before it
+ * runs. `findingTestForBacklogItem` returns one field of this; the expectation needs the file
+ * and the fingerprint too, so it can say what it predicted and where the prediction came from.
+ */
+export function findingForBacklogItem(workspaceId: string, backlogId: string): HealthFinding | null {
+  if (!backlogId) return null;
+  const row = getOsDb().prepare('SELECT * FROM os_health_findings WHERE workspace_id = ? AND backlog_id = ? LIMIT 1')
+    .get(workspaceId, backlogId) as Record<string, unknown> | undefined;
+  return row ? rowView(row) : null;
+}

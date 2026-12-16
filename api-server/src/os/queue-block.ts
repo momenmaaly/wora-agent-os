@@ -19,6 +19,7 @@ import {
   registerMasterMission, recordMasterEvent, type BacklogItem } from './mission-runtime.js';
 import { inspectWorkerWorkspace } from './worker-workspace.js';
 import { isRepairObjective } from './repair-plan-guard.js';
+import { proposeFromHealth, type ProposalOutcome } from './propose-from-health.js';
 
 export interface QueueEntry {
   id: string;
@@ -65,6 +66,8 @@ export interface DrainResult {
   stoppedBecause: string;
   /** The reason that stopped the drain early because an item cannot run in this block. */
   blockedBy: string | null;
+  /** The item the machine proposed for itself, when the queue had nothing else to take. */
+  proposed: ProposalOutcome | null;
 }
 
 /** The statuses a drain can still act on. Exported so a caller measures the queue the same way this does. */
@@ -310,6 +313,25 @@ export async function drainQueue(input: {
   const startedAt = Date.now();
   rearmTimeoutFailures(input.workspaceId, input.actor);
   rearmPlanRefusals(input.workspaceId, input.actor);
+  /* The machine chooses its own next question only when there is nothing left to take. That is
+     the whole of "it never competes with queued work": the check is the queue itself, not a
+     priority or a promise, so a ready item means no proposal is made at all. */
+  let proposed: ProposalOutcome | null = null;
+  const claimable = readQueue(input.workspaceId).items.some((item) => item.status === 'ready' || item.status === 'pending');
+  if (!claimable) {
+    const master = getActiveMasterMission(input.workspaceId);
+    if (master) {
+      proposed = proposeFromHealth({ workspaceId: input.workspaceId, masterId: master.id, actor: input.actor });
+      if (proposed.proposed) {
+        console.log(`PROPOSAL ${JSON.stringify({
+          workspaceId: input.workspaceId, itemId: proposed.itemId, fingerprint: proposed.candidate?.fingerprint ?? null,
+          file: proposed.candidate?.file ?? null, proven: proposed.candidate?.proven ?? null,
+          unblocks: proposed.candidate?.unblocks ?? null, untried: proposed.candidate?.untried ?? null,
+          considered: proposed.considered, reason: proposed.reason.slice(0, 300),
+        })}`);
+      }
+    }
+  }
   const before = readQueue(input.workspaceId);
   const ticks: QueueTick[] = [];
   let stoppedBecause = 'nothing left to do';
@@ -343,7 +365,7 @@ export async function drainQueue(input: {
   const after = readQueue(input.workspaceId);
   const wasOpen = before.items.some((item) => OPEN_STATUSES.has(item.status));
   const stillOpen = after.items.some((item) => OPEN_STATUSES.has(item.status));
-  return { before, after, ticks, drained: wasOpen && !stillOpen, stoppedBecause, blockedBy };
+  return { before, after, ticks, drained: wasOpen && !stillOpen, stoppedBecause, blockedBy, proposed };
 }
 
 /** The counts a log may carry: ids, statuses, counts. Never output or reasons. */
