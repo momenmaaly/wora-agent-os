@@ -1037,6 +1037,15 @@ export async function createPlannedMission(input: {
   chainId?: string | null;
   memoryScopes?: MemoryScope[]; memoryScopeIds?: Partial<Record<MemoryScope, string[]>>;
   clarifications?: ClarificationAnswer[]; plannerMode?: 'auto' | 'deterministic';
+  /**
+   * What the caller knows the failing command prints, handed to the planner as a field.
+   *
+   * A repair plan may assert a printed line, and this is the only way it may know one: the
+   * caller that ran or wrote the failing command says what it prints. It travels into the
+   * objective as a labelled field rather than as a sentence, so the guard compares against a
+   * value and not against prose.
+   */
+  observable?: { printedLine?: string };
 }): Promise<{ missionId: string; planner: PlannerRecord }> {
   const objective = input.objective.trim().slice(0, 4000);
   if (!objective) throw new Error('Objective is required');
@@ -1044,12 +1053,21 @@ export async function createPlannedMission(input: {
     .map((entry) => ({ questionId: entry.questionId.trim().slice(0, 120), answer: entry.answer.trim().slice(0, 2000) }))
     .filter((entry) => entry.questionId && entry.answer)
     .slice(0, 12);
-  const planningObjective = clarifications.length
+  const printedLine = (input.observable?.printedLine ?? '').trim();
+  const baseObjective = clarifications.length
     ? `${objective}
 
 Clarifications supplied by the user:
 ${clarifications.map((entry) => `- ${entry.questionId}: ${entry.answer}`).join('\n')}`
     : objective;
+  /* A field, not a sentence: the guard compares the plan's literal against this value, so a
+     phrase that merely appears in the prose above can never pass as an observable. */
+  const planningObjective = printedLine
+    ? `${baseObjective}
+
+OBSERVABLE (a field, not prose: the failing command is known to print this exact line):
+printedLine: ${printedLine}`
+    : baseObjective;
   const deterministic = () => buildPlan(planningObjective, input.track, input.workspaceId, input.actor ?? 'system');
   const deterministicOutcome = (fallbackReason: PlannerOutcome['fallbackReason']): PlannerOutcome => ({
     source: 'deterministic', tasks: deterministic(), provider: null, model: null, latencyMs: 0,
@@ -1076,7 +1094,7 @@ ${clarifications.map((entry) => `- ${entry.questionId}: ${entry.answer}`).join('
     throw refusal;
   }
   if (outcome.modelPlanAccepted && isRepairObjective(planningObjective)) {
-    const invented = inventedAcceptanceViolations(planningObjective, outcome.tasks as never);
+    const invented = inventedAcceptanceViolations(planningObjective, outcome.tasks as never, { ...(printedLine ? { printedLine } : {}) });
     if (invented.length) {
       const refusal = new Error(`plan refused: ${invented.map((violation) => violation.message).join(' ')}`) as Error & { code?: string };
       refusal.code = 'repair_plan_refused';
