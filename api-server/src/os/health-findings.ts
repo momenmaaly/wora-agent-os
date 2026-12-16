@@ -180,14 +180,25 @@ export function parseBuildFailures(output: string): HealthFailure[] {
  * The objective we write, from fields we chose. It names the repository copy, the
  * file, the failure class and the fingerprint, and nothing the repository wrote.
  */
-export function objectiveFor(finding: Pick<HealthFailure, 'kind' | 'file'> & { fingerprint: string; sourceFrame?: string }, repoDir: string): string {
+export function objectiveFor(
+  finding: Pick<HealthFailure, 'kind' | 'file'> & { fingerprint: string; sourceFrame?: string },
+  repoDir: string,
+  /** Whether a repository-relative path is a real file in the copy the mission gets. */
+  sourceExists?: (repoPath: string) => boolean,
+): string {
   /* The source path is stated when it was measured, and the planner is told not to invent
      one when it was not. A test's own name is not evidence about where the code lives: the
-     two repairs of 16 December derived src/os/lease-commit.ts and
-     src/os/universal-intelligence.ts from their test files' names, and neither file exists. */
-  const source = finding.sourceFrame
+     repairs of 16 December derived src/os/lease-commit.ts, src/os/universal-intelligence.ts
+     and src/os/queue-failure-path.ts from their test files' names, and none of the three
+     exists. So a measured frame is only handed on when it names a file that is in the tree;
+     otherwise the finding says it cannot name one, and the mission looks before it patches. */
+  const framePath = finding.sourceFrame ? finding.sourceFrame.replace(/:\d+$/u, '') : '';
+  const frameIsReal = Boolean(framePath) && !/\.test\.(mjs|cjs|js|jsx|ts|tsx)$/u.test(framePath)
+    && (sourceExists ? sourceExists(framePath) : true);
+  const source = frameIsReal
     ? ` The innermost frame in this repository is ${finding.sourceFrame}, and that is the file the fix belongs in.`
-    : ' No frame inside this repository was recorded, so the file the fix belongs in is not known: say that it cannot be located and stop, rather than naming a path you have not seen.';
+    : ' No file in this repository is named for the fix: no usable frame was recorded, or the frame it recorded is not a file in the tree. '
+      + 'Do not name a path you have not seen. Start by locating the module the failing check exercises, then repair that module.';
   return `Make one failing check pass in the repository copy at ${repoDir}, and change no test file. `
     + `The check fails in ${finding.file} (failure class ${finding.kind}, reference ${finding.fingerprint.slice(0, 8)}).${source} `
     + `Run that file's tests to see the failure yourself; do not trust any description of it. `

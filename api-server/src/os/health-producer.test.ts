@@ -6,7 +6,7 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -296,4 +296,31 @@ test('the isolation re-run does not carry the suite\'s reporter', () => {
   assert.ok(env, 'the file was re-run in a fresh process');
   assert.doesNotMatch(String(env['NODE_OPTIONS'] ?? ''), /--test-reporter/u, 'the re-run does not carry the suite reporter');
   assert.match(String(env['NODE_OPTIONS']), /max-old-space-size=4096/u, 'and it keeps the flags it was given');
+});
+
+test('a source frame is only named when it is a file in the tree', async () => {
+  const { objectiveFor } = await import('./health-findings.js');
+  const finding = { kind: 'test-assertion' as const, file: 'src/os/thing.test.ts', fingerprint: 'abcdef0123456789' };
+  const real = objectiveFor({ ...finding, sourceFrame: 'src/os/execution-budget.ts:41' }, 'repo/wora-agent-os', () => true);
+  assert.match(real, /src\/os\/execution-budget\.ts:41/u, 'a measured frame that exists is handed on');
+  const invented = objectiveFor({ ...finding, sourceFrame: 'src/os/queue-failure-path.ts:12' }, 'repo/wora-agent-os', () => false);
+  assert.doesNotMatch(invented, /queue-failure-path\.ts/u, 'a frame that is not in the tree is never named');
+  assert.match(invented, /Do not name a path you have not seen/u);
+  // A frame in the test file itself is the check, not the defect.
+  const inTest = objectiveFor({ ...finding, sourceFrame: 'src/os/thing.test.ts:12' }, 'repo/wora-agent-os', () => true);
+  assert.doesNotMatch(inTest, /thing\.test\.ts:12/u);
+});
+
+test('a path is checked against the copy the mission gets, not against the checkout', async () => {
+  const { sourceExistsIn } = await import('./health-producer.js');
+  const root = mkdtempSync(path.join(os.tmpdir(), 'wora-source-exists-'));
+  try {
+    mkdirSync(path.join(root, 'api-server', 'src', 'os'), { recursive: true });
+    writeFileSync(path.join(root, 'api-server', 'src', 'os', 'real.ts'), 'export {};\n');
+    const exists = sourceExistsIn(root);
+    // The copy holds api-server/, so a repository-relative source path resolves under it.
+    assert.equal(exists('src/os/real.ts'), true, 'a real file is found');
+    assert.equal(exists('src/os/queue-failure-path.ts'), false, 'a file that was invented is not');
+    assert.equal(exists('../../../etc/passwd'), false, 'a path that leaves the copy is not a file in it');
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
