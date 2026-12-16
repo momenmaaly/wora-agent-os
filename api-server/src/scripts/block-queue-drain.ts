@@ -16,7 +16,7 @@
  *   WORA_QUEUE_MAX_TICKS   how many ticks one block may spend (default 3)
  *   WORA_QUEUE_BUDGET_MS   the cap for the whole drain (default 120000)
  */
-import { drainQueue, OPEN_STATUSES, summarizeQueue, budgetDisagreement } from '../os/queue-block.js';
+import { drainQueue, OPEN_STATUSES, summarizeQueue, budgetDisagreement, rearmCapCount } from '../os/queue-block.js';
 import { consecutiveFailureStreak, executionBudgetSnapshot } from '../os/execution-budget.js';
 import { getOsDb } from '../os/db.js';
 import { formatMissionTaskTrace, readMissionTaskTrace } from '../os/mission-plan-trace.js';
@@ -111,6 +111,10 @@ try {
     drained: result.drained,
     stoppedBecause: result.stoppedBecause,
     blockedBy: result.blockedBy,
+    /* The items that have spent their re-arms and will never be asked again. Printed as one
+       number so a rise is visible without opening the store; the mechanism itself is not
+       changed by this line. */
+    atRearmCap: rearmCapCount(workspaceId),
     streak: {
       headCommit: streak.headCommit,
       counted: streak.counted,

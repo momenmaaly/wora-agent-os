@@ -117,3 +117,24 @@ test('a drained mission records who wrote its plan, so the block summary can say
   assert.equal(version.planner?.modelPlanAccepted, false, 'no model plan was accepted');
   assert.equal(version.planner?.provider ?? null, null, 'no provider was involved');
 });
+
+test('the block line can say how many items have spent their re-arms for good', async () => {
+  // Block 52 left 38 of 60 open items at the re-arm cap: blocked, never asked again, and
+  // nothing counted them as a set. The number is the point - if it rises, the cap is not a
+  // cap - so it is counted here from the rows rather than inferred from a pass's own report.
+  const { rearmCapCount, REARM_CAP } = await import('./queue-block.js');
+  const { registerMasterMission, addBacklogItem } = await import('./mission-runtime.js');
+  const { getOsDb } = await import('./db.js');
+  const ws = 'queue-block-rearm-cap';
+  const master = registerMasterMission(ws, {
+    key: 'rearm-cap', title: 'Rearm cap', objective: 'Count the items that will never be asked again.',
+    objectives: [{ title: 'Cap', priority: 100, milestones: [], backlog: [] }],
+  }, 'test');
+  const atCap = addBacklogItem(ws, master.id, { title: 'Spent its re-arms', objective: 'Summarize the parked note.', kind: 'verification', status: 'blocked', blockerReason: 'repair_plan_refused: parked' }, 'test');
+  const spare = addBacklogItem(ws, master.id, { title: 'Still has one', objective: 'Summarize the other note.', kind: 'verification', status: 'blocked', blockerReason: 'repair_plan_refused: parked' }, 'test');
+  addBacklogItem(ws, master.id, { title: 'Ready work', objective: 'Summarize the ready note.', kind: 'verification', status: 'ready' }, 'test');
+  getOsDb().prepare('UPDATE os_master_mission_backlog SET rearm_count = ? WHERE id = ?').run(REARM_CAP, atCap.id);
+  getOsDb().prepare('UPDATE os_master_mission_backlog SET rearm_count = ? WHERE id = ?').run(REARM_CAP - 1, spare.id);
+
+  assert.equal(rearmCapCount(ws), 1, 'one blocked item is at the cap; the one with a re-arm left and the ready item are not');
+});
