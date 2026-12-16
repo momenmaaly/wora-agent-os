@@ -9,6 +9,8 @@
 import { reconcileApprovals } from './approval-reconcile.js';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { isRepairObjective } from './repair-plan-guard.js';
+import { findingForBacklogItem } from './health-findings.js';
+import { expectationForHealthItem, recordExpectation } from './expectation.js';
 import { createMission, createPlannedMission, executeMission, getMissionDetail, pauseMission, resumeMission, cancelMission, type PlanTask } from './orchestrator.js';
 import { claimMissionLease, releaseMissionLease, recoverExpiredTaskLeases, recoverExpiredMissionLeases, getExecutionLimits } from './task-queue.js';
 import { executionBudgetSnapshot, type ExecutionBudgetSnapshot, chainBudgetStatus } from './execution-budget.js';
@@ -337,6 +339,8 @@ export function addBacklogItem(workspaceId: string, masterId: string, input: {
   title: string; objective: string; kind?: BacklogKind; track?: string | null; priority?: number;
   objectiveId?: string | null; milestoneId?: string | null; dependsOn?: string[]; maxAttempts?: number;
   requiresModel?: boolean; status?: BacklogStatus; blockerReason?: string;
+  /** Who asked for this work. 'agent' means the machine proposed it; everything else is a person. */
+  requestedBy?: 'owner' | 'agent';
 }, actor: string): BacklogItem {
   const master = getMasterMission(workspaceId, masterId);
   if (!master) throw new Error('Master mission not found');
@@ -349,11 +353,11 @@ export function addBacklogItem(workspaceId: string, masterId: string, input: {
   const id = newId('bkl');
   const now = nowIso();
   getOsDb().prepare(`INSERT INTO os_master_mission_backlog
-    (id, master_id, workspace_id, objective_id, milestone_id, title, objective, kind, track, priority, status, depends_on, mission_id, attempts, max_attempts, requires_model, recovery_of, blocker_reason, evidence, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, NULL, ?, '{}', ?, ?)`)
+    (id, master_id, workspace_id, objective_id, milestone_id, title, objective, kind, track, priority, status, depends_on, mission_id, attempts, max_attempts, requires_model, recovery_of, blocker_reason, evidence, requested_by, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, NULL, ?, '{}', ?, ?, ?)`)
     .run(id, masterId, workspaceId, input.objectiveId ?? null, input.milestoneId ?? null, input.title.trim().slice(0, 240), input.objective.trim().slice(0, 4_000),
       input.kind ?? 'engineering', input.track ?? null, input.priority ?? 100, input.status ?? 'pending', JSON.stringify(dependsOn),
-      input.maxAttempts ?? 2, input.requiresModel ? 1 : 0, input.blockerReason ?? '', now, now);
+      input.maxAttempts ?? 2, input.requiresModel ? 1 : 0, input.blockerReason ?? '', input.requestedBy ?? 'owner', now, now);
   audit(getOsDb(), { workspaceId, actor, action: 'mission_runtime.backlog.add', subject: id, detail: { masterId, title: input.title.slice(0, 200), kind: input.kind ?? 'engineering' } });
   recordMasterEvent(masterId, workspaceId, 'backlog.created', { title: input.title.slice(0, 200), kind: input.kind ?? 'engineering' }, id);
   return backlogView(getOsDb().prepare('SELECT * FROM os_master_mission_backlog WHERE id = ?').get(id) as Record<string, unknown>);
@@ -822,6 +826,21 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
   }
   getOsDb().prepare('UPDATE os_master_mission_backlog SET mission_id = ?, status = ?, evidence = ?, updated_at = ? WHERE id = ?')
     .run(missionId, 'running', JSON.stringify({ ...(plan ? { plan } : {}), missionId, createdAt: nowIso() }), nowIso(), item.id);
+  /* The prediction is written here, before the item is executed and before any task runs, and
+     the database refuses every later write to it. Only an item with a measured observable gets
+     one: a health-filed item names a test that fails today, so the prediction can be checked
+     against that test's result. An expectation that cannot be checked would come back 'held'
+     whatever happened, which is the decoration this column exists to avoid. */
+  try {
+    const finding = findingForBacklogItem(item.workspaceId, item.id);
+    if (finding) recordExpectation(missionId, expectationForHealthItem({ workspaceId: item.workspaceId, item, finding }));
+  } catch (error) {
+    /* A mission without a prediction is still a mission; a mission that ran with a prediction
+       nobody noticed was refused is a silent lie, so the refusal is recorded and printed. */
+    const why = error instanceof Error ? error.message : String(error);
+    recordMasterEvent(item.masterId, item.workspaceId, 'runtime.expectation_failed', { missionId, backlogId: item.id, reason: why.slice(0, 300) }, item.id);
+    console.log(`EXPECTATION_REFUSED ${JSON.stringify({ missionId, backlogId: item.id, reason: why.slice(0, 300) })}`);
+  }
   recordMasterEvent(item.masterId, item.workspaceId, 'mission.created', { missionId, backlogId: item.id, objective: item.objective.slice(0, 500) }, item.id);
   audit(getOsDb(), { workspaceId: item.workspaceId, actor, action: 'mission_runtime.mission.create', subject: missionId, detail: { masterId: item.masterId, backlogId: item.id } });
   return missionId;

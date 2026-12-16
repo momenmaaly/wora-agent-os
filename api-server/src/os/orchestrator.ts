@@ -71,6 +71,7 @@ import { researchUnresolvedMethod } from './method-research.js';
 import { runModelPlanner, plannerRecord, type PlannerOutcome, type PlannerRecord } from './planner.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { patchFingerprint } from './repo-sync.js';
+import { readExpectation, verdictFor } from './expectation.js';
 
 export type MissionStatus = 'planning' | 'running' | 'awaiting_approval' | 'paused' | 'cancelled' | 'completed' | 'partial' | 'failed';
 export type TaskStatus = 'created' | 'planned' | 'assigned' | 'running' | 'reviewing' | 'completed' | 'failed' | 'blocked' | 'cancelled';
@@ -2473,8 +2474,14 @@ function finalizeMission(missionId: string, actor: string): void {
   // terminal status so an observer cannot see `completed` with a live lease.
   clearMissionLeases(mission.workspace_id, missionId);
   clearMissionLease(mission.workspace_id, missionId);
-  db.prepare('UPDATE os_missions SET status = ?, summary = ?, artifact_id = ?, outcome_status = ?, outcome_evidence = ?, commit_sha = ?, updated_at = ? WHERE id = ?')
-    .run(status, allDone ? `${tasks.length} task(s) completed with evidence. ${outcomeNote}` : `Finished with unresolved tasks — see failed/blocked below. ${outcomeNote}`, artifactId, outcomeStatus, JSON.stringify(outcome).slice(0, 120_000), currentCommit(), nowIso(), missionId);
+  /* The verdict is written with the outcome it is compared against, in the same statement, so a
+     reader can never see a mission with an outcome and a stale verdict between them. It compares
+     the value recorded before the mission ran with the value the record now holds: 'disagreed' is
+     a prediction that did not survive contact with the run, not a second opinion on the outcome. */
+  const expectedRow = db.prepare('SELECT expected_outcome FROM os_missions WHERE id = ?').get(missionId) as { expected_outcome?: string | null } | undefined;
+  const expectationVerdict = verdictFor(expectedRow?.expected_outcome ?? null, outcomeStatus);
+  db.prepare('UPDATE os_missions SET status = ?, summary = ?, artifact_id = ?, outcome_status = ?, outcome_evidence = ?, commit_sha = ?, expectation_verdict = ?, updated_at = ? WHERE id = ?')
+    .run(status, allDone ? `${tasks.length} task(s) completed with evidence. ${outcomeNote}` : `Finished with unresolved tasks — see failed/blocked below. ${outcomeNote}`, artifactId, outcomeStatus, JSON.stringify(outcome).slice(0, 120_000), currentCommit(), expectationVerdict, nowIso(), missionId);
     // Only convergence components go in this column. Degradation is a separate
     // fact and lives in outcome_status; mixing it in here made "missing" lie.
     db.prepare('UPDATE os_missions SET convergence_components_missing = ? WHERE id = ?')
@@ -2595,6 +2602,7 @@ export function getMissionDetail(workspaceId: string, missionId: string, actor?:
   const approvals = listMissionApprovals(workspaceId, missionId);
   const rawProblemModel = getProblemModel(workspaceId, missionId);
   const rawReasoning = getReasoningModel(workspaceId, missionId);
+  const expectationRow = readExpectation(missionId);
   const visibleProblemModel = rawProblemModel && actor && actor !== 'system'
     ? filterProblemForActor(rawProblemModel, workspaceId, actor) : rawProblemModel;
   const visibleReasoning = rawReasoning && actor && actor !== 'system'
@@ -2613,6 +2621,14 @@ export function getMissionDetail(workspaceId: string, missionId: string, actor?:
     problemModel: visibleProblemModel,
     composition: getComposition(workspaceId, missionId),
     outcomeStatus: mission.outcome_status ?? 'unverified',
+    /* The prediction and the outcome side by side, which is the only reason to record either:
+       a reader sees what was expected before the run, what the record says now, and whether the
+       two agreed. The verdict is 'unknown' when nothing was predicted or nobody verified. */
+    expectation: expectationRow ? {
+      text: expectationRow.expectation, expectedOutcome: expectationRow.expectedOutcome,
+      at: expectationRow.expectationAt, verdict: expectationRow.verdict,
+      outcomeStatus: expectationRow.outcomeStatus,
+    } : null,
     outcomeVerification: getMissionOutcome(workspaceId, missionId),
     reasoning: visibleReasoning,
     id: mission.id,
