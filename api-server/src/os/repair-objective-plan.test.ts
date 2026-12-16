@@ -10,7 +10,7 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -131,7 +131,10 @@ test('a queued repair item is planned by the model, names its file, and the reco
     request.on('data', (chunk) => { body += chunk; });
     request.on('end', () => {
       calls += 1;
-      sawSourcePathInstruction = body.includes('sourcePath');
+      /* Only the planner's prompt is being measured. Once the repair has a file to work on,
+         code.repair asks the model for the corrected file too, and those calls carry the
+         drawer's prompt, not the planner's - reading the last call measured the wrong one. */
+      if (body.includes('WORA mission planner')) sawSourcePathInstruction = body.includes('sourcePath');
       const plan = {
         tasks: [{
           title: 'Repair the failing check', objective: 'Make the check pass.', specialization: 'software_engineer',
@@ -155,6 +158,13 @@ test('a queued repair item is planned by the model, names its file, and the reco
   try {
     const ws = 'repair-routed';
     ensureSeedAgents(ws);
+    /* The plan names src/os/degraded-plan.ts, and since 16 December a plan that names a file
+       which is not in the mission's repository copy is refused before the mission exists. The
+       fixture therefore has to hold the copy the plan talks about - the assertion below is
+       unchanged: the plan is accepted, a mission exists, and the record carries the sourcePath. */
+    const copy = path.join(process.env['WORA_WORKSPACE']!, ws, 'repo', 'wora-agent-os', 'src', 'os');
+    mkdirSync(copy, { recursive: true });
+    writeFileSync(path.join(copy, 'degraded-plan.ts'), 'export {};\n');
     const seeded = seedQueueItem({ workspaceId: ws, actor: 'test' });
     // The health producer files an engineering item with no track; the seeded fixture is a
     // 'generic' item, and a generic track is planned deterministically by design.
