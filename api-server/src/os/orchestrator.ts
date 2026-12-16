@@ -44,6 +44,7 @@ import { runMissionCandidates, landingGap, candidateCount, type MissionCandidate
 import { shouldWave, dispatchWave, type WaveBundle } from './wave-dispatch.js';
 import { findingTestForBacklogItem } from './health-findings.js';
 import { repairPlanViolations, inventedAcceptanceViolations, isRepairObjective, toolCanChangeSource } from './repair-plan-guard.js';
+import { recordRunOutcome, recordTaskStatus } from './run-record.js';
 import { anchorTaskInput } from './plan-working-directory.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
 import { cleanupMissionSessions } from '../runtime/cloud.js';
@@ -1179,15 +1180,12 @@ const digest = (value: unknown, cap = 6000): string => {
  * the work never happened, and the row keeps both.
  */
 export function recordStaleCommitRejection(input: { runId: string; reason: string; evidence: unknown }): { rewritten: boolean } {
-  const db = getOsDb();
-  const rewritten = db.prepare(`UPDATE os_runs SET status = ?, finished_at = ?, summary = ?, evidence = ?, issues = ?
-    WHERE id = ? AND status NOT IN ('completed', 'cancelled')`)
-    .run('failed', nowIso(), 'Result rejected: lease was lost before commit', JSON.stringify(input.evidence).slice(0, 60_000), JSON.stringify([input.reason]), input.runId);
-  if (Number(rewritten.changes) === 0) {
-    db.prepare('UPDATE os_runs SET issues = ? WHERE id = ?').run(JSON.stringify([input.reason]), input.runId);
-    return { rewritten: false };
-  }
-  return { rewritten: true };
+  const result = recordRunOutcome({
+    runId: input.runId, status: 'failed',
+    summary: 'Result rejected: lease was lost before commit',
+    evidence: input.evidence, issues: [input.reason],
+  });
+  return { rewritten: result.written };
 }
 
 export async function executeMission(missionId: string, actor = 'orchestrator', options: { workerId?: string; leaseTtlMs?: number; maxAttempts?: number; concurrency?: number; workerMode?: boolean; missionLeaseOwner?: string; missionLeaseTtlMs?: number; skipMissionLease?: boolean } = {}): Promise<void> {
@@ -1469,7 +1467,7 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
         continue;
       }
       if (priorCheckpoint?.status === 'started') {
-        db.prepare("UPDATE os_runs SET status = 'interrupted', finished_at = ?, summary = 'Interrupted before completion; safe retry because the tool is idempotent' WHERE task_id = ? AND status = 'running'")
+        db.prepare("UPDATE os_runs SET status = 'interrupted', finished_at = ?, summary = 'Interrupted before completion; safe retry because the tool is idempotent' WHERE task_id = ? AND status = 'running' AND EXISTS (SELECT 1 FROM os_tasks t WHERE t.id = os_runs.task_id AND t.status NOT IN ('completed', 'cancelled'))")
           .run(nowIso(), task.id);
         audit(db, { workspaceId: mission.workspace_id, actor: 'orchestrator', action: 'task.safe_retry', subject: task.id, detail: { missionId, tool: task.tool, priorCheckpoint: priorCheckpoint.id } });
       }
@@ -1507,8 +1505,7 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
           const reason = decision.reason ?? 'Capability is not available to this agent';
           lastIssues = [reason];
           lastEvidence = [{ capabilityDenied: reason, digest: profile.digest }];
-          db.prepare('UPDATE os_runs SET status = ?, finished_at = ?, summary = ?, evidence = ?, issues = ? WHERE id = ?')
-            .run('failed', nowIso(), `Capability denied: ${reason}`, JSON.stringify(lastEvidence), JSON.stringify(lastIssues), runId);
+          recordRunOutcome({ runId, status: 'failed', summary: `Capability denied: ${reason}`, evidence: lastEvidence, issues: lastIssues });
           audit(db, { workspaceId: mission.workspace_id, actor: agent.name, action: 'capability.denied', subject: task.tool, detail: { missionId, taskId: task.id, reason, digest: profile.digest } });
           checkpointTask({ workspaceId: mission.workspace_id, taskId: task.id, missionId, runId, attempt, status: 'blocked', evidence: lastEvidence, checkpoint: { reason } });
           recordVerification({
@@ -1658,8 +1655,7 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
 
       const liveAfterRun = db.prepare('SELECT status FROM os_missions WHERE id = ?').get(missionId) as { status?: string } | undefined;
       if (liveAfterRun?.status === 'cancelled') {
-        db.prepare('UPDATE os_runs SET status = ?, finished_at = ?, summary = ?, evidence = ?, issues = ? WHERE id = ?')
-          .run('cancelled', nowIso(), 'Mission cancelled during execution; result not accepted', JSON.stringify(lastEvidence), JSON.stringify(['Mission cancelled']), runId);
+        recordRunOutcome({ runId, status: 'cancelled', summary: 'Mission cancelled during execution; result not accepted', evidence: lastEvidence, issues: ['Mission cancelled'] });
         db.prepare('UPDATE os_tasks SET status = ?, updated_at = ? WHERE id = ?').run('cancelled', nowIso(), task.id);
         checkpointTask({ workspaceId: mission.workspace_id, taskId: task.id, missionId, runId, attempt, status: 'blocked', output: lastOutput, evidence: lastEvidence, checkpoint: { cancelled: true } });
         audit(db, { workspaceId: mission.workspace_id, actor: agent.name, action: 'mission.cancel.observed', subject: task.id, detail: { missionId, runId } });
@@ -1688,12 +1684,13 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
         failed = true;
         break;
       }
-      db.prepare('UPDATE os_runs SET status = ?, finished_at = ?, summary = ?, evidence = ?, issues = ? WHERE id = ?')
-        .run(reviewPassed ? 'completed' : attempt === maxAttempts ? 'failed' : 'retrying', nowIso(),
-          reviewPassed ? `Completed by ${agent.name}${attempt > 1 ? ` (after ${attempt} attempts)` : ''}` : `Review failed: ${review.issues.join('; ')}`,
-          JSON.stringify(lastEvidence).slice(0, 60_000),
-          JSON.stringify(redactSecrets(review.issues).value),
-          runId);
+      recordRunOutcome({
+        runId,
+        status: reviewPassed ? 'completed' : attempt === maxAttempts ? 'failed' : 'retrying',
+        summary: reviewPassed ? `Completed by ${agent.name}${attempt > 1 ? ` (after ${attempt} attempts)` : ''}` : `Review failed: ${review.issues.join('; ')}`,
+        evidence: lastEvidence,
+        issues: redactSecrets(review.issues).value,
+      });
       if (!reviewPassed) {
         checkpointTask({
           workspaceId: mission.workspace_id, taskId: task.id, missionId, runId, attempt,
@@ -2412,7 +2409,7 @@ export function markInterruptedMissions(workspaceId?: string): number {
     clearMissionLeases(mission.workspace_id, mission.id);
     db.prepare("UPDATE os_tasks SET status = 'blocked', detail = 'interrupted_by_restart — resume the mission to re-execute this task', updated_at = ? WHERE mission_id = ? AND status IN ('running', 'assigned', 'reviewing', 'planned', 'created')")
       .run(nowIso(), mission.id);
-    db.prepare("UPDATE os_runs SET status = 'interrupted', finished_at = ?, summary = 'Interrupted by process restart' WHERE mission_id = ? AND status = 'running'")
+    db.prepare("UPDATE os_runs SET status = 'interrupted', finished_at = ?, summary = 'Interrupted by process restart' WHERE mission_id = ? AND status = 'running' AND EXISTS (SELECT 1 FROM os_tasks t WHERE t.id = os_runs.task_id AND t.status NOT IN ('completed', 'cancelled'))")
       .run(nowIso(), mission.id);
     db.prepare("UPDATE os_missions SET status = 'failed', summary = 'Interrupted by a process restart — resume the mission to continue from completed tasks.', commit_sha = ?, updated_at = ? WHERE id = ?")
       .run(currentCommit(), nowIso(), mission.id);
