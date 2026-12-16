@@ -97,12 +97,12 @@ test('a non-repair objective is untouched by the positive requirement', async ()
  * predicate, so code.repair behind it never ran and the failure looked like the work.
  */
 test('an acceptance that asserts a literal in output the plan has not seen is refused, naming the task', async () => {
-  const { repairPlanViolations } = await import('./repair-plan-guard.js');
+  const { inventedAcceptanceViolations } = await import('./repair-plan-guard.js');
   const tasks = [
     { tool: 'cloud.exec', toolInput: { command: 'npx tsx --test src/os/x.test.ts', expect: { exitCode: 1, outputIncludes: 'test-assertion' } } },
     { tool: 'code.repair', toolInput: { repoPath: 'repo', patch: '--- a/x\n+++ b/x\n', testPath: 'src/os/x.test.ts', sourcePath: 'src/os/x.ts' } },
   ];
-  const violations = repairPlanViolations('repair the failing test', tasks);
+  const violations = inventedAcceptanceViolations('repair the failing test', tasks);
   assert.equal(violations.length, 1, JSON.stringify(violations));
   assert.equal(violations[0]?.index, 0);
   assert.match(violations[0]!.message, /asserts output the plan has not seen/u);
@@ -116,4 +116,16 @@ test('an acceptance that asserts only an exit code is allowed', async () => {
     { tool: 'code.repair', toolInput: { repoPath: 'repo', patch: '--- a/x\n+++ b/x\n', testPath: 'src/os/x.test.ts', sourcePath: 'src/os/x.ts' } },
   ];
   assert.deepEqual(repairPlanViolations('repair the failing test', tasks), []);
+});
+
+test('a marker the plan was handed is evidence, so it is allowed', async () => {
+  const { inventedAcceptanceViolations } = await import('./repair-plan-guard.js');
+  const tasks = [
+    { tool: 'cloud.exec', toolInput: { command: 'node --test test/math.test.mjs', expect: { exitCode: 1, outputIncludes: 'EXPECTED-FAILURE-MATH' } } },
+    { tool: 'code.repair', toolInput: { repoPath: 'repo', patch: '--- a/x\n+++ b/x\n', testPath: 'test/math.test.mjs', sourcePath: 'src/math.mjs' } },
+  ];
+  // The objective is the evidence a plan is given: a literal that appears there came from
+  // the finding, not from the model's imagination.
+  assert.deepEqual(inventedAcceptanceViolations('repair the add() defect; the failing run printed EXPECTED-FAILURE-MATH', tasks), []);
+  assert.equal(inventedAcceptanceViolations('repair the add() defect', tasks).length, 1, 'the same plan against an objective that never showed the marker is refused');
 });
