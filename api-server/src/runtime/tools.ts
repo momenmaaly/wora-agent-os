@@ -115,10 +115,31 @@ const targetSchema = z.object({ target: z.enum(['auto', 'cloud', 'local']).optio
 // An expected-failure declaration. A mission whose first job is to reproduce a
 // defect has to be able to say "this command must fail, and it must fail like
 // this". Without it every reproduce step is a permanent task failure.
-const expectSchema = z.object({
+/**
+ * The declared expectation, in the shapes a model actually writes it.
+ *
+ * On 16 December a plan failed with "Invalid input for cloud.exec: expect: Invalid input:
+ * expected object, received string" - the model wrote the expectation as a bare value, the
+ * task died on validation after the mission had been created, and the code.repair behind it
+ * never ran. A declared shape is applied, not asserted: the three shapes below are folded into
+ * the one canonical object the executor reads, and anything else is still refused, because a
+ * normaliser that accepts everything is a coercion layer that hides malformed plans.
+ *   {"exitCode":1,"outputIncludes":"x"}  canonical
+ *   "1" or 1                             an exit code on its own
+ *   ["x","y"]                            output the run must contain, exit code unspecified
+ */
+const expectObject = z.object({
   exitCode: z.number().int().min(0).max(255),
   outputIncludes: z.string().min(1).max(500).optional(),
 }).strict();
+const expectSchema = z.union([
+  expectObject,
+  z.number().int().min(0).max(255).transform((exitCode) => ({ exitCode })),
+  z.string().min(1).max(500).transform((raw) => (/^\d{1,3}$/u.test(raw.trim())
+    ? { exitCode: Number(raw.trim()) }
+    : { exitCode: 1, outputIncludes: raw })),
+  z.array(z.string().min(1).max(500)).min(1).max(20).transform((lines) => ({ exitCode: 1, outputIncludes: lines[0]! })),
+]);
 /* A plan that asks for longer than the runtime allows is clamped and told so, rather than
    rejected before it runs. On 16 December a repair plan asked for more than 120000 ms to run a
    test and the task died as "Invalid input for cloud.exec: timeoutMs: Too big" - a validation
