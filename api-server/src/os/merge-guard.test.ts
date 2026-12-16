@@ -54,11 +54,22 @@ test('a second failing job, another job, or a log without the signature is not e
   assert.match(noSignature.why, /no Docker Hub token-endpoint/u);
 });
 
-test('a test step in that job means our code ran, so the red stands', () => {
+test('a test step in that job means our code was measured, so the red stands', () => {
   const jobs = [...green, { name: 'docker-runtime', conclusion: 'failure' }];
   const ranTests = dockerRuntimeExcuse(jobs, `${registryLine}\nnpx tsx --test src/runtime/runtime-docker.test.ts`);
   assert.equal(ranTests.excused, false);
-  assert.match(ranTests.why, /runs project code/u);
+  assert.match(ranTests.why, /ran a test step/u);
+});
+
+test('a build before the pull does not block the excuse, and the signature must be at the image fetch', () => {
+  // The docker job compiles before it pulls, so a condition forbidding that could never be met
+  // by the one failure it exists for. A build compiles our code; the test step would measure it.
+  const jobs = [...green, { name: 'docker-runtime', conclusion: 'failure' }];
+  const withBuild = dockerRuntimeExcuse(jobs, `##[group]Run npm run build\ndist/alpha.mjs 1.4mb\n${registryLine}`);
+  assert.equal(withBuild.excused, true, withBuild.why);
+  const elsewhere = dockerRuntimeExcuse(jobs, 'failed to authorize: incorrect username or password while logging in to a private registry');
+  assert.equal(elsewhere.excused, false, 'a signature that is not at the image fetch is not this case');
+  assert.match(elsewhere.why, /not an image-fetch refusal/u);
 });
 
 test('the gate never excuses a red in the os tests workflow, whatever the job log says', () => {

@@ -66,8 +66,20 @@ export const DOCKER_AUTH_SIGNATURES = [
   'too many failed login attempts',
 ] as const;
 
-/** A step that runs the project's own code. If one of these ran, the failure is not excused. */
-const PROJECT_CODE_STEP = /\b(npm test|node --test|tsx --test|npx tsx|npm run build)\b/u;
+/**
+ * A step that runs the project's tests. If one of these ran in the job, the failure is not
+ * excused: the job measured our code, so its red is evidence about our code.
+ *
+ * `npm run build` is deliberately not on this list. The docker job compiles before it pulls,
+ * so a build always precedes a Dockerfile FROM failure and a condition that forbade it could
+ * never be met by the one case it exists for - a rule that cannot be true is not a strict rule,
+ * it is a broken one. A build compiles our code; it does not run it, and it is the job's test
+ * step that would make this red evidence.
+ */
+const TEST_STEP = /\b(npm test|node --test|tsx --test)\b/u;
+
+/** The signature has to be at the image fetch, not anywhere in the log. */
+const IMAGE_FETCH = /auth\.docker\.io\/token|failed to fetch oauth token/iu;
 
 export interface DockerExcuse {
   excused: boolean;
@@ -90,11 +102,12 @@ export function dockerRuntimeExcuse(jobs: readonly WorkflowJobLike[], jobLog: st
     return DOCKER_AUTH_SIGNATURES.some((signature) => lower.includes(signature));
   }) ?? '';
   if (!line) return { excused: false, job, line: '', why: 'the job log carries no Docker Hub token-endpoint auth or rate-limit line' };
-  const codeStep = jobLog.split('\n').map((row) => row.trim()).find((row) => PROJECT_CODE_STEP.test(row));
-  if (codeStep) {
-    return { excused: false, job, line, why: `a step that runs project code ran in that job before the registry refused: ${codeStep.slice(0, 160)}` };
+  if (!IMAGE_FETCH.test(line)) return { excused: false, job, line, why: 'the signature line is not an image-fetch refusal' };
+  const testStep = jobLog.split('\n').map((row) => row.trim()).find((row) => TEST_STEP.test(row));
+  if (testStep) {
+    return { excused: false, job, line, why: `the job ran a test step before the registry refused, so this red is evidence about our code: ${testStep.slice(0, 160)}` };
   }
-  return { excused: true, job, line, why: `the only failing job is ${job}, it failed fetching a Docker Hub token for its base image, and no step in it ran project code` };
+  return { excused: true, job, line, why: `the only failing job is ${job}, it failed fetching a base image, and its test step never ran, so it measured nothing about our code` };
 }
 
 /**
