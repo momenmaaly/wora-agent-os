@@ -77,3 +77,52 @@ test('the clock cannot invent a queue stop reason: the queue decides those, not 
     missionsRun: 0, maxMissions: 24, startedAtMs: 0, budgetMinutes: 330, nowMs: 60_000, nextDefect: 'parse',
   }), null);
 });
+
+/**
+ * A budget stop is a fact about the block, not about the item in front of it.
+ *
+ * Block 40 spent twelve ticks on "execution budget stop: daily mission limit reached
+ * (24/24)" because that reason was not in the drain's list of reasons that stop it. Each
+ * tick took the next ready item, was refused by the same limit, and the block went on to
+ * report a spent budget. The string below is the one that block printed.
+ */
+test('a budget stop ends the drain instead of spending every tick on it', async () => {
+  const { isPermanentBlockReason } = await import('./queue-block.js');
+  assert.equal(
+    isPermanentBlockReason('execution budget stop: daily mission limit reached (24/24)'),
+    true,
+    'the reason block 40 printed must stop the drain after one tick',
+  );
+  assert.equal(isPermanentBlockReason('execution budget stop: daily task-run limit reached (960)'), true);
+  // The three that were already there still stop it.
+  for (const reason of ['model_unavailable: no verified local model', 'resource: disk below the floor', 'chain: consecutive failure limit reached (10/10)']) {
+    assert.equal(isPermanentBlockReason(reason), true, reason);
+  }
+  // A reason that is about one item still lets the drain try the next item.
+  assert.equal(isPermanentBlockReason('repair_plan_refused: nothing in this plan can change source'), false);
+  assert.equal(isPermanentBlockReason('backlog item was claimed by another worker'), false);
+});
+
+/**
+ * Two readings of one limit that disagree are a fault, not a condition.
+ *
+ * Block 40 printed the budget as allowed with 0 of 24 missions used, then had every drain
+ * tick refused at 24/24. The block called that a spent budget and moved on. These are the
+ * three cases that has to be told apart: a disagreement, an agreement that the budget is
+ * spent, and a refusal that is about an item rather than the limit.
+ */
+test('a budget the block read as allowed and the drain was refused by is a disagreement', async () => {
+  const { budgetDisagreement } = await import('./queue-block.js');
+  const refused = [{ action: 'blocked', reason: 'execution budget stop: daily mission limit reached (24/24)' }];
+  const fault = budgetDisagreement({ allowed: true, missionsToday: 0, stopReason: null }, refused);
+  assert.ok(fault, 'the two readings disagree and the block must stop on it');
+  assert.match(fault!, /0 mission\(s\) today/u);
+  assert.match(fault!, /24\/24/u);
+
+  // Both readings saying the budget is spent is the budget working, not a fault.
+  assert.equal(budgetDisagreement({ allowed: false, missionsToday: 24, stopReason: 'daily mission limit reached (24/24)' }, refused), null);
+  // A refusal about one item is not a budget refusal at all.
+  assert.equal(budgetDisagreement({ allowed: true, missionsToday: 0, stopReason: null }, [{ action: 'blocked', reason: 'repair_plan_refused: nothing in this plan can change source' }]), null);
+  // A drain that executed work never disagreed about anything.
+  assert.equal(budgetDisagreement({ allowed: true, missionsToday: 0, stopReason: null }, [{ action: 'executed', reason: 'executed "x"' }]), null);
+});

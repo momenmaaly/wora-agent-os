@@ -199,6 +199,47 @@ export function seedQueueItem(input: { workspaceId: string; actor: string; key?:
 }
 
 /**
+ * Whether a tick's reason is one the block cannot clear by trying the next item.
+ *
+ * `execution budget stop:` was missing from this list, and block 40 is what that cost:
+ * twelve ticks, each blocked at "daily mission limit reached (24/24)", each treated as a
+ * fact about one item rather than about the whole drain, so the drain walked every tick
+ * it had and the block reported a spent budget. A budget stop is a fact about the block,
+ * not about the item in front of it, and the same is true of the three that were already
+ * here. Exported so a test can ask about the exact string a block printed.
+ */
+export function isPermanentBlockReason(reason: string): boolean {
+  return /^(model_unavailable|budget:|resource:|chain:|execution budget stop:)/u.test(reason);
+}
+
+/**
+ * A budget reading, as much of one as a comparison needs.
+ */
+export interface BudgetReading {
+  allowed: boolean;
+  missionsToday: number;
+  stopReason: string | null;
+}
+
+/**
+ * Whether the block's own budget reading and the drain's contradict each other.
+ *
+ * Block 40 printed "missionsToday 0 of 24, allowed true" at 20:46:32 and then had every
+ * drain tick refused with "daily mission limit reached (24/24)" from 20:46:33. Two readings
+ * of the same limit, one second apart, opposite answers - and the block treated the second
+ * as a spent budget and sat on it. A disagreement between two readings of one limit is a
+ * fault in the reading, not a condition of the queue, so it is named as one and the block
+ * stops on it. Two readings that agree that the budget is spent are not a disagreement:
+ * that is the budget doing its job, and the drain stops after one tick either way.
+ */
+export function budgetDisagreement(pre: BudgetReading, ticks: Array<{ action: string; reason?: string | null }>): string | null {
+  const refused = ticks.find((tick) => tick.action === 'blocked' && /^execution budget stop:/u.test(String(tick.reason ?? '')));
+  if (!refused) return null;
+  if (!pre.allowed) return null;
+  return `the block read the budget as allowed (${pre.missionsToday} mission(s) today, no stop reason) and the drain was refused by the same limit: ${String(refused.reason ?? '').slice(0, 200)}`;
+}
+
+/**
  * Drain the queue the way a runner should: read it, tick with execution on until
  * nothing is ready or running, then read it again. `execute: false` exists so a
  * test can measure the worker's current behaviour against this one; the script
@@ -220,7 +261,7 @@ export async function drainQueue(input: {
      That is what happened on 14 December: three ticks, three items turned from ready to
      blocked, nothing executed, and four ready items never reached. The drain now stops and
      says which reason stopped it, so a stopped block explains itself in one line. */
-  const permanentBlock = (reason: string): boolean => /^(model_unavailable|budget:|resource:|chain:)/u.test(reason);
+  const permanentBlock = isPermanentBlockReason;
   let blockedBy: string | null = null;
   for (let tick = 1; tick <= maxTicks; tick += 1) {
     const queue = readQueue(input.workspaceId);
