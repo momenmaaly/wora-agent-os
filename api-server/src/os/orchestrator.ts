@@ -7,7 +7,7 @@
  * evidence — never an agent's say-so. If a review fails twice the task fails
  * and dependents are blocked, loudly.
  */
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
@@ -28,7 +28,7 @@ import { understandProblem, saveProblemProfile, getProblemProfile } from './prob
 import { verifyIndependently } from './independent-verification.js';
 import { redactSecrets } from './secrets.js';
 import { assessConvergence, applyConvergenceRequirement } from './convergence.js';
-import { readExpectedFailure, assessExpectedFailure } from './expected-failure.js';
+import { readExpectedFailure, assessExpectedFailure, describeCommandRun } from './expected-failure.js';
 import { chainBudgetStatus, currentCommit } from './execution-budget.js';
 import { missingComponents as convergenceMissingComponents } from './chain-distance.js';
 import { openTaskToolInput, sealTaskToolInput } from '../security/task-fields.js';
@@ -976,6 +976,36 @@ export function createMission(input: {
  * mission builder unchanged. A rejected/unavailable model never replaces the
  * deterministic plan with a partial model artifact.
  */
+/**
+ * Source paths a plan hands code.repair that are not files in the copy the mission runs against.
+ *
+ * A path is checked the way the objective's frame is checked: resolved inside the mission's
+ * repository copy, refused when it leaves it, and refused when nothing is there. A plan that
+ * names no sourcePath is not a violation - the objective tells it to locate the module first.
+ */
+export function missingSourcePaths(
+  tasks: Array<{ tool?: string | null; toolInput?: Record<string, unknown> | null }>,
+  workspaceId: string,
+): Array<{ path: string; reason: string }> {
+  const missing: Array<{ path: string; reason: string }> = [];
+  for (const task of tasks) {
+    if (task.tool !== 'code.repair') continue;
+    const sourcePath = typeof task.toolInput?.['sourcePath'] === 'string' ? String(task.toolInput['sourcePath']).trim() : '';
+    if (!sourcePath) continue;
+    const repoPath = typeof task.toolInput?.['repoPath'] === 'string' ? String(task.toolInput['repoPath']).trim() : '';
+    const root = path.resolve(workspacePath(workspaceId), repoPath);
+    const absolute = path.resolve(root, sourcePath);
+    if (absolute !== root && !absolute.startsWith(root + path.sep)) {
+      missing.push({ path: sourcePath, reason: 'it resolves outside the repository copy' });
+      continue;
+    }
+    let isFile = false;
+    try { isFile = statSync(absolute).isFile(); } catch { isFile = false; }
+    if (!isFile) missing.push({ path: sourcePath, reason: 'no such file in the repository copy' });
+  }
+  return missing;
+}
+
 export async function createPlannedMission(input: {
   workspaceId: string; objective: string; actor?: string; track?: string; requestedBy?: string; correlationId?: string;
   /** The line of work this mission serves, for the chain cap. Carried through to the mission. */
@@ -1024,6 +1054,19 @@ ${clarifications.map((entry) => `- ${entry.questionId}: ${entry.answer}`).join('
     const invented = inventedAcceptanceViolations(planningObjective, outcome.tasks as never);
     if (invented.length) {
       const refusal = new Error(`plan refused: ${invented.map((violation) => violation.message).join(' ')}`) as Error & { code?: string };
+      refusal.code = 'repair_plan_refused';
+      throw refusal;
+    }
+  }
+  /* A plan that names a source file which is not in the mission's repository copy is refused
+     here, before the mission exists. On 16 December one plan handed code.repair
+     "REPAIR_NOTE.txt", a file that exists nowhere: the repair would have spent the mission and
+     been refused at apply with nothing to show. The check is against the copy the mission gets,
+     with the same containment rule as the objective's: a path that leaves it is not a file in it. */
+  if (outcome.modelPlanAccepted) {
+    const missing = missingSourcePaths(outcome.tasks as Array<{ tool?: string | null; toolInput?: Record<string, unknown> | null }>, input.workspaceId);
+    if (missing.length) {
+      const refusal = new Error(`plan refused: code.repair was handed ${missing.map((entry) => `${entry.path} (${entry.reason})`).join(', ')}`) as Error & { code?: string };
       refusal.code = 'repair_plan_refused';
       throw refusal;
     }
@@ -1128,6 +1171,9 @@ function reviewRun(task: TaskRow, input: Record<string, unknown> | null, toolOk:
       } else if (out['exitCode'] !== 0) {
         issues.push(`Cloud command exited with ${String(out['exitCode'] ?? 'unknown')}`);
       }
+      /* Whatever the verdict, the record carries what ran: a failure line with no command in it
+         cannot be diagnosed, and two blocks have now died on a timeout nobody could name. */
+      if (issues.length) issues.push(describeCommandRun(input, out));
       break;
     }
     case 'org.build':
