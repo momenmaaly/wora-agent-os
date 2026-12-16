@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const { describeCommandRun } = await import('./expected-failure.js');
-const { missingSourcePaths } = await import('./orchestrator.js');
+const { missingSourcePaths, planRefusalMessage } = await import('./orchestrator.js');
 const { workspacePath } = await import('./workspace.js');
 
 test('a failed command carries what ran, where, how long and what it printed', () => {
@@ -47,4 +47,19 @@ test('a source path the plan invented is found against the copy before the missi
     assert.deepEqual(missingSourcePaths([{ tool: 'code.repair', toolInput: { repoPath: 'repo' } }], 'ws-invented-path'), []);
     assert.deepEqual(missingSourcePaths([{ tool: 'cloud.exec', toolInput: { command: 'ls' } }], 'ws-invented-path'), []);
   } finally { rmSync(path.join(workspacePath('ws-invented-path')), { recursive: true, force: true }); }
+});
+
+test('a refused plan says where the plan came from, not only what it lacked', () => {
+  const violations = [{ message: 'this objective is a repair, and nothing in this plan can change source: it plans text.extract_summary.' }];
+  const deterministic = planRefusalMessage(violations, {
+    source: 'deterministic', provider: null, model: null, fallbackReason: 'provider_not_configured', validationErrors: [],
+  });
+  assert.match(deterministic, /plan came from the deterministic planner/u, 'the reader is told no model was asked');
+  assert.match(deterministic, /fallback provider_not_configured/u, 'and why');
+  const model = planRefusalMessage(violations, {
+    source: 'model', provider: 'google', model: 'gemini-2.5-flash', fallbackReason: 'unsafe_plan_rejected',
+    validationErrors: ['tasks.0: nothing can change source'], providerChain: [{ provider: 'google', model: 'gemini-2.5-flash', error: 'HTTP 429' }],
+  });
+  assert.match(model, /plan came from the model via google\/gemini-2\.5-flash/u);
+  assert.match(model, /HTTP 429/u, 'the provider chain is in the refusal');
 });
