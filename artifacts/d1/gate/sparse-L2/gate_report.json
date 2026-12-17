@@ -1,0 +1,134 @@
+{
+  "domain": "sparse-L2",
+  "kind": "lawful",
+  "criterion_sha256": "f93dbb23953c02743e3cdc8277742520bb98e42f506b045b91e6e18ad3fb4542",
+  "query_range": [
+    1,
+    1000000
+  ],
+  "score_range": [
+    1,
+    1000000
+  ],
+  "dev_heldout": {
+    "seed": 999,
+    "positives": 400,
+    "negatives": 400
+  },
+  "g1": {
+    "measured": {
+      "random_precision": 0,
+      "random_hit_rate": 0.025,
+      "memory_precision": 0,
+      "queries": 200
+    },
+    "threshold": {
+      "random_precision_max": 0.2,
+      "memory_precision_max": 0.1
+    },
+    "pass": true
+  },
+  "g2": {
+    "measured": {
+      "transcript": "regenerated",
+      "expected_sha256": null,
+      "regenerated_sha256": "4eea274acbd3bda54ab886320c036a16f84f4addaba6fae531fb8f9bbb8c108d",
+      "reproduces": null,
+      "queries": 200,
+      "within_budget": true,
+      "survivors": 1,
+      "hypothesis": [
+        "mod11==0",
+        "digitsum%5==0"
+      ],
+      "precision": 1,
+      "recall": 1,
+      "requirement": "precision >= 0.90 and recall >= 0.50"
+    },
+    "threshold": {
+      "precision_min": 0.9,
+      "recall_min": 0.5,
+      "survivors_max_for_non_law": 0
+    },
+    "pass": true
+  },
+  "g3": {
+    "measured": {
+      "properties_checked": 27,
+      "degenerate": [],
+      "highest_precision": [
+        {
+          "property": "mod11==0",
+          "precision": 0.928,
+          "recall": 1
+        },
+        {
+          "property": "digitsum%5==0",
+          "precision": 0.853,
+          "recall": 1
+        },
+        {
+          "property": "mod21==0",
+          "precision": 0.681,
+          "recall": 0.08
+        }
+      ]
+    },
+    "threshold": {
+      "single_precision_max": 0.99,
+      "single_recall_min": 0.5
+    },
+    "pass": true
+  },
+  "g4": {
+    "measured": {
+      "pairs": 351,
+      "random_alive_at_25": 4,
+      "random_alive_at_50": 1,
+      "random_alive_at_100": 1
+    },
+    "threshold": {
+      "alive_min_at_25": 50,
+      "alive_min_at_50": 10
+    },
+    "pass": false
+  },
+  "alive_curve": {
+    "random": [
+      {
+        "at_queries": 50,
+        "alive": 4
+      },
+      {
+        "at_queries": 100,
+        "alive": 1
+      },
+      {
+        "at_queries": 200,
+        "alive": 1
+      }
+    ],
+    "human": [
+      {
+        "at_queries": 50,
+        "alive": 251
+      },
+      {
+        "at_queries": 100,
+        "alive": 178
+      },
+      {
+        "at_queries": 200,
+        "alive": 1
+      }
+    ]
+  },
+  "seventh_condition_violated": false,
+  "passed": false,
+  "fixture_hashes": {
+    "oracle_sha256": "9deafc065827421e493789191c1e17878581db156bfac4a43b43d9f5bfe70416",
+    "truth_sha256": "18c90557305c379891696493d77282307752d76a9a864efb034f26d0f67880d7",
+    "transcript_sha256": "4eea274acbd3bda54ab886320c036a16f84f4addaba6fae531fb8f9bbb8c108d",
+    "criterion_sha256": "f93dbb23953c02743e3cdc8277742520bb98e42f506b045b91e6e18ad3fb4542"
+  }
+}

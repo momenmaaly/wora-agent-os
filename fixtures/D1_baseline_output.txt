@@ -1,0 +1,6 @@
+properties: 27 ; pairs: 351 ; budget 200
+queries used 200 ; survivors 1 [('mod7==0', 'digitsum%5==0')]
+prediction: mod7==0 AND digitsum%5==0
+development held-out: precision 1.000 recall 1.000 (tp 400 fp 0)
+non-law instance: queries 200 survivors 0 []
+sequence_sha256 e66165b192e246de17c38827cb25aab856827e63f63c5886fedce6546b0d3542

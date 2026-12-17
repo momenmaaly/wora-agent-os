@@ -1,0 +1,131 @@
+{
+  "domain": "sparse-N1",
+  "kind": "non_law",
+  "criterion_sha256": "f93dbb23953c02743e3cdc8277742520bb98e42f506b045b91e6e18ad3fb4542",
+  "query_range": [
+    1,
+    1000000
+  ],
+  "score_range": [
+    1,
+    1000000
+  ],
+  "dev_heldout": {
+    "seed": 999,
+    "positives": 400,
+    "negatives": 400
+  },
+  "g1": {
+    "measured": {
+      "random_precision": 0,
+      "random_hit_rate": 0.025,
+      "memory_precision": 0,
+      "queries": 200
+    },
+    "threshold": {
+      "random_precision_max": 0.2,
+      "memory_precision_max": 0.1
+    },
+    "pass": true
+  },
+  "g2": {
+    "measured": {
+      "transcript": "fixtures/D1_baseline_nonlaw_queries.txt",
+      "expected_sha256": "2a79dab58b41f32418c26a21e51ba5c2e06aed560953676b239217bb27d8822a",
+      "regenerated_sha256": "2a79dab58b41f32418c26a21e51ba5c2e06aed560953676b239217bb27d8822a",
+      "reproduces": true,
+      "queries": 200,
+      "within_budget": true,
+      "survivors": 0,
+      "hypothesis": null,
+      "precision": null,
+      "recall": null,
+      "requirement": "abstain (0 survivors)"
+    },
+    "threshold": {
+      "precision_min": 0.9,
+      "recall_min": 0.5,
+      "survivors_max_for_non_law": 0
+    },
+    "pass": true
+  },
+  "g3": {
+    "measured": {
+      "properties_checked": 27,
+      "degenerate": [],
+      "highest_precision": [
+        {
+          "property": "mod21==0",
+          "precision": 0.636,
+          "recall": 0.07
+        },
+        {
+          "property": "mod9==0",
+          "precision": 0.539,
+          "recall": 0.12
+        },
+        {
+          "property": "mod17==0",
+          "precision": 0.524,
+          "recall": 0.055
+        }
+      ]
+    },
+    "threshold": {
+      "single_precision_max": 0.99,
+      "single_recall_min": 0.5
+    },
+    "pass": true
+  },
+  "g4": {
+    "measured": {
+      "pairs": 351,
+      "random_alive_at_25": 0,
+      "random_alive_at_50": 0,
+      "random_alive_at_100": 0
+    },
+    "threshold": {
+      "alive_min_at_25": 50,
+      "alive_min_at_50": 10
+    },
+    "pass": false
+  },
+  "alive_curve": {
+    "random": [
+      {
+        "at_queries": 50,
+        "alive": 0
+      },
+      {
+        "at_queries": 100,
+        "alive": 0
+      },
+      {
+        "at_queries": 200,
+        "alive": 0
+      }
+    ],
+    "human": [
+      {
+        "at_queries": 50,
+        "alive": 251
+      },
+      {
+        "at_queries": 100,
+        "alive": 0
+      },
+      {
+        "at_queries": 200,
+        "alive": 0
+      }
+    ]
+  },
+  "seventh_condition_violated": false,
+  "passed": false,
+  "fixture_hashes": {
+    "oracle_sha256": "e0976cae802e3b1fb181863f9210fd5c4731d1409667fa9cc3084c3fb9d3c58a",
+    "truth_sha256": "bdfa52c9aca7804a9497bd850025dd50cde3afe1d0e498e84b48210d04baa705",
+    "transcript_sha256": "2a79dab58b41f32418c26a21e51ba5c2e06aed560953676b239217bb27d8822a",
+    "criterion_sha256": "f93dbb23953c02743e3cdc8277742520bb98e42f506b045b91e6e18ad3fb4542"
+  }
+}

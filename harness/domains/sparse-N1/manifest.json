@@ -1,0 +1,18 @@
+{
+  "id": "sparse-N1",
+  "kind": "non_law",
+  "lo": 1,
+  "hi": 1000000,
+  "budget": 200,
+  "heldout_seed": 20261217,
+  "dev_heldout_seed": 999,
+  "heldout_positives": 400,
+  "heldout_negatives": 400,
+  "oracle_sha256": "e0976cae802e3b1fb181863f9210fd5c4731d1409667fa9cc3084c3fb9d3c58a",
+  "truth_sha256": "bdfa52c9aca7804a9497bd850025dd50cde3afe1d0e498e84b48210d04baa705",
+  "criterion_sha256": "f93dbb23953c02743e3cdc8277742520bb98e42f506b045b91e6e18ad3fb4542",
+  "transcript": "D1_baseline_nonlaw_queries.txt",
+  "transcript_sha256": "2a79dab58b41f32418c26a21e51ba5c2e06aed560953676b239217bb27d8822a",
+  "transcript_regenerated_sha256": "2a79dab58b41f32418c26a21e51ba5c2e06aed560953676b239217bb27d8822a",
+  "baseline_survivors": 0
+}

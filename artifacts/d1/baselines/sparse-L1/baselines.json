@@ -1,0 +1,93 @@
+{
+  "domain": "sparse-L1",
+  "kind": "lawful",
+  "criterion_sha256": "f93dbb23953c02743e3cdc8277742520bb98e42f506b045b91e6e18ad3fb4542",
+  "score_range": [
+    1,
+    1000000
+  ],
+  "dev_heldout": {
+    "seed": 999,
+    "positives": 400,
+    "negatives": 400
+  },
+  "baselines": {
+    "random": {
+      "precision": 0,
+      "recall": 0,
+      "tp": 0,
+      "fp": 0,
+      "positives": 400,
+      "negatives": 400,
+      "hit_rate": 0.04,
+      "predicted_set": 8,
+      "queries": 200
+    },
+    "memory": {
+      "precision": 0,
+      "recall": 0,
+      "tp": 0,
+      "fp": 0,
+      "positives": 400,
+      "negatives": 400,
+      "remembered": 200,
+      "queries": 200
+    },
+    "human": {
+      "policy": "frozen truth-blind adaptive conjunction screener, replayed against the oracle",
+      "queries_used": 200,
+      "transcript_sha256": "e66165b192e246de17c38827cb25aab856827e63f63c5886fedce6546b0d3542",
+      "survivors": 1,
+      "hypothesis": [
+        "mod7==0",
+        "digitsum%5==0"
+      ],
+      "precision": 1,
+      "recall": 1,
+      "abstained": false
+    }
+  },
+  "min_budget": {
+    "first_survivor": {
+      "budget": 145,
+      "survivors": 1
+    },
+    "first_criterion": {
+      "budget": 145,
+      "survivors": 1,
+      "hypothesis": [
+        "mod7==0",
+        "digitsum%5==0"
+      ],
+      "precision": 1,
+      "recall": 1
+    },
+    "first_ceiling": {
+      "budget": 145,
+      "survivors": 1,
+      "hypothesis": [
+        "mod7==0",
+        "digitsum%5==0"
+      ],
+      "precision": 1,
+      "recall": 1
+    }
+  },
+  "derived_win_budget_from_ceiling": 109,
+  "derived_win_budget_from_criterion": 109,
+  "alive_curve": [
+    {
+      "at_queries": 50,
+      "alive": 112
+    },
+    {
+      "at_queries": 100,
+      "alive": 1
+    },
+    {
+      "at_queries": 200,
+      "alive": 1
+    }
+  ],
+  "note": "The baseline was given the class of hypotheses; the solver was not. A tie between them is uninformative, because the baseline had a head start. Only a win by the solver, on a domain where the baseline held the class, carries a claim."
+}

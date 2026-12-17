@@ -1,0 +1,48 @@
+{
+  "policy": "truth-blind adaptive conjunction screener, density order then survivor refinement",
+  "seed": 20261217,
+  "budget": 200,
+  "queries_used": 200,
+  "sequence_sha256": "e66165b192e246de17c38827cb25aab856827e63f63c5886fedce6546b0d3542",
+  "properties": [
+    "mod2==0",
+    "mod3==0",
+    "mod4==0",
+    "mod5==0",
+    "mod6==0",
+    "mod7==0",
+    "mod8==0",
+    "mod9==0",
+    "mod10==0",
+    "mod11==0",
+    "mod12==0",
+    "mod13==0",
+    "mod14==0",
+    "mod15==0",
+    "mod16==0",
+    "mod17==0",
+    "mod18==0",
+    "mod19==0",
+    "mod20==0",
+    "mod21==0",
+    "digitsum%2==0",
+    "digitsum%3==0",
+    "digitsum%4==0",
+    "digitsum%5==0",
+    "digitsum%7==0",
+    "lastdigit<5",
+    "lastdigit_even"
+  ],
+  "survivors": [
+    [
+      "mod7==0",
+      "digitsum%5==0"
+    ]
+  ],
+  "nonlaw_survivors": 0,
+  "dev_heldout_seed": 999,
+  "dev_score": [
+    1.0,
+    1.0
+  ]
+}

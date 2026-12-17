@@ -1,0 +1,22 @@
+baseline score against budget (dev held-out, seed 999):
+ budget  survivors  precision  recall  reaches criterion
+    20        0      0.000     0.000   no
+    40        0      0.000     0.000   no
+    60        0      0.000     0.000   no
+    80        0      0.000     0.000   no
+   100        0      0.000     0.000   no
+   120        0      0.000     0.000   no
+   140        0      0.000     0.000   no
+   160        1      1.000     1.000   yes
+   180        1      1.000     1.000   yes
+   200        1      1.000     1.000   yes
+
+smallest budget at which the baseline reaches the criterion: 160
+
+noise on 800 held-out items (400 positives, 400 negatives):
+  at precision/recall 0.50: single-arm SE 0.025, 95% half-width 0.049, difference-of-two-arms SE 0.035
+  at precision/recall 0.70: single-arm SE 0.023, 95% half-width 0.045, difference-of-two-arms SE 0.032
+  at precision/recall 0.90: single-arm SE 0.015, 95% half-width 0.029, difference-of-two-arms SE 0.021
+  at precision/recall 0.95: single-arm SE 0.011, 95% half-width 0.021, difference-of-two-arms SE 0.015
+
+a win defined as the 95% lower bound of (arm minus baseline) above zero needs a raw gap of about 0.042
