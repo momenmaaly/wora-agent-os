@@ -1,6 +1,6 @@
 {
-  "writtenAt": "2026-12-17T15:30:27.592Z",
-  "runId": "50086817335",
+  "writtenAt": "2026-12-17T20:33:41.686Z",
+  "runId": "50149092222",
   "missions": [
     {
       "id": "msn_cb53bfaa03b64d14",
@@ -160,7 +160,7 @@
     }
   ],
   "queue": {
-    "depth": 56
+    "depth": 65
   },
   "agents": [
     {
