@@ -49,7 +49,7 @@ import { anchorTaskInput } from './plan-working-directory.js';
 import { composeMissionPlan, saveComposition, getComposition } from './capability-composition.js';
 import { cleanupMissionSessions } from '../runtime/cloud.js';
 import { closeBrowserSession, listBrowserSessions } from '../runtime/browser.js';
-import { filterProblemForActor, modelProblem, saveProblemModel, getProblemModel } from './problem-model.js';
+import { filterProblemForActor, modelProblem, saveProblemModel, getProblemModel, type UnifiedProblem } from './problem-model.js';
 import { inferProblemStructure } from './problem-structure.js';
 import { evaluateSemanticCompatibility } from './semantic-contracts.js';
 import { verifyMissionOutcome, getMissionOutcome } from './outcome-verification.js';
@@ -814,6 +814,12 @@ export function createMission(input: {
   /** A pre-validated model plan; omission keeps the release-native deterministic plan. */
   plan?: PlanTask[];
   planProvenance?: PlanProvenance;
+  /* A problem model already built for this mission, so retrieval runs once and runs where the route is
+     chosen. Omission keeps the old behaviour: this function builds it itself. */
+  problemModel?: UnifiedProblem;
+  /* The mission id, when the caller minted it before the mission existed, so the retrieval audit row
+     records the mission it served. */
+  missionId?: string;
 }): string {
   const objective = input.objective.trim().slice(0, 4000);
   if (!objective) throw new Error('Objective is required');
@@ -834,12 +840,12 @@ export function createMission(input: {
   }));
   ensureSeedAgents(input.workspaceId);
   const db = getOsDb();
-  const missionId = newId('msn');
+  const missionId = input.missionId ?? newId('msn');
   const composed = input.track === 'composite' ? composeMissionPlan({
     workspaceId: input.workspaceId, objective: planningObjective, track: input.track, actor,
     scopes: input.memoryScopes, scopeIds: input.memoryScopeIds,
   }) : null;
-  const unified = composed?.model ?? modelProblem({
+  const unified = composed?.model ?? input.problemModel ?? modelProblem({
     workspaceId: input.workspaceId, objective, track: input.track, actor, missionId,
     scopes: input.memoryScopes, scopeIds: input.memoryScopeIds,
   });
@@ -1037,6 +1043,8 @@ export async function createPlannedMission(input: {
   chainId?: string | null;
   memoryScopes?: MemoryScope[]; memoryScopeIds?: Partial<Record<MemoryScope, string[]>>;
   clarifications?: ClarificationAnswer[]; plannerMode?: 'auto' | 'deterministic';
+  /* Carried through to createMission: the model built where the route was chosen, and the id minted there. */
+  problemModel?: UnifiedProblem; missionId?: string;
   /**
    * What the caller knows the failing command prints, handed to the planner as a field.
    *

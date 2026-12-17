@@ -9,6 +9,7 @@
 import { reconcileApprovals } from './approval-reconcile.js';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { isRepairObjective } from './repair-plan-guard.js';
+import { modelProblem, type UnifiedProblem } from './problem-model.js';
 import { findingForBacklogItem } from './health-findings.js';
 import { expectationForHealthItem, recordExpectation } from './expectation.js';
 import { createMission, createPlannedMission, executeMission, getMissionDetail, pauseMission, resumeMission, cancelMission, type PlanTask } from './orchestrator.js';
@@ -753,6 +754,17 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
      refusal. Only repairs take the model route: the queue does not spend a call on an item
      the deterministic builder plans correctly, and the guard still refuses a model plan that
      cannot change source, so the routing does not bypass it. */
+  /* The problem model is built here, before the route is chosen, because the route is the decision the
+     retrieved evidence has to be able to inform. It used to be built inside createMission, downstream of
+     this line, so nothing here could see what had been retrieved. The model travels into the mission so it
+     is built once rather than twice, and the mission id is minted here for the same reason: a retrieval
+     records the mission it served, and a row with a null mission id cannot be found from that mission.
+     Composite items are skipped because createMission prefers the composed model over a built one, so
+     building one here would be a second retrieval that nothing reads. */
+  const mintedMissionId = newId('msn');
+  const problemModel: UnifiedProblem | undefined = item.track === 'composite' ? undefined : modelProblem({
+    workspaceId: item.workspaceId, objective: item.objective, track: item.track ?? undefined, actor, missionId: mintedMissionId,
+  });
   const planWithModel = !plan && isRepairObjective(item.objective) && item.kind !== 'recovery';
   /* One line per item, from the place that chooses the route.
      Three findings in three blocks - the rearm loop, the prescribed-plan note, the provenance of
@@ -770,13 +782,13 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
         workspaceId: item.workspaceId, objective: item.objective, actor,
         requestedBy: 'mission-runtime', track: item.track ?? undefined,
         correlationId: `mission-runtime:${item.masterId}:${item.id}`,
-        chainId,
+        chainId, missionId: mintedMissionId, problemModel,
       })).missionId
       : createMission({
         workspaceId: item.workspaceId, objective: item.objective, actor,
         requestedBy: 'mission-runtime', track: item.track ?? undefined,
         correlationId: `mission-runtime:${item.masterId}:${item.id}`,
-        chainId,
+        chainId, missionId: mintedMissionId, problemModel,
         ...(plan ? { plan } : {}),
         /* The deterministic route's provenance travels with its plan, so a refusal from it can
            say why the model was not asked: a prescribed plan, an objective that is not a repair,
