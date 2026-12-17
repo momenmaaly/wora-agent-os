@@ -17,6 +17,7 @@ import {
   parseTypecheckFailures, recordHealthRun, safeRepoPath, titleFor, type HealthFailure,
 } from './health-findings.js';
 import { redactSecrets } from './secrets.js';
+import { getOsDb, newId, nowIso } from './db.js';
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import { workspacePath } from './workspace.js';
@@ -131,6 +132,141 @@ export interface HealthReport {
    * flake from a red that was re-run into a green.
    */
   flakyList: Array<{ file: string; kind: string; test: string; why: string }>;
+  /**
+   * Every category, always all of them, with the files in each. The counts above are read
+   * from this partition rather than counted separately, so the parts add up to the whole by
+   * construction: block 57 printed 24 failures, named two flaky files and one order-dependent
+   * file, and the five files that had entered the count were in a bucket that printed a number
+   * and no names. A total nobody can trace is a total nobody can check.
+   */
+  categories: FailureCategoryView[];
+  /** Failures in the count that the producer's own buckets did not place. Named, never summed. */
+  unclassified: Array<{ file: string; test: string; kind: string }>;
+  /** Bucket entries that were not in the count at all. Empty in a healthy run, and never silent. */
+  strays: Array<{ file: string; test: string; kind: string; category: FailureCategory }>;
+  /** What the findings table recorded as flaky, beside the measured count. Equal unless something is wrong. */
+  flakyRecorded: number;
+  /** What changed since the previous block's measurement, and whether the code changed with it. */
+  delta: HealthDelta;
+}
+
+/* ─── Accounting ────────────────────────────────────────────────
+ * Every failure in the count belongs to exactly one named category, and the categories
+ * cover the count by construction rather than by a list someone maintains. A failure the
+ * producer could not place is its own visible category with its file names, so it cannot
+ * be summed into a total that reads as if it were understood.
+ */
+export const FAILURE_CATEGORIES = ['reproduced', 'order-dependent', 'flaky', 'unclassified'] as const;
+export type FailureCategory = (typeof FAILURE_CATEGORIES)[number];
+
+export interface FailureCategoryView {
+  category: FailureCategory;
+  count: number;
+  /** Every file in this category and how many of its failures landed here. */
+  files: Array<{ file: string; count: number }>;
+  /** The named tests, so a category is as inspectable as the filed bucket. */
+  tests: Array<{ file: string; test: string }>;
+}
+
+export interface FailureClassification {
+  categories: FailureCategoryView[];
+  unclassified: Array<{ file: string; test: string; kind: string }>;
+  strays: Array<{ file: string; test: string; kind: string; category: FailureCategory }>;
+  /** What the categories add up to. Equal to the failure count, by construction. */
+  total: number;
+}
+
+/**
+ * The partition. One pass over the measured failures, one bucket per failure, and a bucket
+ * for anything the producer did not place. Order matters only for a failure that appears in
+ * two of the producer's own lists: the first one that placed it owns it, and the second
+ * placement is reported as a stray rather than counted twice.
+ */
+export function classifyFailures(input: {
+  failures: HealthFailure[];
+  reproduced: HealthFailure[];
+  orderDependent: HealthFailure[];
+  flaky: HealthFailure[];
+}): FailureClassification {
+  /* A bucket entry is matched to the failure it came from by fingerprint, and by the failure's
+     own name when the fingerprint moved. It moves for one real reason: an order-dependent failure
+     is recorded with its reason written into `detail`, so the copy in that bucket is not
+     byte-identical to the measured failure. Keying only on the fingerprint reported those
+     failures as unclassified - the partition was honest, and the thing it was honest about was
+     the producer's own copy. Same kind, same file and same test is the same failure. */
+  const placed = new Map<string, FailureCategory>();
+  const bucketEntry = new Map<string, HealthFailure>();
+  const placedByTest = new Map<string, { fingerprint: string; category: FailureCategory }>();
+  const duplicates: Array<{ failure: HealthFailure; category: FailureCategory }> = [];
+  const testKey = (failure: HealthFailure): string =>
+    failure.test ? `${failure.kind}|${failure.file}|${failure.test}` : '';
+  const place = (failure: HealthFailure, category: FailureCategory): void => {
+    const fingerprint = fingerprintOf(failure);
+    if (placed.has(fingerprint)) { duplicates.push({ failure, category }); return; }
+    placed.set(fingerprint, category);
+    bucketEntry.set(fingerprint, failure);
+    const key = testKey(failure);
+    if (key && !placedByTest.has(key)) placedByTest.set(key, { fingerprint, category });
+  };
+  for (const failure of input.reproduced) place(failure, 'reproduced');
+  for (const failure of input.orderDependent) place(failure, 'order-dependent');
+  for (const failure of input.flaky) place(failure, 'flaky');
+
+  const buckets = new Map<FailureCategory, HealthFailure[]>(FAILURE_CATEGORIES.map((category) => [category, []]));
+  const counted = new Set<string>();
+  const used = new Set<string>();
+  for (const failure of input.failures) {
+    const fingerprint = fingerprintOf(failure);
+    counted.add(fingerprint);
+    let category = placed.get(fingerprint);
+    let bucketFingerprint = fingerprint;
+    if (!category) {
+      const key = testKey(failure);
+      const byName = key ? placedByTest.get(key) : undefined;
+      if (byName) { category = byName.category; bucketFingerprint = byName.fingerprint; }
+    }
+    if (category) used.add(bucketFingerprint);
+    buckets.get(category ?? 'unclassified')?.push(failure);
+  }
+
+  const categories: FailureCategoryView[] = FAILURE_CATEGORIES.map((category) => {
+    const failures = buckets.get(category) ?? [];
+    const byFile = new Map<string, number>();
+    for (const failure of failures) {
+      const file = safeRepoPath(failure.file) ?? failure.file;
+      byFile.set(file, (byFile.get(file) ?? 0) + 1);
+    }
+    return {
+      category,
+      count: failures.length,
+      files: [...byFile.entries()].map(([file, count]) => ({ file, count }))
+        .sort((a, b) => b.count - a.count || a.file.localeCompare(b.file)),
+      tests: failures.map((failure) => ({ file: safeRepoPath(failure.file) ?? failure.file, test: failure.test ?? '' })),
+    };
+  });
+
+  /* A bucket entry that never reached the count, or a failure placed twice, is a defect in the
+     producer rather than a category: it is named here so it cannot sit inside a total. */
+  const strays = [
+    ...duplicates,
+    ...[...bucketEntry.entries()]
+      .filter(([fingerprint]) => !used.has(fingerprint))
+      .map(([fingerprint, failure]) => ({ failure, category: placed.get(fingerprint) as FailureCategory })),
+  ].map((entry) => ({
+    file: safeRepoPath(entry.failure.file) ?? entry.failure.file,
+    test: entry.failure.test ?? '',
+    kind: entry.failure.kind,
+    category: entry.category,
+  }));
+
+  return {
+    categories,
+    unclassified: (buckets.get('unclassified') ?? []).map((failure) => ({
+      file: safeRepoPath(failure.file) ?? failure.file, test: failure.test ?? '', kind: failure.kind,
+    })),
+    strays,
+    total: categories.reduce((sum, category) => sum + category.count, 0),
+  };
 }
 
 const escapePattern = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
@@ -253,6 +389,113 @@ export function measureHealth(input: ProduceInput): HealthMeasurement {
   };
 }
 
+/* ─── What moved since the last block ──────────────────────────
+ * A count that moves between two blocks is only worth quoting if the line says what moved it.
+ * The producer has both commits and it has both measurements, so it can say which files entered,
+ * which left, which stayed and changed, and whether the code changed between the two commits.
+ */
+
+export interface StoredHealthReport {
+  commit: string;
+  at: string;
+  failures: number;
+  files: Array<{ file: string; count: number }>;
+}
+
+export interface HealthDelta {
+  previousCommit: string | null;
+  commit: string;
+  previousAt: string | null;
+  /** The two blocks ran different commits, so the code changed between them. */
+  codeChanged: boolean;
+  previousFailures: number | null;
+  /** True on a workspace's first measured block: there is nothing to compare with. */
+  firstMeasurement: boolean;
+  failures: number;
+  entered: Array<{ file: string; count: number }>;
+  left: Array<{ file: string; count: number }>;
+  /** Files in both counts whose number of failures moved. */
+  changedInPlace: Array<{ file: string; before: number; after: number }>;
+  stayed: number;
+  /**
+   * The count moved while no file entered, left, or changed in place. This line cannot explain
+   * that, and saying so is the point: a number that moved for a reason the producer does not
+   * have is a number nobody should quote.
+   */
+  unexplained: boolean;
+}
+
+/** The failing files of one measurement, with how many failures each carried. */
+export function filesOf(failures: HealthFailure[]): Array<{ file: string; count: number }> {
+  const byFile = new Map<string, number>();
+  for (const failure of failures) {
+    const file = safeRepoPath(failure.file) ?? failure.file;
+    byFile.set(file, (byFile.get(file) ?? 0) + 1);
+  }
+  return [...byFile.entries()].map(([file, count]) => ({ file, count }))
+    .sort((a, b) => b.count - a.count || a.file.localeCompare(b.file));
+}
+
+export function healthDelta(
+  previous: StoredHealthReport | null,
+  current: { commit: string; at: string; failures: number; files: Array<{ file: string; count: number }> },
+): HealthDelta {
+  if (!previous) {
+    /* A first block has nothing to compare with, so nothing entered and nothing left: a file
+       listed as "entered" on the only measurement there has ever been would be a change that
+       did not happen. */
+    return {
+      previousCommit: null, commit: current.commit, previousAt: null, codeChanged: false,
+      previousFailures: null, firstMeasurement: true, failures: current.failures,
+      entered: [], left: [], changedInPlace: [], stayed: 0, unexplained: false,
+    };
+  }
+  const before = new Map((previous?.files ?? []).map((entry) => [entry.file, entry.count]));
+  const after = new Map(current.files.map((entry) => [entry.file, entry.count]));
+  const entered = current.files.filter((entry) => !before.has(entry.file));
+  const left = (previous?.files ?? []).filter((entry) => !after.has(entry.file));
+  const changedInPlace = current.files
+    .filter((entry) => before.has(entry.file) && before.get(entry.file) !== entry.count)
+    .map((entry) => ({ file: entry.file, before: before.get(entry.file) as number, after: entry.count }));
+  const stayed = current.files.filter((entry) => before.has(entry.file)).length;
+  const moved = previous ? current.failures !== previous.failures : false;
+  return {
+    previousCommit: previous?.commit ?? null,
+    commit: current.commit,
+    previousAt: previous?.at ?? null,
+    codeChanged: previous ? previous.commit !== current.commit : false,
+    previousFailures: previous?.failures ?? null,
+    firstMeasurement: false,
+    failures: current.failures,
+    entered,
+    left,
+    changedInPlace,
+    stayed,
+    unexplained: Boolean(previous) && moved && !entered.length && !left.length && !changedInPlace.length,
+  };
+}
+
+/** The measurement this workspace recorded before this one, or null on a first block. */
+export function previousHealthReport(workspaceId: string): StoredHealthReport | null {
+  const row = getOsDb().prepare(
+    'SELECT commit_sha, at, failures, files FROM os_health_reports WHERE workspace_id = ? ORDER BY at DESC, rowid DESC LIMIT 1',
+  ).get(workspaceId) as { commit_sha?: string; at?: string; failures?: number; files?: string } | undefined;
+  if (!row) return null;
+  let files: Array<{ file: string; count: number }> = [];
+  try { files = JSON.parse(String(row.files ?? '[]')) as Array<{ file: string; count: number }>; } catch { files = []; }
+  return { commit: String(row.commit_sha ?? ''), at: String(row.at ?? ''), failures: Number(row.failures ?? 0), files };
+}
+
+function writeHealthReport(input: {
+  workspaceId: string; commit: string; at: string; failures: number;
+  files: Array<{ file: string; count: number }>; categories: FailureCategoryView[];
+}): void {
+  getOsDb().prepare(
+    'INSERT INTO os_health_reports (id, workspace_id, commit_sha, at, failures, files, categories) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).run(newId('hrp'), input.workspaceId, input.commit, input.at, input.failures,
+    JSON.stringify(input.files), JSON.stringify(input.categories));
+}
+
 /** A repository-relative path, resolved against the copy the mission is pointed at. */
 export function sourceExistsIn(root: string): (repoPath: string) => boolean {
   const base = path.resolve(root);
@@ -265,6 +508,20 @@ export function sourceExistsIn(root: string): (repoPath: string) => boolean {
 }
 
 export function recordHealth(input: ProduceInput, measured: HealthMeasurement): HealthReport {
+  /* One partition of the measured failures, computed before anything is written, and every count
+     below is read from it. The counts used to come from two places - reproduced from the
+     measurement, flaky from the store's own counter - so a line could add up to a total whose parts
+     were counted by different rules. */
+  const classification = classifyFailures({
+    failures: measured.failures, reproduced: measured.reproduced,
+    orderDependent: measured.orderDependent, flaky: measured.flaky,
+  });
+  const categoryCount = (category: FailureCategory): number =>
+    classification.categories.find((entry) => entry.category === category)?.count ?? 0;
+  const at = input.now ?? nowIso();
+  const files = filesOf(measured.failures);
+  const previous = previousHealthReport(input.workspaceId);
+  const delta = healthDelta(previous, { commit: input.commit, at, failures: measured.failures.length, files });
   const recorded = recordHealthRun({
     workspaceId: input.workspaceId, commit: input.commit,
     reproduced: measured.reproduced, flaky: measured.flaky, orderDependent: measured.orderDependent, now: input.now,
@@ -305,6 +562,9 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
   const suiteTail = measured.suite !== 'pass' && measured.failures.length === 0 && !measured.truncated.includes('suite')
     ? measured.suiteOutput.split('\n').map((line) => line.trimEnd()).filter(Boolean).slice(-20).map((line) => redactSecrets(line).value.slice(0, 400))
     : [];
+  /* The measurement is kept, not only counted: the next block's delta is read from this row, and a
+     report nobody stored cannot be compared with anything. */
+  writeHealthReport({ workspaceId: input.workspaceId, commit: input.commit, at, failures: measured.failures.length, files, categories: classification.categories });
   return {
     commit: input.commit,
     typecheck: measured.typecheck,
@@ -315,9 +575,9 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
     build: measured.build,
     truncated: measured.truncated,
     failures: measured.failures.length,
-    reproduced: measured.reproduced.length,
-    flaky: recorded.flaky,
-    orderDependent: measured.orderDependent.length,
+    reproduced: categoryCount('reproduced'),
+    flaky: categoryCount('flaky'),
+    orderDependent: categoryCount('order-dependent'),
     orderDependentList: measured.orderDependent.map((failure) => ({
       file: safeRepoPath(failure.file) ?? failure.file,
       kind: failure.kind,
@@ -332,6 +592,11 @@ export function recordHealth(input: ProduceInput, measured: HealthMeasurement): 
     filed,
     filedList,
     notFiled,
+    categories: classification.categories,
+    unclassified: classification.unclassified,
+    strays: classification.strays,
+    flakyRecorded: recorded.flaky,
+    delta,
   };
 }
 

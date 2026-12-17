@@ -76,6 +76,12 @@ const report = recordHealth({
 }, measured);
 
 console.log(`HEALTH ${JSON.stringify({ ...report, repoDir, masterId: master?.id ?? null, elapsedMs: Date.now() - startedAt })}`);
+/* One line per category, all four every time, with the files in each. The count above is the sum of
+   these lines, and a reader can check that without opening the store. On 17 December the payload
+   printed 24 failures, named two flaky files and one order-dependent file, and the five files that
+   had entered the count were inside a bucket that printed a number and no names. */
+for (const category of report.categories) console.log(`HEALTH_CATEGORY ${JSON.stringify(category)}`);
+console.log(`HEALTH_DELTA ${JSON.stringify(report.delta)}`);
 for (const item of report.filedList) console.log(`HEALTH_FILED ${JSON.stringify(item)}`);
 for (const item of report.notFiled) console.log(`HEALTH_NOT_FILED ${JSON.stringify(item)}`);
 if (!master) console.log('HEALTH_NOT_FILED {"why":"no active master mission in this workspace, so nothing could be filed"}');

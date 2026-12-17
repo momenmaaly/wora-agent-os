@@ -730,6 +730,25 @@ CREATE TABLE IF NOT EXISTS os_health_findings (
 );
 CREATE INDEX IF NOT EXISTS idx_os_health_findings_state ON os_health_findings(workspace_id, state, last_seen_at DESC);
 
+/* One row per health run, with the failing files it measured.
+   The findings table answers "what is open now"; it cannot answer "what changed since the last
+   block", because a row's last_seen_at is overwritten by the run that saw it and a closed row
+   keeps only the commit it was last seen on. On 17 December block 57 reported 24 failures against
+   block 56's 17, five files entered the count and the payload named none of them, so the number
+   moved and nothing in the record said why. This keeps the measurement itself.
+   The baseline schema is executed on every open, so an existing store gets the table without a
+   versioned migration. */
+CREATE TABLE IF NOT EXISTS os_health_reports (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  commit_sha TEXT NOT NULL DEFAULT '',
+  at TEXT NOT NULL,
+  failures INTEGER NOT NULL DEFAULT 0,
+  files TEXT NOT NULL DEFAULT '[]',
+  categories TEXT NOT NULL DEFAULT '[]'
+);
+CREATE INDEX IF NOT EXISTS idx_os_health_reports_ws ON os_health_reports(workspace_id, at DESC);
+
 CREATE TABLE IF NOT EXISTS os_voice_calls (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL,
