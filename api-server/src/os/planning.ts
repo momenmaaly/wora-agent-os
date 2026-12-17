@@ -59,6 +59,11 @@ export interface PlanProvenance {
   modelPlanAccepted: boolean;
   assumptions?: string[];
   risks?: string[];
+  /* The belief the drain read when it chose this mission's route. Absent on a mission that had no route
+     decision, which is how finalisation tells a drain-created mission from a follow-up. */
+  beliefSignature?: string | null;
+  beliefHash?: string | null;
+  decisionSource?: 'measured' | 'default';
 }
 
 export interface PlanVersion {

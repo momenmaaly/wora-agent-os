@@ -10,6 +10,7 @@ import { reconcileApprovals } from './approval-reconcile.js';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { isRepairObjective } from './repair-plan-guard.js';
 import { modelProblem, type UnifiedProblem } from './problem-model.js';
+import { beliefSignature, evidenceClassFor, readMeasuredBelief } from './belief.js';
 import { findingForBacklogItem } from './health-findings.js';
 import { expectationForHealthItem, recordExpectation } from './expectation.js';
 import { createMission, createPlannedMission, executeMission, getMissionDetail, pauseMission, resumeMission, cancelMission, type PlanTask } from './orchestrator.js';
@@ -765,7 +766,25 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
   const problemModel: UnifiedProblem | undefined = item.track === 'composite' ? undefined : modelProblem({
     workspaceId: item.workspaceId, objective: item.objective, track: item.track ?? undefined, actor, missionId: mintedMissionId,
   });
-  const planWithModel = !plan && isRepairObjective(item.objective) && item.kind !== 'recovery';
+  /* The belief, read where the route is chosen. The signature is the item's kind and whether the hoisted
+     retrieval hit, and it is the same signature finalisation updates, so the decision and its outcome name the
+     same thing. `bothLegal` is the rule that keeps the belief from acting where something else already decides:
+     a prescribed plan, a composite or generic track the planner handles itself, or requires_model, which stays
+     mandatory and is recorded rather than overridden. */
+  const evidenceClass = evidenceClassFor(problemModel);
+  const signature = beliefSignature(item.kind, evidenceClass);
+  const measured = problemModel ? readMeasuredBelief(item.workspaceId, signature) : null;
+  const bothLegal = !plan && !item.requiresModel && item.track !== 'composite' && item.track !== 'generic';
+  const defaultPlanWithModel = !plan && isRepairObjective(item.objective) && item.kind !== 'recovery';
+  const planWithModel = bothLegal && measured ? measured.expectedSuccess < 0.5 : defaultPlanWithModel;
+  /* The row was read and the route it produced is not the route the old rule would have produced. That is the only
+     sense in which the belief "acted": a row that agrees with the default changes nothing, and a line claiming it
+     did would be the same false record as a count that includes work that never ran. */
+  const beliefActed = Boolean(bothLegal && measured) && planWithModel !== defaultPlanWithModel;
+  const belief = {
+    signature, decisionSource: (measured ? 'measured' : 'default') as 'measured' | 'default',
+    beliefHash: measured?.hash ?? null,
+  };
   /* One line per item, from the place that chooses the route.
      Three findings in three blocks - the rearm loop, the prescribed-plan note, the provenance of
      a deterministic refusal - were all answers to one question asked one item at a time: why did
@@ -774,6 +793,10 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
   console.log(routeTraceLine({
     backlogId: item.id, objective: item.objective, kind: item.kind,
     planWithModel, prescribed: Boolean(plan), repairObjective: isRepairObjective(item.objective),
+    belief: {
+      signature, decisionSource: belief.decisionSource, expectedSuccess: measured?.expectedSuccess ?? null,
+      hash: belief.beliefHash, acted: beliefActed,
+    },
   }));
   let missionId: string;
   try {
@@ -782,13 +805,13 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
         workspaceId: item.workspaceId, objective: item.objective, actor,
         requestedBy: 'mission-runtime', track: item.track ?? undefined,
         correlationId: `mission-runtime:${item.masterId}:${item.id}`,
-        chainId, missionId: mintedMissionId, problemModel,
+        chainId, missionId: mintedMissionId, problemModel, belief,
       })).missionId
       : createMission({
         workspaceId: item.workspaceId, objective: item.objective, actor,
         requestedBy: 'mission-runtime', track: item.track ?? undefined,
         correlationId: `mission-runtime:${item.masterId}:${item.id}`,
-        chainId, missionId: mintedMissionId, problemModel,
+        chainId, missionId: mintedMissionId, problemModel, belief,
         ...(plan ? { plan } : {}),
         /* The deterministic route's provenance travels with its plan, so a refusal from it can
            say why the model was not asked: a prescribed plan, an objective that is not a repair,
@@ -883,6 +906,10 @@ export interface RouteTraceInput {
   planWithModel: boolean;
   prescribed: boolean;
   repairObjective: boolean;
+  /* The belief the route was chosen with, named on the line so a decision can be traced to the row that moved it
+     rather than to a route that happened to differ. `acted` is true only when the row is the reason the route is
+     what it is. */
+  belief?: { signature: string; decisionSource: 'measured' | 'default'; expectedSuccess: number | null; hash: string | null; acted: boolean } | null;
 }
 
 /**
@@ -895,12 +922,16 @@ export interface RouteTraceInput {
  */
 export function routeTraceLine(input: RouteTraceInput): string {
   const route = input.planWithModel ? 'model' : 'deterministic';
-  const reason = input.planWithModel ? 'repair_objective'
-    : input.kind === 'recovery' ? 'recovery_item'
-      : !input.repairObjective ? 'not_a_repair_objective'
-        : input.prescribed ? 'prescribed_plan'
-          : 'model_route_not_taken';
-  return `ROUTE ${JSON.stringify({ backlogId: input.backlogId, route, reason, objective: String(input.objective ?? '').slice(0, 160) })}`;
+  const reason = input.belief?.acted ? 'belief_choice'
+    : input.planWithModel ? 'repair_objective'
+      : input.kind === 'recovery' ? 'recovery_item'
+        : !input.repairObjective ? 'not_a_repair_objective'
+          : input.prescribed ? 'prescribed_plan'
+            : 'model_route_not_taken';
+  return `ROUTE ${JSON.stringify({
+    backlogId: input.backlogId, route, reason, objective: String(input.objective ?? '').slice(0, 160),
+    belief: input.belief ?? null,
+  })}`;
 }
 
 export async function missionRuntimeTick(input: {

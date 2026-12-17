@@ -50,6 +50,7 @@ import { composeMissionPlan, saveComposition, getComposition } from './capabilit
 import { cleanupMissionSessions } from '../runtime/cloud.js';
 import { closeBrowserSession, listBrowserSessions } from '../runtime/browser.js';
 import { filterProblemForActor, modelProblem, saveProblemModel, getProblemModel, type UnifiedProblem } from './problem-model.js';
+import { writeMeasuredBelief } from './belief-write.js';
 import { inferProblemStructure } from './problem-structure.js';
 import { evaluateSemanticCompatibility } from './semantic-contracts.js';
 import { verifyMissionOutcome, getMissionOutcome } from './outcome-verification.js';
@@ -820,6 +821,9 @@ export function createMission(input: {
   /* The mission id, when the caller minted it before the mission existed, so the retrieval audit row
      records the mission it served. */
   missionId?: string;
+  /* The belief the drain read when it chose this mission's route, recorded on the plan so finalisation can
+     find the signature the decision applied to. Absent means no route decision: nothing is written. */
+  belief?: { signature: string; decisionSource: 'measured' | 'default'; beliefHash: string | null };
 }): string {
   const objective = input.objective.trim().slice(0, 4000);
   if (!objective) throw new Error('Objective is required');
@@ -880,9 +884,15 @@ export function createMission(input: {
     refusal.code = 'repair_plan_refused';
     throw refusal;
   }
-  const planProvenance: PlanProvenance = input.planProvenance ?? {
-    source: 'deterministic', provider: null, model: null, latencyMs: 0, fallbackReason: null,
-    validationErrors: [], promptHash: null, modelPlanAccepted: false,
+  const planProvenance: PlanProvenance = {
+    ...(input.planProvenance ?? {
+      source: 'deterministic' as const, provider: null, model: null, latencyMs: 0, fallbackReason: null,
+      validationErrors: [], promptHash: null, modelPlanAccepted: false,
+    }),
+    ...(input.belief ? {
+      beliefSignature: input.belief.signature, beliefHash: input.belief.beliefHash,
+      decisionSource: input.belief.decisionSource,
+    } : {}),
   };
   const planComparison = comparePlans(plan, input.workspaceId, problem);
   const decision = compareSolutionStrategies(plan, input.workspaceId, problem);
@@ -1045,6 +1055,7 @@ export async function createPlannedMission(input: {
   clarifications?: ClarificationAnswer[]; plannerMode?: 'auto' | 'deterministic';
   /* Carried through to createMission: the model built where the route was chosen, and the id minted there. */
   problemModel?: UnifiedProblem; missionId?: string;
+  belief?: { signature: string; decisionSource: 'measured' | 'default'; beliefHash: string | null };
   /**
    * What the caller knows the failing command prints, handed to the planner as a field.
    *
@@ -1146,6 +1157,10 @@ printedLine: ${printedLine}`
       modelPlanAccepted: outcome.modelPlanAccepted,
       assumptions: outcome.assumptions,
       risks: outcome.risks,
+      ...(input.belief ? {
+        beliefSignature: input.belief.signature, beliefHash: input.belief.beliefHash,
+        decisionSource: input.belief.decisionSource,
+      } : {}),
     },
   });
   } catch (error) {
@@ -2368,6 +2383,22 @@ function deterministicPlanFor(workspaceId: string, missionId: string): { determi
 }
 
 /** The item this mission came from, when it came from the queue, and whether it required a model. */
+/**
+ * The signature the drain's decision applied to, when this mission had a route decision.
+ *
+ * A follow-up mission created inside execution has none: it was never the subject of a choice, so its outcome is
+ * not evidence about the choice. Reading it from the plan row that already exists means nothing new is stored.
+ */
+function beliefSignatureFor(workspaceId: string, missionId: string): string | null {
+  try {
+    const row = getOsDb().prepare('SELECT planner FROM os_plan_versions WHERE workspace_id = ? AND mission_id = ? ORDER BY version DESC LIMIT 1')
+      .get(workspaceId, missionId) as { planner?: string | null } | undefined;
+    if (!row?.planner) return null;
+    const planner = JSON.parse(row.planner) as { beliefSignature?: string | null };
+    return planner.beliefSignature ? String(planner.beliefSignature) : null;
+  } catch { return null; }
+}
+
 function backlogRequiresModel(workspaceId: string, missionId: string): boolean {
   try {
     const row = getOsDb().prepare('SELECT requires_model FROM os_master_mission_backlog WHERE workspace_id = ? AND mission_id = ? LIMIT 1')
@@ -2512,6 +2543,30 @@ function finalizeMission(missionId: string, actor: string): void {
   const expectationVerdict = verdictFor(expectedRow?.expected_outcome ?? null, outcomeStatus);
   db.prepare('UPDATE os_missions SET status = ?, summary = ?, artifact_id = ?, outcome_status = ?, outcome_evidence = ?, commit_sha = ?, expectation_verdict = ?, updated_at = ? WHERE id = ?')
     .run(status, allDone ? `${tasks.length} task(s) completed with evidence. ${outcomeNote}` : `Finished with unresolved tasks — see failed/blocked below. ${outcomeNote}`, artifactId, outcomeStatus, JSON.stringify(outcome).slice(0, 120_000), currentCommit(), expectationVerdict, nowIso(), missionId);
+  /* The measured belief moves here and nowhere else, from this mission's own terminal status and its own
+     verification result - not from a planner summary, not from a model verdict, not from the plan's rationale.
+     A mission with no route decision carries no signature, so it writes nothing: a follow-up created inside
+     execution was never the subject of a choice, and its outcome is not evidence about one. */
+  try {
+    const decidedSignature = beliefSignatureFor(mission.workspace_id, missionId);
+    /* The outcome is read from the world, not from the verdict: every task row completed, and the verification
+       not failed. A task finalisation itself marked blocked is a task whose work did not happen, so it fails
+       "every task row completed" - which is the true statement about the world, not an artefact to be excluded.
+       Do not add an exclusion for blocked tasks thinking it is a fix.
+       A mission the deterministic-plan rule judged is skipped rather than counted: its terminal status is the
+       rule's opinion, and a belief taught by it would learn the rule. It is counted in beliefExclusions instead,
+       so the exclusion is visible rather than silent. */
+    const ruleJudged = deterministicPlanLie || emptyChangeMission;
+    if (decidedSignature && !ruleJudged) {
+      const worldCompleted = tasks.every((task) => task.status === 'completed') && outcomeStatus !== 'failed';
+      writeMeasuredBelief({
+        workspaceId: mission.workspace_id, signature: decidedSignature, missionId,
+        supported: worldCompleted,
+      });
+    }
+  } catch (err) {
+    logger.warn({ err, missionId }, 'measured belief not updated');
+  }
     // Only convergence components go in this column. Degradation is a separate
     // fact and lives in outcome_status; mixing it in here made "missing" lie.
     db.prepare('UPDATE os_missions SET convergence_components_missing = ? WHERE id = ?')

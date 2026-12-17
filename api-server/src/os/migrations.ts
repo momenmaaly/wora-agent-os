@@ -1183,6 +1183,40 @@ export const MIGRATIONS: Migration[] = [
         END`);
     },
   },
+  {
+    /* The belief tables, deliberately two. A single table with a source column can be written by the wrong
+       writer and nothing notices; here a second writer fails on the CHECK, and the measured table has one
+       reader and one writer by construction.
+
+       The primary key carries the workspace. The spec writes `signature` alone, which would make two
+       workspaces share a row and let one workspace's outcomes move another's decisions. Every other table in
+       this store is workspace-scoped for that reason, and a belief is an outcome record like any other. */
+    version: 34,
+    name: 'belief-tables',
+    up: (db, baseline) => {
+      baseline(db);
+      db.exec(`CREATE TABLE IF NOT EXISTS belief_measured (
+        workspace_id TEXT NOT NULL,
+        signature TEXT NOT NULL,
+        n_support INTEGER NOT NULL,
+        n_refute INTEGER NOT NULL,
+        expected_success REAL NOT NULL,
+        updated_at TEXT NOT NULL,
+        last_mission_id TEXT NOT NULL,
+        writer TEXT NOT NULL CHECK (writer = 'finalisation'),
+        PRIMARY KEY (workspace_id, signature)
+      )`);
+      db.exec(`CREATE TABLE IF NOT EXISTS belief_inferred (
+        workspace_id TEXT NOT NULL,
+        signature TEXT NOT NULL,
+        expected_success REAL NOT NULL,
+        rationale TEXT,
+        updated_at TEXT NOT NULL,
+        writer TEXT NOT NULL CHECK (writer = 'planner'),
+        PRIMARY KEY (workspace_id, signature)
+      )`);
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {
