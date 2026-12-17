@@ -888,7 +888,9 @@ export function routeTraceLine(input: RouteTraceInput): string {
       : !input.repairObjective ? 'not_a_repair_objective'
         : input.prescribed ? 'prescribed_plan'
           : 'model_route_not_taken';
-  return `ROUTE ${JSON.stringify({ backlogId: input.backlogId, route, reason, objective: String(input.objective ?? '').slice(0, 160) })}`;
+  /* `kind` is here so a day's items can be counted by objective type from a block's logs. Without it the only
+     way to split them is to read the objective text, which is a classification rather than a count. */
+  return `ROUTE ${JSON.stringify({ backlogId: input.backlogId, route, reason, kind: input.kind ?? 'unknown', objective: String(input.objective ?? '').slice(0, 160) })}`;
 }
 
 export async function missionRuntimeTick(input: {

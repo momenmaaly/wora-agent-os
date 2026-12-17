@@ -13,7 +13,9 @@ import { routeTraceLine } from './mission-runtime.js';
 const base = { backlogId: 'bkl_1', objective: 'Make the failing check in src/os/x.test.ts pass; repair it', kind: 'engineering', repairObjective: true };
 
 test('the route line names the route and the reason, in the order the decision is made', () => {
-  assert.deepEqual(JSON.parse(routeTraceLine({ ...base, planWithModel: true, prescribed: false }).slice(6)), { backlogId: 'bkl_1', route: 'model', reason: 'repair_objective', objective: base.objective });
+  /* The line carries `kind` as of this change. The rest of this test is unchanged, which is what makes it a
+     statement that only the new field moved: every route and reason below is asserted exactly as before. */
+  assert.deepEqual(JSON.parse(routeTraceLine({ ...base, planWithModel: true, prescribed: false }).slice(6)), { backlogId: 'bkl_1', route: 'model', reason: 'repair_objective', kind: 'engineering', objective: base.objective });
   const recovery = JSON.parse(routeTraceLine({ ...base, kind: 'recovery', planWithModel: false, prescribed: false }).slice(6));
   assert.equal(recovery.reason, 'recovery_item', 'a recovery item is not a repair');
   const prescribed = JSON.parse(routeTraceLine({ ...base, planWithModel: false, prescribed: true }).slice(6));
@@ -22,4 +24,14 @@ test('the route line names the route and the reason, in the order the decision i
   assert.equal(notRepair.reason, 'not_a_repair_objective');
   const notTaken = JSON.parse(routeTraceLine({ ...base, planWithModel: false, prescribed: false }).slice(6));
   assert.equal(notTaken.reason, 'model_route_not_taken', 'a repair with no prescribed plan that still did not reach the model is named as that');
+});
+
+test('the line carries the item kind for every kind, so a day of items can be counted by objective type', () => {
+  for (const kind of ['research', 'engineering', 'verification', 'operations', 'recovery']) {
+    const parsed = JSON.parse(routeTraceLine({ ...base, kind, planWithModel: false, prescribed: false }).slice(6)) as { kind: string };
+    assert.equal(parsed.kind, kind, `the line must carry kind=${kind}`);
+  }
+  const line = routeTraceLine({ ...base, planWithModel: true, prescribed: false });
+  assert.ok(line.startsWith('ROUTE {'), 'the line still starts with the ROUTE marker');
+  assert.equal(JSON.parse(line.slice(6)).objective, base.objective, 'the objective is still the same field, unchanged');
 });
