@@ -10,7 +10,7 @@ import { reconcileApprovals } from './approval-reconcile.js';
 import { getOsDb, newId, nowIso, parseJson, audit } from './db.js';
 import { isRepairObjective } from './repair-plan-guard.js';
 import { modelProblem, type UnifiedProblem } from './problem-model.js';
-import { beliefSignature, evidenceClassFor, readMeasuredBelief } from './belief.js';
+import { beliefSignature, evidenceClassFor, objectiveTypeFor, readMeasuredBelief } from './belief.js';
 import { findingForBacklogItem } from './health-findings.js';
 import { expectationForHealthItem, recordExpectation } from './expectation.js';
 import { createMission, createPlannedMission, executeMission, getMissionDetail, pauseMission, resumeMission, cancelMission, type PlanTask } from './orchestrator.js';
@@ -772,7 +772,11 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
      a prescribed plan, a composite or generic track the planner handles itself, or requires_model, which stays
      mandatory and is recorded rather than overridden. */
   const evidenceClass = evidenceClassFor(problemModel);
-  const signature = beliefSignature(item.kind, evidenceClass);
+  /* The key carries the kind of work as well as its kind of item: a row learned on a summarisation item must not
+     decide the route for a repair, because the two have different success conditions and a deterministic plan that
+     summarises correctly is still incapable of repairing anything. */
+  const objectiveType = objectiveTypeFor(item.objective, item.kind);
+  const signature = beliefSignature(objectiveType, item.kind, evidenceClass);
   const measured = problemModel ? readMeasuredBelief(item.workspaceId, signature) : null;
   const bothLegal = !plan && !item.requiresModel && item.track !== 'composite' && item.track !== 'generic';
   const defaultPlanWithModel = !plan && isRepairObjective(item.objective) && item.kind !== 'recovery';

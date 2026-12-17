@@ -13,6 +13,7 @@
 
 import { createHash } from 'node:crypto';
 import { getOsDb } from './db.js';
+import { isRepairObjective } from './repair-plan-guard.js';
 
 export type EvidenceClass = 'hit' | 'miss';
 
@@ -22,9 +23,25 @@ export function evidenceClassFor(model: { evidence?: Array<{ provenance?: string
   return evidence.some((entry) => entry.provenance === 'retrieved-memory') ? 'hit' : 'miss';
 }
 
-/** `<item_kind>|<evidence_class>`, the key of both tables. */
-export function beliefSignature(itemKind: string, evidenceClass: EvidenceClass): string {
-  return `${String(itemKind || 'unknown').trim().toLowerCase()}|${evidenceClass}`;
+/**
+ * What kind of work the item is, as far as a plan track is concerned.
+ *
+ * `change` is work whose success condition is that source changed; `produce` is work whose success condition is that
+ * something was produced and recorded. The two have different failure modes and a different plan that can succeed:
+ * a deterministic plan can summarise correctly and still be incapable of repairing anything. A row learned on one
+ * says nothing about the other, which is why this is in the key rather than in a comment.
+ */
+export type ObjectiveType = 'change' | 'produce';
+
+export function objectiveTypeFor(objective: string, itemKind: string | null | undefined): ObjectiveType {
+  const kind = String(itemKind ?? '').trim().toLowerCase();
+  if (kind === 'recovery') return 'change';
+  return isRepairObjective(objective) ? 'change' : 'produce';
+}
+
+/** `<objective_type>|<item_kind>|<evidence_class>`, the key of both tables. */
+export function beliefSignature(objectiveType: ObjectiveType, itemKind: string, evidenceClass: EvidenceClass): string {
+  return `${objectiveType}|${String(itemKind || 'unknown').trim().toLowerCase()}|${evidenceClass}`;
 }
 
 /** The fixed Laplace rule. No free parameter, no tuning step, no configuration. */

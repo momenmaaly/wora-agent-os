@@ -85,6 +85,11 @@ addMemory({ workspaceId: WS2, scope: 'workspace', content: 'failing check reprod
 const m3 = master(WS2, 'chain-control', 'Chain control', { objective: RUN2, kind: 'engineering' });
 const tick3 = await missionRuntimeTick({ workspaceId: WS2, masterId: m3.id, actor: 'demo', execute: false });
 
+/* Run 3: another produce item of the same kind and evidence class, so the same key run 1 wrote under. The row is
+   found and read; whether it changes anything is a separate question from whether it is visible. */
+const m4 = master(WS, 'chain-run3', 'Chain run 3', { objective: 'Summarize the supplier onboarding checklist and list its open questions', kind: 'engineering' });
+const tick4 = await missionRuntimeTick({ workspaceId: WS, masterId: m4.id, actor: 'demo', execute: false });
+
 const routeLines = traced.filter((line) => line.startsWith('ROUTE '));
 const parseRoute = (line: string | undefined) => (line ? JSON.parse(line.slice(6)) as Record<string, unknown> : null);
 const routes = routeLines.map(parseRoute);
@@ -112,6 +117,12 @@ const report: Record<string, unknown> = {
     mission_id: tick2.missionId ?? null,
     route: routes[1] ?? null,
   },
+  run3_same_key: {
+    action: tick4.action,
+    reason: tick4.reason ?? null,
+    mission_id: tick4.missionId ?? null,
+    route: routes[3] ?? null,
+  },
   control: {
     action: tick3.action,
     reason: tick3.reason ?? null,
@@ -119,12 +130,20 @@ const report: Record<string, unknown> = {
     route: routes[2] ?? null,
   },
 };
+report['keys'] = {
+  written_by_run1: afterRun1.map((row) => String(row['signature'])),
+  looked_for_by_run2: (routes[1]?.['belief'] as Record<string, unknown> | null)?.['signature'] ?? null,
+  looked_for_by_control: (routes[2]?.['belief'] as Record<string, unknown> | null)?.['signature'] ?? null,
+  looked_for_by_run3: (routes[3]?.['belief'] as Record<string, unknown> | null)?.['signature'] ?? null,
+};
 report['chain'] = {
   row_written_by_finalisation: before.length === 0 && afterRun1.length === 1 && String(afterRun1[0]?.['writer']) === 'finalisation',
   row_matches_run1: String(afterRun1[0]?.['last_mission_id'] ?? '') === String(tick1.missionId ?? ''),
   same_signature: (routes[1]?.['belief'] as Record<string, unknown> | null)?.['signature'] === (routes[0]?.['belief'] as Record<string, unknown> | null)?.['signature'],
   belief_acted_on_run2: (routes[1]?.['belief'] as Record<string, unknown> | null)?.['acted'] === true,
   route_changed_vs_control: routes[1]?.['route'] !== routes[2]?.['route'],
+  same_key_row_found_for_run3: (routes[3]?.['belief'] as Record<string, unknown> | null)?.['decisionSource'] === 'measured',
+  run3_row_changed_the_route: (routes[3]?.['belief'] as Record<string, unknown> | null)?.['acted'] === true,
   control_decision_source: (routes[2]?.['belief'] as Record<string, unknown> | null)?.['decisionSource'] ?? null,
 };
 
