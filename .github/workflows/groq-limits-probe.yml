@@ -1,0 +1,131 @@
+# S2 - the limits verification: three calls against groq, on a pinned checkout.
+#
+# This workflow exists to make the provider tell us its own limits, and nothing else. It changes
+# nothing, merges nothing, and runs only by hand. The code under test is pinned to 6c61e12 (the
+# pacing branch) rather than to whatever the branch head is, so the headers it prints belong to the
+# build that will use them.
+#
+# The three calls, and what each is for:
+#   1. a successful call, to capture the FULL header set of a 200. If the provider names a
+#      token window there, the pre-call ledger has something to read and the drain can pace before
+#      it is refused. Every header is printed, not the three we guessed at, so a different naming
+#      scheme shows up as itself rather than as a null.
+#   2. the same call again after ~30 seconds, to see whether remaining tokens moved by what we
+#      spent and whether the reset is a fixed minute or rolling.
+#   3. a third call immediately after, timed to be refused, to capture the 429's own headers. The
+#      chain line keeps 200 characters of a body and the body is cut exactly where the answer
+#      would be, so this is the one fact we have never had.
+#
+# Three calls, then stop. A refusal on a daily cap instead of the minute window is itself the
+# answer: the script says which one it was and stops rather than working around it.
+name: Groq limits probe (S2)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  s2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      # The catalogue is read through db.ts, whose default is a real store. Nothing here needs one.
+      WORA_OS_DB: ':memory:'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6c61e12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+
+      - name: Install api-server dependencies
+        working-directory: api-server
+        run: npm ci
+
+      - name: Three calls, full headers, nothing else
+        working-directory: api-server
+        run: |
+          set -u
+          if [ -z "${GROQ_API_KEY:-}" ]; then
+            echo "::error::GROQ_API_KEY is not set in this job; the probe cannot run"
+            exit 1
+          fi
+          cat > s2-probe.mts <<'SCRIPT'
+          import { buildPlannerMessages } from './src/os/planner.js';
+          import { noteProviderResponse, planPacing, printPlannerPacing, resetPlannerPacing } from './src/os/planner-pacing.js';
+
+          const MODEL = 'openai/gpt-oss-120b';
+          const PROVIDER = 'groq';
+          const OBJECTIVE = 'Repair the defect in src/os/queue-block.ts: the drain reports budgetMs 120000 while '
+            + 'spentMs is 141592, so the budget reading and the clock disagree. The failing test is src/os/drain-budget.test.ts.';
+
+          resetPlannerPacing();
+          const { system, user } = buildPlannerMessages(OBJECTIVE, 'wora-preview', { compact: true });
+          const promptTokensEst = Math.ceil((system.length + user.length) / 4);
+          const maxTokens = 512;
+          console.log(`S2_PROMPT ${JSON.stringify({ chars: system.length + user.length, promptTokensEst, maxTokens, compact: true })}`);
+
+          const headers: Record<string, string> = {
+            'content-type': 'application/json',
+            authorization: `Bearer ${process.env['GROQ_API_KEY'] ?? ''}`,
+          };
+          const payload = JSON.stringify({
+            model: MODEL,
+            messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+            temperature: 0.1,
+            max_tokens: maxTokens,
+            response_format: { type: 'json_object' },
+          });
+
+          async function call(n: number): Promise<{ status: number; waitMs: number; refusal: string | null }> {
+            const decision = planPacing(PROVIDER, MODEL, promptTokensEst + maxTokens, process.env);
+            console.log(`S2_BEFORE ${JSON.stringify({ call: n, plannedWaitMs: decision.waitMs, reason: decision.reason, refusal: decision.refusal })}`);
+            const started = Date.now();
+            const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+              method: 'POST', headers, body: payload, signal: AbortSignal.timeout(60_000),
+            });
+            const latencyMs = Date.now() - started;
+            const text = await response.text();
+            const all: Record<string, string> = {};
+            response.headers.forEach((value, key) => { all[key] = value; });
+            noteProviderResponse(PROVIDER, MODEL, all, promptTokensEst + maxTokens);
+            let usage: unknown = null;
+            let kind = '';
+            try {
+              const body = JSON.parse(text) as { usage?: unknown; error?: { message?: string } };
+              usage = body.usage ?? null;
+              const message = String(body.error?.message ?? '');
+              if (/tokens per day|\(TPD\)/iu.test(message)) kind = 'daily-cap';
+              else if (/tokens per minute|\(TPM\)/iu.test(message)) kind = 'minute-window';
+              else if (message) kind = 'other';
+            } catch { kind = 'unparseable'; }
+            console.log(`S2_CALL ${JSON.stringify({ call: n, status: response.status, ok: response.ok, latencyMs, kind, headers: all, usage, bodyFirst500: text.slice(0, 500) })}`);
+            printPlannerPacing(`after call ${n}`);
+            return { status: response.status, waitMs: decision.waitMs, refusal: decision.refusal };
+          }
+
+          const first = await call(1);
+          if (first.status === 429) {
+            console.log('S2_STOP the first call was already refused; reporting that instead of working around it');
+          } else {
+            console.log('S2_WAIT 30000ms before the second call, the interval 8,000 tokens per minute implies at this prompt size');
+            await new Promise((resolve) => { setTimeout(resolve, 30_000); });
+            const second = await call(2);
+            if (second.status === 429) {
+              console.log('S2_STOP the second call was refused; that is the minute window seen from the other side');
+            } else {
+              const third = await call(3);
+              console.log(`S2_DONE ${JSON.stringify({ thirdStatus: third.status })}`);
+            }
+          }
+          printPlannerPacing('final');
+          SCRIPT
+          npx tsx s2-probe.mts
+          rm -f s2-probe.mts
