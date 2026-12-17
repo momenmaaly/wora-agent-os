@@ -76,6 +76,23 @@ function main() {
     console.error('usage: planner-probe prompts <packetsDir> <outFile> [workspaceId] | planner-probe score <packetsDir> <responsesDir> <outFile> [workspaceId] --repo-root <dir>');
     process.exit(2);
   }
+  // The probe reads the tool catalogue through planner.js -> db.js, and db.js defaults to
+  // <cwd>/data/wora-os.db when WORA_OS_DB is unset. That is the real store the blocks read, so a
+  // benchmark run without the variable does not fail - it opens the ledger it is meant to be
+  // measuring. Measured on 17 December: such a run left the file's bytes identical and changed no
+  // row in any of its 95 tables, but it created data/wora-os.db-wal and data/wora-os.db-shm beside
+  // it and moved its mtime, which is enough to say opening it is not read-only in fact.
+  // A benchmark must not be one forgotten variable away from the live store, so this refuses
+  // before anything is opened rather than after.
+  const storeEnv = (process.env['WORA_OS_DB'] ?? '').trim();
+  if (!storeEnv) {
+    console.error(
+      'WORA_OS_DB is not set. The probe reads the tool catalogue through db.ts, whose default is '
+      + '<cwd>/data/wora-os.db - the store the blocks read. Set WORA_OS_DB=:memory: for a benchmark run '
+      + '(the catalogue is identical: 60 tools, 4 writable) or point it at a copy. Refusing rather than opening the live store.',
+    );
+    process.exit(2);
+  }
   const packets = readPackets(packetsDir);
   const facts = catalogFacts(workspaceId);
 
