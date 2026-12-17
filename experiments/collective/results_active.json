@@ -1,0 +1,1234 @@
+{
+ "cap_per_family": 120000,
+ "heldout": {
+  "communicating_active_seq": {
+   "arm": "communicating_active_seq",
+   "fit_count_uncounted_signatures": 28,
+   "oracle_queries": 57,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 183823,
+   "pooled": 1.0,
+   "rows": [
+    {
+     "family": "mod7*abs-3+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "2mod5+abs+4",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 5,
+     "solved": 1
+    },
+    {
+     "family": "abs-3*mod7",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "abs+4*mod5",
+     "oracle_queries": 8,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "2mod9+abs+3",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 5,
+     "solved": 1
+    },
+    {
+     "family": "abs+3*mod9",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs-3+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+4+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 2,
+     "solved": 1
+    }
+   ],
+   "solved": 8,
+   "wall_s": 0.08167001599997548
+  },
+  "independent_active": {
+   "arm": "independent_active",
+   "fit_count_uncounted_signatures": 59,
+   "oracle_queries": 31,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 864226,
+   "pooled": 0.5375,
+   "rows": [
+    {
+     "family": "mod7*abs-3+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    },
+    {
+     "family": "2mod5+abs+4",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs-3*mod7",
+     "oracle_queries": 1,
+     "out_acc": 0.2,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs+4*mod5",
+     "oracle_queries": 8,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    },
+    {
+     "family": "2mod9+abs+3",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs+3*mod9",
+     "oracle_queries": 1,
+     "out_acc": 0.1,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "mod9*abs-3+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+4+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    }
+   ],
+   "solved": 4,
+   "wall_s": 0.22703710700000101
+  },
+  "pooled_single_union": {
+   "arm": "pooled_single_union",
+   "fit_count_uncounted_signatures": 13,
+   "oracle_queries": 0,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 960000,
+   "pooled": 1.0,
+   "rows": [
+    {
+     "family": "mod7*abs-3+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "2mod5+abs+4",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs-3*mod7",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs+4*mod5",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "2mod9+abs+3",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs+3*mod9",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs-3+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+4+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    }
+   ],
+   "solved": 8,
+   "wall_s": 0.1330100490000632
+  },
+  "pooled_single_union_active_seq": {
+   "arm": "pooled_single_union_active_seq",
+   "fit_count_uncounted_signatures": 8,
+   "oracle_queries": 56,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 205312,
+   "pooled": 1.0,
+   "rows": [
+    {
+     "family": "mod7*abs-3+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 2,
+     "solved": 1
+    },
+    {
+     "family": "2mod5+abs+4",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 5,
+     "solved": 1
+    },
+    {
+     "family": "abs-3*mod7",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "abs+4*mod5",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "2mod9+abs+3",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 5,
+     "solved": 1
+    },
+    {
+     "family": "abs+3*mod9",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs-3+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 2,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+4+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 2,
+     "solved": 1
+    }
+   ],
+   "solved": 8,
+   "wall_s": 0.02616526799999974
+  },
+  "pooled_single_union_twostage": {
+   "arm": "pooled_single_union_twostage",
+   "fit_count_uncounted_signatures": 41,
+   "oracle_queries": 0,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 864205,
+   "pooled": 1.0,
+   "rows": [
+    {
+     "family": "mod7*abs-3+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "2mod5+abs+4",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs-3*mod7",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs+4*mod5",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "2mod9+abs+3",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs+3*mod9",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs-3+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+4+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    }
+   ],
+   "solved": 8,
+   "wall_s": 0.24992638900005204
+  },
+  "shuffled_active_seq": {
+   "arm": "shuffled_active_seq",
+   "fit_count_uncounted_signatures": 72,
+   "oracle_queries": 0,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 864000,
+   "pooled": 0.0625,
+   "rows": [
+    {
+     "family": "mod7*abs-3+1",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "2mod5+abs+4",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs-3*mod7",
+     "oracle_queries": 0,
+     "out_acc": 0.2,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs+4*mod5",
+     "oracle_queries": 0,
+     "out_acc": 0.2,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "2mod9+abs+3",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs+3*mod9",
+     "oracle_queries": 0,
+     "out_acc": 0.1,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "mod9*abs-3+1",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "mod9*abs+4+1",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    }
+   ],
+   "solved": 0,
+   "wall_s": 0.2308547530000169
+  }
+ },
+ "prereg_sha256": "c7821a7be3086d0ab6d9ea3fc90021e7df971b7d52923dc8ba1bd0f7cb2148e3",
+ "replication": {
+  "communicating_active_seq": {
+   "arm": "communicating_active_seq",
+   "fit_count_uncounted_signatures": 24,
+   "oracle_queries": 57,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 227023,
+   "pooled": 1.0,
+   "rows": [
+    {
+     "family": "2mod5+abs+3",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 5,
+     "solved": 1
+    },
+    {
+     "family": "mod5*abs-3+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "mod5*abs+3+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "abs+4*mod9",
+     "oracle_queries": 8,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+3+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "3mod5+abs-3",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 9,
+     "solved": 1
+    },
+    {
+     "family": "abs-3*mod7",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+4+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 2,
+     "solved": 1
+    }
+   ],
+   "solved": 8,
+   "wall_s": 0.05257875699999204
+  },
+  "independent_active": {
+   "arm": "independent_active",
+   "fit_count_uncounted_signatures": 48,
+   "oracle_queries": 40,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 864626,
+   "pooled": 0.65,
+   "rows": [
+    {
+     "family": "2mod5+abs+3",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "mod5*abs-3+1",
+     "oracle_queries": 8,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    },
+    {
+     "family": "mod5*abs+3+1",
+     "oracle_queries": 8,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    },
+    {
+     "family": "abs+4*mod9",
+     "oracle_queries": 8,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+3+1",
+     "oracle_queries": 8,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    },
+    {
+     "family": "3mod5+abs-3",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs-3*mod7",
+     "oracle_queries": 1,
+     "out_acc": 0.2,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "mod9*abs+4+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    }
+   ],
+   "solved": 5,
+   "wall_s": 0.21422982000001412
+  },
+  "pooled_single_union": {
+   "arm": "pooled_single_union",
+   "fit_count_uncounted_signatures": 13,
+   "oracle_queries": 0,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 960000,
+   "pooled": 1.0,
+   "rows": [
+    {
+     "family": "2mod5+abs+3",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod5*abs-3+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod5*abs+3+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs+4*mod9",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+3+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "3mod5+abs-3",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs-3*mod7",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+4+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    }
+   ],
+   "solved": 8,
+   "wall_s": 0.11851008699989052
+  },
+  "pooled_single_union_active_seq": {
+   "arm": "pooled_single_union_active_seq",
+   "fit_count_uncounted_signatures": 8,
+   "oracle_queries": 56,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 270112,
+   "pooled": 1.0,
+   "rows": [
+    {
+     "family": "2mod5+abs+3",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 5,
+     "solved": 1
+    },
+    {
+     "family": "mod5*abs-3+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 2,
+     "solved": 1
+    },
+    {
+     "family": "mod5*abs+3+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 2,
+     "solved": 1
+    },
+    {
+     "family": "abs+4*mod9",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+3+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 2,
+     "solved": 1
+    },
+    {
+     "family": "3mod5+abs-3",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    },
+    {
+     "family": "abs-3*mod7",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+4+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 2,
+     "solved": 1
+    }
+   ],
+   "solved": 8,
+   "wall_s": 0.03370501799997783
+  },
+  "pooled_single_union_twostage": {
+   "arm": "pooled_single_union_twostage",
+   "fit_count_uncounted_signatures": 50,
+   "oracle_queries": 0,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 864250,
+   "pooled": 1.0,
+   "rows": [
+    {
+     "family": "2mod5+abs+3",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod5*abs-3+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod5*abs+3+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs+4*mod9",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+3+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "3mod5+abs-3",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs-3*mod7",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod9*abs+4+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    }
+   ],
+   "solved": 8,
+   "wall_s": 0.23581705300000522
+  },
+  "shuffled_active_seq": {
+   "arm": "shuffled_active_seq",
+   "fit_count_uncounted_signatures": 63,
+   "oracle_queries": 0,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 864000,
+   "pooled": 0.037500000000000006,
+   "rows": [
+    {
+     "family": "2mod5+abs+3",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "mod5*abs-3+1",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "mod5*abs+3+1",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs+4*mod9",
+     "oracle_queries": 0,
+     "out_acc": 0.1,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "mod9*abs+3+1",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "3mod5+abs-3",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs-3*mod7",
+     "oracle_queries": 0,
+     "out_acc": 0.2,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "mod9*abs+4+1",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    }
+   ],
+   "solved": 0,
+   "wall_s": 0.1987478790000523
+  }
+ },
+ "transfer_new_primitives": {
+  "communicating_active_seq": {
+   "arm": "communicating_active_seq",
+   "fit_count_uncounted_signatures": 30,
+   "oracle_queries": 60,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 270502,
+   "pooled": 1.0,
+   "rows": [
+    {
+     "family": "2mod11+abs+6",
+     "oracle_queries": 9,
+     "out_acc": 1.0,
+     "rounds_used": 5,
+     "solved": 1
+    },
+    {
+     "family": "3mod11+abs+6",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 9,
+     "solved": 1
+    },
+    {
+     "family": "2mod11+abs-5",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 5,
+     "solved": 1
+    },
+    {
+     "family": "mod6*abs+2+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "mod11*abs+6+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 2,
+     "solved": 1
+    },
+    {
+     "family": "abs-5*mod4",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "abs+2*mod11",
+     "oracle_queries": 8,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "abs-5*mod11",
+     "oracle_queries": 8,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    }
+   ],
+   "solved": 8,
+   "wall_s": 0.06426916199995958
+  },
+  "independent_active": {
+   "arm": "independent_active",
+   "fit_count_uncounted_signatures": 76,
+   "oracle_queries": 23,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 864539,
+   "pooled": 0.45,
+   "rows": [
+    {
+     "family": "2mod11+abs+6",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "3mod11+abs+6",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "2mod11+abs-5",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "mod6*abs+2+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    },
+    {
+     "family": "mod11*abs+6+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    },
+    {
+     "family": "abs-5*mod4",
+     "oracle_queries": 0,
+     "out_acc": 0.5,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs+2*mod11",
+     "oracle_queries": 1,
+     "out_acc": 0.1,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs-5*mod11",
+     "oracle_queries": 8,
+     "out_acc": 1.0,
+     "rounds_used": 10,
+     "solved": 1
+    }
+   ],
+   "solved": 3,
+   "wall_s": 0.2231258209999396
+  },
+  "pooled_single_union": {
+   "arm": "pooled_single_union",
+   "fit_count_uncounted_signatures": 20,
+   "oracle_queries": 0,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 960000,
+   "pooled": 0.875,
+   "rows": [
+    {
+     "family": "2mod11+abs+6",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 0,
+     "solved": 0
+    },
+    {
+     "family": "3mod11+abs+6",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "2mod11+abs-5",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod6*abs+2+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod11*abs+6+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs-5*mod4",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs+2*mod11",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs-5*mod11",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    }
+   ],
+   "solved": 7,
+   "wall_s": 0.1368953359999523
+  },
+  "pooled_single_union_active_seq": {
+   "arm": "pooled_single_union_active_seq",
+   "fit_count_uncounted_signatures": 12,
+   "oracle_queries": 53,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 292088,
+   "pooled": 0.875,
+   "rows": [
+    {
+     "family": "2mod11+abs+6",
+     "oracle_queries": 9,
+     "out_acc": 1.0,
+     "rounds_used": 5,
+     "solved": 1
+    },
+    {
+     "family": "3mod11+abs+6",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "2mod11+abs-5",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 5,
+     "solved": 1
+    },
+    {
+     "family": "mod6*abs+2+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 2,
+     "solved": 1
+    },
+    {
+     "family": "mod11*abs+6+1",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 2,
+     "solved": 1
+    },
+    {
+     "family": "abs-5*mod4",
+     "oracle_queries": 7,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "abs+2*mod11",
+     "oracle_queries": 8,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    },
+    {
+     "family": "abs-5*mod11",
+     "oracle_queries": 8,
+     "out_acc": 1.0,
+     "rounds_used": 1,
+     "solved": 1
+    }
+   ],
+   "solved": 7,
+   "wall_s": 0.035924871000020175
+  },
+  "pooled_single_union_twostage": {
+   "arm": "pooled_single_union_twostage",
+   "fit_count_uncounted_signatures": 42,
+   "oracle_queries": 0,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 864210,
+   "pooled": 0.875,
+   "rows": [
+    {
+     "family": "2mod11+abs+6",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 0,
+     "solved": 0
+    },
+    {
+     "family": "3mod11+abs+6",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "2mod11+abs-5",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod6*abs+2+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "mod11*abs+6+1",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs-5*mod4",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs+2*mod11",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    },
+    {
+     "family": "abs-5*mod11",
+     "oracle_queries": 0,
+     "out_acc": 1.0,
+     "rounds_used": 0,
+     "solved": 1
+    }
+   ],
+   "solved": 7,
+   "wall_s": 0.254591884999968
+  },
+  "shuffled_active_seq": {
+   "arm": "shuffled_active_seq",
+   "fit_count_uncounted_signatures": 91,
+   "oracle_queries": 0,
+   "point_eval_cap": 960000,
+   "point_evals_spent": 864000,
+   "pooled": 0.0875,
+   "rows": [
+    {
+     "family": "2mod11+abs+6",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "3mod11+abs+6",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "2mod11+abs-5",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "mod6*abs+2+1",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "mod11*abs+6+1",
+     "oracle_queries": 0,
+     "out_acc": 0.0,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs-5*mod4",
+     "oracle_queries": 0,
+     "out_acc": 0.5,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs+2*mod11",
+     "oracle_queries": 0,
+     "out_acc": 0.1,
+     "rounds_used": 10,
+     "solved": 0
+    },
+    {
+     "family": "abs-5*mod11",
+     "oracle_queries": 0,
+     "out_acc": 0.1,
+     "rounds_used": 10,
+     "solved": 0
+    }
+   ],
+   "solved": 0,
+   "wall_s": 0.20486515899995084
+  }
+ }
+}
