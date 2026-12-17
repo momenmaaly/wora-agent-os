@@ -121,9 +121,12 @@ try {
        is counted on its own rather than folded in. */
     atRearmCapDistinctFingerprints: capSummary.distinctFingerprints,
     atRearmCapWithLinkedFinding: capSummary.withLinkedFinding,
-    /* One bucket, not two, and the comment in rearmCapSummary says why: a closed finding's link
-       is cleared, so "never measured" and "measured, then closed" cannot be told apart yet. */
     atRearmCapWithoutLinkedFinding: capSummary.withoutLinkedFinding,
+    /* That one bucket, split. Migration 34 keeps a closed finding's link, so an item measured and
+       then closed is countable apart from an item never measured at all. Items closed before the
+       migration cannot be recovered and stay in neverMeasured, which is why both are printed. */
+    atRearmCapMeasuredThenClosed: capSummary.measuredThenClosed,
+    atRearmCapNeverMeasured: capSummary.neverMeasured,
     streak: {
       headCommit: streak.headCommit,
       counted: streak.counted,

@@ -66,7 +66,7 @@ function openItemFor(workspaceId: string, fingerprint: string): { id: string; st
   const placeholders = OPEN_ITEM_STATUSES.map(() => '?').join(',');
   const row = getOsDb().prepare(
     `SELECT id, status FROM os_master_mission_backlog WHERE workspace_id = ? AND status IN (${placeholders})
-       AND id IN (SELECT backlog_id FROM os_health_findings WHERE workspace_id = ? AND fingerprint = ? AND backlog_id IS NOT NULL) LIMIT 1`,
+       AND id IN (SELECT backlog_id FROM os_health_findings WHERE workspace_id = ? AND fingerprint = ? AND backlog_id IS NOT NULL AND state = 'open') LIMIT 1`,
   ).get(workspaceId, ...OPEN_ITEM_STATUSES, workspaceId, fingerprint) as { id: string; status: string } | undefined;
   return row ?? null;
 }
@@ -75,7 +75,7 @@ function proposalsFor(workspaceId: string, fingerprint: string): number {
   const row = getOsDb().prepare(
     `SELECT COUNT(*) AS n FROM os_master_mission_backlog
        WHERE workspace_id = ? AND requested_by = 'agent'
-         AND id IN (SELECT backlog_id FROM os_health_findings WHERE workspace_id = ? AND fingerprint = ? AND backlog_id IS NOT NULL)`,
+         AND id IN (SELECT backlog_id FROM os_health_findings WHERE workspace_id = ? AND fingerprint = ? AND backlog_id IS NOT NULL AND state = 'open')`,
   ).get(workspaceId, workspaceId, fingerprint) as { n?: number } | undefined;
   return Number(row?.n ?? 0);
 }

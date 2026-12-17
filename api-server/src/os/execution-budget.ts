@@ -32,6 +32,8 @@ export interface ExecutionBudgetSnapshot {
   limits: ExecutionBudget;
   usage: {
     missionsToday: number;
+    /** What the single daily counter is made of, by the tool each mission's tasks ran. */
+    missionsTodayByTool: Record<string, number>;
     taskRunsToday: number;
     aiTokensToday: number;
     researchRuntimeMinutesToday: number;
@@ -305,6 +307,22 @@ export function executionBudgetSnapshot(workspaceId: string, options: { nowMs?: 
   // missions must remain available even when the autonomous loop is stopped.
   const autonomousRequesters = "('autonomy','mission-runtime')";
   const missionsToday = one(`SELECT COUNT(*) AS n FROM os_missions WHERE workspace_id = ? AND requested_by IN ${autonomousRequesters} AND created_at >= ?`, workspaceId, since);
+  /* What the single counter is made of.
+     The cap is one number across every kind of work: a text.extract_summary mission and a repair
+     mission each spend exactly one of the 48. On 17 December 36 of the day's missions went to the
+     summary path and the drain stopped at 48/48 with repair work parked behind it, and neither of
+     us could say what the rest of the 48 were, because the counter does not carry its own
+     composition. This is a GROUP BY over the tool of each mission's tasks - a mission with no
+     tasks is counted as '(no task)'. Measurements only: the cap is not changed by this. */
+  const byToolRows = db.prepare(
+    `SELECT COALESCE(NULLIF(t.tool, ''), '(no task)') AS tool, COUNT(DISTINCT m.id) AS n
+       FROM os_missions m
+       LEFT JOIN os_tasks t ON t.mission_id = m.id
+      WHERE m.workspace_id = ? AND m.requested_by IN ${autonomousRequesters} AND m.created_at >= ?
+      GROUP BY 1 ORDER BY n DESC`,
+  ).all(workspaceId, since) as Array<{ tool?: string; n?: number }>;
+  const missionsTodayByTool: Record<string, number> = {};
+  for (const row of byToolRows) missionsTodayByTool[String(row.tool ?? '(no task)')] = Number(row.n ?? 0);
   const taskRunsToday = one(`SELECT COUNT(*) AS n FROM os_runs r JOIN os_missions m ON m.id = r.mission_id WHERE r.workspace_id = ? AND r.started_at >= ? AND m.requested_by IN ${autonomousRequesters}`, workspaceId, since);
   const usage = db.prepare(`SELECT COALESCE(SUM(input_tokens_est + output_tokens_est), 0) AS tokens, COALESCE(SUM(cost_usd), 0) AS cost
     FROM os_ai_usage WHERE created_at >= ? AND workspace_id = ?`).get(since, workspaceId) as { tokens?: number; cost?: number };
@@ -314,7 +332,7 @@ export function executionBudgetSnapshot(workspaceId: string, options: { nowMs?: 
   const researchRuntimeMs = completedResearchMs + activeResearchMs;
   const streak = consecutiveFailureStreak(workspaceId);
   const usageView = {
-    missionsToday, taskRunsToday,
+    missionsToday, missionsTodayByTool, taskRunsToday,
     aiTokensToday: Number(usage.tokens ?? 0),
     researchRuntimeMinutesToday: Number((researchRuntimeMs / 60_000).toFixed(2)),
     researchRuntimeActiveMinutesToday: Number((activeResearchMs / 60_000).toFixed(2)),

@@ -1183,6 +1183,21 @@ export const MIGRATIONS: Migration[] = [
         END`);
     },
   },
+  /* 34. The link between a health finding and the backlog item it filed is evidence, and it
+     was being deleted when the finding closed: `recordHealthRun` set `backlog_id = NULL`, so an
+     item whose measurement was later closed became indistinguishable from an item that was
+     never measured. That is why 53 items at the re-arm cap could not be accounted for on 17
+     December - one number, two histories. The link stays now, `backlog_closed_at` records when
+     the measurement closed, and a finding that comes back clears both: a returning defect is
+     new work and must not inherit an item that has already been answered. */
+  {
+    version: 34,
+    name: 'health-finding-link-history',
+    up: (db, baseline) => {
+      baseline(db);
+      addColumn(db, 'os_health_findings', 'backlog_closed_at', 'TEXT');
+    },
+  },
 ];
 
 const HISTORICAL_MIGRATION_NAMES: Record<number, string[]> = {

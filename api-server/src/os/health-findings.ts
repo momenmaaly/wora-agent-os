@@ -277,8 +277,17 @@ export function recordHealthRun(input: {
       if (state === 'open') result.opened += 1; else result.flaky += 1;
       return;
     }
-    db.prepare('UPDATE os_health_findings SET state = ?, commit_sha = ?, last_seen_at = ?, detail = ?, closed_at = ? WHERE workspace_id = ? AND fingerprint = ?')
-      .run(state, input.commit, at, failure.detail, state === 'flaky' ? at : null, input.workspaceId, fingerprint);
+    /* A finding that comes back is new work: it must not inherit the item that already answered
+       it, so the link is cleared when a closed finding reopens. The link is kept while it is
+       closed, because it is the only evidence of which item the measurement filed - that is what
+       separates "never measured" from "measured, then closed" at the re-arm cap. */
+    if (state === 'open' && existing.state === 'closed') {
+      db.prepare('UPDATE os_health_findings SET state = ?, commit_sha = ?, last_seen_at = ?, detail = ?, closed_at = ?, backlog_id = NULL, backlog_closed_at = NULL WHERE workspace_id = ? AND fingerprint = ?')
+        .run(state, input.commit, at, failure.detail, null, input.workspaceId, fingerprint);
+    } else {
+      db.prepare('UPDATE os_health_findings SET state = ?, commit_sha = ?, last_seen_at = ?, detail = ?, closed_at = ? WHERE workspace_id = ? AND fingerprint = ?')
+        .run(state, input.commit, at, failure.detail, state === 'flaky' ? at : null, input.workspaceId, fingerprint);
+    }
     if (state === 'flaky') result.flaky += 1;
     else if (existing.state !== 'open') result.opened += 1;
     else result.refreshed += 1;
@@ -288,9 +297,12 @@ export function recordHealthRun(input: {
   for (const failure of input.flaky) write(failure, 'flaky');
   for (const row of known.values()) {
     if (row.state === 'closed' || seen.has(row.fingerprint)) continue;
-    // The link goes with it: an item that closed and later comes back is new work, not
-    // a second use of an item that has already been answered.
-    db.prepare("UPDATE os_health_findings SET state = 'closed', closed_at = ?, backlog_id = NULL WHERE workspace_id = ? AND fingerprint = ?").run(at, input.workspaceId, row.fingerprint);
+    /* The link stays, and the close is recorded beside it. It used to be cleared, which made an
+       item whose measurement closed look exactly like an item that was never measured: 53 items
+       at the re-arm cap on 17 December were one bucket holding both histories. The item is not
+       reused while the finding is closed - `openItemFor` and `proposalsFor` both require an open
+       finding, and a finding that reopens clears this link in `write` above. */
+    db.prepare("UPDATE os_health_findings SET state = 'closed', closed_at = ?, backlog_closed_at = ? WHERE workspace_id = ? AND fingerprint = ?").run(at, at, input.workspaceId, row.fingerprint);
     result.closed += 1;
   }
   return result;

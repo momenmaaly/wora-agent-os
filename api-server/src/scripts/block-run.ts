@@ -314,6 +314,17 @@ async function main(): Promise<void> {
       if (!budgetWorkspace) throw new Error('WORA_OS_WORKSPACE_ID is not set, so no workspace usage could be read');
       const budget = executionBudgetSnapshot(budgetWorkspace);
       budgetReading = { workspaceId: budgetWorkspace, missionsToday: budget.usage.missionsToday, maxMissionsPerDay: budget.limits.maxMissionsPerDay };
+      /* The counter next to its own composition. The 48/48 stop says how many missions were spent;
+         it never said on what, and on 17 December that left a real question - whether a summary
+         should cost one of 48 - unanswerable from the log. Printed every block, before the drain,
+         so the number and its makeup are read from the same moment. */
+      console.log(`MISSION_COUNTER ${JSON.stringify({
+        workspaceId: budgetWorkspace,
+        dbPath: DB,
+        missionsToday: budget.usage.missionsToday,
+        maxMissionsPerDay: budget.limits.maxMissionsPerDay,
+        byTool: budget.usage.missionsTodayByTool,
+      })}`);
       console.log(`BUDGET ${JSON.stringify({
         workspaceId: budgetWorkspace,
         // The store this reading came from. Block 40's two readings could not be compared

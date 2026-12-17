@@ -108,7 +108,16 @@ export function rearmCapCount(workspaceId: string): number {
  * finding has no fingerprint, and is counted separately rather than folded into the distinct
  * count as if it were one.
  */
-export function rearmCapSummary(workspaceId: string): { atCap: number; withLinkedFinding: number; distinctFingerprints: number; withoutLinkedFinding: number } {
+export function rearmCapSummary(workspaceId: string): {
+  atCap: number;
+  withLinkedFinding: number;
+  distinctFingerprints: number;
+  withoutLinkedFinding: number;
+  /** Items whose measurement was taken and then closed: the link survives, marked closed. */
+  measuredThenClosed: number;
+  /** Items with no measurement at all: no finding has ever pointed at them. */
+  neverMeasured: number;
+} {
   const db = getOsDb();
   const atCap = Number((db.prepare(
     "SELECT COUNT(*) AS n FROM os_master_mission_backlog WHERE workspace_id = ? AND status = 'blocked' AND rearm_count >= ?",
@@ -117,19 +126,32 @@ export function rearmCapSummary(workspaceId: string): { atCap: number; withLinke
     `SELECT COUNT(DISTINCT h.fingerprint) AS prints, COUNT(*) AS items
        FROM os_health_findings h
        JOIN os_master_mission_backlog b ON b.id = h.backlog_id
-      WHERE h.workspace_id = ? AND b.status = 'blocked' AND b.rearm_count >= ?`,
+      WHERE h.workspace_id = ? AND b.status = 'blocked' AND b.rearm_count >= ?
+        AND h.state = 'open' AND h.backlog_closed_at IS NULL`,
   ).get(workspaceId, REARM_CAP) as { prints?: number; items?: number } | undefined;
   const withLinkedFinding = Number(linked?.items ?? 0);
-  /* The rest cannot be split any further, and that is itself the finding: recordHealthRun
-     clears a finding's backlog_id when the finding closes, so an item whose measurement was
-     later closed looks exactly like an item that was never measured at all. Until the close
-     path keeps the link and marks it stale, "never measured" and "measured, then closed" are
-     one bucket, and this count is the honest size of it. */
+  /* The two histories that used to be one number.
+     Until 17 December `recordHealthRun` cleared a finding's backlog_id when the finding closed, so
+     an item whose measurement was taken and closed looked exactly like an item nobody had ever
+     measured - 53 items at the cap, and no way to tell which was which. Migration 34 keeps the
+     link and records `backlog_closed_at`, so the split below is now countable rather than
+     asserted. Items closed before that migration have no link to recover; they are counted as
+     neverMeasured and the number stays honest about it rather than guessing. */
+  const closedLink = db.prepare(
+    `SELECT COUNT(*) AS items
+       FROM os_health_findings h
+       JOIN os_master_mission_backlog b ON b.id = h.backlog_id
+      WHERE h.workspace_id = ? AND b.status = 'blocked' AND b.rearm_count >= ?
+        AND h.backlog_closed_at IS NOT NULL`,
+  ).get(workspaceId, REARM_CAP) as { items?: number } | undefined;
+  const measuredThenClosed = Number(closedLink?.items ?? 0);
   return {
     atCap,
     withLinkedFinding,
     distinctFingerprints: Number(linked?.prints ?? 0),
     withoutLinkedFinding: Math.max(0, atCap - withLinkedFinding),
+    measuredThenClosed,
+    neverMeasured: Math.max(0, atCap - withLinkedFinding - measuredThenClosed),
   };
 }
 const TIMEOUT_BLOCKER = /timed out after \d+ ms and was killed/u;

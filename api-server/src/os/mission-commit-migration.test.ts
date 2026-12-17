@@ -77,7 +77,7 @@ test('opening a restored store adds the commit column and the streak query works
 
   const db = getOsDb();
   try {
-    assert.equal(Number((db.prepare('PRAGMA user_version').get() as { user_version?: number }).user_version ?? 0), 33, 'the restored store must be migrated to this build');
+    assert.equal(Number((db.prepare('PRAGMA user_version').get() as { user_version?: number }).user_version ?? 0), 34, 'the restored store must be migrated to this build');
     assert.ok(columnsOf(DB, 'os_missions').includes('commit_sha'), 'the restored store must gain the commit column');
     assert.ok(migrationStatus(db).applied.some((migration) => migration.version === 30 && migration.name === 'mission-commit-sha'), 'the column arrives as a recorded migration, not as a side effect');
 
