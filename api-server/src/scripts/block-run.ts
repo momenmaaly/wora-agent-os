@@ -42,7 +42,7 @@ import {
 } from '../os/block-state.js';
 
 import { drainBudgetFor } from '../os/drain-budget.js';
-import { executionBudgetSnapshot } from '../os/execution-budget.js';
+import { readBlockBudget } from '../os/store-identity.js';
 import { childEnv } from '../os/child-env.js';
 
 const selfTest = process.argv.includes('--self-test');
@@ -50,6 +50,13 @@ const selfTest = process.argv.includes('--self-test');
 let budgetReading: { workspaceId: string; missionsToday: number; maxMissionsPerDay: number } | null = null;
 const DIR = process.env['WORA_BLOCK_DIR'] ?? path.join(os.tmpdir(), 'wora-block');
 const DB = path.join(DIR, 'wora-os.db');
+/* This process reads the budget itself, and the budget reader opens whatever WORA_OS_DB names. Every child this
+   script spawns is given WORA_OS_DB=DB explicitly; without this line the parent was the one process in the block
+   reading the default store at <cwd>/data/wora-os.db, which SQLite created empty, and it printed every counter at
+   zero with allowed:true beside a drain that read 48 missions from the real store. The assignment cannot help if an
+   imported module opened the store before this line ran, which is why the reading below also refuses a store that
+   is not this one rather than trusting the environment. */
+process.env['WORA_OS_DB'] = process.env['WORA_OS_DB']?.trim() || DB;
 const STATE_FILE = path.join(DIR, 'block-state.json');
 const BUDGET_MINUTES = Number(process.env['WORA_BLOCK_MINUTES'] ?? '330') || 330;
 const MAX_MISSIONS = Math.max(1, Number(process.env['WORA_BLOCK_MAX_MISSIONS'] ?? '24') || 24);
@@ -312,13 +319,24 @@ async function main(): Promise<void> {
     const budgetWorkspace = (process.env['WORA_OS_WORKSPACE_ID'] ?? '').trim();
     try {
       if (!budgetWorkspace) throw new Error('WORA_OS_WORKSPACE_ID is not set, so no workspace usage could be read');
-      const budget = executionBudgetSnapshot(budgetWorkspace);
+      /* The reading is taken only from the store this block uses. A reading from any other store is reported as
+         unavailable, never as a zeroed budget: an empty store the block is not using is not an unspent budget, and
+         a guard that cannot tell "nothing has happened" from "I cannot see what has happened" is the defect. */
+      const reading = readBlockBudget(DB, budgetWorkspace);
+      if (!reading.ok) {
+        console.log(`BUDGET_UNAVAILABLE ${JSON.stringify({
+          workspaceId: budgetWorkspace, intendedDbPath: DB, openedDbPath: reading.openedStore,
+          error: reading.reason.slice(0, 300),
+        })}`);
+        return undefined;
+      }
+      const budget = reading.snapshot;
       budgetReading = { workspaceId: budgetWorkspace, missionsToday: budget.usage.missionsToday, maxMissionsPerDay: budget.limits.maxMissionsPerDay };
       console.log(`BUDGET ${JSON.stringify({
         workspaceId: budgetWorkspace,
-        // The store this reading came from. Block 40's two readings could not be compared
-        // because only one of them was printed and neither named its store.
-        dbPath: DB,
+        /* The store this reading came from, read from the handle that produced it rather than from the path the
+           block meant to use. Those were different in block 57 and the line looked correct anyway. */
+        dbPath: reading.openedStore, intendedDbPath: DB,
         missionsToday: budget.usage.missionsToday, maxMissionsPerDay: budget.limits.maxMissionsPerDay,
         taskRunsToday: budget.usage.taskRunsToday, maxTaskRunsPerDay: budget.limits.maxMissionsPerDay * budget.limits.maxTaskRunsPerMission,
         aiTokensToday: budget.usage.aiTokensToday, maxAiTokensPerDay: budget.limits.maxAiTokensPerDay,

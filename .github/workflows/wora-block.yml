@@ -282,6 +282,9 @@ jobs:
         id: block
         working-directory: api-server
         env:
+          # The store this block restored and every child of it reads. Without this the block's own process fell
+          # back to <cwd>/data/wora-os.db, an empty store, and printed a zeroed budget with allowed:true.
+          WORA_OS_DB: ${{ runner.temp }}/wora-block/wora-os.db
           WORA_BLOCK_DIR: ${{ runner.temp }}/wora-block
           # A repair's candidates run as a wave, one lane each, when the item came from a
           # health finding (its failing test's name is what a lane compares) and there is a
