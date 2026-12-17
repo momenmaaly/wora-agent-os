@@ -43,6 +43,14 @@ export interface ReconciledApproval {
   reason: string;
   /** The fresh approval raised by a renewal, when there was one. */
   renewedApprovalId?: string;
+  /**
+   * True when the row expired before any notice reached the owner.
+   *
+   * `waiting` covers two different facts: he was asked and has not answered, and he was never
+   * asked at all. A caller that adds them together reports one number for two situations, which
+   * is how two items from 9 December sat parked for eight days with nothing saying why.
+   */
+  unannounced?: boolean;
 }
 
 interface RenewalState {
@@ -96,6 +104,54 @@ function blockItem(input: {
     .run(currentCommit(), now, input.workspaceId, input.missionId);
   recordEvent(input.item?.masterId ?? null, input.workspaceId, input.event, { missionId: input.missionId, approvalId: input.approvalId, reason: input.reason }, input.item?.id ?? null);
   audit(db, { workspaceId: input.workspaceId, actor: input.actor, action: input.event, subject: input.missionId, detail: { approvalId: input.approvalId, backlogId: input.item?.id ?? null, reason: input.reason } });
+}
+
+/**
+ * The one record the unannounced branch was missing.
+ *
+ * Written once per approval. Reconcile runs on every drain tick, so an event per tick would bury
+ * the record it exists to leave; the check is on the events table, keyed by the approval id,
+ * rather than on a second store that could drift from it. When the mission has no master item
+ * there is no events row to write, so the audit row alone carries it - and the same dedupe
+ * applies to that.
+ */
+function recordUnannouncedExpiry(input: {
+  workspaceId: string; missionId: string; approvalId: string; masterId: string | null;
+  backlogId: string | null; expiresAt: string | null; actor: string; reason: string;
+}): void {
+  const db = getOsDb();
+  const already = input.masterId
+    ? db.prepare("SELECT 1 FROM os_master_mission_events WHERE workspace_id = ? AND event = 'approval.expired_unannounced' AND detail LIKE ? LIMIT 1")
+      .get(input.workspaceId, `%${input.approvalId}%`)
+    : db.prepare("SELECT 1 FROM os_audit WHERE workspace_id = ? AND action = 'approval.expired_unannounced' AND subject = ? AND detail LIKE ? LIMIT 1")
+      .get(input.workspaceId, input.missionId, `%${input.approvalId}%`);
+  if (already) return;
+  recordEvent(input.masterId, input.workspaceId, 'approval.expired_unannounced', {
+    missionId: input.missionId, approvalId: input.approvalId, backlogId: input.backlogId,
+    expiresAt: input.expiresAt, reason: input.reason,
+  }, input.backlogId);
+  audit(db, { workspaceId: input.workspaceId, actor: input.actor, action: 'approval.expired_unannounced', subject: input.missionId, detail: { approvalId: input.approvalId, backlogId: input.backlogId, expiresAt: input.expiresAt, reason: input.reason } });
+}
+
+/**
+ * Missions parked on an approval that expired before it was ever announced.
+ *
+ * Read-only, and separate from the reconcile result on purpose: reconcile only sees missions in
+ * `awaiting_approval` that the tick happens to walk, and this answers the question a reader asks
+ * of the block line - how much work is sitting in the one state nothing else counts.
+ */
+export function parkedOnUnannouncedExpiry(workspaceId: string): Array<{ missionId: string; approvalId: string; backlogId: string | null; expiresAt: string | null; itemStatus: string | null }> {
+  const rows = getOsDb().prepare(`SELECT m.id AS mission_id, a.id AS approval_id, b.id AS backlog_id, a.expires_at, b.status AS item_status
+      FROM os_missions m
+      JOIN os_approvals a ON a.mission_id = m.id AND a.workspace_id = m.workspace_id
+      LEFT JOIN os_master_mission_backlog b ON b.mission_id = m.id AND b.workspace_id = m.workspace_id
+     WHERE m.workspace_id = ? AND m.status = 'awaiting_approval'
+       AND (a.status = 'expired' OR (a.expires_at IS NOT NULL AND trim(a.expires_at) <> '' AND julianday(a.expires_at) <= julianday('now')))
+     ORDER BY a.expires_at ASC`).all(workspaceId) as Array<{ mission_id: string; approval_id: string; backlog_id?: string | null; expires_at?: string | null; item_status?: string | null }>;
+  return rows.map((row) => ({
+    missionId: String(row.mission_id), approvalId: String(row.approval_id),
+    backlogId: row.backlog_id ?? null, expiresAt: row.expires_at ?? null, itemStatus: row.item_status ?? null,
+  }));
 }
 
 /**
@@ -158,9 +214,17 @@ export function reconcileApprovals(input: { workspaceId: string; actor?: string;
          no way to understand, and it would do it silently. The two approvals from
          9 December are exactly this case, and they stay as they are. */
       if (!announcedApprovalIds(input.workspaceId).includes(approval.id)) {
+        const reason = 'expired before any notice reached the owner, so it is reported and left alone rather than re-asked';
+        /* The row is retired and this branch changes no status - it is the one case where the
+           system looked at the mission on every tick and recorded nothing, so the mission read as
+           parked for no reason. Record it once, with the fact and not a verdict: whether the notice
+           never went or he simply did not answer is not something this branch can know. Written
+           once per approval, because reconcile runs on every drain tick and an event per tick
+           would bury the record it exists to leave. */
+        recordUnannouncedExpiry({ workspaceId: input.workspaceId, missionId: mission.id, approvalId: approval.id, masterId: item?.masterId ?? null, backlogId: item?.id ?? null, expiresAt: approval.expiresAt, actor, reason });
         results.push({
           missionId: mission.id, approvalId: approval.id, backlogId: item?.id ?? null, outcome: 'waiting',
-          reason: 'expired before any notice reached him, so it is reported and left alone rather than re-asked',
+          reason, unannounced: true,
         });
         continue;
       }

@@ -163,7 +163,8 @@ export interface MissionRuntimeTickResult {
   model: ModelReadiness;
   reconciled: { expiredTaskLeases: number; expiredMissionLeases: number; completed: number; failed: number; retried: number; recovered: number; resumed: number };
   /** What the reconcile did with missions parked on an approval this tick. */
-  approvals: { resumed: number; blocked: number; renewed: number; waiting: number };
+  /** `waiting` is split: a question he can still answer, and one that expired before he was told. */
+  approvals: { resumed: number; blocked: number; renewed: number; waiting: number; waitingUnannounced: number };
 }
 
 const TERMINAL: BacklogStatus[] = ['completed', 'failed', 'blocked', 'cancelled'];
@@ -902,7 +903,7 @@ export async function missionRuntimeTick(input: {
     schemaVersion: MISSION_RUNTIME_SCHEMA_VERSION, generatedAt: nowIso(), workspaceId, masterId: master?.id ?? null,
     acted: false, action: 'none', reason: 'no active master mission', backlogId: null, missionId: null, nextBacklogId: null,
     budget: null, model, reconciled: { expiredTaskLeases: 0, expiredMissionLeases: 0, completed: 0, failed: 0, retried: 0, recovered: 0, resumed: 0 },
-    approvals: { resumed: 0, blocked: 0, renewed: 0, waiting: 0 },
+    approvals: { resumed: 0, blocked: 0, renewed: 0, waiting: 0, waitingUnannounced: 0 },
   };
   if (!master) return base;
   if (master.status !== 'active') return { ...base, reason: `master mission is ${master.status}` };
@@ -917,6 +918,10 @@ export async function missionRuntimeTick(input: {
     blocked: approvalResults.filter((entry) => entry.outcome === 'blocked').length,
     renewed: approvalResults.filter((entry) => entry.outcome === 'renewed').length,
     waiting: approvalResults.filter((entry) => entry.outcome === 'waiting').length,
+    /* Of the waiting, the ones he was never told about. Counted separately because the two mean
+       different things: one is a question in front of him, the other is work parked in a state
+       nothing reports. */
+    waitingUnannounced: approvalResults.filter((entry) => entry.outcome === 'waiting' && entry.unannounced === true).length,
   };
   const reconciled = { ...reconcileMaster(workspaceId, master, actor), expiredTaskLeases, expiredMissionLeases };
   const budget = executionBudgetSnapshot(workspaceId);

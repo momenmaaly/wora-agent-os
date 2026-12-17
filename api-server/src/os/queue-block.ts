@@ -56,6 +56,8 @@ export interface QueueTick {
   backlogId: string | null;
   missionId: string | null;
   reconciled: Record<string, number>;
+  /** What the approval reconcile did on this tick, kept rather than dropped. */
+  approvals: Record<string, number>;
 }
 
 export interface DrainResult {
@@ -68,6 +70,8 @@ export interface DrainResult {
   blockedBy: string | null;
   /** The item the machine proposed for itself, when the queue had nothing else to take. */
   proposed: ProposalOutcome | null;
+  /** Approval reconcile outcomes summed over the drain's ticks. */
+  approvals: Record<string, number>;
 }
 
 /** The statuses a drain can still act on. Exported so a caller measures the queue the same way this does. */
@@ -380,6 +384,7 @@ export async function drainQueue(input: {
   }
   const before = readQueue(input.workspaceId);
   const ticks: QueueTick[] = [];
+  const approvals: Record<string, number> = {};
   let stoppedBecause = 'nothing left to do';
   /* A tick that blocks an item for a reason the block cannot clear - no model, no budget,
      resource pressure - must not spend the next tick on the next item to block it too.
@@ -393,6 +398,12 @@ export async function drainQueue(input: {
     if (!queue.items.some((item) => OPEN_STATUSES.has(item.status))) { stoppedBecause = 'the queue has nothing pending, ready or running'; break; }
     if (Date.now() - startedAt > budgetMs) { stoppedBecause = `budget of ${budgetMs} ms spent`; break; }
     const result = await missionRuntimeTick({ workspaceId: input.workspaceId, masterId: queue.masterId ?? undefined, actor: input.actor, execute });
+    /* The runtime tick reconciles approvals on every tick and used to drop the result here, so
+       the one number a reader needed - how much work is parked on an approval nobody answered -
+       was computed every tick and never printed. */
+    for (const [key, value] of Object.entries(result.approvals ?? {})) {
+      approvals[key] = Number(approvals[key] ?? 0) + Number(value ?? 0);
+    }
     ticks.push({
       tick,
       action: result.action,
@@ -400,6 +411,7 @@ export async function drainQueue(input: {
       backlogId: result.backlogId,
       missionId: result.missionId,
       reconciled: { ...result.reconciled },
+      approvals: { ...(result.approvals ?? {}) },
     });
     if (result.action === 'blocked' && permanentBlock(String(result.reason ?? ''))) {
       blockedBy = String(result.reason ?? '').slice(0, 200);
@@ -411,7 +423,7 @@ export async function drainQueue(input: {
   const after = readQueue(input.workspaceId);
   const wasOpen = before.items.some((item) => OPEN_STATUSES.has(item.status));
   const stillOpen = after.items.some((item) => OPEN_STATUSES.has(item.status));
-  return { before, after, ticks, drained: wasOpen && !stillOpen, stoppedBecause, blockedBy, proposed };
+  return { before, after, ticks, drained: wasOpen && !stillOpen, stoppedBecause, blockedBy, proposed, approvals };
 }
 
 /** The counts a log may carry: ids, statuses, counts. Never output or reasons. */

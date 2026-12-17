@@ -17,6 +17,7 @@
  *   WORA_QUEUE_BUDGET_MS   the cap for the whole drain (default 120000)
  */
 import { drainQueue, OPEN_STATUSES, summarizeQueue, budgetDisagreement, rearmCapSummary } from '../os/queue-block.js';
+import { parkedOnUnannouncedExpiry } from '../os/approval-reconcile.js';
 import { consecutiveFailureStreak, executionBudgetSnapshot } from '../os/execution-budget.js';
 import { getOsDb } from '../os/db.js';
 import { formatMissionTaskTrace, readMissionTaskTrace } from '../os/mission-plan-trace.js';
@@ -124,6 +125,24 @@ try {
     /* One bucket, not two, and the comment in rearmCapSummary says why: a closed finding's link
        is cleared, so "never measured" and "measured, then closed" cannot be told apart yet. */
     atRearmCapWithoutLinkedFinding: capSummary.withoutLinkedFinding,
+    /* The approval gate, counted rather than dropped. `waitingForAnswer` is a question in front
+       of him; `waitingUnannounced` is work parked on a request that expired before any notice
+       reached him. They used to be one number called `waiting`, which is how two items sat parked
+       from 9 December with nothing saying why. */
+    approvals: (() => {
+      const waiting = Number(result.approvals?.['waiting'] ?? 0);
+      const unannounced = Number(result.approvals?.['waitingUnannounced'] ?? 0);
+      return {
+        resumed: Number(result.approvals?.['resumed'] ?? 0),
+        blocked: Number(result.approvals?.['blocked'] ?? 0),
+        renewed: Number(result.approvals?.['renewed'] ?? 0),
+        waitingForAnswer: Math.max(0, waiting - unannounced),
+        waitingUnannounced: unannounced,
+      };
+    })(),
+    /* The state those counts are a rate of: every mission parked right now on an approval that
+       expired before it was announced, with the item behind it. Ids and timestamps only. */
+    parkedUnannounced: parkedOnUnannouncedExpiry(workspaceId).slice(0, 20),
     streak: {
       headCommit: streak.headCommit,
       counted: streak.counted,

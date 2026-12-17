@@ -23,7 +23,7 @@ mkdirSync(process.env['WORA_WORKSPACE']!, { recursive: true });
 
 const { createApproval, decideApproval, setActionBudget } = await import('./governance.js');
 const { expireStaleApprovals } = await import('./approval-attention.js');
-const { reconcileApprovals } = await import('./approval-reconcile.js');
+const { reconcileApprovals, parkedOnUnannouncedExpiry } = await import('./approval-reconcile.js');
 const { getOsDb: _db } = await import('./db.js');
 const { getOsDb } = await import('./db.js');
 
@@ -212,4 +212,53 @@ test('an unanswered request that is still inside its window is left alone', () =
   assert.equal(missionStatus(seeded.missionId), 'awaiting_approval');
   assert.equal(itemStatus(seeded.backlogId).status, 'running');
   assert.equal(events(seeded.masterId).length, 0);
+});
+
+/**
+ * The record the unannounced branch never left.
+ *
+ * Reconcile looked at these missions on every drain tick and wrote nothing, so the mission read as
+ * parked for no reason and the only evidence was an approval row nobody joins to it. Two items
+ * from 9 December sat in that state for eight days. The fix records the fact once, changes no
+ * status, and makes the count visible.
+ */
+test('an expiry he was never told about leaves one event and one audit, and changes no status', () => {
+  const ws = 'wora-reconcile-unannounced-record';
+  const seeded = seed(ws, { expiresInMinutes: 5 });
+  const later = new Date(Date.now() + 2 * 60 * 60_000);
+  expireStaleApprovals({ workspaceId: ws, now: later });
+
+  reconcileApprovals({ workspaceId: ws, now: later });
+  reconcileApprovals({ workspaceId: ws, now: later });
+  reconcileApprovals({ workspaceId: ws, now: later });
+
+  const recorded = events(seeded.masterId).filter((event) => event.event === 'approval.expired_unannounced');
+  assert.equal(recorded.length, 1, 'recorded once, not once per drain tick');
+  const detail = JSON.parse(recorded[0]!.detail) as { approvalId?: string; reason?: string };
+  assert.equal(detail.approvalId, seeded.approvalId);
+  assert.match(String(detail.reason), /expired before any notice reached the owner/u,
+    'the fact, not a verdict on whose fault it was');
+
+  const audits = getOsDb().prepare("SELECT COUNT(*) AS n FROM os_audit WHERE workspace_id = ? AND action = 'approval.expired_unannounced'").get(ws) as { n: number };
+  assert.equal(Number(audits.n), 1, 'and one audit row, so the action log agrees with the event');
+
+  assert.equal(missionStatus(seeded.missionId), 'awaiting_approval', 'the status is untouched: this only records');
+  assert.equal(itemStatus(seeded.backlogId).status, 'running', 'and the item is untouched');
+});
+
+test('the tick separates a question he can answer from one he was never asked', async () => {
+  const ws = 'wora-reconcile-unannounced-count';
+  const seeded = seed(ws, { expiresInMinutes: 5 });
+  const later = new Date(Date.now() + 2 * 60 * 60_000);
+  expireStaleApprovals({ workspaceId: ws, now: later });
+  const { missionRuntimeTick } = await import('./mission-runtime.js');
+  const result = await missionRuntimeTick({ workspaceId: ws, actor: 'test' });
+  assert.equal(result.approvals.waiting, 1);
+  assert.equal(result.approvals.waitingUnannounced, 1, 'the waiting count is split, not doubled');
+
+  const parked = parkedOnUnannouncedExpiry(ws);
+  assert.equal(parked.length, 1, 'and the mission is named, not only counted');
+  assert.equal(parked[0]!.missionId, seeded.missionId);
+  assert.equal(parked[0]!.approvalId, seeded.approvalId);
+  assert.equal(parked[0]!.itemStatus, 'running');
 });
