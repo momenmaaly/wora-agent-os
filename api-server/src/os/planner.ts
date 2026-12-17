@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { SPECIALIZATIONS, SPECIALIZATION_BY_ID } from './specializations.js';
 import { getTool, listTools } from './tools.js';
+import { noteProviderResponse, paceBeforeCall, parseDurationMs, printPlannerPacing, waitAfterRefusal } from './planner-pacing.js';
 import { ensureSeedAgents, listAgents } from './registry.js';
 import { authorizeTool, resolveCapabilities } from '../extensions/capabilities.js';
 import { recordAiUsage } from './usage.js';
@@ -265,14 +266,16 @@ export async function invokeWithProviderChain(
   let lastError: unknown = null;
   for (const attempt of attempts) {
     try {
-      // Two attempts per provider on a 429 or a 503, with the same backoff the planner uses.
+      // Two attempts per provider on a 503, with the same backoff the planner uses. A 429 is
+      // paced, not retried blindly: invokePaced waits the window the provider named, or falls
+      // through when it named none.
       let reply: ProviderReply | null = null;
       let lastRetryable: unknown = null;
       for (let tryIndex = 1; tryIndex <= 2; tryIndex += 1) {
-        try { reply = await invoke(attempt, system, user); break; }
+        try { reply = await invokePaced(attempt, system, user, invoke, env); break; }
         catch (error) {
           lastRetryable = error;
-          const retryable = error instanceof PlannerHttpError && (error.status === 429 || error.status === 503);
+          const retryable = error instanceof PlannerHttpError && error.status === 503;
           if (!retryable || tryIndex === 2) throw error;
           await new Promise((resolve) => { setTimeout(resolve, 500 * tryIndex); });
         }
@@ -396,9 +399,50 @@ export function buildPlannerMessages(objective: string, workspaceId = 'wora-prev
 export interface ProviderReply { text: string; inputTokens: number | null; outputTokens: number | null }
 
 export class PlannerHttpError extends Error {
-  constructor(readonly status: number, readonly detail: string, readonly timedOut = false) {
+  constructor(
+    readonly status: number,
+    readonly detail: string,
+    readonly timedOut = false,
+    /**
+     * What the provider said about its rate-limit window, when it said anything. A 429 without
+     * these is a provider saying no with no opening time, and the chain falls through rather
+     * than guessing how long to wait.
+     */
+    readonly rate?: { headers: Record<string, string>; retryAfterMs: number | null },
+  ) {
     super(timedOut ? 'Planner provider timed out' : `Planner provider returned HTTP ${status}`);
   }
+}
+
+/**
+ * The wait a provider's own limit demands cannot be paid inside what the block has left. It is
+ * not a provider failure and must not be retried: it is the pacing saying so, with both numbers,
+ * so the block ends on a decision rather than on a workflow timeout.
+ */
+export class PlannerPacingRefusal extends Error {
+  constructor(readonly detail: string) { super(detail); }
+}
+
+function headersToRecord(headers: Headers): Record<string, string> {
+  const record: Record<string, string> = {};
+  headers.forEach((value, key) => { record[key.toLowerCase()] = value; });
+  return record;
+}
+
+/** Google states its opening time in the body as `"retryDelay": "21s"`; the header is often absent. */
+function retryDelayHint(body: string): number | null {
+  const quoted = /"retryDelay"\s*:\s*"([^"]+)"/u.exec(body)?.[1];
+  const hint = quoted ?? /retry in ([0-9.]+m?s)/iu.exec(body)?.[1] ?? null;
+  return hint ? parseDurationMs(hint) : null;
+}
+
+/**
+ * The size a request will spend from the provider's window: the prompt that was measured, plus
+ * the completion budget the request asks for. A window that cannot hold both is not a window
+ * this request fits in, whatever the prompt alone says.
+ */
+function windowCost(system: string, user: string, maxTokens: number): number {
+  return Math.ceil((system.length + user.length) / 4) + maxTokens;
 }
 
 async function readJson(response: Response): Promise<Record<string, unknown>> {
@@ -446,7 +490,13 @@ export async function invokeOpenAiCompatible(
     signal,
     body: JSON.stringify(payload(jsonMode)),
   });
-  if (!response.ok) throw new PlannerHttpError(response.status, (await response.text()).slice(0, 500));
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 500);
+    const headers = headersToRecord(response.headers);
+    noteProviderResponse(cfg.provider, cfg.model, headers, windowCost(system, user, options.maxTokens ?? cfg.maxTokens));
+    throw new PlannerHttpError(response.status, detail, false, { headers, retryAfterMs: retryDelayHint(detail) });
+  }
+  noteProviderResponse(cfg.provider, cfg.model, headersToRecord(response.headers), windowCost(system, user, options.maxTokens ?? cfg.maxTokens));
   const body = await readJson(response);
   const choices = body['choices'] as Array<{ message?: { content?: string } }> | undefined;
   const text = choices?.[0]?.message?.content;
@@ -462,7 +512,13 @@ async function invokeAnthropic(cfg: PlannerConfig, system: string, user: string,
     signal,
     body: JSON.stringify({ model: cfg.model, system, max_tokens: cfg.maxTokens, temperature: 0.1, messages: [{ role: 'user', content: user }] }),
   });
-  if (!response.ok) throw new PlannerHttpError(response.status, (await response.text()).slice(0, 500));
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 500);
+    const headers = headersToRecord(response.headers);
+    noteProviderResponse(cfg.provider, cfg.model, headers, windowCost(system, user, cfg.maxTokens));
+    throw new PlannerHttpError(response.status, detail, false, { headers, retryAfterMs: retryDelayHint(detail) });
+  }
+  noteProviderResponse(cfg.provider, cfg.model, headersToRecord(response.headers), windowCost(system, user, cfg.maxTokens));
   const body = await readJson(response);
   const blocks = body['content'] as Array<{ type?: string; text?: string }> | undefined;
   const text = blocks?.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('');
@@ -497,7 +553,13 @@ async function invokeGoogle(
       },
     }),
   });
-  if (!response.ok) throw new PlannerHttpError(response.status, (await response.text()).slice(0, 500));
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 500);
+    const headers = headersToRecord(response.headers);
+    noteProviderResponse(cfg.provider, cfg.model, headers, windowCost(system, user, options.maxTokens ?? cfg.maxTokens));
+    throw new PlannerHttpError(response.status, detail, false, { headers, retryAfterMs: retryDelayHint(detail) });
+  }
+  noteProviderResponse(cfg.provider, cfg.model, headersToRecord(response.headers), windowCost(system, user, options.maxTokens ?? cfg.maxTokens));
   const body = await readJson(response);
   const candidates = body['candidates'] as Array<{ content?: { parts?: Array<{ text?: string }> } }> | undefined;
   const text = candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('');
@@ -522,6 +584,49 @@ export async function invokeProvider(
       return invokeOpenAiCompatible(cfg, system, user, signal, options);
   }
 }
+
+/**
+ * One provider call, paced.
+ *
+ * Two places the free tier's minute can be honoured instead of wasted:
+ *   - before the call, from what the provider said about its window last time. A request that
+ *     will not fit waits for the reset rather than being sent to be refused. This is the case
+ *     that matters in a drain: the same provider, the same catalogue, one request per item;
+ *   - after a 429, from the opening time the provider names in `retry-after` or its body. The
+ *     wait is taken inside this provider, not by falling to the next one, because a free-tier
+ *     429 means "not now" and the next free tier is on its own minute.
+ *
+ * Either wait is bounded by what the block has left. When it cannot be paid, the refusal is
+ * thrown as a pacing refusal - which stops the chain with both numbers rather than sitting in a
+ * sleep until the workflow kills it.
+ */
+async function invokePaced(
+  cfg: PlannerConfig,
+  system: string,
+  user: string,
+  invoke: (cfg: PlannerConfig, system: string, user: string) => Promise<ProviderReply>,
+  env: NodeJS.ProcessEnv,
+): Promise<ProviderReply> {
+  const cost = windowCost(system, user, cfg.maxTokens);
+  const pace = await paceBeforeCall(cfg.provider, cfg.model, cost, env);
+  if (pace.refusal) throw new PlannerPacingRefusal(pace.refusal);
+  if (pace.waitedMs > 0) printPlannerPacing(`waited ${String(pace.waitedMs)}ms before ${cfg.provider} ${cfg.model}`);
+  try {
+    return await invoke(cfg, system, user);
+  } catch (error) {
+    if (!(error instanceof PlannerHttpError) || error.status !== 429) throw error;
+    const resetMs = parseDurationMs(error.rate?.headers['x-ratelimit-reset-tokens'] ?? null);
+    const waitMs = error.rate?.retryAfterMs ?? resetMs;
+    // No opening time from the provider means no evidence of when this window opens. Falling
+    // through is honest; sleeping a guessed minute is not.
+    if (waitMs == null || waitMs <= 0) throw error;
+    const waited = await waitAfterRefusal(cfg.provider, cfg.model, waitMs, env);
+    if (waited.refusal) throw new PlannerPacingRefusal(waited.refusal);
+    printPlannerPacing(`waited ${String(waited.waitedMs)}ms after HTTP 429 from ${cfg.provider} ${cfg.model}`);
+    return invoke(cfg, system, user);
+  }
+}
+
 
 /** True when an active workspace agent for the specialization can execute the tool
  * (or, for analysis-only tasks, can safely receive the task). */
@@ -655,12 +760,14 @@ export async function runModelPlanner(input: {
  * A transient 503 from the provider used to turn straight into a deterministic
  * plan, which then ran and could end "completed, verified" as if a model had
  * planned it. Retry the transient case a bounded number of times first.
+ *
+ * A 429 is no longer retried here. It used to be retried blindly - three requests at 500ms and
+ * then 1000ms - which is a guess at a window the provider had already described in its headers.
+ * The pacing layer reads that description and waits the amount the provider named, or, when it
+ * named nothing, falls through instead of spending two more requests on the same minute.
  */
 function retryableProviderError(error: unknown): boolean {
-  // 429 is the provider saying "not now", which is exactly what a retry is for; it used to
-  // fall straight through to the deterministic plan, so one rate-limited minute turned every
-  // repair objective in that block into a refused plan.
-  return error instanceof PlannerHttpError && (error.status === 503 || error.status === 429);
+  return error instanceof PlannerHttpError && error.status === 503;
 }
 
 async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user: string): Promise<ProviderReply> {
@@ -676,15 +783,18 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
 }
 
   const invoke = input.invoke ?? invokeProviderWithRetry;
+  const env = input.env ?? process.env;
   const started = Date.now();
   // Primary provider with the full catalog; if it fails, the secondary with the
   // compact one. A plan that comes back from the secondary is still a model
   // plan, so the window must not count it as a fallback.
   const attempts: Array<{ cfg: PlannerConfig; compact: boolean }> = [{ cfg, compact: false }];
-  const secondary = secondaryPlannerConfig(cfg, input.env ?? process.env);
+  const secondary = secondaryPlannerConfig(cfg, env);
   if (secondary) attempts.push({ cfg: secondary, compact: true });
   const chain: PlannerChainStep[] = [];
   let lastFailure: { cfg: PlannerConfig; detail: string; timedOut: boolean } | null = null;
+  /** The pacing refused a wait the block cannot pay for; the chain stops here, with both numbers. */
+  let pacingStop: string | null = null;
 
   // Both plan attempts' errors are kept: the second prompt carries the first set as feedback, and a
   // refusal that reported only the last set would hide what the model was told and ignored.
@@ -697,7 +807,7 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
     const { system, user } = buildPlannerMessages(input.objective, input.workspaceId, { compact: attempt.compact, feedback });
     const promptHash = createHash('sha256').update(`${system}\n${user}`).digest('hex').slice(0, 16);
     try {
-      const reply = await invoke(attempt.cfg, system, user);
+      const reply = await invokePaced(attempt.cfg, system, user, invoke, env);
       const latencyMs = Date.now() - started;
       const inputTokens = reply.inputTokens ?? Math.ceil((system.length + user.length) / 4);
       const outputTokens = reply.outputTokens ?? Math.ceil(reply.text.length / 4);
@@ -753,7 +863,9 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
       };
     } catch (err) {
       const timedOut = err instanceof Error && (err.name === 'TimeoutError' || /timed out/i.test(err.message));
-      const detail = err instanceof PlannerHttpError ? `HTTP ${err.status}${err.detail ? `: ${err.detail}` : ''}` : err instanceof Error ? err.message.slice(0, 300) : String(err);
+      const detail = err instanceof PlannerPacingRefusal
+        ? `paced: ${err.detail}`
+        : err instanceof PlannerHttpError ? `HTTP ${err.status}${err.detail ? `: ${err.detail}` : ''}` : err instanceof Error ? err.message.slice(0, 300) : String(err);
       /* The size of the request that was actually sent, measured here rather than inferred from
          which catalogue was meant to be used. A full-catalogue prompt is ~10,600 tokens and the
          compact one ~3,100, and Groq's free tier caps at 8,000 tokens per minute - so a full
@@ -766,12 +878,20 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
         compact: attempt.compact,
       });
       lastFailure = { cfg: attempt.cfg, detail, timedOut };
+      // A wait the block cannot pay for is a decision, not a provider failure: stop here rather
+      // than letting the next provider pretend the same minute will be different.
+      if (err instanceof PlannerPacingRefusal) { pacingStop = err.detail; break; }
       break;
     }
     }
+    if (pacingStop) break;
   }
 
   const reason: PlannerFallbackReason = lastFailure?.timedOut ? 'provider_timeout' : 'provider_error';
+  /* The pacing numbers, before the chain line, so a reader never has to infer whether a 429 was
+     predictable from our own ledger or arrived without warning. Printed only when a provider was
+     actually called, so a block with no planner traffic stays quiet. */
+  if (chain.length) printPlannerPacing('planner chain');
   /* Every provider that was tried, in order, with its own error - on a line of its own.
      A refusal carries this list joined by '; ' and the block keeps 160 characters of a tick's
      reason, so the second provider's error was always past the cut: on 16 December every
@@ -787,6 +907,7 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
         promptChars: step.promptChars ?? null, promptTokensEst: step.promptTokensEst ?? null, compact: step.compact ?? null,
       })),
       count: chain.length,
+      ...(pacingStop ? { pacingStop } : {}),
     })}`);
   }
   return fallback(
