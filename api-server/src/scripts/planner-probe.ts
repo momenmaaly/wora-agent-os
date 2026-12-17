@@ -64,7 +64,9 @@ function commands(argv: string[]) {
   const [mode, packetsDir, second, third] = argv;
   const workspaceId = third && !third.startsWith('--') ? third : 'wora-preview';
   const repoRootFlag = argv.indexOf('--repo-root');
-  const repoRoot = repoRootFlag === -1 ? process.cwd() : argv[repoRootFlag + 1];
+  // `--repo-root` with no value is a usage error, not an empty root: scoring against
+  // one would report every cited path as missing and call that a grounding failure.
+  const repoRoot = repoRootFlag === -1 ? process.cwd() : (argv[repoRootFlag + 1] ?? '');
   return { mode, packetsDir, second, workspaceId, repoRoot };
 }
 
@@ -108,6 +110,11 @@ function main() {
   }
 
   if (mode === 'score') {
+    if (!repoRoot) {
+      console.error('--repo-root needs a directory. Scoring against an empty root would report every cited path as missing and call that a grounding failure.');
+      process.exit(2);
+    }
+    const root: string = repoRoot;
     const responsesDir = second;
     const outFile = process.argv[5] ?? 'probe-score.json';
     const scored = packets.map((packet) => {
@@ -128,15 +135,22 @@ function main() {
         : (((parsed as { tasks?: Array<{ tool?: string | null; toolInput?: Record<string, unknown> }> }).tasks) ?? []).map((task) => ({ tool: task.tool ?? null, toolInput: task.toolInput ?? {} }));
       const violations = repairPlanViolations(packet.objective, guardTasks);
       const cited: string[] = [];
+      // A cited entry that is not a usable string is counted, never dropped: dropping it
+      // would make the grounding rate look better than the plan was.
+      let citedUnparseable = 0;
+      const addCited = (value: unknown): void => {
+        if (typeof value !== 'string' || !value.trim()) { citedUnparseable += 1; return; }
+        if (!cited.includes(value)) cited.push(value);
+      };
       for (const task of guardTasks) {
         for (const value of Object.values(task.toolInput ?? {})) {
-          if (typeof value === 'string') cited.push(...extractPaths(value));
+          if (typeof value === 'string') for (const found of extractPaths(value)) addCited(found);
         }
       }
-      for (const extra of extractPaths(text)) if (!cited.includes(extra)) cited.push(extra);
+      for (const extra of extractPaths(text)) addCited(extra);
       const missing = cited.filter((relative) => {
-        const full = path.resolve(repoRoot, relative);
-        return !(full === path.resolve(repoRoot) || full.startsWith(`${path.resolve(repoRoot)}${path.sep}`)) || !existsSync(full) || !statSync(full).isFile();
+        const full = path.resolve(root, relative);
+        return !(full === path.resolve(root) || full.startsWith(`${path.resolve(root)}${path.sep}`)) || !existsSync(full) || !statSync(full).isFile();
       });
       const verificationText = validated.tasks
         .map((task) => [task.title, task.detail ?? '', ...task.acceptance, String((task.toolInput as Record<string, unknown>)['command'] ?? '')].join(' \n '))
@@ -150,6 +164,7 @@ function main() {
         tools: guardTasks.map((task) => task.tool),
         can_change_source: guardTasks.some((task) => (task.tool ? toolCanChangeSource(task.tool) : false)),
         cited_paths: [...new Set(cited)].slice(0, 40),
+        cited_unparseable: citedUnparseable,
         missing_paths: [...new Set(missing)].slice(0, 40),
         verification_text: verificationText.slice(0, 4000),
         task_count: guardTasks.length,
