@@ -423,8 +423,16 @@ export class PlannerPacingRefusal extends Error {
   constructor(readonly detail: string) { super(detail); }
 }
 
-function headersToRecord(headers: Headers): Record<string, string> {
+/**
+ * The response's rate-limit headers, when it has any.
+ *
+ * A response without a `headers` object is not an error here: a stubbed fetch in a test has none,
+ * and a transport that is not a browser Response may not either. The pacing then simply learns
+ * nothing from that call, which is the state it starts in.
+ */
+function headersToRecord(headers: { forEach?: (callback: (value: string, key: string) => void) => void } | null | undefined): Record<string, string> {
   const record: Record<string, string> = {};
+  if (!headers || typeof headers.forEach !== 'function') return record;
   headers.forEach((value, key) => { record[key.toLowerCase()] = value; });
   return record;
 }
