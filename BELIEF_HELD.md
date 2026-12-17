@@ -58,6 +58,20 @@ workspace's outcomes move another workspace's decisions, and no other table in t
 every mission. Every other error propagates, because a reader that swallows a real query error returns the
 default and looks exactly like a belief nobody has taught.
 
+## A finding from the shadow validation, recorded and not acted on
+
+The deterministic planner emits the same two-task summarisation plan for almost every non-repair objective.
+"Create a file named artifact-one.txt containing the exact text artifact-one-ok" plans `text.extract_summary`, not a
+write. Ten objectives phrased as file writes all produced the identical two-task plan, and so did objectives about
+statistics, forecasts, routes and verification. Only an objective that reads as a web application produced a plan
+that writes: `text.extract_summary`, `scaffold.webapp`, `security.scan`, `host.exec`.
+
+The consequence for this work: exploratory items are cheap because they are all the same two-task plan, and a
+shadow validation on them validates the cheapest case there is. The consequence beyond it: the deterministic track
+ignores the objective whenever the item is non-repair, which is a statement about the planner and not about the
+belief. It is recorded here because it will otherwise be quoted later as though the planner were reading the
+objective.
+
 ## What has to happen before any of this lands
 
 The exploration decision is a product decision: sending real work down a track chosen to learn rather than to
