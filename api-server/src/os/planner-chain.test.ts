@@ -154,3 +154,35 @@ test('a provider fallback prints every provider it tried, on its own line', asyn
   assert.ok(parsed.count >= 1);
   assert.match(parsed.tried[0]!.error, /HTTP 429/u, 'each provider carries its own error, not a joined string');
 });
+
+test('the chain line carries the measured prompt size sent to each provider', async () => {
+  // A full-catalogue prompt is ~10,600 tokens and the compact one ~3,100, and Groq's free tier
+  // caps at 8,000 tokens per minute - so a full catalogue sent to the fallback is refused before
+  // any model quality could be measured, and that looks exactly like a provider outage. The
+  // measured size on the line is what tells the two apart.
+  const { runModelPlanner, PlannerHttpError } = await import('./planner.js');
+  process.env['WORA_PLANNER_PROVIDER'] = 'google';
+  process.env['WORA_PLANNER_MODEL'] = 'gemini-2.5-flash';
+  process.env['GEMINI_API_KEY'] = 'test-google-key';
+  delete process.env['GROQ_API_KEY'];
+  const lines: string[] = [];
+  const original = console.log;
+  console.log = (line?: unknown) => { lines.push(String(line)); };
+  try {
+    await runModelPlanner({
+      objective: 'Repair the defect in fixture/src/add.mjs: add(2, 3) returns -1. Fix it.',
+      workspaceId: 'planner-chain-size',
+      deterministic: () => [],
+      invoke: async () => { throw new PlannerHttpError(429, 'quota exceeded'); },
+    } as never);
+  } finally {
+    console.log = original;
+  }
+  const chainLine = lines.find((line) => line.startsWith('PLANNER_CHAIN '));
+  assert.ok(chainLine);
+  const parsed = JSON.parse(chainLine.slice('PLANNER_CHAIN '.length)) as { tried: Array<{ promptChars: number | null; promptTokensEst: number | null; compact: boolean | null }> };
+  const first = parsed.tried[0]!;
+  assert.ok((first.promptChars ?? 0) > 0, 'the prompt that was actually sent is measured, not assumed');
+  assert.equal(first.promptTokensEst, Math.ceil((first.promptChars ?? 0) / 4));
+  assert.equal(first.compact, false, 'the primary gets the full catalogue, and the line says which one it was');
+});

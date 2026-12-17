@@ -79,6 +79,11 @@ export interface PlannerChainStep {
   provider: string;
   model: string;
   error: string;
+  /** Measured size of the prompt sent to this provider, not the catalogue that was intended. */
+  promptChars?: number;
+  promptTokensEst?: number;
+  /** True when this provider was given the compact catalogue. */
+  compact?: boolean;
 }
 
 export interface PlannerOutcome {
@@ -749,7 +754,17 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
     } catch (err) {
       const timedOut = err instanceof Error && (err.name === 'TimeoutError' || /timed out/i.test(err.message));
       const detail = err instanceof PlannerHttpError ? `HTTP ${err.status}${err.detail ? `: ${err.detail}` : ''}` : err instanceof Error ? err.message.slice(0, 300) : String(err);
-      chain.push({ provider: attempt.cfg.provider, model: attempt.cfg.model, error: detail });
+      /* The size of the request that was actually sent, measured here rather than inferred from
+         which catalogue was meant to be used. A full-catalogue prompt is ~10,600 tokens and the
+         compact one ~3,100, and Groq's free tier caps at 8,000 tokens per minute - so a full
+         catalogue sent to the fallback is refused before any model quality could be measured,
+         and that failure would look exactly like a provider outage. The number says which. */
+      chain.push({
+        provider: attempt.cfg.provider, model: attempt.cfg.model, error: detail,
+        promptChars: system.length + user.length,
+        promptTokensEst: Math.ceil((system.length + user.length) / 4),
+        compact: attempt.compact,
+      });
       lastFailure = { cfg: attempt.cfg, detail, timedOut };
       break;
     }
@@ -767,7 +782,10 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
   if (chain.length) {
     console.log(`PLANNER_CHAIN ${JSON.stringify({
       reason,
-      tried: chain.map((step) => ({ provider: step.provider, model: step.model, error: step.error.slice(0, 200) })),
+      tried: chain.map((step) => ({
+        provider: step.provider, model: step.model, error: step.error.slice(0, 200),
+        promptChars: step.promptChars ?? null, promptTokensEst: step.promptTokensEst ?? null, compact: step.compact ?? null,
+      })),
       count: chain.length,
     })}`);
   }
