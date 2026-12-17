@@ -7,6 +7,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { resetPlannerPacing, setPacingClock } from './planner-pacing.js';
 import { createServer, type Server } from 'node:http';
 import { mkdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -236,6 +237,11 @@ test('planner: provider error bodies cannot smuggle secret-shaped text into prov
 });
 
 test('planner: a provider HTTP error falls back and records the status, not a fake success', async () => {
+  // A 429 from the only configured provider now waits to the next minute boundary and tries once
+  // more before the chain reports the failure. The clock is faked so this stays a test about the
+  // recorded status rather than a test that spends a minute doing it.
+  resetPlannerPacing();
+  setPacingClock({ now: () => 1_000_000, sleep: async () => { /* the wait is not what is asserted */ } });
   configureLocalPlanner();
   reply = { status: 429, body: { error: 'rate limited' } };
   const outcome = await runModelPlanner({ objective: 'Inspect my computer', workspaceId: WS, deterministic: () => [{ title: 'Fallback diagnostics', objective: 'objective', specialization: 'computer_diagnostics', tool: 'system.diagnostics', toolInput: {}, dependsOn: [], acceptance: ['criterion'], detail: 'd' }] });
@@ -317,6 +323,8 @@ test('mission: an unrelated provider key cannot trigger a model call', async () 
 });
 
 test('mission: a provider failure falls back to the release-native deterministic mission', async () => {
+  resetPlannerPacing();
+  setPacingClock({ now: () => 1_000_000, sleep: async () => { /* the wait is not what is asserted */ } });
   configureLocalPlanner();
   reply = { status: 429, body: { error: 'rate limited' } };
   const { missionId, planner } = await createPlannedMission({ workspaceId: WS, objective: 'Inspect my computer and identify problems', actor: 'test' });

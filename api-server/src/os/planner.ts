@@ -18,7 +18,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { SPECIALIZATIONS, SPECIALIZATION_BY_ID } from './specializations.js';
 import { getTool, listTools } from './tools.js';
-import { noteProviderResponse, paceBeforeCall, parseDurationMs, printPlannerPacing, waitAfterRefusal } from './planner-pacing.js';
+import { noteProviderResponse, nextMinuteBoundaryMs, paceBeforeCall, pacingNowMs, parseDurationMs, printPlannerPacing, waitAfterRefusal } from './planner-pacing.js';
 import { ensureSeedAgents, listAgents } from './registry.js';
 import { authorizeTool, resolveCapabilities } from '../extensions/capabilities.js';
 import { recordAiUsage } from './usage.js';
@@ -272,7 +272,7 @@ export async function invokeWithProviderChain(
       let reply: ProviderReply | null = null;
       let lastRetryable: unknown = null;
       for (let tryIndex = 1; tryIndex <= 2; tryIndex += 1) {
-        try { reply = await invokePaced(attempt, system, user, invoke, env); break; }
+        try { reply = await invokePaced(attempt, system, user, invoke, env, attempt === attempts[attempts.length - 1]); break; }
         catch (error) {
           lastRetryable = error;
           const retryable = error instanceof PlannerHttpError && error.status === 503;
@@ -614,6 +614,12 @@ async function invokePaced(
   user: string,
   invoke: (cfg: PlannerConfig, system: string, user: string) => Promise<ProviderReply>,
   env: NodeJS.ProcessEnv,
+  /**
+   * True for the last provider in the chain. A refused final provider must not end the chain
+   * without saying it chose to: there is no next provider to fall through to, so it waits the
+   * bound it can derive, or it skips with the numbers.
+   */
+  finalProvider: boolean,
 ): Promise<ProviderReply> {
   const cost = windowCost(system, user, cfg.maxTokens);
   const pace = await paceBeforeCall(cfg.provider, cfg.model, cost, env);
@@ -624,14 +630,29 @@ async function invokePaced(
   } catch (error) {
     if (!(error instanceof PlannerHttpError) || error.status !== 429) throw error;
     const resetMs = parseDurationMs(error.rate?.headers['x-ratelimit-reset-tokens'] ?? null);
-    const waitMs = error.rate?.retryAfterMs ?? resetMs;
-    // No opening time from the provider means no evidence of when this window opens. Falling
-    // through is honest; sleeping a guessed minute is not.
+    // What the provider named, if it named anything. Otherwise, for the last provider only, the
+    // next minute boundary: a tokens-per-minute window cannot need longer than its own minute, so
+    // this is derived from the limit rather than guessed, and it is at most 60 seconds.
+    const named = error.rate?.retryAfterMs ?? resetMs;
+    const waitMs = named ?? (finalProvider ? nextMinuteBoundaryMs(pacingNowMs()) : null);
+    // A provider in the middle of the chain that names nothing falls through instead: the next
+    // provider may well have budget, and a blind wait would spend the block on a guess.
     if (waitMs == null || waitMs <= 0) throw error;
     const waited = await waitAfterRefusal(cfg.provider, cfg.model, waitMs, env);
+    // The wait the limit needs does not fit the block: skip, with both numbers, rather than sit in
+    // a sleep until the workflow kills the run.
     if (waited.refusal) throw new PlannerPacingRefusal(waited.refusal);
     printPlannerPacing(`waited ${String(waited.waitedMs)}ms after HTTP 429 from ${cfg.provider} ${cfg.model}`);
-    return invoke(cfg, system, user);
+    try {
+      return await invoke(cfg, system, user);
+    } catch (again) {
+      // The second refusal is reported with the wait that preceded it, so the chain line says the
+      // chain waited and was refused again rather than looking like it never tried.
+      if (again instanceof PlannerHttpError) {
+        throw new PlannerHttpError(again.status, `${again.detail} (after a bounded wait of ${String(waited.waitedMs)}ms)`, again.timedOut, again.rate);
+      }
+      throw again;
+    }
   }
 }
 
@@ -815,7 +836,7 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
     const { system, user } = buildPlannerMessages(input.objective, input.workspaceId, { compact: attempt.compact, feedback });
     const promptHash = createHash('sha256').update(`${system}\n${user}`).digest('hex').slice(0, 16);
     try {
-      const reply = await invokePaced(attempt.cfg, system, user, invoke, env);
+      const reply = await invokePaced(attempt.cfg, system, user, invoke, env, attempt === attempts[attempts.length - 1]);
       const latencyMs = Date.now() - started;
       const inputTokens = reply.inputTokens ?? Math.ceil((system.length + user.length) / 4);
       const outputTokens = reply.outputTokens ?? Math.ceil(reply.text.length / 4);

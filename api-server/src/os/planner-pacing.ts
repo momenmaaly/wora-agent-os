@@ -67,6 +67,24 @@ export function setPacingClock(next: PacingClock): void {
   clock = next;
 }
 
+/** The pacing's own clock, so a caller deciding how long to wait reads the same time it will sleep on. */
+export function pacingNowMs(): number {
+  return clock.now();
+}
+
+/**
+ * How long until the next minute boundary, at most 60,000ms.
+ *
+ * A per-minute token window is the only shape a provider can have when it refuses without naming an
+ * opening time and its limit is stated in tokens per minute. Waiting to the boundary is then
+ * derived from what we know rather than guessed: the window is a minute, so the minute is the most
+ * it can be. This is what keeps a refused final provider from being a bare end of the chain.
+ */
+export function nextMinuteBoundaryMs(nowMs: number): number {
+  const intoMinute = nowMs % 60_000;
+  return intoMinute === 0 ? 60_000 : 60_000 - intoMinute;
+}
+
 export function resetPlannerPacing(): void {
   windows.clear();
 }

@@ -64,6 +64,11 @@ test('a 429 that names its opening time is waited out, then retried on the same 
 });
 
 test('when every provider is rate limited the failure names each of them, not just the last', async () => {
+  // The final provider is refused with no opening time, so it waits to the next minute boundary
+  // and tries once more. The clock is faked: this test is about the message, not about a minute.
+  resetPlannerPacing();
+  const sleeps: number[] = [];
+  setPacingClock({ now: () => 1_000_000, sleep: async (ms: number) => { sleeps.push(ms); } });
   const invoke = async (cfg: { provider: string }): Promise<ProviderReply> => { throw new PlannerHttpError(429, `${cfg.provider} quota`); };
   await assert.rejects(
     () => invokeWithProviderChain('system', 'user', ENV, invoke as never),

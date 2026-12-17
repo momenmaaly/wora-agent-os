@@ -122,7 +122,9 @@ test('a 429 that names its opening time is waited out and retried on the same pr
   assert.equal(outcome.fallbackReason, null);
 });
 
-test('a 429 with no opening time falls through instead of guessing a wait', async () => {
+test('a 429 with no opening time on a middle provider falls through without waiting', async () => {
+  // The next provider may well have budget. Waiting a guessed minute in the middle of the chain
+  // would spend the block on a guess.
   resetPlannerPacing();
   const clock = fakeClock();
   const { runModelPlanner, PlannerHttpError } = await import('./planner.js');
@@ -132,11 +134,67 @@ test('a 429 with no opening time falls through instead of guessing a wait', asyn
     workspaceId: 'window',
     env: { ...ENV, WORA_PLANNER_PROVIDER: 'google' } as NodeJS.ProcessEnv,
     deterministic: () => [],
-    invoke: async (cfg) => { calls.push(cfg.provider); throw new PlannerHttpError(429, 'quota exceeded'); },
+    invoke: async (cfg) => {
+      calls.push(cfg.provider);
+      if (cfg.provider === 'google') throw new PlannerHttpError(429, 'quota exceeded');
+      return { text: PLAN, inputTokens: 2800, outputTokens: 300 };
+    },
   });
   assert.deepEqual(calls, ['google', 'groq'], 'the chain moved on');
   assert.deepEqual(clock.sleeps, [], 'without sleeping a minute it had no evidence for');
+  assert.equal(outcome.source, 'model');
+});
+
+test('a refused final provider waits the minute boundary and tries again, never ending the chain bare', async () => {
+  // There is no next provider to fall through to, so a refusal here must not be a silent end. A
+  // tokens-per-minute window cannot need longer than its own minute, so the wait is derived from
+  // the limit and is at most 60 seconds.
+  resetPlannerPacing();
+  const clock = fakeClock(1_000_000); // 40s into a minute, so the boundary is 20s away
+  const { runModelPlanner, PlannerHttpError } = await import('./planner.js');
+  const calls: string[] = [];
+  const outcome = await runModelPlanner({
+    objective: 'Repair the defect in fixture/src/add.mjs.',
+    workspaceId: 'window',
+    env: { ...ENV, WORA_PLANNER_PROVIDER: 'google' } as NodeJS.ProcessEnv,
+    deterministic: () => [],
+    invoke: async (cfg) => { calls.push(cfg.provider); throw new PlannerHttpError(429, 'quota exceeded'); },
+  });
+  assert.deepEqual(calls, ['google', 'groq', 'groq'], 'the final provider was asked again after the wait');
+  assert.deepEqual(clock.sleeps, [20_000], 'and the wait was to the next minute boundary');
   assert.equal(outcome.fallbackReason, 'provider_error');
+  assert.match(outcome.validationErrors.join(' '), /after a bounded wait of 20000ms/u,
+    'the chain line says it waited and was refused again, not that it never tried');
+});
+
+test('a refused final provider whose wait does not fit the block skips with its numbers', async () => {
+  resetPlannerPacing();
+  const clock = fakeClock(1_000_000);
+  const { runModelPlanner, PlannerHttpError } = await import('./planner.js');
+  const lines: string[] = [];
+  const original = console.log;
+  console.log = (line?: unknown) => { lines.push(String(line)); };
+  let outcome: Awaited<ReturnType<typeof runModelPlanner>>;
+  try {
+    outcome = await runModelPlanner({
+      objective: 'Repair the defect in fixture/src/add.mjs.',
+      workspaceId: 'window',
+      env: {
+        ...ENV, WORA_PLANNER_PROVIDER: 'google',
+        WORA_QUEUE_DEADLINE_EPOCH_MS: String(clock.now() + 3_000),
+      } as NodeJS.ProcessEnv,
+      deterministic: () => [],
+      invoke: async () => { throw new PlannerHttpError(429, 'quota exceeded'); },
+    });
+  } finally {
+    console.log = original;
+  }
+  assert.deepEqual(clock.sleeps, [], 'it did not sleep the block away');
+  assert.match(outcome.validationErrors.join(' '), /paced: would have needed/u, 'the skip carries why');
+  const chainLine = lines.find((line) => line.startsWith('PLANNER_CHAIN '));
+  assert.ok(chainLine, 'the chain line was printed');
+  const parsed = JSON.parse(chainLine.slice('PLANNER_CHAIN '.length)) as { pacingStop?: string };
+  assert.match(String(parsed.pacingStop ?? ''), /is left in the block/u, 'and the chain line carries the numbers');
 });
 
 test('durations are read the way providers write them', () => {

@@ -8,6 +8,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { resetPlannerPacing, setPacingClock } from './planner-pacing.js';
 
 // The objective is a repair, and a repair plan has to be able to change source, so the stub
 // plan is a repair plan. What this file tests is which provider answered, not the plan shape.
@@ -133,6 +134,10 @@ test('a provider fallback prints every provider it tried, on its own line', asyn
   process.env['WORA_PLANNER_MODEL'] = 'gemini-2.5-flash';
   process.env['GEMINI_API_KEY'] = 'test-google-key';
   delete process.env['GROQ_API_KEY'];
+  // A refused final provider now waits to the next minute boundary instead of ending the chain
+  // bare, so the clock is faked here: this test is about the line, not about spending a minute.
+  resetPlannerPacing();
+  setPacingClock({ now: () => 1_000_000, sleep: async () => { /* recorded by the pacing, not here */ } });
   const lines: string[] = [];
   const original = console.log;
   console.log = (line?: unknown) => { lines.push(String(line)); };
@@ -165,6 +170,10 @@ test('the chain line carries the measured prompt size sent to each provider', as
   process.env['WORA_PLANNER_MODEL'] = 'gemini-2.5-flash';
   process.env['GEMINI_API_KEY'] = 'test-google-key';
   delete process.env['GROQ_API_KEY'];
+  // A refused final provider now waits to the next minute boundary instead of ending the chain
+  // bare, so the clock is faked here: this test is about the line, not about spending a minute.
+  resetPlannerPacing();
+  setPacingClock({ now: () => 1_000_000, sleep: async () => { /* recorded by the pacing, not here */ } });
   const lines: string[] = [];
   const original = console.log;
   console.log = (line?: unknown) => { lines.push(String(line)); };
