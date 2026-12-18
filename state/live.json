@@ -1,158 +1,158 @@
 {
-  "writtenAt": "2026-12-17T20:33:41.686Z",
-  "runId": "50149092222",
+  "writtenAt": "2026-12-18T01:40:49.843Z",
+  "runId": "50200851276",
   "missions": [
     {
-      "id": "msn_cb53bfaa03b64d14",
-      "status": "completed",
-      "updatedAt": "2026-12-17T05:17:28.528Z",
+      "id": "msn_7069b1db6dca4be5",
+      "status": "failed",
+      "updatedAt": "2026-12-18T01:28:58.410Z",
       "taskCount": 1,
       "tasks": [
         {
-          "id": "tsk_7e45adcc8aa4442b",
+          "id": "tsk_5c138ad8a51d4db3",
           "tool": "text.extract_summary",
           "status": "completed"
         }
       ]
     },
     {
-      "id": "msn_93f17f0f155f46cb",
-      "status": "completed",
-      "updatedAt": "2026-12-17T05:17:28.390Z",
+      "id": "msn_f58861f12dfc4877",
+      "status": "failed",
+      "updatedAt": "2026-12-18T01:28:58.221Z",
       "taskCount": 1,
       "tasks": [
         {
-          "id": "tsk_947b95ea8baf4095",
+          "id": "tsk_04276eb7ce9d4b0f",
           "tool": "text.extract_summary",
           "status": "completed"
         }
       ]
     },
     {
-      "id": "msn_8175c9341e7c4310",
-      "status": "completed",
-      "updatedAt": "2026-12-17T05:17:28.252Z",
+      "id": "msn_31f42824205f48ca",
+      "status": "failed",
+      "updatedAt": "2026-12-18T01:28:58.041Z",
       "taskCount": 1,
       "tasks": [
         {
-          "id": "tsk_2b6bc1c5bd154abe",
+          "id": "tsk_e0ac9a934aee472a",
           "tool": "text.extract_summary",
           "status": "completed"
         }
       ]
     },
     {
-      "id": "msn_5b421f8a86ee4f39",
-      "status": "completed",
-      "updatedAt": "2026-12-17T05:17:28.120Z",
+      "id": "msn_cd0dafa765e64e12",
+      "status": "failed",
+      "updatedAt": "2026-12-18T01:28:57.846Z",
       "taskCount": 1,
       "tasks": [
         {
-          "id": "tsk_2438278e84eb45a7",
+          "id": "tsk_72e013d72a06483b",
           "tool": "text.extract_summary",
           "status": "completed"
         }
       ]
     },
     {
-      "id": "msn_1f0e13540713497d",
-      "status": "completed",
-      "updatedAt": "2026-12-17T05:17:27.972Z",
+      "id": "msn_37341ed22a7643e7",
+      "status": "failed",
+      "updatedAt": "2026-12-18T01:28:57.667Z",
       "taskCount": 1,
       "tasks": [
         {
-          "id": "tsk_bc9421486d424206",
+          "id": "tsk_cd8ecde55f5f4ae2",
           "tool": "text.extract_summary",
           "status": "completed"
         }
       ]
     },
     {
-      "id": "msn_13ff015fba514fd9",
-      "status": "completed",
-      "updatedAt": "2026-12-17T05:17:27.826Z",
+      "id": "msn_5296baa3b21f4c7f",
+      "status": "failed",
+      "updatedAt": "2026-12-18T01:28:57.485Z",
       "taskCount": 1,
       "tasks": [
         {
-          "id": "tsk_64e2e4e4f9334b0d",
+          "id": "tsk_9b85b3aa82de48d7",
           "tool": "text.extract_summary",
           "status": "completed"
         }
       ]
     },
     {
-      "id": "msn_04101698c42c43cc",
-      "status": "completed",
-      "updatedAt": "2026-12-17T05:17:27.694Z",
+      "id": "msn_484fbcd3f2214f4b",
+      "status": "failed",
+      "updatedAt": "2026-12-18T01:28:57.302Z",
       "taskCount": 1,
       "tasks": [
         {
-          "id": "tsk_10bd24cb073446e3",
+          "id": "tsk_6eece144921d46c5",
           "tool": "text.extract_summary",
           "status": "completed"
         }
       ]
     },
     {
-      "id": "msn_b7c4061f3aed46e2",
-      "status": "completed",
-      "updatedAt": "2026-12-17T05:17:27.555Z",
+      "id": "msn_7c6013d02a804208",
+      "status": "failed",
+      "updatedAt": "2026-12-18T01:28:57.125Z",
       "taskCount": 1,
       "tasks": [
         {
-          "id": "tsk_2cc267cf3e7746be",
+          "id": "tsk_8bdd43ebbece449a",
           "tool": "text.extract_summary",
           "status": "completed"
         }
       ]
     },
     {
-      "id": "msn_e6ac500c6e554e5f",
-      "status": "completed",
-      "updatedAt": "2026-12-17T05:17:27.423Z",
+      "id": "msn_2db63e4112344fc1",
+      "status": "failed",
+      "updatedAt": "2026-12-18T01:28:56.940Z",
       "taskCount": 1,
       "tasks": [
         {
-          "id": "tsk_227355a8214f47de",
+          "id": "tsk_3f1cb23708444006",
           "tool": "text.extract_summary",
           "status": "completed"
         }
       ]
     },
     {
-      "id": "msn_bfed7dbba1a1495d",
-      "status": "completed",
-      "updatedAt": "2026-12-17T05:17:27.271Z",
+      "id": "msn_7cc2bf707ee8470a",
+      "status": "failed",
+      "updatedAt": "2026-12-18T01:28:56.761Z",
       "taskCount": 1,
       "tasks": [
         {
-          "id": "tsk_b6e7a7b9ea06402d",
+          "id": "tsk_ef664632b5c848a0",
           "tool": "text.extract_summary",
           "status": "completed"
         }
       ]
     },
     {
-      "id": "msn_9ecdc5c8db4a470d",
+      "id": "msn_7e1c7f296b1f46de",
       "status": "completed",
-      "updatedAt": "2026-12-17T05:17:27.137Z",
+      "updatedAt": "2026-12-18T01:28:56.540Z",
       "taskCount": 1,
       "tasks": [
         {
-          "id": "tsk_ee7d97e0f5f74eff",
+          "id": "tsk_766dedd4efb94b5f",
           "tool": "text.extract_summary",
           "status": "completed"
         }
       ]
     },
     {
-      "id": "msn_0427dfb686b54f9c",
+      "id": "msn_6cab1aebe946451e",
       "status": "completed",
-      "updatedAt": "2026-12-17T05:17:26.987Z",
+      "updatedAt": "2026-12-18T01:28:56.327Z",
       "taskCount": 1,
       "tasks": [
         {
-          "id": "tsk_9645def8ef5a42d2",
+          "id": "tsk_f08d6ac029a3432c",
           "tool": "text.extract_summary",
           "status": "completed"
         }
@@ -160,7 +160,7 @@
     }
   ],
   "queue": {
-    "depth": 65
+    "depth": 16
   },
   "agents": [
     {
