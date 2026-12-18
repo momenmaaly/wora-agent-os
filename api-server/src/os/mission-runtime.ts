@@ -753,7 +753,14 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
      refusal. Only repairs take the model route: the queue does not spend a call on an item
      the deterministic builder plans correctly, and the guard still refuses a model plan that
      cannot change source, so the routing does not bypass it. */
-  const planWithModel = !plan && isRepairObjective(item.objective) && item.kind !== 'recovery';
+  /* A recovery item marked model-required is model work: "diagnose why this task failed and propose
+     a different, verifiable approach" cannot be done by summarising the evidence. It used to be
+     excluded by kind and planned deterministically, which either failed it for a plan the drain
+     never asked for - ten of twelve new missions on 18 December - or, if the mark were cleared
+     instead, recorded a summary as the proposal. A recovery item that does not require a model
+     keeps the deterministic route, so the old exclusion still holds where it was meant to. */
+  const modelRoute = item.kind === 'recovery' ? Boolean(item.requiresModel) : isRepairObjective(item.objective);
+  const planWithModel = !plan && modelRoute;
   /* One line per item, from the place that chooses the route.
      Three findings in three blocks - the rearm loop, the prescribed-plan note, the provenance of
      a deterministic refusal - were all answers to one question asked one item at a time: why did
@@ -883,7 +890,7 @@ export interface RouteTraceInput {
  */
 export function routeTraceLine(input: RouteTraceInput): string {
   const route = input.planWithModel ? 'model' : 'deterministic';
-  const reason = input.planWithModel ? 'repair_objective'
+  const reason = input.planWithModel ? (input.kind === 'recovery' ? 'recovery_model_route' : 'repair_objective')
     : input.kind === 'recovery' ? 'recovery_item'
       : !input.repairObjective ? 'not_a_repair_objective'
         : input.prescribed ? 'prescribed_plan'
