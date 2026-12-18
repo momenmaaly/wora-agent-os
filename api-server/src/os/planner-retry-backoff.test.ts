@@ -39,9 +39,10 @@ const PLAN = JSON.stringify({
   assumptions: [], risks: [],
 });
 
-const deterministic = () => [{
+type PlanTask = import('./orchestrator.js').PlanTask;
+const deterministic = (): PlanTask[] => [{
   title: 'fallback', objective: 'fallback', specialization: 'research', tool: 'text.extract_summary',
-  toolInput: { text: 'x' }, dependsOn: [], acceptance: ['a'],
+  toolInput: { text: 'x' }, dependsOn: [], acceptance: ['a'], detail: 'fallback plan',
 }];
 
 /** A provider that refuses the first `failures` requests with `status`, then returns a plan. */
