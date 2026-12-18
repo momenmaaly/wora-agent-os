@@ -70,6 +70,8 @@ export type PlannerFallbackReason =
   | 'provider_not_configured'
   | 'invalid_model_output'
   | 'provider_error'
+  /** The provider was not the failure: something in the planning path itself threw. */
+  | 'planner_failed'
   | 'provider_timeout'
   | 'unsafe_plan_rejected'
   | 'deterministic_requested'
@@ -696,8 +698,10 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
     for (let planTry = 1; planTry <= 2; planTry += 1) {
     const { system, user } = buildPlannerMessages(input.objective, input.workspaceId, { compact: attempt.compact, feedback });
     const promptHash = createHash('sha256').update(`${system}\n${user}`).digest('hex').slice(0, 16);
+    let providerAnswered = false;
     try {
       const reply = await invoke(attempt.cfg, system, user);
+      providerAnswered = true;
       const latencyMs = Date.now() - started;
       const inputTokens = reply.inputTokens ?? Math.ceil((system.length + user.length) / 4);
       const outputTokens = reply.outputTokens ?? Math.ceil(reply.text.length / 4);
@@ -754,6 +758,19 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
     } catch (err) {
       const timedOut = err instanceof Error && (err.name === 'TimeoutError' || /timed out/i.test(err.message));
       const detail = err instanceof PlannerHttpError ? `HTTP ${err.status}${err.detail ? `: ${err.detail}` : ''}` : err instanceof Error ? err.message.slice(0, 300) : String(err);
+      /* This catch used to name every failure a provider failure. On 18 December a stale store threw
+         inside plan validation, the plan the provider had already returned was discarded, and the
+         record said provider_error - which sent a morning after a quota problem that was not there.
+         Once the provider has answered, anything that throws is ours: the record says so, carries the
+         error's own name and message, and does not retry the next provider for it. */
+      if (providerAnswered) {
+        const name = err instanceof Error ? err.name : 'error';
+        console.log(`PLANNER_FAILED ${JSON.stringify({ provider: attempt.cfg.provider, model: attempt.cfg.model, error: `${name}: ${detail}`.slice(0, 400) })}`);
+        return fallback('planner_failed', [`${name}: ${detail}`], {
+          provider: attempt.cfg.provider, model: attempt.cfg.model, latencyMs: Date.now() - started,
+          promptHash: null, providerChain: chain.length ? chain : undefined,
+        });
+      }
       /* The size of the request that was actually sent, measured here rather than inferred from
          which catalogue was meant to be used. A full-catalogue prompt is ~10,600 tokens and the
          compact one ~3,100, and Groq's free tier caps at 8,000 tokens per minute - so a full
