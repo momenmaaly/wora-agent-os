@@ -27,6 +27,7 @@ process.env['NODE_ENV'] = 'test';
 
 const { getOsDb } = await import('./db.js');
 const { registerMasterMission, missionRuntimeTick } = await import('./mission-runtime.js');
+type BacklogKind = import('./mission-runtime.js').BacklogKind;
 
 const db = getOsDb();
 after(() => { rmSync(TMP, { recursive: true, force: true }); });
@@ -40,7 +41,7 @@ function clearPlannerEnv(): void {
   for (const key of PLANNER_ENV) delete process.env[key];
 }
 
-function master(workspaceId: string, key: string, kind: string, requiresModel: boolean) {
+function master(workspaceId: string, key: string, kind: BacklogKind, requiresModel: boolean) {
   return registerMasterMission(workspaceId, {
     key, title: key, objective: `Recovery route demonstration for ${key}.`,
     objectives: [{ title: 'One', milestones: [{ title: 'All' }], backlog: [{ title: key, objective: RECOVERY, kind, priority: 10, requiresModel }] }],
