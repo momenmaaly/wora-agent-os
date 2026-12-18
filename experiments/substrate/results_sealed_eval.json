@@ -1,0 +1,42 @@
+GATE {"shuffledHits":0,"emptyHits":0,"tamperDetected":true,"roundTripOk":true,"passed":true}
+{
+  "seed": 20261219,
+  "gate": {
+    "shuffledHits": 0,
+    "emptyHits": 0,
+    "tamperDetected": true,
+    "roundTripOk": true,
+    "passed": true
+  },
+  "storage": {
+    "entries": 200,
+    "serializedBytes": 109245,
+    "bytesPerEntry": 546,
+    "versionedKeys": 20,
+    "provenanceComplete": 200,
+    "integrity": true
+  },
+  "retrieval": {
+    "exactHitRate": 1,
+    "exactQueries": 200,
+    "meanBytesScannedExact": 545,
+    "tagPrecision": 1,
+    "tagQueries": 100,
+    "meanBytesScannedTag": 108925,
+    "wallMs": 293,
+    "shadowHitCount": 5,
+    "shadowBehaviourChanged": false
+  },
+  "acquisition": {
+    "experienceRecords": 100,
+    "entriesCreated": 80,
+    "versionedRepeats": 20,
+    "candidateStatus": 80,
+    "provenanceFromExperience": 80,
+    "acquisitionsCounted": 100
+  },
+  "nativeLearning": {
+    "status": "NOT VERIFIED",
+    "note": "No held-out transfer or behaviour-change-beyond-retrieval test run or claimed in this increment."
+  }
+}
