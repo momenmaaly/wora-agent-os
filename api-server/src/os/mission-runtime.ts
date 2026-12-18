@@ -759,10 +759,29 @@ async function createMissionForItem(item: BacklogItem, actor: string): Promise<s
      a deterministic refusal - were all answers to one question asked one item at a time: why did
      this repair item not reach a model plan. The question is answered here now, for every item,
      in the same line the block already prints. */
-  console.log(routeTraceLine({
+  const routeTrace: RouteTraceInput = {
     backlogId: item.id, objective: item.objective, kind: item.kind,
     planWithModel, prescribed: Boolean(plan), repairObjective: isRepairObjective(item.objective),
-  }));
+  };
+  console.log(routeTraceLine(routeTrace));
+  /* The mark and the route are one decision, taken here.
+     An item filed as model-required whose route is deterministic was planned without the model, and
+     finalisation is right to refuse a model-required mission on a deterministic plan - but the
+     drain never asked the model, so the item was punished for the drain's own misstatement. On 17
+     and 18 December that was ten of twelve new missions in a block: one text.extract_summary task,
+     every task completed, the record refusing it, the slot spent.
+     Clearing the mark before the mission is created makes the two facts agree: the item is planned
+     deterministically and recorded as planned without the model. The model-availability gate above
+     ran first, on the mark as filed, so this cannot skip it.
+     The provider case is deliberately not touched: there the route intends the model, so the mark
+     stays and finalisation records the fallback exactly as it does today. */
+  if (!planWithModel && item.requiresModel) {
+    getOsDb().prepare('UPDATE os_master_mission_backlog SET requires_model = 0, updated_at = ? WHERE id = ?')
+      .run(nowIso(), item.id);
+    recordMasterEvent(item.masterId, item.workspaceId, 'runtime.requires_model_cleared', {
+      backlogId: item.id, route: 'deterministic', reason: routeReason(routeTrace), objective: String(item.objective ?? '').slice(0, 160),
+    }, item.id);
+  }
   let missionId: string;
   try {
     missionId = planWithModel
@@ -881,14 +900,24 @@ export interface RouteTraceInput {
  * model, and everything else goes to the model. Printing it beside the choice is what turns
  * twelve refusals a block into one readable answer.
  */
-export function routeTraceLine(input: RouteTraceInput): string {
-  const route = input.planWithModel ? 'model' : 'deterministic';
-  const reason = input.planWithModel ? 'repair_objective'
+/**
+ * Why the route is what it is, in one word.
+ *
+ * Exported because two facts now come from it: the ROUTE line the block prints, and the reason
+ * recorded when the drain clears an item's model-required mark. The mark and the route have to be
+ * one decision, so the reason is computed once here rather than written twice and allowed to drift.
+ */
+export function routeReason(input: RouteTraceInput): string {
+  return input.planWithModel ? 'repair_objective'
     : input.kind === 'recovery' ? 'recovery_item'
       : !input.repairObjective ? 'not_a_repair_objective'
         : input.prescribed ? 'prescribed_plan'
           : 'model_route_not_taken';
-  return `ROUTE ${JSON.stringify({ backlogId: input.backlogId, route, reason, objective: String(input.objective ?? '').slice(0, 160) })}`;
+}
+
+export function routeTraceLine(input: RouteTraceInput): string {
+  const route = input.planWithModel ? 'model' : 'deterministic';
+  return `ROUTE ${JSON.stringify({ backlogId: input.backlogId, route, reason: routeReason(input), objective: String(input.objective ?? '').slice(0, 160) })}`;
 }
 
 export async function missionRuntimeTick(input: {
