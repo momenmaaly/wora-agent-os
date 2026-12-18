@@ -1,7 +1,59 @@
 {
-  "writtenAt": "2026-12-18T06:38:48.592Z",
-  "runId": "50240023627",
+  "writtenAt": "2026-12-18T11:43:24.190Z",
+  "runId": "50285908376",
   "missions": [
+    {
+      "id": "msn_f7a389062fa447ac",
+      "status": "failed",
+      "updatedAt": "2026-12-18T11:31:04.624Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_f08dd05e907d46d1",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_3be10559cea340f1",
+      "status": "completed",
+      "updatedAt": "2026-12-18T11:31:04.390Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_361a0cbe64e74531",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_d7bdcaa8b7434e1c",
+      "status": "completed",
+      "updatedAt": "2026-12-18T11:31:04.163Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_b4acfa07674348fb",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_61a555f070614dd1",
+      "status": "completed",
+      "updatedAt": "2026-12-18T11:31:03.920Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_6b1858e156cd4b74",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
     {
       "id": "msn_39f833f3a39844ed",
       "status": "failed",
@@ -105,62 +157,10 @@
           "status": "completed"
         }
       ]
-    },
-    {
-      "id": "msn_54a6f3de65ef401f",
-      "status": "failed",
-      "updatedAt": "2026-12-18T06:29:29.004Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_be497a3b036e4a23",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "id": "msn_257f22005b1c4772",
-      "status": "failed",
-      "updatedAt": "2026-12-18T06:29:28.840Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_7407731182e24af2",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "id": "msn_618a4a3fa45d47b9",
-      "status": "completed",
-      "updatedAt": "2026-12-18T06:29:28.651Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_33565d829f6d48bb",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "id": "msn_1a1b67335c7b409b",
-      "status": "completed",
-      "updatedAt": "2026-12-18T06:29:28.475Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_455a381f4bb24e48",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
     }
   ],
   "queue": {
-    "depth": 6
+    "depth": 8
   },
   "agents": [
     {
