@@ -663,14 +663,27 @@ function retryableProviderError(error: unknown): boolean {
   return error instanceof PlannerHttpError && (error.status === 503 || error.status === 429);
 }
 
+/** The wait a retry uses when the failure is not a rate limit: today's default, unchanged. */
+const DEFAULT_RETRY_BACKOFF_MS = 500;
+
 async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user: string): Promise<ProviderReply> {
   const attempts = Math.min(Math.max(Number(process.env['WORA_PLANNER_RETRY_ATTEMPTS']) || 3, 1), 5);
-  const backoffMs = Math.min(Math.max(Number(process.env['WORA_PLANNER_RETRY_BACKOFF_MS']) || 500, 0), 10_000);
+  const backoffMs = Math.min(Math.max(Number(process.env['WORA_PLANNER_RETRY_BACKOFF_MS']) || DEFAULT_RETRY_BACKOFF_MS, 0), 10_000);
   for (let attempt = 1; ; attempt += 1) {
     try { return await invokeProvider(cfg, system, user); }
     catch (error) {
       if (!retryableProviderError(error) || attempt >= attempts) throw error;
-      await new Promise((resolve) => { setTimeout(resolve, backoffMs * 2 ** (attempt - 1)); });
+      /* A 429 is a condition with a known duration: the window resets on the minute, so waiting
+         across it is what makes the retry worth making. Measured on 18 December against a server
+         that answers 429 until 60 seconds: requests at 0.7, 10.7, 30.7 and 70.7 s, and the fourth
+         returned the model's plan.
+         An outage is not that. The same patience spent 150 s per provider before any HTTP timeout,
+         and a block asks two providers, so one item could cost five minutes of a block's budget for
+         a failure that a second attempt would not have fixed either. So only 429 takes the long
+         schedule; everything else that is worth retrying keeps the short default. */
+      const rateLimited = error instanceof PlannerHttpError && error.status === 429;
+      const base = rateLimited ? backoffMs : Math.min(backoffMs, DEFAULT_RETRY_BACKOFF_MS);
+      await new Promise((resolve) => { setTimeout(resolve, base * 2 ** (attempt - 1)); });
     }
   }
 }
