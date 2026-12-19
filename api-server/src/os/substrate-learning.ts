@@ -375,3 +375,441 @@ export function readStoredProgramStatus(
   if (typeof payload.abstain !== 'boolean') return null;
   return { status: payload.status, abstain: payload.abstain };
 }
+
+/**
+ * Guided-search induction (docs/Q1_REPAIR_GUIDED_SEARCH_PREREG.md,
+ * frozen before this code). Complexity-ordered enumeration with a
+ * 6-example screen and branch-and-bound expansion; returns exactly
+ * the exhaustive induceProgram result (program, status, abstain,
+ * totalAbsError, exactFitCount, distinctExactSignatures) by
+ * construction: screen partial error lower-bounds total error, and
+ * candidates are pruned/skipped/abandoned only when they cannot beat
+ * or tie-win against the incumbent, with all zero-screen candidates
+ * expanded while the incumbent total is 0 so exact fits are counted.
+ * Each candidate-example pair is evaluated at most once. Auxiliary
+ * cost (enumeration, sorts, stored candidate records) is reported in
+ * the result, not hidden inside the evaluation count. Lab/shadow
+ * only; nothing in the runtime calls this yet.
+ */
+
+export interface GuidedInductionResult extends ProgramInductionResult {
+  screenEvaluations: number;
+  expansionEvaluations: number;
+  probeEvaluations: number;
+  candidatesScreened: number;
+  candidatesExpanded: number;
+  candidatesPruned: number;
+  candidatesAbandoned: number;
+  sortComparisons: number;
+}
+
+export const GUIDED_SCREEN_EXAMPLES = 6;
+
+const FAMILY_ORDER: Record<ProgramFamily, number> = {
+  bilinear: 0, modular: 1, gated: 2, quadratic: 3,
+};
+
+function enumerateCandidates(): InducedProgram[] {
+  const candidates: InducedProgram[] = [];
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      candidates.push({ family: 'bilinear', params: [a, b, c, d] });
+    }
+  }
+  for (let a = -4; a <= 4; a += 1) for (let b = -4; b <= 4; b += 1) {
+    for (let c = -5; c <= 5; c += 1) for (const m of [7, 9, 11, 13]) {
+      for (let d = -3; d <= 3; d += 1) {
+        candidates.push({ family: 'modular', params: [a, b, c, m, d] });
+      }
+    }
+  }
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      candidates.push({ family: 'gated', params: [a, b, c, d] });
+    }
+  }
+  for (let a = -2; a <= 2; a += 1) for (let b = -2; b <= 2; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -3; d <= 3; d += 1) {
+      for (let e = -5; e <= 5; e += 1) {
+        candidates.push({ family: 'quadratic', params: [a, b, c, d, e] });
+      }
+    }
+  }
+  return candidates;
+}
+
+export function induceProgramGuided(
+  examples: RelationshipExample[],
+): GuidedInductionResult {
+  if (examples.length === 0) throw new Error('induction requires at least one example');
+  let sortComparisons = 0;
+  const ranked = enumerateCandidates().map((program) => ({
+    program,
+    complexity: programComplexity(program),
+    familyOrder: FAMILY_ORDER[program.family],
+    screenPartial: 0,
+    rank: 0,
+  }));
+  ranked.sort((u, v) => {
+    sortComparisons += 1;
+    if (u.complexity !== v.complexity) return u.complexity - v.complexity;
+    if (u.familyOrder !== v.familyOrder) return u.familyOrder - v.familyOrder;
+    for (let i = 0; i < u.program.params.length; i += 1) {
+      if (u.program.params[i] !== v.program.params[i]) {
+        return u.program.params[i] - v.program.params[i];
+      }
+    }
+    return 0;
+  });
+  ranked.forEach((entry, index) => { entry.rank = index; });
+
+  const screenCount = Math.min(GUIDED_SCREEN_EXAMPLES, examples.length);
+  let screenEvaluations = 0;
+  for (const entry of ranked) {
+    let partial = 0;
+    for (let i = 0; i < screenCount; i += 1) {
+      screenEvaluations += 1;
+      partial += Math.abs(
+        predictProgram(entry.program, examples[i].x, examples[i].z) - examples[i].y,
+      );
+    }
+    entry.screenPartial = partial;
+  }
+
+  const expansionOrder = [...ranked].sort((u, v) => {
+    sortComparisons += 1;
+    if (u.screenPartial !== v.screenPartial) return u.screenPartial - v.screenPartial;
+    return u.rank - v.rank;
+  });
+
+  let expansionEvaluations = 0;
+  let probeEvaluations = 0;
+  let candidatesExpanded = 0;
+  let candidatesAbandoned = 0;
+  let exactFitCount = 0;
+  const exactSignatures = new Set<string>();
+  let best: InducedProgram | null = null;
+  let bestError = Number.POSITIVE_INFINITY;
+  let bestRank = Number.POSITIVE_INFINITY;
+
+  for (const entry of expansionOrder) {
+    if (entry.screenPartial > bestError) break;
+    if (entry.screenPartial === bestError && bestError > 0 && entry.rank > bestRank) {
+      continue;
+    }
+    candidatesExpanded += 1;
+    let cumulative = entry.screenPartial;
+    let abandoned = false;
+    for (let i = screenCount; i < examples.length; i += 1) {
+      expansionEvaluations += 1;
+      cumulative += Math.abs(
+        predictProgram(entry.program, examples[i].x, examples[i].z) - examples[i].y,
+      );
+      if (cumulative > bestError
+        || (cumulative === bestError && bestError > 0 && entry.rank > bestRank)) {
+        abandoned = true;
+        break;
+      }
+    }
+    if (abandoned) {
+      candidatesAbandoned += 1;
+      continue;
+    }
+    if (cumulative === 0) {
+      exactFitCount += 1;
+      const signature: number[] = [];
+      for (const px of PROBE_COORDS) {
+        for (const pz of PROBE_COORDS) {
+          probeEvaluations += 1;
+          signature.push(predictProgram(entry.program, px, pz));
+        }
+      }
+      exactSignatures.add(signature.join(','));
+    }
+    if (best === null || cumulative < bestError
+      || (cumulative === bestError && entry.rank < bestRank)) {
+      best = entry.program;
+      bestError = cumulative;
+      bestRank = entry.rank;
+    }
+  }
+
+  const status: InductionStatus = bestError > 0
+    ? 'no_exact_fit'
+    : exactSignatures.size === 1 ? 'exact' : 'ambiguous_exact_fits';
+  return {
+    program: best as InducedProgram,
+    evaluations: screenEvaluations + expansionEvaluations + probeEvaluations,
+    candidatesConsidered: ranked.length,
+    exactFitCount,
+    distinctExactSignatures: exactSignatures.size,
+    totalAbsError: bestError,
+    examplesUsed: examples.length,
+    status,
+    abstain: status !== 'exact',
+    screenEvaluations,
+    expansionEvaluations,
+    probeEvaluations,
+    candidatesScreened: ranked.length,
+    candidatesExpanded,
+    candidatesPruned: ranked.length - candidatesExpanded,
+    candidatesAbandoned,
+    sortComparisons,
+  };
+}
+
+/**
+ * Bucketed guided-search induction
+ * (docs/GUIDED_COMPUTE_REPAIR_PREREG.md, frozen before this code).
+ * Same search as induceProgramGuided — complexity rank order,
+ * 6-example screen, expansion in (screenPartial, rank) order, same
+ * prune/skip/abandon rules, exact fits counted/probed while the
+ * incumbent total is 0 — with both 45,969-record sorts replaced by
+ * counting buckets: a complexity histogram pass, then a second
+ * enumeration pass writing flat candidate records (typed arrays, no
+ * per-candidate objects) directly at rank positions, then a counting
+ * bucket by screenPartial for expansion order. No sort is performed.
+ * By construction it returns the identical program, status,
+ * abstain, totalAbsError, exactFitCount, distinctExactSignatures,
+ * and counted evaluations as induceProgramGuided. Auxiliary
+ * operations and bytes are counted and reported, not hidden.
+ * Lab/shadow only; nothing in the runtime calls this yet.
+ */
+
+export interface BucketedGuidedInductionResult extends GuidedInductionResult {
+  bucketOperations: number;
+  candidateRecordsMaterialized: number;
+  auxiliaryBytes: number;
+  maxScreenPartial: number;
+}
+
+const FAMILY_BY_CODE: ProgramFamily[] = ['bilinear', 'modular', 'gated', 'quadratic'];
+const PARAM_COUNT_BY_CODE = [4, 5, 4, 5];
+const COMPLEXITY_MIN = 40;
+const COMPLEXITY_RANGE = 27; // complexity 40..66 for this grammar
+const CANDIDATE_COUNT = 45969;
+
+function predictFlat(
+  familyCode: number, params: Int8Array, offset: number, x: number, z: number,
+): number {
+  const p0 = params[offset];
+  const p1 = params[offset + 1];
+  const p2 = params[offset + 2];
+  const p3 = params[offset + 3];
+  switch (familyCode) {
+    case 0: return p0 * x * z + p1 * x + p2 * z + p3;
+    case 1: return posmod(p0 * x + p1 * z + p2, p3) + params[offset + 4];
+    case 2: return Math.max(p0 * x, p1 * z) + p2 * Math.min(x, z) + p3;
+    default: return p0 * x * x + p1 * z * z + p2 * x + p3 * z + params[offset + 4];
+  }
+}
+
+function flatComplexity(familyCode: number, p: number[]): number {
+  let sum = 10 * PARAM_COUNT_BY_CODE[familyCode];
+  for (let i = 0; i < PARAM_COUNT_BY_CODE[familyCode]; i += 1) {
+    if (familyCode === 1 && i === 3) continue; // modulus excluded
+    sum += Math.abs(p[i]);
+  }
+  return sum;
+}
+
+/** Enumerate the grammar in family/lexicographic order. */
+function enumerateGrammar(
+  visit: (familyCode: number, params: number[]) => void,
+): void {
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      visit(0, [a, b, c, d]);
+    }
+  }
+  for (let a = -4; a <= 4; a += 1) for (let b = -4; b <= 4; b += 1) {
+    for (let c = -5; c <= 5; c += 1) for (const m of [7, 9, 11, 13]) {
+      for (let d = -3; d <= 3; d += 1) {
+        visit(1, [a, b, c, m, d]);
+      }
+    }
+  }
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      visit(2, [a, b, c, d]);
+    }
+  }
+  for (let a = -2; a <= 2; a += 1) for (let b = -2; b <= 2; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -3; d <= 3; d += 1) {
+      for (let e = -5; e <= 5; e += 1) {
+        visit(3, [a, b, c, d, e]);
+      }
+    }
+  }
+}
+
+export function induceProgramGuidedBucketed(
+  examples: RelationshipExample[],
+): BucketedGuidedInductionResult {
+  if (examples.length === 0) throw new Error('induction requires at least one example');
+  let bucketOperations = 0;
+
+  // Pass 1: complexity histogram. Within a complexity bucket,
+  // enumeration order is already (family, lexicographic), so a
+  // stable fill by ascending complexity yields rank order.
+  const complexityCounts = new Int32Array(COMPLEXITY_RANGE);
+  enumerateGrammar((familyCode, params) => {
+    complexityCounts[flatComplexity(familyCode, params) - COMPLEXITY_MIN] += 1;
+    bucketOperations += 1;
+  });
+  const bucketCursor = new Int32Array(COMPLEXITY_RANGE);
+  let nextRank = 0;
+  for (let i = 0; i < COMPLEXITY_RANGE; i += 1) {
+    bucketCursor[i] = nextRank;
+    nextRank += complexityCounts[i];
+    bucketOperations += 1;
+  }
+  if (nextRank !== CANDIDATE_COUNT) {
+    throw new Error(`grammar enumeration mismatch: ${nextRank}`);
+  }
+
+  // Pass 2: write flat records directly at rank positions.
+  const familyCodes = new Uint8Array(CANDIDATE_COUNT);
+  const flatParams = new Int8Array(CANDIDATE_COUNT * 5);
+  enumerateGrammar((familyCode, params) => {
+    const bucket = flatComplexity(familyCode, params) - COMPLEXITY_MIN;
+    const rank = bucketCursor[bucket];
+    bucketCursor[bucket] = rank + 1;
+    familyCodes[rank] = familyCode;
+    const offset = rank * 5;
+    for (let i = 0; i < params.length; i += 1) flatParams[offset + i] = params[i];
+    bucketOperations += 1;
+  });
+
+  const screenCount = Math.min(GUIDED_SCREEN_EXAMPLES, examples.length);
+  const screenPartial = new Int32Array(CANDIDATE_COUNT);
+  let screenEvaluations = 0;
+  let maxScreenPartial = 0;
+  for (let rank = 0; rank < CANDIDATE_COUNT; rank += 1) {
+    const familyCode = familyCodes[rank];
+    const offset = rank * 5;
+    let partial = 0;
+    for (let i = 0; i < screenCount; i += 1) {
+      screenEvaluations += 1;
+      partial += Math.abs(
+        predictFlat(familyCode, flatParams, offset, examples[i].x, examples[i].z)
+        - examples[i].y,
+      );
+    }
+    screenPartial[rank] = partial;
+    if (partial > maxScreenPartial) maxScreenPartial = partial;
+  }
+
+  // Counting bucket by screenPartial; stable fill in rank order
+  // gives exactly (screenPartial, rank) expansion order. No sort.
+  const screenCounts = new Int32Array(maxScreenPartial + 1);
+  for (let rank = 0; rank < CANDIDATE_COUNT; rank += 1) {
+    screenCounts[screenPartial[rank]] += 1;
+    bucketOperations += 1;
+  }
+  const screenCursor = new Int32Array(maxScreenPartial + 1);
+  let nextSlot = 0;
+  for (let i = 0; i <= maxScreenPartial; i += 1) {
+    screenCursor[i] = nextSlot;
+    nextSlot += screenCounts[i];
+    bucketOperations += 1;
+  }
+  const expansionOrder = new Int32Array(CANDIDATE_COUNT);
+  for (let rank = 0; rank < CANDIDATE_COUNT; rank += 1) {
+    const partial = screenPartial[rank];
+    expansionOrder[screenCursor[partial]] = rank;
+    screenCursor[partial] += 1;
+    bucketOperations += 1;
+  }
+
+  let expansionEvaluations = 0;
+  let probeEvaluations = 0;
+  let candidatesExpanded = 0;
+  let candidatesAbandoned = 0;
+  let exactFitCount = 0;
+  const exactSignatures = new Set<string>();
+  let bestRank = -1;
+  let bestError = Number.POSITIVE_INFINITY;
+
+  for (let slot = 0; slot < CANDIDATE_COUNT; slot += 1) {
+    const rank = expansionOrder[slot];
+    const partial = screenPartial[rank];
+    if (partial > bestError) break;
+    if (partial === bestError && bestError > 0 && rank > bestRank) continue;
+    candidatesExpanded += 1;
+    const familyCode = familyCodes[rank];
+    const offset = rank * 5;
+    let cumulative = partial;
+    let abandoned = false;
+    for (let i = screenCount; i < examples.length; i += 1) {
+      expansionEvaluations += 1;
+      cumulative += Math.abs(
+        predictFlat(familyCode, flatParams, offset, examples[i].x, examples[i].z)
+        - examples[i].y,
+      );
+      if (cumulative > bestError
+        || (cumulative === bestError && bestError > 0 && rank > bestRank)) {
+        abandoned = true;
+        break;
+      }
+    }
+    if (abandoned) {
+      candidatesAbandoned += 1;
+      continue;
+    }
+    if (cumulative === 0) {
+      exactFitCount += 1;
+      const signature: number[] = [];
+      for (const px of PROBE_COORDS) {
+        for (const pz of PROBE_COORDS) {
+          probeEvaluations += 1;
+          signature.push(predictFlat(familyCode, flatParams, offset, px, pz));
+        }
+      }
+      exactSignatures.add(signature.join(','));
+    }
+    if (bestRank < 0 || cumulative < bestError
+      || (cumulative === bestError && rank < bestRank)) {
+      bestRank = rank;
+      bestError = cumulative;
+    }
+  }
+
+  const bestFamily = familyCodes[bestRank];
+  const bestOffset = bestRank * 5;
+  const program: InducedProgram = {
+    family: FAMILY_BY_CODE[bestFamily],
+    params: Array.from(
+      flatParams.subarray(bestOffset, bestOffset + PARAM_COUNT_BY_CODE[bestFamily]),
+    ),
+  };
+  const status: InductionStatus = bestError > 0
+    ? 'no_exact_fit'
+    : exactSignatures.size === 1 ? 'exact' : 'ambiguous_exact_fits';
+  return {
+    program,
+    evaluations: screenEvaluations + expansionEvaluations + probeEvaluations,
+    candidatesConsidered: CANDIDATE_COUNT,
+    exactFitCount,
+    distinctExactSignatures: exactSignatures.size,
+    totalAbsError: bestError,
+    examplesUsed: examples.length,
+    status,
+    abstain: status !== 'exact',
+    screenEvaluations,
+    expansionEvaluations,
+    probeEvaluations,
+    candidatesScreened: CANDIDATE_COUNT,
+    candidatesExpanded,
+    candidatesPruned: CANDIDATE_COUNT - candidatesExpanded,
+    candidatesAbandoned,
+    sortComparisons: 0,
+    bucketOperations,
+    candidateRecordsMaterialized: CANDIDATE_COUNT,
+    auxiliaryBytes: familyCodes.byteLength + flatParams.byteLength
+      + complexityCounts.byteLength + bucketCursor.byteLength
+      + screenPartial.byteLength + screenCounts.byteLength
+      + screenCursor.byteLength + expansionOrder.byteLength,
+    maxScreenPartial,
+  };
+}

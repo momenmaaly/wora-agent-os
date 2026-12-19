@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SubstrateStore } from './substrate.js';
 import {
-  induceBilinearSchema, induceProgram, predictComposed,
+  induceBilinearSchema, induceProgram, induceProgramGuided,
+  induceProgramGuidedBucketed, predictComposed,
   predictProgram, predictProgramAggregated, predictProgramComposed,
   predictSchema, readStoredProgram, readStoredProgramStatus, readStoredSchema,
   storeInducedProgram, storeInducedSchema,
@@ -132,4 +133,92 @@ test('two programs stored sequentially under distinct keys both round-trip', () 
   // Single-slot overwrite loses A by construction (ablation semantics).
   storeInducedProgram(store, 'schema:a', resultB, 'test-overwrite');
   assert.deepEqual(readStoredProgram(store, 'schema:a'), truthB);
+});
+
+test('guided search reproduces exhaustive program/status at fewer evaluations', () => {
+  const cases = [
+    // In-grammar truths, one per family.
+    (x, z) => predictProgram({ family: 'bilinear', params: [-2, 1, 3, -4] }, x, z),
+    (x, z) => predictProgram({ family: 'modular', params: [3, -2, 1, 11, 2] }, x, z),
+    (x, z) => predictProgram({ family: 'gated', params: [2, -1, 1, -3] }, x, z),
+    (x, z) => predictProgram({ family: 'quadratic', params: [1, -2, 2, -1, 4] }, x, z),
+    // Out-of-grammar truths with non-collapse exclusions (b != c).
+    (x, z) => x * x * z + 2 * x - z + 1,
+    (x, z) => 2 * Math.abs(x - z) + x - 2 * z + 3,
+    (x, z) => (x >= z ? 2 * x : -z) + Math.min(x, z) - 1,
+  ];
+  for (const f of cases) {
+    const examples = [];
+    for (let x = -6; x <= 6; x += 1) {
+      for (let z = -6; z <= 6; z += 2) examples.push({ x, z, y: f(x, z) });
+    }
+    const exhaustive = induceProgram(examples);
+    const guided = induceProgramGuided(examples);
+    assert.deepEqual(guided.program, exhaustive.program);
+    assert.equal(guided.status, exhaustive.status);
+    assert.equal(guided.abstain, exhaustive.abstain);
+    assert.equal(guided.totalAbsError, exhaustive.totalAbsError);
+    assert.equal(guided.exactFitCount, exhaustive.exactFitCount);
+    assert.equal(guided.distinctExactSignatures, exhaustive.distinctExactSignatures);
+    assert.ok(guided.evaluations < exhaustive.evaluations);
+    assert.equal(guided.candidatesScreened, 45969);
+    assert.equal(guided.screenEvaluations, 45969 * 6);
+    assert.equal(
+      guided.evaluations,
+      guided.screenEvaluations + guided.expansionEvaluations + guided.probeEvaluations,
+    );
+  }
+  // Shuffled outcomes: guided abstains exactly as exhaustive does.
+  const examples = [];
+  for (let x = -5; x <= 5; x += 1) {
+    for (let z = -5; z <= 5; z += 2) {
+      examples.push({ x, z, y: predictProgram({ family: 'modular', params: [2, 3, -1, 9, 1] }, x, z) });
+    }
+  }
+  const shuffled = examples.map((ex, i) => ({ ...ex, y: examples[(i + 11) % examples.length].y }));
+  const exhaustive = induceProgram(shuffled);
+  const guided = induceProgramGuided(shuffled);
+  assert.deepEqual(guided.program, exhaustive.program);
+  assert.equal(guided.status, exhaustive.status);
+  assert.equal(guided.abstain, true);
+  assert.equal(guided.totalAbsError, exhaustive.totalAbsError);
+  assert.throws(() => induceProgramGuided([]), /at least one/);
+});
+
+test('bucketed guided search reproduces exhaustive and sort-based guided exactly', () => {
+  const cases = [
+    (x, z) => predictProgram({ family: 'bilinear', params: [-2, 1, 3, -4] }, x, z),
+    (x, z) => predictProgram({ family: 'modular', params: [3, -2, 1, 11, 2] }, x, z),
+    (x, z) => predictProgram({ family: 'gated', params: [2, -1, 1, -3] }, x, z),
+    (x, z) => predictProgram({ family: 'quadratic', params: [1, -2, 2, -1, 4] }, x, z),
+    // Out-of-grammar: abstention must be reproduced, not force-fit.
+    (x, z) => x * x * z + 2 * x - z + 1,
+    (x, z) => 2 * Math.abs(x - z) + x - 2 * z + 3,
+  ];
+  for (const f of cases) {
+    const examples = [];
+    for (let x = -6; x <= 6; x += 1) {
+      for (let z = -6; z <= 6; z += 2) examples.push({ x, z, y: f(x, z) });
+    }
+    const exhaustive = induceProgram(examples);
+    const guided = induceProgramGuided(examples);
+    const bucketed = induceProgramGuidedBucketed(examples);
+    assert.deepEqual(bucketed.program, exhaustive.program);
+    assert.equal(bucketed.status, exhaustive.status);
+    assert.equal(bucketed.abstain, exhaustive.abstain);
+    assert.equal(bucketed.totalAbsError, exhaustive.totalAbsError);
+    assert.equal(bucketed.exactFitCount, exhaustive.exactFitCount);
+    assert.equal(bucketed.distinctExactSignatures, exhaustive.distinctExactSignatures);
+    assert.equal(bucketed.evaluations, guided.evaluations);
+    assert.equal(bucketed.screenEvaluations, guided.screenEvaluations);
+    assert.equal(bucketed.expansionEvaluations, guided.expansionEvaluations);
+    assert.equal(bucketed.probeEvaluations, guided.probeEvaluations);
+    assert.equal(bucketed.candidatesExpanded, guided.candidatesExpanded);
+    assert.equal(bucketed.candidatesAbandoned, guided.candidatesAbandoned);
+    assert.equal(bucketed.sortComparisons, 0);
+    assert.ok(bucketed.bucketOperations < guided.sortComparisons);
+    assert.ok(bucketed.auxiliaryBytes <= 900000);
+    assert.equal(bucketed.candidateRecordsMaterialized, 45969);
+  }
+  assert.throws(() => induceProgramGuidedBucketed([]), /at least one/);
 });
