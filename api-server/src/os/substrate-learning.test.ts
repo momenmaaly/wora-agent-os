@@ -438,3 +438,32 @@ test('active discrimination probes veto near-fit false accepts, confirm truths',
     /at least one/,
   );
 });
+
+test('active discrimination poolBound restricts probes, default unchanged', () => {
+  const truth: InducedProgram = { family: 'gated', params: [2, -1, 1, -3] };
+  const examples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) {
+      examples.push({ x, z, y: predictProgram(truth, x, z) });
+    }
+  }
+  const oracle = (x: number, z: number) => predictProgram(truth, x, z);
+  const square = induceProgramActiveDiscrimination(examples, oracle, [], { poolBound: 6 });
+  assert.equal(square.probePoolBound, 6);
+  assert.equal(square.oracleQueries, 8);
+  assert.equal(square.finalAccept, true);
+  for (const probe of square.probes) {
+    assert.ok(Math.abs(probe.x) <= 6 && Math.abs(probe.z) <= 6);
+  }
+  const dflt = induceProgramActiveDiscrimination(examples, oracle, []);
+  assert.equal(dflt.probePoolBound, 10);
+  assert.equal(dflt.finalAccept, true);
+  assert.throws(
+    () => induceProgramActiveDiscrimination(examples, oracle, [], { poolBound: -1 }),
+    /poolBound/,
+  );
+  assert.throws(
+    () => induceProgramActiveDiscrimination(examples, oracle, [], { poolBound: 2.5 }),
+    /poolBound/,
+  );
+});

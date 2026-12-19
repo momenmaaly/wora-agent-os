@@ -1093,12 +1093,24 @@ export interface ActiveRivalRecord {
   totalAbsError: number;
 }
 
+export interface ActiveDiscriminationOptions {
+  /**
+   * Probe pool is [-poolBound, poolBound]^2. Default
+   * ACTIVE_PROBE_POOL_BOUND (10), preserving the registered
+   * item13 mechanism exactly; the falsifier cycle
+   * (docs/ACTIVE_FALSIFIERS_PREREG.md) passes 6 for the
+   * acquisition-square-only variant.
+   */
+  poolBound?: number;
+}
+
 export interface ActiveDiscriminationResult extends SignatureGradedInductionResult {
   rivals: ActiveRivalRecord[];
   probes: ActiveProbeRecord[];
   probeMeanAbsError: number | null;
   probeExactMatches: number;
   oracleQueries: number;
+  probePoolBound: number;
   probePoolSize: number;
   excludedInputCount: number;
   rivalSearchEvaluations: number;
@@ -1128,7 +1140,12 @@ export function induceProgramActiveDiscrimination(
   examples: RelationshipExample[],
   oracle: (x: number, z: number) => number,
   excludedInputs: Array<{ x: number; z: number }> = [],
+  options: ActiveDiscriminationOptions = {},
 ): ActiveDiscriminationResult {
+  const poolBound = options.poolBound ?? ACTIVE_PROBE_POOL_BOUND;
+  if (!Number.isInteger(poolBound) || poolBound < 0) {
+    throw new Error('poolBound must be a non-negative integer');
+  }
   const stage1 = induceProgramSignatureGraded(examples);
   const base: ActiveDiscriminationResult = {
     ...stage1,
@@ -1137,6 +1154,7 @@ export function induceProgramActiveDiscrimination(
     probeMeanAbsError: null,
     probeExactMatches: 0,
     oracleQueries: 0,
+    probePoolBound: poolBound,
     probePoolSize: 0,
     excludedInputCount: excludedInputs.length,
     rivalSearchEvaluations: 0,
@@ -1187,8 +1205,8 @@ export function induceProgramActiveDiscrimination(
   for (const ex of excludedInputs) blocked.add(`${ex.x},${ex.z}`);
   const pool: Array<{ x: number; z: number; score: number }> = [];
   let probeSelectionEvaluations = 0;
-  for (let x = -ACTIVE_PROBE_POOL_BOUND; x <= ACTIVE_PROBE_POOL_BOUND; x += 1) {
-    for (let z = -ACTIVE_PROBE_POOL_BOUND; z <= ACTIVE_PROBE_POOL_BOUND; z += 1) {
+  for (let x = -poolBound; x <= poolBound; x += 1) {
+    for (let z = -poolBound; z <= poolBound; z += 1) {
       if (blocked.has(`${x},${z}`)) continue;
       probeSelectionEvaluations += 1;
       const acceptedPrediction = predictProgram(stage1.program, x, z);
