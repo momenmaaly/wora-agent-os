@@ -103,3 +103,43 @@ New-code tests pass locally (3/3) and the sealed evaluation gate passes.
 The full repo suite/typecheck was not run in the authoring environment;
 PR CI is the regression check of record and must be green before any
 merge decision.
+
+## Update 2026-12-19: durable persistence + indexed retrieval (same branch)
+
+Pre-registration: `docs/SUBSTRATE_DURABLE_PREREG.md` (committed aab6bcd
+before implementation/data). Evidence:
+`docs/SUBSTRATE_KERNEL_EVIDENCE.md`, raw
+`experiments/substrate/results_sealed_eval.json` (seed 20261220).
+
+Correction to the v0 regression note: PR #69 CI at head a31f7d6 was
+red (os 0-7, api 22/24, client 22/24 failure; docker-runtime and
+Vercel success). Root cause in this branch: `planner.ts` called an
+undefined `substrateShadowFor(...)` and the claimed
+`setPlannerSubstrateStore()` did not exist. Both are now implemented
+(default no store -> unqueried shadow report, behaviour unchanged).
+The prereg-only commit c5dce44 showed the same jobs failing, which
+that defect does not explain; CI on the new head is the arbiter and
+its state is recorded in the evidence doc / PR.
+
+Decisions: inverted tag index inside `SubstrateStore` (maintained on
+put, rebuilt on deserialize, stale tags removed on re-put; result
+semantics unchanged); durable persistence as a separate module
+`substrate-persistence.ts` (JSON envelope + SHA-256 checksum, atomic
+temp-file/fsync/rename write, checksum + hash-chain verify on load).
+Single-process single-writer; no locking/WAL; nothing in the runtime
+calls save/load yet, so no behaviour change. Shadow mode only.
+
+Updated matrix (seed 20261220, gate passed incl. persistence reload,
+corrupt-file detection, index == brute force on all 100 tag queries):
+
+| Capability | Label | Basis |
+|---|---|---|
+| 1. Storage | PARTIALLY VERIFIED | 200 entries, 109,348 serialized bytes, 20 versioned, provenance 200/200, durable file 122,661 bytes, reload exact (entries/headHash/integrity), corrupt file detected. Single-file JSON, single writer, not wired into runtime. |
+| 2. Retrieval (shadow) | PARTIALLY VERIFIED | Exact hit-rate 1.0, tag precision 1.0, tag recall 1.0; indexed tag scan mean 8,664 bytes/query and 15.34 entries scanned vs linear baseline 109,028 bytes/query (ratio 0.0795). Measures retrieval, not learning. |
+| 3. Acquisition | PARTIALLY VERIFIED (mechanical only) | 100 records -> 80 entries, 20 versioned, candidate + experience provenance 80/80. |
+| 4. Native learning | NOT VERIFIED | No transfer/behaviour-change test run or claimed. |
+
+Cognitive capability progress this cycle: none claimed.
+Infrastructure progress: CI defect fixed, durable persistence,
+indexed retrieval. DinD finding unchanged (FAILED by inspection,
+live NOT VERIFIED).

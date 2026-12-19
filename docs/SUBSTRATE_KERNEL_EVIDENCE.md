@@ -59,3 +59,72 @@ Workspace sharing in the compose deployment: FAILED by inspection
 (DinD mounts `runtime-data` only; cloud bind source is under
 `WORA_WORKSPACE` on `os-data`). Live container behaviour NOT VERIFIED.
 See `docs/ADR_SUBSTRATE_KERNEL.md`.
+
+---
+
+# Cycle 2026-12-19: durable persistence + indexed tag retrieval
+
+Pre-registration: `docs/SUBSTRATE_DURABLE_PREREG.md` (committed aab6bcd
+before implementation or data). Fresh seed 20261220 (previous cycle
+seed 20261219 numbers above stand as history; raw file now holds this
+cycle). Runner: `api-server/node_modules/.bin/tsx
+experiments/substrate/run_sealed_eval.mjs 20261220` from repo root.
+Authoring-environment disclosure: tsx/node_modules were not installed
+there, so the identical runner/store code was executed from a /tmp
+mirror under `node --experimental-strip-types` with exactly one
+change, the `./substrate.js` import in substrate-persistence.ts
+rewritten to `./substrate.ts` (diff-verified; runner and substrate.ts
+byte-identical). Tests likewise: 6/6 (substrate.test.ts 4,
+substrate-persistence.test.ts 2) from the mirror. Full repo
+suite/typecheck not run in the authoring environment; PR CI is the
+regression check of record.
+
+## CI state found and fixed
+
+PR #69 head a31f7d6 checked live 2026-12-19: os (0)-(7), api (22),
+api (24), client (22), client (24) completed/failure; docker-runtime
+success; Vercel success; mergeable_state unstable. Root cause in this
+branch: planner.ts called undefined `substrateShadowFor(...)` (3
+sites) and `setPlannerSubstrateStore()` did not exist despite the
+ADR/PR claim. Fixed on this branch (default no store -> unqueried
+shadow report). The prereg-only commit c5dce44 showed the same jobs
+failing, which this defect does not explain; whether main is
+independently red is decided by CI on the new head, recorded on the
+PR. No merge.
+
+## Gate (printed before capability results)
+
+`GATE {"shuffledHits":0,"emptyHits":0,"tamperDetected":true,"roundTripOk":true,"persistenceReloadOk":true,"corruptFileDetected":true,"indexMatchesBruteForce":true,"passed":true}`
+
+## Capability 1 — storage (infrastructure)
+
+200 entries; serialized 109,348 bytes (547/entry); 20 versioned;
+provenance 200/200; integrity true; durable file 122,661 bytes
+(envelope + checksum); reload 200 entries, headHash match, integrity
+true; one flipped payload byte in the saved file detected on load.
+Label: PARTIALLY VERIFIED (single-file JSON, single writer, atomic
+rename + fsync best-effort, not wired into runtime, no locking/WAL).
+
+## Capability 2 — retrieval (infrastructure; measures retrieval, not learning)
+
+Exact hit-rate 1.0 (200/200), mean 545 bytes scanned. Tag precision
+1.0 and recall 1.0 over 100 queries; indexed mean 8,664 bytes scanned
+per tag query and 15.34 entries scanned, vs linear baseline 109,028
+bytes/query (indexed/linear ratio 0.0795, about 12.6x fewer bytes;
+previous cycle linear mean was 108,925 at seed 20261219). Index
+result sets equal brute-force expected sets on all 100 queries
+(gate). Shadow hit count 5, behaviourChanged false. Wall 132 ms for
+the retrieval section in the authoring environment.
+Label: PARTIALLY VERIFIED.
+
+## Capability 3 — acquisition (infrastructure, mechanical only)
+
+100 experience records -> 80 entries, 20 repeats versioned, 80/80
+candidate, 80/80 experience provenance, 100 acquisitions counted.
+Label: PARTIALLY VERIFIED (mechanical ingestion only).
+
+## Capability 4 — native learning (cognitive)
+
+NOT VERIFIED. No held-out transfer or behaviour-change-beyond-
+retrieval test run or claimed. Cognitive capability progress this
+cycle: none claimed. Infrastructure progress only.

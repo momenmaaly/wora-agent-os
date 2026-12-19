@@ -36,6 +36,39 @@ test('retrieval: exact key, tag query, shadow report changes no behaviour', () =
   assert.equal(shadow.hitCount, 1);
 });
 
+test('indexed retrieval: candidates only, stale tags removed, revoked excluded, bytes below linear', () => {
+  const store = new SubstrateStore();
+  for (let i = 0; i < 50; i += 1) {
+    store.put({ key: `frag:${i}`, kind: 'fragment', tags: [`tag-${i % 10}`], payload: { i }, provenance });
+  }
+  const result = store.queryTags(['tag-3'], 100);
+  assert.equal(result.entries.length, 5);
+  assert.equal(result.entriesScanned, 5);
+  assert.ok(result.entries.every((e) => e.tags.includes('tag-3')));
+  const linearBytes = store.entries().reduce((sum, e) => sum + Buffer.byteLength(JSON.stringify(e), 'utf8'), 0);
+  assert.ok(result.bytesScanned < linearBytes, `indexed ${result.bytesScanned} !< linear ${linearBytes}`);
+  // Re-tagging a key must remove it from the old posting list.
+  store.put({ key: 'frag:3', kind: 'fragment', tags: ['moved'], payload: { i: 3 }, provenance });
+  assert.equal(store.queryTags(['tag-3'], 100).entries.length, 4);
+  assert.deepEqual(store.queryTags(['moved'], 100).entries.map((e) => e.key), ['frag:3']);
+  // Revoked entries stay indexed as candidates but are never returned.
+  store.setEvidenceStatus('frag:13', 'revoked');
+  const afterRevoke = store.queryTags(['tag-3'], 100);
+  assert.equal(afterRevoke.entries.length, 3);
+  assert.ok(!afterRevoke.entries.some((e) => e.key === 'frag:13'));
+  // Unknown tag: no candidates, only the tag bytes counted.
+  const miss = store.queryTags(['no-such-tag'], 100);
+  assert.equal(miss.entries.length, 0);
+  assert.equal(miss.entriesScanned, 0);
+  assert.equal(miss.bytesScanned, Buffer.byteLength('no-such-tag', 'utf8'));
+  // Index is rebuilt on deserialize.
+  const restored = SubstrateStore.deserialize(store.serialize());
+  assert.deepEqual(
+    restored.queryTags(['tag-3'], 100).entries.map((e) => e.key).sort(),
+    afterRevoke.entries.map((e) => e.key).sort(),
+  );
+});
+
 test('acquisition: experience records become candidate entries with provenance, repeats version', () => {
   const store = new SubstrateStore();
   const entry = store.acquire({ id: 'exp-1', key: 'policy:retry', tags: ['retry'], outcome: 'succeeded' });

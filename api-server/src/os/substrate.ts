@@ -3,8 +3,10 @@
  *
  * A versioned store of learned structures (concepts, relations,
  * fragments, macros, causal graphs/mechanisms, schemas, policies)
- * with provenance, evidence status, a SHA-256 hash chain, and
- * resource accounting. The planner queries it in shadow mode only:
+ * with provenance, evidence status, a SHA-256 hash chain, indexed
+ * tag retrieval, and resource accounting. Durable file persistence
+ * (atomic write, checksum + integrity verify on load) lives in
+ * substrate-persistence.ts. The planner queries it in shadow mode only:
  * a shadow report is attached to the planner outcome and never
  * alters tasks, prompts, provider choice, or execution.
  *
@@ -131,6 +133,8 @@ function entryBytes(entry: SubstrateEntry): number {
 export class SubstrateStore {
   private byKey = new Map<string, SubstrateEntry>();
   private order: string[] = [];
+  /** Inverted tag index: lowercased tag -> keys carrying it. */
+  private tagIndex = new Map<string, Set<string>>();
   private headHash = GENESIS_HASH;
   private queries = 0;
   private queryHits = 0;
@@ -169,9 +173,33 @@ export class SubstrateStore {
         : [],
     };
     if (!existing) this.order.push(input.key);
+    if (existing) this.indexRemove(existing);
     this.byKey.set(input.key, entry);
+    this.indexAdd(entry);
     this.headHash = hash;
     return entry;
+  }
+
+  private indexAdd(entry: SubstrateEntry): void {
+    for (const tag of entry.tags) {
+      const normalized = tag.toLowerCase();
+      let posting = this.tagIndex.get(normalized);
+      if (!posting) {
+        posting = new Set<string>();
+        this.tagIndex.set(normalized, posting);
+      }
+      posting.add(entry.key);
+    }
+  }
+
+  private indexRemove(entry: SubstrateEntry): void {
+    for (const tag of entry.tags) {
+      const normalized = tag.toLowerCase();
+      const posting = this.tagIndex.get(normalized);
+      if (!posting) continue;
+      posting.delete(entry.key);
+      if (posting.size === 0) this.tagIndex.delete(normalized);
+    }
   }
 
   /** Mechanical acquisition: experience record -> candidate entry. Not learning. */
@@ -206,13 +234,32 @@ export class SubstrateStore {
     return entry;
   }
 
+  /**
+   * Indexed tag retrieval: candidates come from the inverted index
+   * posting lists, not a scan of every entry. Accounting (frozen in
+   * docs/SUBSTRATE_DURABLE_PREREG.md): entriesScanned is the candidate
+   * count examined; bytesScanned is the canonical serialized bytes of
+   * candidate entries plus, per queried tag, the tag bytes and its
+   * posting-list key bytes.
+   */
   queryTags(tags: string[], limit = 10): SubstrateQueryResult {
     this.queries += 1;
     const wanted = new Set(tags.map((t) => t.toLowerCase()));
     let bytesScanned = 0;
+    const candidateKeys = new Set<string>();
+    for (const tag of wanted) {
+      bytesScanned += Buffer.byteLength(tag, 'utf8');
+      const posting = this.tagIndex.get(tag);
+      if (!posting) continue;
+      for (const key of posting) {
+        bytesScanned += Buffer.byteLength(key, 'utf8');
+        candidateKeys.add(key);
+      }
+    }
     const matched: Array<{ entry: SubstrateEntry; overlap: number }> = [];
-    for (const key of this.order) {
-      const entry = this.byKey.get(key)!;
+    for (const key of candidateKeys) {
+      const entry = this.byKey.get(key);
+      if (!entry) continue;
       bytesScanned += entryBytes(entry);
       const overlap = entry.tags.filter((t) => wanted.has(t.toLowerCase())).length;
       if (overlap > 0 && entry.evidenceStatus !== 'revoked') matched.push({ entry, overlap });
@@ -221,7 +268,7 @@ export class SubstrateStore {
     const entries = matched.slice(0, limit).map((m) => m.entry);
     this.totalBytesScanned += bytesScanned;
     this.queryHits += entries.length;
-    return { entries, bytesScanned, entriesScanned: this.order.length };
+    return { entries, bytesScanned, entriesScanned: candidateKeys.size };
   }
 
   /** Shadow-mode query for the planner. Read-only; changes no behaviour. */
@@ -275,6 +322,7 @@ export class SubstrateStore {
     for (const entry of parsed.entries) {
       store.byKey.set(entry.key, entry);
       store.order.push(entry.key);
+      store.indexAdd(entry);
     }
     store.headHash = parsed.headHash;
     if (!store.verifyIntegrity()) throw new Error('substrate integrity verification failed');

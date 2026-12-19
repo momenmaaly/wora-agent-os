@@ -32,6 +32,23 @@ import { anchorArtifactToRepository, anchorExecToRepository } from './plan-worki
 import { emptyShadowReport, type SubstrateShadowReport, type SubstrateStore } from './substrate.js';
 
 /**
+ * Shadow-mode substrate injection. Default: no store, every planner
+ * outcome carries an unqueried shadow report and behaviour is exactly
+ * as before. When a store is injected, outcomes carry its shadow
+ * retrieval report; the report never alters tasks, prompts, provider
+ * choice, or execution (behaviourChanged is always false).
+ */
+let plannerSubstrateStore: SubstrateStore | null = null;
+
+export function setPlannerSubstrateStore(store: SubstrateStore | null): void {
+  plannerSubstrateStore = store;
+}
+
+function substrateShadowFor(objective: string): SubstrateShadowReport {
+  return plannerSubstrateStore ? plannerSubstrateStore.shadowQuery(objective) : emptyShadowReport();
+}
+
+/**
  * A cloud workspace exists for every mission. A plan that pins a tool to
  * `target: "local"` can only run when a local worker is paired and online with
  * the capability that tool needs; otherwise the plan is refused before it

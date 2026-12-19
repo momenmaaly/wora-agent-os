@@ -1,8 +1,21 @@
 // Sealed evaluation runner. Gate figures print before any capability
 // result; on gate failure it exits nonzero and makes no claim.
-// Usage: node --experimental-strip-types experiments/substrate/run_sealed_eval.mjs <seed>
+// Usage (from repo root, tsx resolves the .js -> .ts imports):
+//   api-server/node_modules/.bin/tsx experiments/substrate/run_sealed_eval.mjs <seed>
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { SubstrateStore } from '../../api-server/src/os/substrate.ts';
+import { loadSubstrateStore, saveSubstrateStore } from '../../api-server/src/os/substrate-persistence.ts';
 import { generateSealedSet } from './sealed_generator.mjs';
+
+// Canonical serialization, mirroring substrate.ts entryBytes, for the
+// linear-scan baseline (sum of canonical bytes of all entries).
+function canonical(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
+}
 
 const seed = Number(process.argv[2]);
 if (!Number.isInteger(seed)) {
@@ -43,8 +56,38 @@ const roundTripOk = restored.entries().length === 200
   && restored.verifyIntegrity()
   && restored.entries().every((e) => e.provenance.source && e.provenance.sourceRef && e.provenance.createdBy)
   && restored.entries().filter((e) => e.version === 2).length === 20;
-const gate = { shuffledHits, emptyHits, tamperDetected, roundTripOk };
-gate.passed = shuffledHits === 0 && emptyHits === 0 && tamperDetected && roundTripOk;
+// Durable persistence gate: save, reload, corrupt, index vs brute force.
+const storePath = join(mkdtempSync(join(tmpdir(), 'wora-substrate-eval-')), 'store.json');
+saveSubstrateStore(store, storePath);
+const durableFileBytes = statSync(storePath).size;
+const reloaded = loadSubstrateStore(storePath);
+const persistenceReloadOk = reloaded.entries().length === 200
+  && reloaded.stats().headHash === store.stats().headHash
+  && reloaded.verifyIntegrity()
+  && reloaded.entries().filter((e) => e.version === 2).length === 20;
+let corruptFileDetected = false;
+const savedRaw = readFileSync(storePath, 'utf8');
+writeFileSync(storePath, savedRaw.replace('sealed:', 'sealeX:'), 'utf8');
+try {
+  loadSubstrateStore(storePath);
+} catch {
+  corruptFileDetected = true;
+}
+let indexMatchesBruteForce = true;
+for (const query of tagQueries) {
+  const indexed = store.queryTags([query.tag], 1000).entries.map((e) => e.key).sort();
+  const brute = [...query.expectedKeys].sort();
+  if (indexed.length !== brute.length || indexed.some((key, i) => key !== brute[i])) {
+    indexMatchesBruteForce = false;
+    break;
+  }
+}
+const gate = {
+  shuffledHits, emptyHits, tamperDetected, roundTripOk,
+  persistenceReloadOk, corruptFileDetected, indexMatchesBruteForce,
+};
+gate.passed = shuffledHits === 0 && emptyHits === 0 && tamperDetected && roundTripOk
+  && persistenceReloadOk && corruptFileDetected && indexMatchesBruteForce;
 console.log(`GATE ${JSON.stringify(gate)}`);
 if (!gate.passed) process.exit(1);
 
@@ -57,6 +100,9 @@ const storage = {
   versionedKeys: store.entries().filter((e) => e.version === 2 && e.history.length === 1).length,
   provenanceComplete: store.entries().filter((e) => e.provenance.source && e.provenance.sourceRef && e.provenance.createdBy).length,
   integrity: store.verifyIntegrity(),
+  durableFileBytes,
+  reloadEntries: reloaded.entries().length,
+  reloadHeadHashMatches: reloaded.stats().headHash === store.stats().headHash,
 };
 
 // ---- Capability 2: retrieval accuracy and resource cost (shadow) ----
@@ -71,12 +117,18 @@ for (const entry of entries) {
 }
 let tagReturned = 0;
 let tagCorrect = 0;
+let tagExpected = 0;
 let tagBytes = 0;
+let tagEntriesScanned = 0;
+const linearBytesPerQuery = store.entries()
+  .reduce((sum, e) => sum + Buffer.byteLength(canonical(e), 'utf8'), 0);
 for (const query of tagQueries) {
   const result = store.queryTags([query.tag], 1000);
   tagReturned += result.entries.length;
   tagCorrect += result.entries.filter((e) => query.expectedKeys.includes(e.key)).length;
+  tagExpected += query.expectedKeys.length;
   tagBytes += result.bytesScanned;
+  tagEntriesScanned += result.entriesScanned;
 }
 const shadow = store.shadowQuery(`objective mentioning ${entries[0].tags.join(' ')}`);
 const retrieval = {
@@ -84,8 +136,12 @@ const retrieval = {
   exactQueries: entries.length,
   meanBytesScannedExact: Math.round(exactBytes / entries.length),
   tagPrecision: tagReturned ? tagCorrect / tagReturned : 0,
+  tagRecall: tagExpected ? tagCorrect / tagExpected : 0,
   tagQueries: tagQueries.length,
-  meanBytesScannedTag: Math.round(tagBytes / tagQueries.length),
+  meanBytesScannedTagIndexed: Math.round(tagBytes / tagQueries.length),
+  meanBytesScannedTagLinearBaseline: linearBytesPerQuery,
+  indexedToLinearRatio: Number((tagBytes / tagQueries.length / linearBytesPerQuery).toFixed(4)),
+  meanEntriesScannedTag: Number((tagEntriesScanned / tagQueries.length).toFixed(2)),
   wallMs: Date.now() - started,
   shadowHitCount: shadow.hitCount,
   shadowBehaviourChanged: shadow.behaviourChanged,
