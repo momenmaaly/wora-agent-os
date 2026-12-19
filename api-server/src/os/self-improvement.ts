@@ -63,8 +63,18 @@ export interface SelfImprovementCheck { id: string; status: 'passed' | 'failed';
 
 export interface SelfImprovementMetrics { baseline: Record<string, number>; candidate: Record<string, number> }
 
+/** Whether an evaluation ran the complete pre-registered design or a bounded subset of it. */
+export type SelfImprovementEvidenceScope = 'full-criteria' | 'subset';
+
 export interface SelfImprovementResult {
   status: 'accepted' | 'rejected';
+  /**
+   * Scope of the evidence behind this result. Absent on historical records and on
+   * evaluators that always run their complete design; treated as 'full-criteria'.
+   * A 'subset' result may be accepted by its checks but must never be labelled a
+   * proven improvement.
+   */
+  evidenceScope?: SelfImprovementEvidenceScope;
   metrics: SelfImprovementMetrics;
   checks: SelfImprovementCheck[];
   evidence: Record<string, unknown>;
@@ -740,6 +750,7 @@ async function evaluateCausalArchitecture(candidate: SelfImprovementCandidate, a
   const random = row('random-intervention', 1);
   return {
     status: evaluation.accepted ? 'accepted' : 'rejected',
+    evidenceScope: 'subset',
     metrics: {
       baseline: { shd: observational.shd, effectMae: observational.effectMae, randomShd: random.shd, chanceShd: evaluation.chanceShd },
       candidate: { shd: active.shd, effectMae: active.effectMae, randomShd: random.shd, chanceShd: evaluation.chanceShd, seeds: evaluation.seeds.length },
@@ -756,10 +767,11 @@ async function evaluateCausalArchitecture(candidate: SelfImprovementCandidate, a
       'Requires intervention data; observational data alone cannot orient the graph.',
       'Validated on synthetic graphs, not on production WORA task traffic.',
       'One pre-registered check does not clear: targeted versus random intervention selection is significant by paired t-test but not by sign test.',
+      'Bounded subset (4 of 12 pre-registered seeds, budgets 0-1 of 0-3): acceptance here is unverified, not a proven improvement; the full run is `npm run proof:causal`.',
     ],
     verification: {
       status: evaluation.accepted ? 'passed' : 'failed',
-      method: 'causal-lab/v1 pre-registered checks, unseen families and falsification control',
+      method: 'causal-lab/v1 pre-registered checks on a bounded subset, unseen families and falsification control',
       checks: evaluation.checks,
     },
     verifiedAt: nowIso(),
@@ -786,6 +798,7 @@ async function evaluateCausalLatentArchitecture(candidate: SelfImprovementCandid
   const interventional = row('fci-lite-interventional');
   return {
     status: evaluation.accepted ? 'accepted' : 'rejected',
+    evidenceScope: 'subset',
     metrics: {
       baseline,
       // the interventional arm is folded in by prefix: one experiment is the only arm that
@@ -807,10 +820,11 @@ async function evaluateCausalLatentArchitecture(candidate: SelfImprovementCandid
       'Orientation uses unshielded colliders only; reachability rules are not implemented, so observation alone leaves most marks as circles and definite directions require an experiment.',
       'Validated on synthetic graphs, not on production WORA task traffic.',
       'Latent confounding is declared by the caller; the module does not detect its presence from data.',
+      'Bounded subset (4 of 12 pre-registered seeds): acceptance here is unverified, not a proven improvement; the full run is `npm run proof:causal:latent`.',
     ],
     verification: {
       status: evaluation.accepted ? 'passed' : 'failed',
-      method: 'causal-latent-lab/v1 pre-registered checks, unseen families and falsification controls',
+      method: 'causal-latent-lab/v1 pre-registered checks on a bounded subset, unseen families and falsification controls',
       checks: evaluation.checks,
     },
     verifiedAt: nowIso(),
@@ -875,6 +889,7 @@ async function evaluateCausalFeedbackArchitecture(candidate: SelfImprovementCand
   };
   return {
     status: evaluation.accepted ? 'accepted' : 'rejected',
+    evidenceScope: 'subset',
     metrics: { baseline: row('unrolled-var'), candidate: row('feedback-aware') },
     checks: evaluation.checks,
     evidence: {
@@ -887,10 +902,11 @@ async function evaluateCausalFeedbackArchitecture(candidate: SelfImprovementCand
       'Effects are equilibrium effects; a system in transit is not analysed.',
       'Instantaneous mechanisms require one intervention per variable; fewer is a refusal.',
       'A recurring change makes a refit harmful, so regime handling must distinguish the cases.',
+      'Bounded subset (1 of 2 pre-registered seeds, 2 of 3 families): acceptance here is unverified, not a proven improvement; the full run is `npm run proof:causal:feedback`.',
     ],
     verification: {
       status: evaluation.accepted ? 'passed' : 'failed',
-      method: 'causal-feedback-lab/v1 pre-registered checks on held-out environments and feedback kinds',
+      method: 'causal-feedback-lab/v1 pre-registered checks on a bounded subset of held-out environments and feedback kinds',
       checks: evaluation.checks,
     },
     verifiedAt: nowIso(),
@@ -1035,24 +1051,27 @@ function finalizeSelfImprovement(
   const { workspaceId, actor, now } = input;
   const db = getOsDb();
   const cycleId = newId('sic');
+  // Subset acceptance is not proof: only a full-criteria accepted result may be
+  // labelled a proven improvement. Queue status and persistence are unchanged.
+  const evidenceScope: SelfImprovementEvidenceScope = result.evidenceScope ?? 'full-criteria';
   const cycle = {
     schemaVersion: SELF_IMPROVEMENT_SCHEMA_VERSION, id: cycleId, workspaceId,
     candidateKey: finished.key, question: finished.question, hypothesis: finished.hypothesis,
-    status: result.status, metrics: result.metrics, checks: result.checks, verification: result.verification,
+    status: result.status, evidenceScope, metrics: result.metrics, checks: result.checks, verification: result.verification,
     evidence: result.evidence, limitations: result.limitations, sources: finished.sources, createdAt: nowIso(),
   };
   db.prepare('INSERT INTO os_artifacts (id, mission_id, workspace_id, name, kind, content, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?)')
     .run(cycleId, workspaceId, `self-improvement-cycle:${finished.key}`, CYCLE_KIND, redactSecrets(JSON.stringify(cycle)).value, cycle.createdAt);
   recordKnowledge({
     workspaceId,
-    kind: result.status === 'accepted' ? 'proven_improvement' : 'failed_approach',
+    kind: result.status !== 'accepted' ? 'failed_approach' : evidenceScope === 'subset' ? 'unverified_improvement' : 'proven_improvement',
     title: `Self-improvement ${result.status}: ${finished.key}`,
     content: `${finished.question}\n\nHypothesis: ${finished.hypothesis}\n\nResult: ${JSON.stringify(result.metrics)}\n\nChecks: ${JSON.stringify(result.checks)}\n\nLimitations: ${result.limitations.join('; ')}`,
-    provenance: 'self-improvement', confidence: result.status === 'accepted' ? 0.7 : 0.4,
+    provenance: 'self-improvement', confidence: result.status === 'accepted' && evidenceScope !== 'subset' ? 0.7 : 0.4,
     relatedType: 'self-improvement-candidate', relatedId: finished.id,
-    evidence: { cycleId, checks: result.checks, verification: result.verification.status }, actor,
+    evidence: { cycleId, evidenceScope, checks: result.checks, verification: result.verification.status }, actor,
   });
-  audit(db, { workspaceId, actor, action: 'self-improvement.cycle', subject: finished.key, detail: { status: result.status, cycleId, checks: result.checks.map((check) => `${check.id}:${check.status}`) } });
+  audit(db, { workspaceId, actor, action: 'self-improvement.cycle', subject: finished.key, detail: { status: result.status, evidenceScope, cycleId, checks: result.checks.map((check) => `${check.id}:${check.status}`) } });
   if (finished.evaluator === 'open-ended-architecture' || finished.evaluator === 'generalization-architecture' || finished.evaluator === 'continual-architecture' || finished.evaluator === 'cross-domain-architecture' || finished.evaluator === 'causal-architecture' || finished.evaluator === 'causal-latent-architecture' || finished.evaluator === 'causal-nonstationary-architecture' || finished.evaluator === 'causal-feedback-architecture') scheduleResearchFollowUp(workspaceId, actor, result, now);
 }
 
@@ -1208,7 +1227,7 @@ export function selfImprovementSnapshot(workspaceId: string, now = clockNow()): 
     candidates: candidates.map((candidate) => ({
       key: candidate.key, question: candidate.question, hypothesis: candidate.hypothesis, evaluator: candidate.evaluator,
       status: candidate.status, priority: candidate.priority, focus: candidate.focus ?? null, availableAt: candidate.availableAt, sources: candidate.sources.length,
-      result: candidate.result ? { status: candidate.result.status, metrics: candidate.result.metrics, checks: candidate.result.checks, verification: candidate.result.verification } : null,
+      result: candidate.result ? { status: candidate.result.status, evidenceScope: candidate.result.evidenceScope ?? null, metrics: candidate.result.metrics, checks: candidate.result.checks, verification: candidate.result.verification } : null,
       createdAt: candidate.createdAt, updatedAt: candidate.updatedAt,
     })),
     cycles: rows.map((row) => parseJson<Record<string, unknown>>(String(row['content'] ?? '{}'), {})),

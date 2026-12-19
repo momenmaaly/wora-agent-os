@@ -91,3 +91,62 @@ test('Mission 7 is registered, queued and accepted with the complete evidence sh
   assert.equal((completed.result.evidence['families'] as string[]).length, 4);
   assert.equal((completed.result.evidence['rows'] as unknown[]).length, 48);
 });
+
+test('subset acceptance is labelled unverified, full-criteria acceptance stays proven, history stays readable', async () => {
+  const { registerSelfImprovementCandidate, listSelfImprovementCandidates, selfImprovementTick, executeResearchJob } = await import('./self-improvement.js');
+  const { listResearchJobs } = await import('./research-jobs.js');
+  const { recordKnowledge, listKnowledge } = await import('./knowledge.js');
+  const source = { title: 'Labelling guard', url: 'https://example.com/labelling', claim: 'Subset evidence is not proof.' };
+  const acceptedResult = (evidenceScope?: 'full-criteria' | 'subset') => ({
+    status: 'accepted' as const,
+    ...(evidenceScope ? { evidenceScope } : {}),
+    metrics: { baseline: { score: 0 }, candidate: { score: 1 } },
+    checks: [{ id: 'check', status: 'passed' as const, evidence: 'passed' }],
+    evidence: {},
+    limitations: [],
+    verification: { status: 'passed' as const, checks: [], method: 'test' },
+    verifiedAt: new Date().toISOString(),
+  });
+  const runCase = async (workspaceId: string, key: string, evidenceScope?: 'full-criteria' | 'subset') => {
+    registerSelfImprovementCandidate(workspaceId, {
+      key, question: 'Does the label match the evidence scope?', hypothesis: 'Only full criteria prove.',
+      evaluator: 'fetch-cache', sources: [source], priority: 100,
+    });
+    const tick = await selfImprovementTick({ workspaceId, actor: 'labelling-test' });
+    assert.equal(tick.acted, true);
+    const job = listResearchJobs(workspaceId).find((entry) => entry.candidateKey === key);
+    assert.ok(job);
+    const execution = await executeResearchJob(job, 'labelling-test', async () => acceptedResult(evidenceScope));
+    assert.equal(execution.status, 'completed');
+    return listSelfImprovementCandidates(workspaceId).find((entry) => entry.key === key);
+  };
+
+  // Historical record written before the guard: must remain readable as-is.
+  const subsetWs = 'wora-labelling-subset-test';
+  recordKnowledge({
+    workspaceId: subsetWs, kind: 'proven_improvement', title: 'historical proven record',
+    content: 'Written before the labelling guard.', provenance: 'test', confidence: 0.7,
+  });
+  const subsetCandidate = await runCase(subsetWs, 'labelling.subset', 'subset');
+  assert.equal(subsetCandidate?.status, 'accepted', 'queue behaviour is unchanged: subset acceptance still accepts');
+  assert.equal(subsetCandidate?.result?.evidenceScope, 'subset');
+  const subsetKnowledge = listKnowledge(subsetWs);
+  const subsetRecord = subsetKnowledge.find((entry) => entry.title.includes('labelling.subset'));
+  assert.equal(subsetRecord?.kind, 'unverified_improvement', 'subset-only evidence must not be labelled proven');
+  assert.equal(subsetRecord?.evidence['evidenceScope'], 'subset');
+  assert.equal(listKnowledge(subsetWs, { kind: 'unverified_improvement' }).length, 1);
+  const historical = listKnowledge(subsetWs, { kind: 'proven_improvement' });
+  assert.equal(historical.length, 1, 'only the historical record remains proven; no new proven record was minted');
+  assert.equal(historical[0]?.title, 'historical proven record');
+
+  const fullWs = 'wora-labelling-full-test';
+  const fullCandidate = await runCase(fullWs, 'labelling.full', 'full-criteria');
+  assert.equal(fullCandidate?.status, 'accepted');
+  assert.equal(listKnowledge(fullWs, { kind: 'proven_improvement' }).length, 1, 'full-criteria acceptance is unchanged');
+  assert.equal(listKnowledge(fullWs, { kind: 'unverified_improvement' }).length, 0);
+
+  // Historical result shape without evidenceScope (complete-design evaluators): unchanged.
+  const legacyWs = 'wora-labelling-legacy-test';
+  await runCase(legacyWs, 'labelling.legacy');
+  assert.equal(listKnowledge(legacyWs, { kind: 'proven_improvement' }).length, 1);
+});
