@@ -1047,3 +1047,212 @@ export function induceProgramSignatureGraded(
     auxiliaryBytes: candidateErrors.byteLength + bestSignature.length * 8,
   };
 }
+
+/**
+ * Active-discrimination stage after signature acceptance
+ * (docs/ACTIVE_DISCRIMINATION_PREREG.md, frozen before this code;
+ * prereg sha256 3530d850c5e2606f56e27ec58af85d141a7419a76902d46b
+ * 7b1f0a7e62524134, 19763 bytes; landed alone as bd59b29).
+ * Stage 1 is induceProgramSignatureGraded unmodified, frozen rule
+ * meanAbsError <= 0.5 and signatureMargin >= 1. Only on stage-1
+ * acceptance does stage 2 spend: it re-scores the full grammar
+ * (counted), takes up to ACTIVE_RIVAL_COUNT best
+ * signature-distinct rivals (first candidate per distinct
+ * probe-grid signature, ordered by totalAbsError, complexity,
+ * enumeration index), selects up to ACTIVE_PROBE_BUDGET probe
+ * inputs in [-10,10]^2 excluding acquisition and caller-excluded
+ * inputs where the accepted program and rivals maximally disagree
+ * (sum of absolute prediction differences, Chebyshev diversity
+ * >= 3, deterministic tie-breaks, no oracle answers used in
+ * selection), queries the caller-supplied oracle once per probe
+ * (acquisition cost, counted separately, never held-out), and
+ * final-accepts only if probeMeanAbsError <= 0.5, the same
+ * tolerance as stage 1. The oracle is the environment's clean
+ * truth function supplied by the caller; no truth, seed, or family
+ * label is in this code. Lab/shadow only; nothing in the runtime
+ * calls this yet.
+ */
+
+export const ACTIVE_PROBE_BUDGET = 8;
+export const ACTIVE_RIVAL_COUNT = 4;
+export const ACTIVE_PROBE_TOLERANCE = 0.5;
+export const ACTIVE_PROBE_POOL_BOUND = 10;
+export const ACTIVE_PROBE_MIN_CHEBYSHEV = 3;
+
+export interface ActiveProbeRecord {
+  x: number;
+  z: number;
+  disagreementScore: number;
+  acceptedPrediction: number;
+  oracleAnswer: number;
+  absError: number;
+}
+
+export interface ActiveRivalRecord {
+  program: InducedProgram;
+  totalAbsError: number;
+}
+
+export interface ActiveDiscriminationResult extends SignatureGradedInductionResult {
+  rivals: ActiveRivalRecord[];
+  probes: ActiveProbeRecord[];
+  probeMeanAbsError: number | null;
+  probeExactMatches: number;
+  oracleQueries: number;
+  probePoolSize: number;
+  excludedInputCount: number;
+  rivalSearchEvaluations: number;
+  rivalSignatureEvaluations: number;
+  probeSelectionEvaluations: number;
+  activeSortComparisons: number;
+  /** Stage-1 evaluations + all counted stage-2 evaluations. */
+  activeEvaluations: number;
+  finalAccept: boolean;
+}
+
+function probeGridSignature(
+  program: InducedProgram,
+): { signature: string; evaluations: number } {
+  const values: number[] = [];
+  let evaluations = 0;
+  for (const px of PROBE_COORDS) {
+    for (const pz of PROBE_COORDS) {
+      evaluations += 1;
+      values.push(predictProgram(program, px, pz));
+    }
+  }
+  return { signature: values.join(','), evaluations };
+}
+
+export function induceProgramActiveDiscrimination(
+  examples: RelationshipExample[],
+  oracle: (x: number, z: number) => number,
+  excludedInputs: Array<{ x: number; z: number }> = [],
+): ActiveDiscriminationResult {
+  const stage1 = induceProgramSignatureGraded(examples);
+  const base: ActiveDiscriminationResult = {
+    ...stage1,
+    rivals: [],
+    probes: [],
+    probeMeanAbsError: null,
+    probeExactMatches: 0,
+    oracleQueries: 0,
+    probePoolSize: 0,
+    excludedInputCount: excludedInputs.length,
+    rivalSearchEvaluations: 0,
+    rivalSignatureEvaluations: 0,
+    probeSelectionEvaluations: 0,
+    activeSortComparisons: 0,
+    activeEvaluations: stage1.evaluations,
+    finalAccept: false,
+  };
+  if (!stage1.signatureGradedAccept) return base;
+
+  // Rival search: re-score the full grammar on the acquisition
+  // examples, counted, so stage-1 code stays unmodified.
+  const candidates = enumerateCandidates();
+  let rivalSearchEvaluations = 0;
+  const scored = candidates.map((program, index) => {
+    let error = 0;
+    for (const ex of examples) {
+      rivalSearchEvaluations += 1;
+      error += Math.abs(predictProgram(program, ex.x, ex.z) - ex.y);
+    }
+    return { program, index, error, complexity: programComplexity(program) };
+  });
+  let activeSortComparisons = 0;
+  scored.sort((u, v) => {
+    activeSortComparisons += 1;
+    if (u.error !== v.error) return u.error - v.error;
+    if (u.complexity !== v.complexity) return u.complexity - v.complexity;
+    return u.index - v.index;
+  });
+
+  let rivalSignatureEvaluations = 0;
+  const acceptedSig = probeGridSignature(stage1.program);
+  rivalSignatureEvaluations += acceptedSig.evaluations;
+  const seenSignatures = new Set<string>([acceptedSig.signature]);
+  const rivals: ActiveRivalRecord[] = [];
+  for (const entry of scored) {
+    if (rivals.length >= ACTIVE_RIVAL_COUNT) break;
+    const sig = probeGridSignature(entry.program);
+    rivalSignatureEvaluations += sig.evaluations;
+    if (seenSignatures.has(sig.signature)) continue;
+    seenSignatures.add(sig.signature);
+    rivals.push({ program: entry.program, totalAbsError: entry.error });
+  }
+
+  const blocked = new Set<string>();
+  for (const ex of examples) blocked.add(`${ex.x},${ex.z}`);
+  for (const ex of excludedInputs) blocked.add(`${ex.x},${ex.z}`);
+  const pool: Array<{ x: number; z: number; score: number }> = [];
+  let probeSelectionEvaluations = 0;
+  for (let x = -ACTIVE_PROBE_POOL_BOUND; x <= ACTIVE_PROBE_POOL_BOUND; x += 1) {
+    for (let z = -ACTIVE_PROBE_POOL_BOUND; z <= ACTIVE_PROBE_POOL_BOUND; z += 1) {
+      if (blocked.has(`${x},${z}`)) continue;
+      probeSelectionEvaluations += 1;
+      const acceptedPrediction = predictProgram(stage1.program, x, z);
+      let score = 0;
+      for (const rival of rivals) {
+        probeSelectionEvaluations += 1;
+        score += Math.abs(acceptedPrediction - predictProgram(rival.program, x, z));
+      }
+      pool.push({ x, z, score });
+    }
+  }
+  pool.sort((u, v) => {
+    activeSortComparisons += 1;
+    if (u.score !== v.score) return v.score - u.score;
+    if (u.x !== v.x) return u.x - v.x;
+    return u.z - v.z;
+  });
+  const selected: Array<{ x: number; z: number; score: number }> = [];
+  for (const point of pool) {
+    if (selected.length >= ACTIVE_PROBE_BUDGET) break;
+    const diverse = selected.every(
+      (s) => Math.max(Math.abs(s.x - point.x), Math.abs(s.z - point.z))
+        >= ACTIVE_PROBE_MIN_CHEBYSHEV,
+    );
+    if (diverse) selected.push(point);
+  }
+  if (selected.length < ACTIVE_PROBE_BUDGET) {
+    for (const point of pool) {
+      if (selected.length >= ACTIVE_PROBE_BUDGET) break;
+      if (!selected.includes(point)) selected.push(point);
+    }
+  }
+
+  const probes: ActiveProbeRecord[] = selected.map((point) => {
+    const acceptedPrediction = predictProgram(stage1.program, point.x, point.z);
+    const oracleAnswer = oracle(point.x, point.z);
+    return {
+      x: point.x,
+      z: point.z,
+      disagreementScore: point.score,
+      acceptedPrediction,
+      oracleAnswer,
+      absError: Math.abs(oracleAnswer - acceptedPrediction),
+    };
+  });
+  const probeMeanAbsError = probes.length
+    ? probes.reduce((sum, p) => sum + p.absError, 0) / probes.length
+    : null;
+  return {
+    ...base,
+    rivals,
+    probes,
+    probeMeanAbsError,
+    probeExactMatches: probes.filter((p) => p.absError === 0).length,
+    oracleQueries: probes.length,
+    probePoolSize: pool.length,
+    rivalSearchEvaluations,
+    rivalSignatureEvaluations,
+    probeSelectionEvaluations,
+    activeSortComparisons,
+    activeEvaluations: stage1.evaluations + rivalSearchEvaluations
+      + rivalSignatureEvaluations + probeSelectionEvaluations,
+    finalAccept: probes.length === ACTIVE_PROBE_BUDGET
+      && probeMeanAbsError !== null
+      && probeMeanAbsError <= ACTIVE_PROBE_TOLERANCE,
+  };
+}
