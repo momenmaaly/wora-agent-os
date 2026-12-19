@@ -174,3 +174,41 @@ test('sequence integrity: interrupted writes never silently accepted as complete
   writeFileSync(path, JSON.stringify(envelope), 'utf8');
   assert.throws(() => loadSubstrateStore(path), /integrity/);
 });
+
+test('sequence integrity: duplicate entry rejected', () => {
+  const store = sampleStore();
+  // Exact duplicate of the middle entry, with entryCount adjusted to
+  // match the longer entries list so the count check cannot be what
+  // rejects it: the duplicate-key check itself must fire.
+  const parsed = JSON.parse(store.serialize()) as Serialized;
+  parsed.entries.splice(2, 0, structuredClone(parsed.entries[1]!));
+  parsed.sequence.entryCount = parsed.entries.length;
+  assert.throws(() => SubstrateStore.deserialize(JSON.stringify(parsed)), /duplicate entry key/);
+  // Same key with a different payload is still a duplicate, not an update:
+  // legitimate updates go through put() and append a sequence record.
+  const parsed2 = JSON.parse(store.serialize()) as Serialized;
+  const impostor = structuredClone(parsed2.entries[1]!);
+  (impostor.payload as { n: number }).n = 99;
+  parsed2.entries.push(impostor);
+  parsed2.sequence.entryCount = parsed2.entries.length;
+  assert.throws(() => SubstrateStore.deserialize(JSON.stringify(parsed2)), /duplicate entry key/);
+  // File layer: duplicate entry in the payload, payload and envelope
+  // entry counts adjusted, envelope checksum recomputed. Load must
+  // still reject it as a duplicate, never silently keep one copy.
+  const path = tempPath();
+  saveSubstrateStore(store, path, NOW);
+  const envelope = JSON.parse(readFileSync(path, 'utf8')) as {
+    payload: string; sha256: string; entryCount: number;
+  };
+  const payload = JSON.parse(envelope.payload) as Serialized;
+  payload.entries.splice(2, 0, structuredClone(payload.entries[1]!));
+  payload.sequence.entryCount = payload.entries.length;
+  envelope.entryCount = payload.entries.length;
+  envelope.payload = JSON.stringify(payload);
+  envelope.sha256 = sha256(envelope.payload);
+  writeFileSync(path, JSON.stringify(envelope), 'utf8');
+  assert.throws(() => loadSubstrateStore(path), /duplicate entry key/);
+  // The unmodified store still round-trips with unique keys.
+  const restored = SubstrateStore.deserialize(store.serialize());
+  assert.deepEqual(restored.entries().map((e) => e.key), ['a', 'b', 'c']);
+});

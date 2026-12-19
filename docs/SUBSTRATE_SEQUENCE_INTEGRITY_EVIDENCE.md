@@ -92,3 +92,42 @@ typecheck of record.
 
 Labels: storage/retrieval integrity PARTIALLY VERIFIED (as before);
 native learning NOT VERIFIED; nothing here is evidence of learning.
+
+## Addendum — Instinct RETURN TO PAX item 2 remediation (2026-12-19)
+
+Duplicate-entry regression test committed in
+`substrate-sequence-integrity.test.ts` ("duplicate entry rejected"):
+exact duplicate of the middle entry and same-key/different-payload
+impostor, both with `entryCount` adjusted so the count check cannot
+be what rejects them, plus the file layer with payload/envelope
+counts adjusted and the envelope checksum recomputed; all three must
+throw `duplicate entry key`, and the unmodified store still
+round-trips. Demonstrated: pre-fix code (pinned base) accepted a
+duplicated middle entry (`entries=a,b,b,c verifyIntegrity=true`);
+with the duplicate-key check removed from the fixed code the new
+test fails (commitment-mismatch error instead) while the other six
+sequence tests pass; with the check present all pass.
+
+Inherited typecheck failure resolved at root on this branch. The
+failure is in `api-server/src/os/substrate-learning.test.ts`, which
+does not exist at pinned base 0963ab7e, was introduced at 0562f694
+(native-learning commit, parent of this branch's 7c3355d), and is
+byte-identical at 0562f694 and 7c3355d — inherited, not introduced
+by the sequence-integrity commit. Isolated typecheck (repo tsconfig,
+typescript 5.8.3, @types/node 22.15.0, substrate file subset):
+base subset clean; parent and branch subsets both fail with exactly
+`TS7034` at substrate-learning.test.ts(27,9) and `TS7005` at
+(31,57), the untyped `const examples = []` in the second test. Fix:
+annotate both `examples` arrays `RelationshipExample[]` (importing
+the type); that exposes one `noUncheckedIndexedAccess` error at the
+shuffled-index read, fixed with a non-null assertion on the
+modulo-length index. No learner or test semantics changed.
+
+Single-writer boundary unchanged and explicit in both module
+headers: single-writer, single-process only; no concurrent-write,
+power-loss, or cryptographic-authenticity claim is made (the
+commitment is unkeyed tamper-evidence). No architecture expansion,
+no merge, no production/config change. Labels unchanged: storage/
+retrieval integrity PARTIALLY VERIFIED; native learning NOT
+VERIFIED. Full-repo CI/typecheck status is reported in the item 2
+remediation report, not claimed here.
