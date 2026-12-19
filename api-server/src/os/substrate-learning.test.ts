@@ -4,7 +4,7 @@ import { SubstrateStore } from './substrate.js';
 import {
   induceBilinearSchema, induceProgram, predictComposed,
   predictProgram, predictProgramAggregated, predictProgramComposed,
-  predictSchema, readStoredProgram, readStoredSchema,
+  predictSchema, readStoredProgram, readStoredProgramStatus, readStoredSchema,
   storeInducedProgram, storeInducedSchema,
 } from './substrate-learning.js';
 
@@ -85,4 +85,51 @@ test('shuffled outcomes yield no exact program; stored program round-trips', () 
   assert.deepEqual(readStoredProgram(store, 'schema:program-test'), result.program);
   assert.equal(readStoredProgram(store, 'schema:missing'), null);
   assert.throws(() => induceProgram([]), /at least one/);
+});
+
+test('out-of-grammar truth abstains with no_exact_fit; in-grammar does not', () => {
+  const examples = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) {
+      examples.push({ x, z, y: x * x * z + 2 * x - z + 1 });
+    }
+  }
+  const result = induceProgram(examples);
+  assert.equal(result.status, 'no_exact_fit');
+  assert.equal(result.abstain, true);
+  assert.equal(result.exactFitCount, 0);
+  assert.ok(result.totalAbsError > 0);
+  const store = new SubstrateStore();
+  storeInducedProgram(store, 'schema:oog', result, 'test-experience');
+  assert.deepEqual(readStoredProgramStatus(store, 'schema:oog'),
+    { status: 'no_exact_fit', abstain: true });
+  assert.equal(readStoredProgramStatus(store, 'schema:missing'), null);
+});
+
+test('two programs stored sequentially under distinct keys both round-trip', () => {
+  const truthA = { family: 'bilinear', params: [2, -1, 3, -4] };
+  const truthB = { family: 'quadratic', params: [1, -2, 2, -1, 4] };
+  const examplesFor = (truth) => {
+    const examples = [];
+    for (let x = -6; x <= 6; x += 2) {
+      for (let z = -6; z <= 6; z += 2) {
+        examples.push({ x, z, y: predictProgram(truth, x, z) });
+      }
+    }
+    return examples;
+  };
+  const store = new SubstrateStore();
+  const resultA = induceProgram(examplesFor(truthA));
+  assert.equal(resultA.status, 'exact');
+  assert.equal(resultA.abstain, false);
+  storeInducedProgram(store, 'schema:a', resultA, 'test-a');
+  const resultB = induceProgram(examplesFor(truthB));
+  storeInducedProgram(store, 'schema:b', resultB, 'test-b');
+  assert.deepEqual(readStoredProgram(store, 'schema:a'), truthA);
+  assert.deepEqual(readStoredProgram(store, 'schema:b'), truthB);
+  assert.deepEqual(readStoredProgramStatus(store, 'schema:a'),
+    { status: 'exact', abstain: false });
+  // Single-slot overwrite loses A by construction (ablation semantics).
+  storeInducedProgram(store, 'schema:a', resultB, 'test-overwrite');
+  assert.deepEqual(readStoredProgram(store, 'schema:a'), truthB);
 });

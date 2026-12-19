@@ -164,6 +164,8 @@ export interface InducedProgram {
   params: number[];
 }
 
+export type InductionStatus = 'exact' | 'no_exact_fit' | 'ambiguous_exact_fits';
+
 export interface ProgramInductionResult {
   program: InducedProgram;
   /** Actual candidate-example + exact-fit probe evaluations. */
@@ -175,6 +177,16 @@ export interface ProgramInductionResult {
   distinctExactSignatures: number;
   totalAbsError: number;
   examplesUsed: number;
+  /**
+   * Abstention rule (docs/GRAMMAR_MISSPEC_CONTINUAL_PREREG.md):
+   * exact only when a unique prediction-equivalent program fits all
+   * experience; no_exact_fit when none does (grammar misspecification
+   * or corrupted evidence); ambiguous_exact_fits when exact fits
+   * disagree on the probe grid. Exact-fit refusal in a noise-free
+   * setting, not calibrated confidence.
+   */
+  status: InductionStatus;
+  abstain: boolean;
 }
 
 export const PROGRAM_GRAMMAR = {
@@ -294,6 +306,9 @@ export function induceProgram(examples: RelationshipExample[]): ProgramInduction
     }
   }
 
+  const status: InductionStatus = bestError > 0
+    ? 'no_exact_fit'
+    : exactSignatures.size === 1 ? 'exact' : 'ambiguous_exact_fits';
   return {
     program: best as InducedProgram,
     evaluations,
@@ -302,6 +317,8 @@ export function induceProgram(examples: RelationshipExample[]): ProgramInduction
     distinctExactSignatures: exactSignatures.size,
     totalAbsError: bestError,
     examplesUsed: examples.length,
+    status,
+    abstain: status !== 'exact',
   };
 }
 
@@ -324,6 +341,8 @@ export function storeInducedProgram(
       distinctExactSignatures: result.distinctExactSignatures,
       totalAbsError: result.totalAbsError,
       examplesUsed: result.examplesUsed,
+      status: result.status,
+      abstain: result.abstain,
     },
     provenance: { source: 'experience', sourceRef, createdBy: 'substrate-learning' },
     evidenceStatus: 'candidate',
@@ -340,4 +359,19 @@ export function readStoredProgram(store: SubstrateStore, key: string): InducedPr
     || !program.params.every((value) => typeof value === 'number')) return null;
   if (!['bilinear', 'modular', 'gated', 'quadratic'].includes(program.family)) return null;
   return { family: program.family as ProgramFamily, params: [...program.params] };
+}
+
+/** Read back a stored induction status; null if absent or malformed.
+ * Entries stored before the abstention rule have no status: null, so
+ * callers must not treat a legacy program as an exact claim. */
+export function readStoredProgramStatus(
+  store: SubstrateStore, key: string,
+): { status: InductionStatus; abstain: boolean } | null {
+  const entry = store.getByKey(key);
+  if (!entry) return null;
+  const payload = entry.payload as { status?: unknown; abstain?: unknown } | null;
+  if (payload?.status !== 'exact' && payload?.status !== 'no_exact_fit'
+    && payload?.status !== 'ambiguous_exact_fits') return null;
+  if (typeof payload.abstain !== 'boolean') return null;
+  return { status: payload.status, abstain: payload.abstain };
 }
