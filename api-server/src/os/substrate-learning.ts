@@ -204,12 +204,23 @@ function posmod(value: number, modulus: number): number {
 
 /** Apply an induced program. Params per family, in declared order. */
 export function predictProgram(program: InducedProgram, x: number, z: number): number {
-  const p = program.params;
+  const [p0, p1, p2, p3, p4] = program.params;
+  // Malformed params (too few for the family) are rejected explicitly
+  // instead of silently producing NaN from undefined coefficients.
+  if (p0 === undefined || p1 === undefined || p2 === undefined || p3 === undefined
+    || ((program.family === 'modular' || program.family === 'quadratic')
+      && p4 === undefined)) {
+    throw new Error(
+      `program ${program.family} requires ${program.family === 'modular'
+        || program.family === 'quadratic' ? 5 : 4} params, got ${program.params.length}`,
+    );
+  }
+  const q = p4 ?? 0; // defined for modular/quadratic by the guard above
   switch (program.family) {
-    case 'bilinear': return p[0] * x * z + p[1] * x + p[2] * z + p[3];
-    case 'modular': return posmod(p[0] * x + p[1] * z + p[2], p[3]) + p[4];
-    case 'gated': return Math.max(p[0] * x, p[1] * z) + p[2] * Math.min(x, z) + p[3];
-    case 'quadratic': return p[0] * x * x + p[1] * z * z + p[2] * x + p[3] * z + p[4];
+    case 'bilinear': return p0 * x * z + p1 * x + p2 * z + p3;
+    case 'modular': return posmod(p0 * x + p1 * z + p2, p3) + q;
+    case 'gated': return Math.max(p0 * x, p1 * z) + p2 * Math.min(x, z) + p3;
+    case 'quadratic': return p0 * x * x + p1 * z * z + p2 * x + p3 * z + q;
     default: throw new Error(`unknown program family ${String(program.family)}`);
   }
 }
@@ -229,9 +240,10 @@ export function predictProgramAggregated(
 }
 
 function programComplexity(program: InducedProgram): number {
-  const coeffs = program.family === 'modular'
-    ? [program.params[0], program.params[1], program.params[2], program.params[4]]
-    : program.params;
+  // Modular complexity excludes the modulus (params[3]).
+  const coeffs = program.params.filter(
+    (_value, index) => !(program.family === 'modular' && index === 3),
+  );
   return 10 * program.params.length
     + coeffs.reduce((sum, value) => sum + Math.abs(value), 0);
 }
@@ -309,8 +321,9 @@ export function induceProgram(examples: RelationshipExample[]): ProgramInduction
   const status: InductionStatus = bestError > 0
     ? 'no_exact_fit'
     : exactSignatures.size === 1 ? 'exact' : 'ambiguous_exact_fits';
+  if (best === null) throw new Error('grammar enumeration produced no candidate');
   return {
-    program: best as InducedProgram,
+    program: best,
     evaluations,
     candidatesConsidered,
     exactFitCount,
@@ -454,24 +467,28 @@ export function induceProgramGuided(
     sortComparisons += 1;
     if (u.complexity !== v.complexity) return u.complexity - v.complexity;
     if (u.familyOrder !== v.familyOrder) return u.familyOrder - v.familyOrder;
-    for (let i = 0; i < u.program.params.length; i += 1) {
-      if (u.program.params[i] !== v.program.params[i]) {
-        return u.program.params[i] - v.program.params[i];
-      }
+    // Equal complexity and family order imply the same family, hence
+    // equal param counts; the min-length bound only defines the
+    // unreachable cross-length case instead of yielding NaN.
+    const shared = Math.min(u.program.params.length, v.program.params.length);
+    for (let i = 0; i < shared; i += 1) {
+      const up = u.program.params[i] ?? 0;
+      const vp = v.program.params[i] ?? 0;
+      if (up !== vp) return up - vp;
     }
-    return 0;
+    return u.program.params.length - v.program.params.length;
   });
   ranked.forEach((entry, index) => { entry.rank = index; });
 
   const screenCount = Math.min(GUIDED_SCREEN_EXAMPLES, examples.length);
+  const screenExamples = examples.slice(0, screenCount);
+  const expansionExamples = examples.slice(screenCount);
   let screenEvaluations = 0;
   for (const entry of ranked) {
     let partial = 0;
-    for (let i = 0; i < screenCount; i += 1) {
+    for (const ex of screenExamples) {
       screenEvaluations += 1;
-      partial += Math.abs(
-        predictProgram(entry.program, examples[i].x, examples[i].z) - examples[i].y,
-      );
+      partial += Math.abs(predictProgram(entry.program, ex.x, ex.z) - ex.y);
     }
     entry.screenPartial = partial;
   }
@@ -500,11 +517,9 @@ export function induceProgramGuided(
     candidatesExpanded += 1;
     let cumulative = entry.screenPartial;
     let abandoned = false;
-    for (let i = screenCount; i < examples.length; i += 1) {
+    for (const ex of expansionExamples) {
       expansionEvaluations += 1;
-      cumulative += Math.abs(
-        predictProgram(entry.program, examples[i].x, examples[i].z) - examples[i].y,
-      );
+      cumulative += Math.abs(predictProgram(entry.program, ex.x, ex.z) - ex.y);
       if (cumulative > bestError
         || (cumulative === bestError && bestError > 0 && entry.rank > bestRank)) {
         abandoned = true;
@@ -537,8 +552,9 @@ export function induceProgramGuided(
   const status: InductionStatus = bestError > 0
     ? 'no_exact_fit'
     : exactSignatures.size === 1 ? 'exact' : 'ambiguous_exact_fits';
+  if (best === null) throw new Error('guided enumeration produced no candidate');
   return {
-    program: best as InducedProgram,
+    program: best,
     evaluations: screenEvaluations + expansionEvaluations + probeEvaluations,
     candidatesConsidered: ranked.length,
     exactFitCount,
@@ -592,23 +608,27 @@ const CANDIDATE_COUNT = 45969;
 function predictFlat(
   familyCode: number, params: Int8Array, offset: number, x: number, z: number,
 ): number {
-  const p0 = params[offset];
-  const p1 = params[offset + 1];
-  const p2 = params[offset + 2];
-  const p3 = params[offset + 3];
+  // Offsets are always inside the flat record by construction; the
+  // ?? 0 only defines the unreachable out-of-bounds case.
+  const p0 = params[offset] ?? 0;
+  const p1 = params[offset + 1] ?? 0;
+  const p2 = params[offset + 2] ?? 0;
+  const p3 = params[offset + 3] ?? 0;
+  const p4 = params[offset + 4] ?? 0;
   switch (familyCode) {
     case 0: return p0 * x * z + p1 * x + p2 * z + p3;
-    case 1: return posmod(p0 * x + p1 * z + p2, p3) + params[offset + 4];
+    case 1: return posmod(p0 * x + p1 * z + p2, p3) + p4;
     case 2: return Math.max(p0 * x, p1 * z) + p2 * Math.min(x, z) + p3;
-    default: return p0 * x * x + p1 * z * z + p2 * x + p3 * z + params[offset + 4];
+    default: return p0 * x * x + p1 * z * z + p2 * x + p3 * z + p4;
   }
 }
 
 function flatComplexity(familyCode: number, p: number[]): number {
-  let sum = 10 * PARAM_COUNT_BY_CODE[familyCode];
-  for (let i = 0; i < PARAM_COUNT_BY_CODE[familyCode]; i += 1) {
+  const paramCount = PARAM_COUNT_BY_CODE[familyCode] ?? 0;
+  let sum = 10 * paramCount;
+  for (let i = 0; i < paramCount; i += 1) {
     if (familyCode === 1 && i === 3) continue; // modulus excluded
-    sum += Math.abs(p[i]);
+    sum += Math.abs(p[i] ?? 0);
   }
   return sum;
 }
@@ -654,14 +674,15 @@ export function induceProgramGuidedBucketed(
   // stable fill by ascending complexity yields rank order.
   const complexityCounts = new Int32Array(COMPLEXITY_RANGE);
   enumerateGrammar((familyCode, params) => {
-    complexityCounts[flatComplexity(familyCode, params) - COMPLEXITY_MIN] += 1;
+    const bucket = flatComplexity(familyCode, params) - COMPLEXITY_MIN;
+    complexityCounts[bucket] = (complexityCounts[bucket] ?? 0) + 1;
     bucketOperations += 1;
   });
   const bucketCursor = new Int32Array(COMPLEXITY_RANGE);
   let nextRank = 0;
   for (let i = 0; i < COMPLEXITY_RANGE; i += 1) {
     bucketCursor[i] = nextRank;
-    nextRank += complexityCounts[i];
+    nextRank += complexityCounts[i] ?? 0;
     bucketOperations += 1;
   }
   if (nextRank !== CANDIDATE_COUNT) {
@@ -673,27 +694,28 @@ export function induceProgramGuidedBucketed(
   const flatParams = new Int8Array(CANDIDATE_COUNT * 5);
   enumerateGrammar((familyCode, params) => {
     const bucket = flatComplexity(familyCode, params) - COMPLEXITY_MIN;
-    const rank = bucketCursor[bucket];
+    const rank = bucketCursor[bucket] ?? 0;
     bucketCursor[bucket] = rank + 1;
     familyCodes[rank] = familyCode;
     const offset = rank * 5;
-    for (let i = 0; i < params.length; i += 1) flatParams[offset + i] = params[i];
+    for (let i = 0; i < params.length; i += 1) flatParams[offset + i] = params[i] ?? 0;
     bucketOperations += 1;
   });
 
   const screenCount = Math.min(GUIDED_SCREEN_EXAMPLES, examples.length);
+  const screenExamples = examples.slice(0, screenCount);
+  const expansionExamples = examples.slice(screenCount);
   const screenPartial = new Int32Array(CANDIDATE_COUNT);
   let screenEvaluations = 0;
   let maxScreenPartial = 0;
   for (let rank = 0; rank < CANDIDATE_COUNT; rank += 1) {
-    const familyCode = familyCodes[rank];
+    const familyCode = familyCodes[rank] ?? 0;
     const offset = rank * 5;
     let partial = 0;
-    for (let i = 0; i < screenCount; i += 1) {
+    for (const ex of screenExamples) {
       screenEvaluations += 1;
       partial += Math.abs(
-        predictFlat(familyCode, flatParams, offset, examples[i].x, examples[i].z)
-        - examples[i].y,
+        predictFlat(familyCode, flatParams, offset, ex.x, ex.z) - ex.y,
       );
     }
     screenPartial[rank] = partial;
@@ -704,21 +726,23 @@ export function induceProgramGuidedBucketed(
   // gives exactly (screenPartial, rank) expansion order. No sort.
   const screenCounts = new Int32Array(maxScreenPartial + 1);
   for (let rank = 0; rank < CANDIDATE_COUNT; rank += 1) {
-    screenCounts[screenPartial[rank]] += 1;
+    const partial = screenPartial[rank] ?? 0;
+    screenCounts[partial] = (screenCounts[partial] ?? 0) + 1;
     bucketOperations += 1;
   }
   const screenCursor = new Int32Array(maxScreenPartial + 1);
   let nextSlot = 0;
   for (let i = 0; i <= maxScreenPartial; i += 1) {
     screenCursor[i] = nextSlot;
-    nextSlot += screenCounts[i];
+    nextSlot += screenCounts[i] ?? 0;
     bucketOperations += 1;
   }
   const expansionOrder = new Int32Array(CANDIDATE_COUNT);
   for (let rank = 0; rank < CANDIDATE_COUNT; rank += 1) {
-    const partial = screenPartial[rank];
-    expansionOrder[screenCursor[partial]] = rank;
-    screenCursor[partial] += 1;
+    const partial = screenPartial[rank] ?? 0;
+    const slot = screenCursor[partial] ?? 0;
+    expansionOrder[slot] = rank;
+    screenCursor[partial] = slot + 1;
     bucketOperations += 1;
   }
 
@@ -732,20 +756,19 @@ export function induceProgramGuidedBucketed(
   let bestError = Number.POSITIVE_INFINITY;
 
   for (let slot = 0; slot < CANDIDATE_COUNT; slot += 1) {
-    const rank = expansionOrder[slot];
-    const partial = screenPartial[rank];
+    const rank = expansionOrder[slot] ?? 0;
+    const partial = screenPartial[rank] ?? 0;
     if (partial > bestError) break;
     if (partial === bestError && bestError > 0 && rank > bestRank) continue;
     candidatesExpanded += 1;
-    const familyCode = familyCodes[rank];
+    const familyCode = familyCodes[rank] ?? 0;
     const offset = rank * 5;
     let cumulative = partial;
     let abandoned = false;
-    for (let i = screenCount; i < examples.length; i += 1) {
+    for (const ex of expansionExamples) {
       expansionEvaluations += 1;
       cumulative += Math.abs(
-        predictFlat(familyCode, flatParams, offset, examples[i].x, examples[i].z)
-        - examples[i].y,
+        predictFlat(familyCode, flatParams, offset, ex.x, ex.z) - ex.y,
       );
       if (cumulative > bestError
         || (cumulative === bestError && bestError > 0 && rank > bestRank)) {
@@ -775,12 +798,19 @@ export function induceProgramGuidedBucketed(
     }
   }
 
-  const bestFamily = familyCodes[bestRank];
+  if (bestRank < 0) throw new Error('bucketed enumeration produced no candidate');
+  const bestFamily = familyCodes[bestRank] ?? 0;
+  const bestFamilyName = FAMILY_BY_CODE[bestFamily];
+  if (bestFamilyName === undefined) {
+    throw new Error(`unknown family code ${bestFamily}`);
+  }
   const bestOffset = bestRank * 5;
   const program: InducedProgram = {
-    family: FAMILY_BY_CODE[bestFamily],
+    family: bestFamilyName,
     params: Array.from(
-      flatParams.subarray(bestOffset, bestOffset + PARAM_COUNT_BY_CODE[bestFamily]),
+      flatParams.subarray(
+        bestOffset, bestOffset + (PARAM_COUNT_BY_CODE[bestFamily] ?? 0),
+      ),
     ),
   };
   const status: InductionStatus = bestError > 0
