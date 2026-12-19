@@ -192,12 +192,23 @@ function posmod(value: number, modulus: number): number {
 
 /** Apply an induced program. Params per family, in declared order. */
 export function predictProgram(program: InducedProgram, x: number, z: number): number {
-  const p = program.params;
+  const [p0, p1, p2, p3, p4] = program.params;
+  // Malformed params (too few for the family) are rejected explicitly
+  // instead of silently producing NaN from undefined coefficients.
+  if (p0 === undefined || p1 === undefined || p2 === undefined || p3 === undefined
+    || ((program.family === 'modular' || program.family === 'quadratic')
+      && p4 === undefined)) {
+    throw new Error(
+      `program ${program.family} requires ${program.family === 'modular'
+        || program.family === 'quadratic' ? 5 : 4} params, got ${program.params.length}`,
+    );
+  }
+  const q = p4 ?? 0; // defined for modular/quadratic by the guard above
   switch (program.family) {
-    case 'bilinear': return p[0] * x * z + p[1] * x + p[2] * z + p[3];
-    case 'modular': return posmod(p[0] * x + p[1] * z + p[2], p[3]) + p[4];
-    case 'gated': return Math.max(p[0] * x, p[1] * z) + p[2] * Math.min(x, z) + p[3];
-    case 'quadratic': return p[0] * x * x + p[1] * z * z + p[2] * x + p[3] * z + p[4];
+    case 'bilinear': return p0 * x * z + p1 * x + p2 * z + p3;
+    case 'modular': return posmod(p0 * x + p1 * z + p2, p3) + q;
+    case 'gated': return Math.max(p0 * x, p1 * z) + p2 * Math.min(x, z) + p3;
+    case 'quadratic': return p0 * x * x + p1 * z * z + p2 * x + p3 * z + q;
     default: throw new Error(`unknown program family ${String(program.family)}`);
   }
 }
@@ -217,9 +228,10 @@ export function predictProgramAggregated(
 }
 
 function programComplexity(program: InducedProgram): number {
-  const coeffs = program.family === 'modular'
-    ? [program.params[0], program.params[1], program.params[2], program.params[4]]
-    : program.params;
+  // Modular complexity excludes the modulus (params[3]).
+  const coeffs = program.params.filter(
+    (_value, index) => !(program.family === 'modular' && index === 3),
+  );
   return 10 * program.params.length
     + coeffs.reduce((sum, value) => sum + Math.abs(value), 0);
 }
@@ -294,8 +306,9 @@ export function induceProgram(examples: RelationshipExample[]): ProgramInduction
     }
   }
 
+  if (best === null) throw new Error('grammar enumeration produced no candidate');
   return {
-    program: best as InducedProgram,
+    program: best,
     evaluations,
     candidatesConsidered,
     exactFitCount,
