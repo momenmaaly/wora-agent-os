@@ -814,3 +814,98 @@ export function induceProgramGuidedBucketed(
     maxScreenPartial,
   };
 }
+
+/**
+ * Graded near-fit report (docs/GRADED_NOISY_ABSTENTION_PREREG.md,
+ * frozen before this code). Exhaustive union-grammar search with
+ * the identical candidate set, order, selection, exact-fit
+ * counting, probe signatures, status, and abstention as
+ * induceProgram, additionally tracking the runner-up error over
+ * distinct programs (family + params, not distinct functions) so
+ * a near-fit can be reported with its total/per-example error and
+ * margin instead of being discarded on abstention. The frozen
+ * tolerance rule gradedAccept (meanAbsError <= 0.5 and margin
+ * >= 1) is a near-fit acceptance, never an exact claim: status
+ * and abstain keep their exact-fit meaning. Counted evaluations
+ * equal exhaustive induction. Lab/shadow only; nothing in the
+ * runtime calls this yet.
+ */
+
+export const GRADED_MEAN_ABS_ERROR_TOLERANCE = 0.5;
+export const GRADED_MARGIN_MIN = 1;
+
+export interface GradedInductionResult extends ProgramInductionResult {
+  meanAbsError: number;
+  secondBestTotalAbsError: number;
+  margin: number;
+  gradedAccept: boolean;
+}
+
+export function induceProgramGraded(
+  examples: RelationshipExample[],
+): GradedInductionResult {
+  if (examples.length === 0) throw new Error('induction requires at least one example');
+  let evaluations = 0;
+  let exactFitCount = 0;
+  const exactSignatures = new Set<string>();
+  let best: InducedProgram | null = null;
+  let bestError = Number.POSITIVE_INFINITY;
+  let bestComplexity = Number.POSITIVE_INFINITY;
+  let secondBestError = Number.POSITIVE_INFINITY;
+
+  for (const program of enumerateCandidates()) {
+    let error = 0;
+    for (const ex of examples) {
+      evaluations += 1;
+      error += Math.abs(predictProgram(program, ex.x, ex.z) - ex.y);
+    }
+    if (error === 0) {
+      exactFitCount += 1;
+      const signature: number[] = [];
+      for (const px of PROBE_COORDS) {
+        for (const pz of PROBE_COORDS) {
+          evaluations += 1;
+          signature.push(predictProgram(program, px, pz));
+        }
+      }
+      exactSignatures.add(signature.join(','));
+    }
+    const complexity = programComplexity(program);
+    if (best === null || error < bestError
+      || (error === bestError && complexity < bestComplexity)) {
+      // The displaced incumbent competes for runner-up; the prior
+      // runner-up is a distinct program from the new best because
+      // every enumerated candidate program is unique.
+      if (best !== null && bestError < secondBestError) {
+        secondBestError = bestError;
+      }
+      best = program;
+      bestError = error;
+      bestComplexity = complexity;
+    } else if (error < secondBestError) {
+      secondBestError = error;
+    }
+  }
+
+  const status: InductionStatus = bestError > 0
+    ? 'no_exact_fit'
+    : exactSignatures.size === 1 ? 'exact' : 'ambiguous_exact_fits';
+  const meanAbsError = bestError / examples.length;
+  const margin = secondBestError - bestError;
+  return {
+    program: best!,
+    evaluations,
+    candidatesConsidered: CANDIDATE_COUNT,
+    exactFitCount,
+    distinctExactSignatures: exactSignatures.size,
+    totalAbsError: bestError,
+    examplesUsed: examples.length,
+    status,
+    abstain: status !== 'exact',
+    meanAbsError,
+    secondBestTotalAbsError: secondBestError,
+    margin,
+    gradedAccept: meanAbsError <= GRADED_MEAN_ABS_ERROR_TOLERANCE
+      && margin >= GRADED_MARGIN_MIN,
+  };
+}

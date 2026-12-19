@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SubstrateStore } from './substrate.js';
 import {
-  induceBilinearSchema, induceProgram, induceProgramGuided,
+  induceBilinearSchema, induceProgram, induceProgramGraded, induceProgramGuided,
   induceProgramGuidedBucketed, predictComposed,
   predictProgram, predictProgramAggregated, predictProgramComposed,
   predictSchema, readStoredProgram, readStoredProgramStatus, readStoredSchema,
@@ -222,4 +222,53 @@ test('bucketed guided search reproduces exhaustive and sort-based guided exactly
     assert.equal(bucketed.candidateRecordsMaterialized, 45969);
   }
   assert.throws(() => induceProgramGuidedBucketed([]), /at least one/);
+});
+
+test('graded report equals exhaustive and tolerance rule accepts near-fit only', () => {
+  const cases: Array<(x: number, z: number) => number> = [
+    // In-grammar exact: graded accepts, margin over distinct programs.
+    (x: number, z: number) => predictProgram({ family: 'bilinear', params: [-2, 1, 3, -4] }, x, z),
+    // Out-of-grammar: exact rule abstains; graded fields still reported.
+    (x: number, z: number) => x * x * z + 2 * x - z + 1,
+    // Noisy-style in-grammar: deterministic +-1 perturbations destroy
+    // exact fit; tolerance rule is the acceptance path under test.
+    (x: number, z: number) => predictProgram({ family: 'gated', params: [2, -1, 1, -3] }, x, z)
+      + ((x + 2 * z) % 5 === 0 ? 1 : (x - z) % 7 === 0 ? -1 : 0),
+  ];
+  for (const f of cases) {
+    const examples: RelationshipExample[] = [];
+    for (let x = -6; x <= 6; x += 1) {
+      for (let z = -6; z <= 6; z += 2) examples.push({ x, z, y: f(x, z) });
+    }
+    const exhaustive = induceProgram(examples);
+    const graded = induceProgramGraded(examples);
+    assert.deepEqual(graded.program, exhaustive.program);
+    assert.equal(graded.status, exhaustive.status);
+    assert.equal(graded.abstain, exhaustive.abstain);
+    assert.equal(graded.totalAbsError, exhaustive.totalAbsError);
+    assert.equal(graded.exactFitCount, exhaustive.exactFitCount);
+    assert.equal(graded.distinctExactSignatures, exhaustive.distinctExactSignatures);
+    assert.equal(graded.evaluations, exhaustive.evaluations);
+    assert.equal(graded.meanAbsError, graded.totalAbsError / examples.length);
+    assert.ok(graded.secondBestTotalAbsError >= graded.totalAbsError);
+    assert.equal(graded.margin, graded.secondBestTotalAbsError - graded.totalAbsError);
+    assert.equal(
+      graded.gradedAccept,
+      graded.meanAbsError <= 0.5 && graded.margin >= 1,
+    );
+  }
+  // Exact in-grammar case must graded-accept with zero error.
+  const exactExamples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 2) {
+    for (let z = -6; z <= 6; z += 2) {
+      exactExamples.push({
+        x, z,
+        y: predictProgram({ family: 'quadratic', params: [1, -2, 2, -1, 4] }, x, z),
+      });
+    }
+  }
+  const exactGraded = induceProgramGraded(exactExamples);
+  assert.equal(exactGraded.totalAbsError, 0);
+  assert.equal(exactGraded.gradedAccept, true);
+  assert.throws(() => induceProgramGraded([]), /at least one/);
 });
