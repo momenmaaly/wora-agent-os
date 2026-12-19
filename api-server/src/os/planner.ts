@@ -29,7 +29,8 @@ import { extractPaths, repairContextForObjective } from './repair-context.js';
 import { workspacePath } from './workspace.js';
 import { isChatCapableModel } from './model-capability.js';
 import { anchorArtifactToRepository, anchorExecToRepository } from './plan-working-directory.js';
-import { emptyShadowReport, type SubstrateShadowReport, type SubstrateStore } from './substrate.js';
+import { emptyShadowReport, SubstrateStore, type SubstrateShadowReport } from './substrate.js';
+import { loadSubstrateStore } from './substrate-persistence.js';
 
 /**
  * Shadow-mode substrate injection. Default: no store, every planner
@@ -37,15 +38,79 @@ import { emptyShadowReport, type SubstrateShadowReport, type SubstrateStore } fr
  * as before. When a store is injected, outcomes carry its shadow
  * retrieval report; the report never alters tasks, prompts, provider
  * choice, or execution (behaviourChanged is always false).
+ *
+ * DORMANT: no runtime caller injects a store; the default stays null
+ * and nothing here activates shadow mode. Injection is a test/lab
+ * seam only until a separate activation decision is made.
+ *
+ * Injection boundary (Instinct RETURN item 3): only a real
+ * SubstrateStore whose integrity verifies at injection time is
+ * accepted. A plain object with a shadowQuery method, or a store
+ * whose entries were tampered with after construction, is rejected
+ * and the previously injected store (null by default) is left
+ * unchanged. The file path goes through loadSubstrateStore, which
+ * verifies the envelope checksum and then the store hash chain in
+ * deserialize, before the same injection check runs. Note the
+ * dependency: verifyIntegrity/deserialize on this branch are the
+ * pre-sequence-integrity checks (each entry hash recomputes, head
+ * matches an entry); duplicate-entry/sequence commitment checks live
+ * on research/substrate-sequence-integrity and are NOT merged here.
  */
 let plannerSubstrateStore: SubstrateStore | null = null;
 
 export function setPlannerSubstrateStore(store: SubstrateStore | null): void {
+  if (store === null) {
+    plannerSubstrateStore = null;
+    return;
+  }
+  let verified = false;
+  try {
+    verified = store instanceof SubstrateStore && store.verifyIntegrity();
+  } catch {
+    verified = false;
+  }
+  if (!verified) {
+    throw new Error(
+      'planner substrate shadow injection rejected: store is not an integrity-verified SubstrateStore; previous store unchanged',
+    );
+  }
   plannerSubstrateStore = store;
 }
 
+/**
+ * Load a substrate store from disk (checksum + hash-chain verified by
+ * loadSubstrateStore) and inject it as the planner shadow store. On
+ * any load or verification failure this throws and the previously
+ * injected store is left unchanged. No runtime caller uses this yet;
+ * shadow mode remains dormant with a null default.
+ */
+export function setPlannerSubstrateStoreFromFile(path: string): SubstrateStore {
+  const store = loadSubstrateStore(path);
+  setPlannerSubstrateStore(store);
+  return store;
+}
+
+/**
+ * Error isolation: a failing shadow store can never discard an
+ * accepted plan, turn a model success into a provider_error, or break
+ * runModelPlanner's never-throws contract. Any throw from the store
+ * (including a store mutated into an unprocessable shape after
+ * injection) degrades to an explicit shadow_query_failed report and
+ * planning proceeds exactly as with no store. Integrity is verified
+ * once at injection, not per query: per-query re-verification would
+ * be O(store) and defeat the shadow scan bounds, so post-injection
+ * mutation is contained by this guard rather than re-checked.
+ * Synchronous by design; a store subclass that blocks inside
+ * shadowQuery can still block the planner (no timeout is claimed) —
+ * the real SubstrateStore query is hard-bounded instead.
+ */
 function substrateShadowFor(objective: string): SubstrateShadowReport {
-  return plannerSubstrateStore ? plannerSubstrateStore.shadowQuery(objective) : emptyShadowReport();
+  if (!plannerSubstrateStore) return emptyShadowReport();
+  try {
+    return plannerSubstrateStore.shadowQuery(objective);
+  } catch {
+    return { ...emptyShadowReport(), queried: true, error: 'shadow_query_failed' };
+  }
 }
 
 /**
@@ -731,6 +796,13 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
         inputTokens,
         outputTokens,
       });
+      // No shadow query here: this base object only feeds fallback(),
+      // which runs its own single shadow query for the outcome, and
+      // the model-success return queries once for itself. Querying
+      // here too was a duplicate whose report was discarded on every
+      // path, so reported bytesScanned undercounted actual scanned
+      // work. Exactly one shadow query now runs per planner outcome,
+      // and its report is the one attached to that outcome.
       const base = {
         provider: attempt.cfg.provider,
         model: attempt.cfg.model,
@@ -738,7 +810,6 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
         promptHash,
         usage: { inputTokens, outputTokens },
         ...(chain.length ? { providerChain: chain } : {}),
-        substrateShadow: substrateShadowFor(input.objective),
       };
       let raw: unknown;
       try { raw = extractJson(reply.text); }

@@ -1,27 +1,30 @@
 /**
- * Planner substrate shadow verification (item 3, 2026-12-19).
+ * Planner substrate shadow verification + remediation (item 3).
  *
- * Pinned code under test: planner.ts + substrate.ts as of
+ * Originally pinned planner.ts + substrate.ts as of
  * 0963ab7e9473c93bd98aee5163e49921e24cb86f (byte-identical at
- * 6b84ca7af2a9dcde1a1b50f99ecf47e387bca677 and
- * 0562f694a239d2b5deb327421f78e6236441297b). Three
- * substrateShadowFor call sites: fallback() outcome, provider-reply
- * base object, model-success return. No store is injected by any
- * runtime caller on that branch, so production wiring is dormant;
- * these tests inject stores explicitly through the transport seam
- * (no network, no provider key) and therefore exercise ACTIVE
- * shadow, not dormant behaviour.
+ * 6b84ca7, 0562f69 and branch head 257df96), where a throwing store
+ * propagated out of runModelPlanner (126/126 combos), the discarded
+ * provider-reply base query undercounted scanned bytes, scan work was
+ * unbounded for a common tag, and injection accepted any object.
  *
- * Verified here: disabled / empty / populated stores leave tasks,
- * prompts and decisions identical. NOT safe yet: a throwing store
- * propagates out of runModelPlanner (characterised below as a known
- * defect), violating its "never throws" contract. Activation must
- * wait for a guard in substrateShadowFor; when that lands, flip the
- * throwing-store test to assert degradation to the empty report.
+ * This revision tests the remediated code on
+ * research/planner-shadow-verification: error-isolated shadow query
+ * (a failing store cannot discard an accepted plan or be misrecorded
+ * as provider_error), exactly one shadow query per planner outcome,
+ * hard scan bounds (32 tokens / 128 entries / 65,536 bytes) with
+ * scanTruncated reporting, and an integrity-verified injection
+ * boundary (plain objects and tampered stores rejected, previous
+ * store unchanged; file loading via checksum + hash-chain verify).
+ *
+ * Shadow remains DORMANT: default store is null and no runtime
+ * caller injects one. These tests inject explicitly through the
+ * transport seam (no network, no provider key) and therefore
+ * exercise ACTIVE shadow in tests only, not production wiring.
  */
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -30,8 +33,13 @@ const TEST_WORKSPACE = path.join(os.tmpdir(), `wora-planner-shadow-test-${proces
 process.env['WORA_WORKSPACE'] = TEST_WORKSPACE;
 mkdirSync(TEST_WORKSPACE, { recursive: true });
 
-const { runModelPlanner, setPlannerSubstrateStore } = await import('./planner.js');
-const { SubstrateStore } = await import('./substrate.js');
+const { runModelPlanner, setPlannerSubstrateStore, setPlannerSubstrateStoreFromFile } = await import('./planner.js');
+const {
+  SubstrateStore,
+  SUBSTRATE_SHADOW_MAX_BYTES_SCANNED,
+  SUBSTRATE_SHADOW_MAX_ENTRIES_SCANNED,
+} = await import('./substrate.js');
+const { saveSubstrateStore } = await import('./substrate-persistence.js');
 
 const WS = 'wora-planner-shadow-test';
 const OBJECTIVE = 'Inspect my computer and identify diagnostics problems';
@@ -130,13 +138,13 @@ test('shadow populated: every planner path queries and reports hits', async () =
     { name: 'generic-track', env: CONFIGURED_ENV, track: 'generic', reply: async () => ({ text: '', inputTokens: 0, outputTokens: 0 }),
       source: 'deterministic', fallbackReason: 'provider_not_configured', queries: 1, invokeCalls: 0 },
     { name: 'invalid-json', env: CONFIGURED_ENV, reply: async () => ({ text: 'not json at all', inputTokens: 5, outputTokens: 7 }),
-      source: 'deterministic', fallbackReason: 'invalid_model_output', queries: 2, invokeCalls: 1 },
+      source: 'deterministic', fallbackReason: 'invalid_model_output', queries: 1, invokeCalls: 1 },
     { name: 'unsafe-2tries', env: CONFIGURED_ENV, reply: async () => ({ text: JSON.stringify(unsafePlan), inputTokens: 5, outputTokens: 7 }),
-      source: 'deterministic', fallbackReason: 'unsafe_plan_rejected', queries: 3, invokeCalls: 2 },
+      source: 'deterministic', fallbackReason: 'unsafe_plan_rejected', queries: 1, invokeCalls: 2 },
     { name: 'provider-throw', env: CONFIGURED_ENV, reply: async () => { throw new Error('provider boom'); },
       source: 'deterministic', fallbackReason: 'provider_error', queries: 1, invokeCalls: 1 },
     { name: 'model-success', env: CONFIGURED_ENV, reply: async () => ({ text: JSON.stringify(validPlan), inputTokens: 12, outputTokens: 34 }),
-      source: 'model', fallbackReason: null, queries: 2, invokeCalls: 1 },
+      source: 'model', fallbackReason: null, queries: 1, invokeCalls: 1 },
   ];
   for (const c of cases) {
     const store = seededStore();
@@ -159,7 +167,7 @@ test('shadow populated: every planner path queries and reports hits', async () =
   }
 });
 
-test('shadow populated: secondary provider success queries base + model return', async () => {
+test('shadow populated: secondary provider success queries exactly once', async () => {
   const store = seededStore();
   setPlannerSubstrateStore(store);
   let invokeCalls = 0;
@@ -173,7 +181,7 @@ test('shadow populated: secondary provider success queries base + model return',
   });
   assert.equal(outcome.source, 'model');
   assert.equal(invokeCalls, 2);
-  assert.equal(store.shadowQueries, 2);
+  assert.equal(store.shadowQueries, 1);
   assert.equal(outcome.substrateShadow?.hitCount, 1);
 });
 
@@ -181,7 +189,8 @@ test('shadow disabled: exact unqueried empty report on fallback and model paths'
   setPlannerSubstrateStore(null);
   const empty = {
     mode: 'shadow', queried: false, hitCount: 0, hits: [],
-    bytesScanned: 0, storeEntries: 0, behaviourChanged: false,
+    bytesScanned: 0, entriesScanned: 0, scanTruncated: false,
+    storeEntries: 0, behaviourChanged: false,
   };
   const fallback = await runModelPlanner({ objective: OBJECTIVE, workspaceId: WS, deterministic, env: {} });
   assert.deepEqual(fallback.substrateShadow, empty);
@@ -200,7 +209,8 @@ test('shadow empty store: queried, no hits, only objective token bytes scanned',
   assert.equal(store.shadowQueries, 1);
   assert.deepEqual(outcome.substrateShadow, {
     mode: 'shadow', queried: true, hitCount: 0, hits: [],
-    bytesScanned: OBJECTIVE_TOKEN_BYTES, storeEntries: 0, behaviourChanged: false,
+    bytesScanned: OBJECTIVE_TOKEN_BYTES, entriesScanned: 0, scanTruncated: false,
+    storeEntries: 0, behaviourChanged: false,
   });
 });
 
@@ -217,19 +227,21 @@ test('shadow populated no-match: queried, no hits, token bytes only, entries cou
   assert.equal(outcome.substrateShadow?.storeEntries, 2);
 });
 
-test('shadow accounting: model success queries twice but reports one query of bytes', async () => {
+test('shadow accounting: exactly one query per outcome, reported bytes are actual bytes', async () => {
   const store = seededStore();
-  const oneQueryBytes = store.shadowQuery(OBJECTIVE).bytesScanned;
+  const oneQuery = store.shadowQuery(OBJECTIVE);
   const before = store.shadowQueries;
   setPlannerSubstrateStore(store);
   const outcome = await runModelPlanner({
     objective: OBJECTIVE, workspaceId: WS, deterministic, env: CONFIGURED_ENV,
     invoke: async () => ({ text: JSON.stringify(validPlan), inputTokens: 12, outputTokens: 34 }),
   });
-  // Base-object query is discarded; model-return query is reported.
-  // Actual scanned bytes are therefore 2x the reported bytesScanned.
-  assert.equal(store.shadowQueries - before, 2);
-  assert.equal(outcome.substrateShadow?.bytesScanned, oneQueryBytes);
+  // The discarded provider-reply base query was removed: model
+  // success runs one shadow query and reports that query's bytes.
+  assert.equal(store.shadowQueries - before, 1);
+  assert.equal(outcome.substrateShadow?.bytesScanned, oneQuery.bytesScanned);
+  assert.equal(outcome.substrateShadow?.entriesScanned, oneQuery.entriesScanned);
+  assert.equal(outcome.substrateShadow?.scanTruncated, false);
 });
 
 test('shadow equivalence: tasks, prompts, decisions identical disabled vs empty vs populated', async () => {
@@ -268,23 +280,180 @@ test('shadow equivalence: tasks, prompts, decisions identical disabled vs empty 
   }
 });
 
-test('KNOWN DEFECT: throwing store propagates out of runModelPlanner (activation blocker)', async () => {
-  // substrateShadowFor has no try/catch at the pinned commits, so an
-  // injected store whose shadowQuery throws breaks the planner's
-  // "never throws" contract on every path. This test characterises
-  // current behaviour; it must be flipped to assert degradation to
-  // the empty report in the same change that adds the guard.
-  const throwing = { shadowQuery: () => { throw new Error('store exploded'); } };
-  setPlannerSubstrateStore(throwing as unknown as InstanceType<typeof SubstrateStore>);
-  await assert.rejects(
-    runModelPlanner({ objective: OBJECTIVE, workspaceId: WS, deterministic, env: {} }),
-    /store exploded/,
+test('throwing store is isolated: accepted plan kept, no provider_error misrecord', async () => {
+  // A real, integrity-verified store whose shadowQuery throws (the
+  // injection boundary now rejects plain-object fakes, tested below).
+  class ThrowingStore extends SubstrateStore {
+    attempts = 0;
+    override shadowQuery(): never {
+      this.attempts += 1;
+      throw new Error('store exploded');
+    }
+  }
+  const cases: Array<{
+    name: string; env: Record<string, string>;
+    reply: () => Promise<{ text: string; inputTokens: number; outputTokens: number }>;
+    source: string; fallbackReason: string | null; accepted: boolean;
+  }> = [
+    { name: 'fallback-unconfigured', env: {}, reply: async () => ({ text: '', inputTokens: 0, outputTokens: 0 }),
+      source: 'deterministic', fallbackReason: 'provider_not_configured', accepted: false },
+    { name: 'invalid-json', env: CONFIGURED_ENV, reply: async () => ({ text: 'not json at all', inputTokens: 5, outputTokens: 7 }),
+      source: 'deterministic', fallbackReason: 'invalid_model_output', accepted: false },
+    { name: 'unsafe-2tries', env: CONFIGURED_ENV, reply: async () => ({ text: JSON.stringify(unsafePlan), inputTokens: 5, outputTokens: 7 }),
+      source: 'deterministic', fallbackReason: 'unsafe_plan_rejected', accepted: false },
+    { name: 'provider-throw', env: CONFIGURED_ENV, reply: async () => { throw new Error('provider boom'); },
+      source: 'deterministic', fallbackReason: 'provider_error', accepted: false },
+    { name: 'model-success', env: CONFIGURED_ENV, reply: async () => ({ text: JSON.stringify(validPlan), inputTokens: 12, outputTokens: 34 }),
+      source: 'model', fallbackReason: null, accepted: true },
+  ];
+  for (const c of cases) {
+    const store = new ThrowingStore();
+    store.put({
+      key: 'schema:diagnostics', kind: 'schema', tags: ['diagnostics'],
+      payload: { steps: [] },
+      provenance: { source: 'test', sourceRef: 'planner-substrate-shadow.test', createdBy: 'test' },
+    });
+    setPlannerSubstrateStore(store);
+    const outcome = await runModelPlanner({
+      objective: OBJECTIVE, workspaceId: WS, deterministic, env: c.env,
+      invoke: async () => c.reply(),
+    });
+    assert.equal(outcome.source, c.source, c.name);
+    assert.equal(outcome.fallbackReason, c.fallbackReason, c.name);
+    assert.equal(outcome.modelPlanAccepted, c.accepted, c.name);
+    assert.equal(store.attempts, 1, `${c.name}: exactly one shadow attempt`);
+    assert.equal(outcome.substrateShadow?.queried, true, c.name);
+    assert.equal(outcome.substrateShadow?.error, 'shadow_query_failed', c.name);
+    assert.equal(outcome.substrateShadow?.hitCount, 0, c.name);
+    // The store failure must never be recorded as a provider failure.
+    assert.ok(
+      !(outcome.providerChain ?? []).some((step) => step.error.includes('store exploded')),
+      `${c.name}: providerChain must not contain the store error`,
+    );
+    assert.ok(
+      !outcome.validationErrors.some((e) => e.includes('store exploded')),
+      `${c.name}: validationErrors must not contain the store error`,
+    );
+    if (c.name === 'provider-throw') {
+      assert.ok(
+        outcome.validationErrors.some((e) => e.includes('provider boom')),
+        'real provider error still recorded',
+      );
+    }
+    setPlannerSubstrateStore(null);
+  }
+});
+
+test('store mutated into an unprocessable shape after injection is isolated', async () => {
+  const store = seededStore();
+  setPlannerSubstrateStore(store);
+  const entry = store.entries()[0]!;
+  // Live entry references escape the store; corrupting the tag list
+  // makes the real shadowQuery throw inside the planner path.
+  (entry as { tags: unknown }).tags = null;
+  const outcome = await runModelPlanner({
+    objective: OBJECTIVE, workspaceId: WS, deterministic, env: CONFIGURED_ENV,
+    invoke: async () => ({ text: JSON.stringify(validPlan), inputTokens: 12, outputTokens: 34 }),
+  });
+  assert.equal(outcome.source, 'model');
+  assert.equal(outcome.modelPlanAccepted, true);
+  assert.equal(outcome.fallbackReason, null);
+  assert.equal(outcome.substrateShadow?.error, 'shadow_query_failed');
+});
+
+test('injection boundary: unverified and tampered stores rejected, previous store unchanged', async () => {
+  setPlannerSubstrateStore(null);
+  // Plain object with a shadowQuery method: not a SubstrateStore.
+  const fake = { shadowQuery: () => { throw new Error('store exploded'); } };
+  assert.throws(
+    () => setPlannerSubstrateStore(fake as unknown as InstanceType<typeof SubstrateStore>),
+    /injection rejected/,
   );
-  await assert.rejects(
-    runModelPlanner({
-      objective: OBJECTIVE, workspaceId: WS, deterministic, env: CONFIGURED_ENV,
-      invoke: async () => ({ text: JSON.stringify(validPlan), inputTokens: 12, outputTokens: 34 }),
-    }),
-    /store exploded/,
-  );
+  // Real store tampered after construction: integrity no longer verifies.
+  const tampered = seededStore();
+  tampered.entries()[0]!.payload = { steps: ['tampered'] };
+  assert.equal(tampered.verifyIntegrity(), false);
+  assert.throws(() => setPlannerSubstrateStore(tampered), /injection rejected/);
+  // Previous store (null default) is unchanged after both rejections.
+  const outcome = await runModelPlanner({ objective: OBJECTIVE, workspaceId: WS, deterministic, env: {} });
+  assert.equal(outcome.substrateShadow?.queried, false);
+  assert.equal(outcome.substrateShadow?.error, undefined);
+  // A verified store is still accepted, and null resets to dormant.
+  setPlannerSubstrateStore(seededStore());
+  const active = await runModelPlanner({ objective: OBJECTIVE, workspaceId: WS, deterministic, env: {} });
+  assert.equal(active.substrateShadow?.queried, true);
+  assert.equal(active.substrateShadow?.hitCount, 1);
+  setPlannerSubstrateStore(null);
+});
+
+test('injection boundary: integrity-verified file loading, tampered file rejected', async () => {
+  const file = path.join(TEST_WORKSPACE, 'substrate-shadow-store.json');
+  saveSubstrateStore(seededStore(), file);
+  const loaded = setPlannerSubstrateStoreFromFile(file);
+  assert.equal(loaded.entries().length, 2);
+  const outcome = await runModelPlanner({ objective: OBJECTIVE, workspaceId: WS, deterministic, env: {} });
+  assert.equal(outcome.substrateShadow?.hitCount, 1);
+  setPlannerSubstrateStore(null);
+  // Tamper with the payload: envelope checksum must reject it and
+  // leave the previous (null) store unchanged.
+  const envelope = JSON.parse(readFileSync(file, 'utf8')) as { payload: string };
+  envelope.payload = envelope.payload.replace('schema:diagnostics', 'schema:tampered00');
+  writeFileSync(file, JSON.stringify(envelope), 'utf8');
+  assert.throws(() => setPlannerSubstrateStoreFromFile(file), /checksum mismatch/);
+  const after = await runModelPlanner({ objective: OBJECTIVE, workspaceId: WS, deterministic, env: {} });
+  assert.equal(after.substrateShadow?.queried, false);
+});
+
+test('bounded scan: 12,000-entry common-tag store stays inside entry and byte caps', async () => {
+  const store = new SubstrateStore();
+  for (let i = 0; i < 12_000; i += 1) {
+    store.put({
+      key: `frag:${i}`, kind: 'schema', tags: ['diagnostics', `tag-${i % 50}`],
+      payload: { steps: ['inspect', 'identify', 'report'], i },
+      provenance: { source: 'test', sourceRef: 'planner-substrate-shadow.test', createdBy: 'test' },
+    }, '2026-12-19T00:00:00.000Z');
+  }
+  const report = store.shadowQuery(OBJECTIVE);
+  assert.equal(report.storeEntries, 12_000);
+  assert.equal(report.hitCount, 5);
+  assert.ok(report.entriesScanned <= SUBSTRATE_SHADOW_MAX_ENTRIES_SCANNED,
+    `entriesScanned ${report.entriesScanned} > cap ${SUBSTRATE_SHADOW_MAX_ENTRIES_SCANNED}`);
+  assert.ok(report.bytesScanned <= SUBSTRATE_SHADOW_MAX_BYTES_SCANNED,
+    `bytesScanned ${report.bytesScanned} > cap ${SUBSTRATE_SHADOW_MAX_BYTES_SCANNED}`);
+  assert.equal(report.scanTruncated, true);
+  // Same bound through the actual planner path.
+  setPlannerSubstrateStore(store);
+  const outcome = await runModelPlanner({
+    objective: OBJECTIVE, workspaceId: WS, deterministic, env: CONFIGURED_ENV,
+    invoke: async () => ({ text: JSON.stringify(validPlan), inputTokens: 12, outputTokens: 34 }),
+  });
+  assert.equal(outcome.source, 'model');
+  assert.equal(outcome.substrateShadow?.entriesScanned, report.entriesScanned);
+  assert.equal(outcome.substrateShadow?.bytesScanned, report.bytesScanned);
+  assert.equal(outcome.substrateShadow?.scanTruncated, true);
+  setPlannerSubstrateStore(null);
+});
+
+test('bounded scan: a single entry larger than the byte cap is never examined', () => {
+  const store = new SubstrateStore();
+  store.put({
+    key: 'schema:huge', kind: 'schema', tags: ['diagnostics'],
+    payload: { blob: 'x'.repeat(SUBSTRATE_SHADOW_MAX_BYTES_SCANNED * 2) },
+    provenance: { source: 'test', sourceRef: 'planner-substrate-shadow.test', createdBy: 'test' },
+  });
+  const report = store.shadowQuery(OBJECTIVE);
+  assert.equal(report.entriesScanned, 0);
+  assert.equal(report.hitCount, 0);
+  assert.ok(report.bytesScanned <= SUBSTRATE_SHADOW_MAX_BYTES_SCANNED);
+  assert.equal(report.scanTruncated, true);
+  // Unbounded direct queryTags still finds it (bounds are shadow-only).
+  assert.equal(store.queryTags(['diagnostics']).entries.length, 1);
+});
+
+test('bounded scan: token cap truncates and reports it', () => {
+  const store = seededStore();
+  const objective = Array.from({ length: 40 }, (_, i) => `token${i}`).join(' ');
+  const report = store.shadowQuery(objective);
+  assert.equal(report.scanTruncated, true);
+  assert.ok(report.bytesScanned <= SUBSTRATE_SHADOW_MAX_BYTES_SCANNED);
 });

@@ -90,6 +90,28 @@ export interface SubstrateQueryResult {
   /** Serialized bytes of every entry examined to answer the query. */
   bytesScanned: number;
   entriesScanned: number;
+  /** True when a scan bound stopped the query before every candidate was examined. */
+  scanTruncated: boolean;
+}
+
+/**
+ * Hard bounds for one planner shadow query (Instinct RETURN item 3).
+ * The hit limit alone did not bound work: a common tag made the scan
+ * linear in store size. A shadow query now examines at most this many
+ * candidate entries and accounts at most this many scanned bytes
+ * (tag bytes + posting-list key bytes + canonical entry bytes),
+ * whichever bound is reached first, and reports scanTruncated when a
+ * bound bites. Bounds apply to shadowQuery only; direct queryTags
+ * callers (sealed evaluation) keep their previous unbounded scan
+ * unless they pass explicit bounds.
+ */
+export const SUBSTRATE_SHADOW_MAX_TOKENS = 32;
+export const SUBSTRATE_SHADOW_MAX_ENTRIES_SCANNED = 128;
+export const SUBSTRATE_SHADOW_MAX_BYTES_SCANNED = 65_536;
+
+export interface SubstrateScanBounds {
+  maxEntriesScanned: number;
+  maxBytesScanned: number;
 }
 
 export interface SubstrateShadowReport {
@@ -98,9 +120,15 @@ export interface SubstrateShadowReport {
   hitCount: number;
   hits: Array<{ key: string; kind: SubstrateEntryKind; version: number; evidenceStatus: SubstrateEvidenceStatus }>;
   bytesScanned: number;
+  /** Candidate entries actually examined (bounded; see scan bounds above). */
+  entriesScanned: number;
+  /** True when a scan bound stopped the query early; hits are then partial. */
+  scanTruncated: boolean;
   storeEntries: number;
   /** Always false in this increment: shadow mode changes nothing. */
   behaviourChanged: false;
+  /** Set only when the shadow query itself failed and was isolated by the planner. */
+  error?: 'shadow_query_failed';
 }
 
 export interface SubstrateStats {
@@ -136,6 +164,14 @@ export class SubstrateStore {
   /** Inverted tag index: lowercased tag -> keys carrying it. */
   private tagIndex = new Map<string, Set<string>>();
   private headHash = GENESIS_HASH;
+  /**
+   * Canonical serialized size per key, computed once at put/deserialize.
+   * Query-time accounting reads this cache instead of re-serializing
+   * every candidate, so a single huge entry cannot force unbounded
+   * serialization work inside a bounded shadow query: its cached size
+   * is checked against the byte bound before it is examined.
+   */
+  private entryByteSizes = new Map<string, number>();
   private queries = 0;
   private queryHits = 0;
   private totalBytesScanned = 0;
@@ -175,6 +211,7 @@ export class SubstrateStore {
     if (!existing) this.order.push(input.key);
     if (existing) this.indexRemove(existing);
     this.byKey.set(input.key, entry);
+    this.entryByteSizes.set(input.key, entryBytes(entry));
     this.indexAdd(entry);
     this.headHash = hash;
     return entry;
@@ -228,7 +265,7 @@ export class SubstrateStore {
   getByKey(key: string): SubstrateEntry | null {
     this.queries += 1;
     const entry = this.byKey.get(key) ?? null;
-    const scanned = entry ? entryBytes(entry) : 0;
+    const scanned = entry ? (this.entryByteSizes.get(entry.key) ?? entryBytes(entry)) : 0;
     this.totalBytesScanned += scanned;
     if (entry) this.queryHits += 1;
     return entry;
@@ -242,25 +279,51 @@ export class SubstrateStore {
    * candidate entries plus, per queried tag, the tag bytes and its
    * posting-list key bytes.
    */
-  queryTags(tags: string[], limit = 10): SubstrateQueryResult {
+  queryTags(tags: string[], limit = 10, bounds?: SubstrateScanBounds): SubstrateQueryResult {
     this.queries += 1;
     const wanted = new Set(tags.map((t) => t.toLowerCase()));
+    const maxEntries = bounds ? Math.max(0, Math.floor(bounds.maxEntriesScanned)) : Number.POSITIVE_INFINITY;
+    const maxBytes = bounds ? Math.max(0, Math.floor(bounds.maxBytesScanned)) : Number.POSITIVE_INFINITY;
     let bytesScanned = 0;
-    const candidateKeys = new Set<string>();
-    for (const tag of wanted) {
-      bytesScanned += Buffer.byteLength(tag, 'utf8');
+    let scanTruncated = false;
+    const candidateKeys: string[] = [];
+    const seenCandidates = new Set<string>();
+    // Posting-list walk is itself bounded: collection stops at the
+    // entry bound or when the next key's bytes would cross the byte
+    // bound, instead of materialising the whole posting list first.
+    outer: for (const tag of wanted) {
+      const tagBytes = Buffer.byteLength(tag, 'utf8');
+      if (bytesScanned + tagBytes > maxBytes) { scanTruncated = true; break; }
+      bytesScanned += tagBytes;
       const posting = this.tagIndex.get(tag);
       if (!posting) continue;
       for (const key of posting) {
-        bytesScanned += Buffer.byteLength(key, 'utf8');
-        candidateKeys.add(key);
+        const isNewCandidate = !seenCandidates.has(key);
+        if (isNewCandidate && candidateKeys.length >= maxEntries) { scanTruncated = true; break outer; }
+        // Key bytes are counted per posting-list occurrence, exactly
+        // as before bounds existed, so untruncated queries report
+        // byte-identical accounting to the unbounded implementation.
+        const keyBytes = Buffer.byteLength(key, 'utf8');
+        if (bytesScanned + keyBytes > maxBytes) { scanTruncated = true; break outer; }
+        bytesScanned += keyBytes;
+        if (isNewCandidate) {
+          seenCandidates.add(key);
+          candidateKeys.push(key);
+        }
       }
     }
     const matched: Array<{ entry: SubstrateEntry; overlap: number }> = [];
+    let entriesScanned = 0;
     for (const key of candidateKeys) {
       const entry = this.byKey.get(key);
       if (!entry) continue;
-      bytesScanned += entryBytes(entry);
+      // Cached size is checked before examining the entry, so an
+      // entry larger than the remaining byte budget is never
+      // serialized or inspected inside a bounded query.
+      const size = this.entryByteSizes.get(key) ?? entryBytes(entry);
+      if (bytesScanned + size > maxBytes) { scanTruncated = true; break; }
+      bytesScanned += size;
+      entriesScanned += 1;
       const overlap = entry.tags.filter((t) => wanted.has(t.toLowerCase())).length;
       if (overlap > 0 && entry.evidenceStatus !== 'revoked') matched.push({ entry, overlap });
     }
@@ -268,19 +331,32 @@ export class SubstrateStore {
     const entries = matched.slice(0, limit).map((m) => m.entry);
     this.totalBytesScanned += bytesScanned;
     this.queryHits += entries.length;
-    return { entries, bytesScanned, entriesScanned: candidateKeys.size };
+    return { entries, bytesScanned, entriesScanned, scanTruncated };
   }
 
-  /** Shadow-mode query for the planner. Read-only; changes no behaviour. */
+  /**
+   * Shadow-mode query for the planner. Read-only; changes no behaviour.
+   * Work is hard-bounded (SUBSTRATE_SHADOW_MAX_*): at most 32 unique
+   * objective tokens, 128 candidate entries examined, and 65,536
+   * accounted scanned bytes per query, regardless of store size.
+   * scanTruncated reports when a bound stopped the scan, so partial
+   * hits are never presented as a complete search.
+   */
   shadowQuery(objective: string): SubstrateShadowReport {
-    const tokens = [...new Set(objective.toLowerCase().split(/[^a-z0-9_-]+/).filter((t) => t.length >= 3))];
-    const result = this.queryTags(tokens, 5);
+    const allTokens = [...new Set(objective.toLowerCase().split(/[^a-z0-9_-]+/).filter((t) => t.length >= 3))];
+    const tokens = allTokens.slice(0, SUBSTRATE_SHADOW_MAX_TOKENS);
+    const result = this.queryTags(tokens, 5, {
+      maxEntriesScanned: SUBSTRATE_SHADOW_MAX_ENTRIES_SCANNED,
+      maxBytesScanned: SUBSTRATE_SHADOW_MAX_BYTES_SCANNED,
+    });
     return {
       mode: 'shadow',
       queried: true,
       hitCount: result.entries.length,
       hits: result.entries.map((e) => ({ key: e.key, kind: e.kind, version: e.version, evidenceStatus: e.evidenceStatus })),
       bytesScanned: result.bytesScanned,
+      entriesScanned: result.entriesScanned,
+      scanTruncated: result.scanTruncated || allTokens.length > tokens.length,
       storeEntries: this.order.length,
       behaviourChanged: false,
     };
@@ -323,6 +399,7 @@ export class SubstrateStore {
       store.byKey.set(entry.key, entry);
       store.order.push(entry.key);
       store.indexAdd(entry);
+      store.entryByteSizes.set(entry.key, entryBytes(entry));
     }
     store.headHash = parsed.headHash;
     if (!store.verifyIntegrity()) throw new Error('substrate integrity verification failed');
@@ -347,5 +424,8 @@ export class SubstrateStore {
 }
 
 export function emptyShadowReport(): SubstrateShadowReport {
-  return { mode: 'shadow', queried: false, hitCount: 0, hits: [], bytesScanned: 0, storeEntries: 0, behaviourChanged: false };
+  return {
+    mode: 'shadow', queried: false, hitCount: 0, hits: [], bytesScanned: 0,
+    entriesScanned: 0, scanTruncated: false, storeEntries: 0, behaviourChanged: false,
+  };
 }
