@@ -70,3 +70,27 @@ claim; learner grammar is designer-supplied (general native
 learning NOT VERIFIED); planner shadow dormant; device
 independence unchanged by this unit (server-side only, no client
 requirement added).
+
+## Signature + active-discrimination acceptance stack (2026-12-19)
+
+Ported from PR #69 lineage (append-only section in
+`substrate-learning.ts`, incl. `poolBound` option default 10) and
+exposed only through `evaluateProgramAcceptance` in
+`cognitive-loop.ts`, behind the same default-off
+`WORA_COGNITIVE_LOOP=1` flag. Flag off: returns null, oracle never
+called, zero evaluations, counters/store unchanged (test-proven
+flag-off equivalence). Flag on: shadow report only, counted
+(acceptanceRuns/oracleQueries/acceptanceFinalAccepts), nothing
+stored as learned, planner/orchestrator unchanged, planner shadow
+still dormant. No merge, no activation, no deployment.
+
+Evidence status at integration: item13 clean-oracle [-10,10]^2
+active stage PARTIALLY VERIFIED scoped (OOG final 0/40); falsifier
+variants N (noisy oracle: clean 7/8, noisy 15/16, OOG final 0/40)
+and S (square pool: clean 8/8, noisy 16/16, OOG final 0/40) both
+NOT VERIFIED as scoped on gate 71/72 (continual 20262295
+shuffled-B force-fit 0.325 > 0.25), PR #69 comment 7875210696,
+evidence `docs/ACTIVE_FALSIFIERS_EVIDENCE.md` on that branch.
+Measured runtime use / activation remains gated on Instinct
+re-review items 11-14 and momen's merge decision. Rollback:
+revert this commit; flag-off behaviour is unchanged either way.

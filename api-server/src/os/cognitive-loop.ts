@@ -31,10 +31,13 @@
 import { SubstrateStore, emptyShadowReport } from './substrate.js';
 import type { SubstrateShadowReport } from './substrate.js';
 import {
-  induceProgram, predictProgram, readStoredProgram, readStoredProgramStatus,
-  storeInducedProgram,
+  induceProgram, induceProgramActiveDiscrimination, predictProgram,
+  readStoredProgram, readStoredProgramStatus, storeInducedProgram,
 } from './substrate-learning.js';
-import type { RelationshipExample } from './substrate-learning.js';
+import type {
+  ActiveDiscriminationOptions, ActiveDiscriminationResult,
+  RelationshipExample,
+} from './substrate-learning.js';
 
 export const COGNITIVE_LOOP_FLAG = 'WORA_COGNITIVE_LOOP';
 
@@ -55,6 +58,9 @@ export interface CognitiveLoopCounters {
   heldOutEvaluated: number;
   heldOutCorrect: number;
   externalModelCalls: number;
+  acceptanceRuns: number;
+  oracleQueries: number;
+  acceptanceFinalAccepts: number;
 }
 
 export interface LearnOutcome {
@@ -76,6 +82,7 @@ const counters: CognitiveLoopCounters = {
   predictionsFromLearned: 0, retrievalQueries: 0, retrievalHits: 0,
   evaluations: 0, bytesScanned: 0, heldOutEvaluated: 0, heldOutCorrect: 0,
   externalModelCalls: 0,
+  acceptanceRuns: 0, oracleQueries: 0, acceptanceFinalAccepts: 0,
 };
 
 export function cognitiveLoopCounters(): Readonly<CognitiveLoopCounters> {
@@ -199,4 +206,39 @@ export function captureRuntimeExperience(
     payload: { objective: record.objective, plannerSource: record.plannerSource },
   });
   return true;
+}
+
+/**
+ * Signature + active-discrimination acceptance stack (mainline
+ * integration, default-off). Flag off: returns null immediately —
+ * the oracle is never called, zero evaluations are spent, no
+ * counter moves, no store is touched; runtime behaviour is
+ * identical to before this entry existed. Flag on: shadow only.
+ * Runs the frozen stage-1 signature rule and, only on stage-1
+ * acceptance, up to 8 counted oracle probes; the report is
+ * returned to the caller and counted, but nothing is stored as
+ * learned, and planner/orchestrator behaviour is unchanged.
+ * Evidence status: item13 clean-oracle/[-10,10]^2 label PARTIALLY
+ * VERIFIED scoped; falsifier variants N (noisy oracle) and S
+ * (square pool) NOT VERIFIED as scoped on gate 71/72
+ * (docs/ACTIVE_FALSIFIERS_EVIDENCE.md on PR #69). Activation /
+ * measured runtime use remains gated on Instinct re-review and
+ * momen's merge decision; this entry is not activation.
+ */
+export function evaluateProgramAcceptance(
+  examples: RelationshipExample[],
+  oracle: (x: number, z: number) => number,
+  excludedInputs: Array<{ x: number; z: number }> = [],
+  env: NodeJS.ProcessEnv = process.env,
+  options: ActiveDiscriminationOptions = {},
+): ActiveDiscriminationResult | null {
+  if (!cognitiveLoopEnabled(env)) return null;
+  const result = induceProgramActiveDiscrimination(
+    examples, oracle, excludedInputs, options,
+  );
+  counters.acceptanceRuns += 1;
+  counters.oracleQueries += result.oracleQueries;
+  counters.evaluations += result.activeEvaluations;
+  if (result.finalAccept) counters.acceptanceFinalAccepts += 1;
+  return result;
 }

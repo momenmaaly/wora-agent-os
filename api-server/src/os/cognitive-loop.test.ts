@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   captureRuntimeExperience, cognitiveLoopCounters, cognitiveLoopEnabled,
-  cognitiveShadowReport, evaluateHeldOut, learnFromExperience,
+  cognitiveShadowReport, evaluateHeldOut, evaluateProgramAcceptance,
+  learnFromExperience,
   predictFromLearned, setCognitiveLoopStore,
 } from './cognitive-loop.js';
 import { SubstrateStore } from './substrate.js';
@@ -84,4 +85,34 @@ test('shadow retrieval is bounded, counted separately from learning', () => {
 test('unverified store injection is rejected', () => {
   assert.throws(() => setCognitiveLoopStore({} as SubstrateStore));
   setCognitiveLoopStore(null);
+});
+
+test('acceptance stack flag-off equivalence, flag-on shadow counted', () => {
+  let oracleCalls = 0;
+  const oracle = (x: number, z: number) => { oracleCalls += 1; return truth(x, z); };
+  const before = cognitiveLoopCounters();
+  assert.equal(evaluateProgramAcceptance(examples, oracle, [], OFF), null);
+  assert.equal(oracleCalls, 0);
+  assert.deepEqual(cognitiveLoopCounters(), before);
+  const report = evaluateProgramAcceptance(examples, oracle, [], ON);
+  assert.ok(report !== null);
+  assert.equal(report.signatureGradedAccept, true);
+  assert.equal(report.oracleQueries, 8);
+  assert.equal(oracleCalls, 8);
+  assert.equal(report.probeMeanAbsError, 0);
+  assert.equal(report.finalAccept, true);
+  const after = cognitiveLoopCounters();
+  assert.equal(after.acceptanceRuns, before.acceptanceRuns + 1);
+  assert.equal(after.oracleQueries, before.oracleQueries + 8);
+  assert.equal(after.acceptanceFinalAccepts, before.acceptanceFinalAccepts + 1);
+  assert.equal(after.externalModelCalls, 0);
+  // Square-pool option reaches the mechanism through the entry.
+  const square = evaluateProgramAcceptance(
+    examples, oracle, [], ON, { poolBound: 6 },
+  );
+  assert.ok(square !== null);
+  assert.equal(square.probePoolBound, 6);
+  for (const probe of square.probes) {
+    assert.ok(Math.abs(probe.x) <= 6 && Math.abs(probe.z) <= 6);
+  }
 });

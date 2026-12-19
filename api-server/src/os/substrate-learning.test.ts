@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SubstrateStore } from './substrate.js';
 import {
-  induceBilinearSchema, induceProgram, induceProgramGraded, induceProgramGuided,
+  induceBilinearSchema, induceProgram, induceProgramActiveDiscrimination,
+  induceProgramGraded, induceProgramGuided,
   induceProgramGuidedBucketed, induceProgramSignatureGraded, predictComposed,
   predictProgram, predictProgramAggregated, predictProgramComposed,
   predictSchema, readStoredProgram, readStoredProgramStatus, readStoredSchema,
@@ -331,4 +332,138 @@ test('signature margin ignores equivalent parameterizations, equals exhaustive c
   assert.ok(signature.signatureMargin >= 1);
   assert.equal(signature.signatureGradedAccept, true);
   assert.throws(() => induceProgramSignatureGraded([]), /at least one/);
+});
+
+test('active discrimination probes veto near-fit false accepts, confirm truths', () => {
+  // step_select truth fitted by a gated near-fit: the scaled
+  // cycle's false-acceptance mode. Oracle is the clean truth.
+  const stepTruth = (x: number, z: number): number =>
+    (x >= z ? 2 * x : -1 * z) + 1 * Math.min(x, z) - 2;
+  const examples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) examples.push({ x, z, y: stepTruth(x, z) });
+  }
+  let oracleCalls = 0;
+  const oracle = (x: number, z: number): number => {
+    oracleCalls += 1;
+    return stepTruth(x, z);
+  };
+  const excluded = [{ x: 10, z: 10 }, { x: -10, z: 9 }];
+  const active = induceProgramActiveDiscrimination(examples, oracle, excluded);
+  const stage1 = induceProgramSignatureGraded(examples);
+  assert.deepEqual(active.program, stage1.program);
+  assert.equal(active.signatureGradedAccept, stage1.signatureGradedAccept);
+  assert.equal(active.excludedInputCount, 2);
+  if (stage1.signatureGradedAccept) {
+    assert.equal(active.oracleQueries, 8);
+    assert.equal(oracleCalls, 8);
+    assert.equal(active.probes.length, 8);
+    assert.ok(active.rivals.length >= 1 && active.rivals.length <= 4);
+    const acqKeys = new Set(examples.map((e) => `${e.x},${e.z}`));
+    for (const probe of active.probes) {
+      assert.ok(!acqKeys.has(`${probe.x},${probe.z}`));
+      assert.ok(!excluded.some((e) => e.x === probe.x && e.z === probe.z));
+      assert.ok(Math.abs(probe.x) <= 10 && Math.abs(probe.z) <= 10);
+      assert.equal(probe.oracleAnswer, stepTruth(probe.x, probe.z));
+      assert.equal(
+        probe.absError,
+        Math.abs(probe.oracleAnswer - probe.acceptedPrediction),
+      );
+    }
+    assert.equal(
+      active.activeEvaluations,
+      active.evaluations + active.rivalSearchEvaluations
+        + active.rivalSignatureEvaluations + active.probeSelectionEvaluations,
+    );
+    assert.equal(active.rivalSearchEvaluations, 45969 * examples.length);
+    assert.equal(
+      active.finalAccept,
+      active.probeMeanAbsError !== null && active.probeMeanAbsError <= 0.5,
+    );
+    // The accepted program is not the step_select truth, so exact
+    // probe agreement on all 8 disagreement points would require
+    // functional identity there; a veto is the designed outcome
+    // whenever probe error exceeds the frozen tolerance.
+    if (active.probeMeanAbsError !== null && active.probeMeanAbsError > 0.5) {
+      assert.equal(active.finalAccept, false);
+    }
+  } else {
+    assert.equal(active.oracleQueries, 0);
+    assert.equal(oracleCalls, 0);
+    assert.equal(active.finalAccept, false);
+  }
+
+  // Clean in-grammar truth: stage 1 accepts exactly and probes
+  // confirm with zero error.
+  const truth: InducedProgram = { family: 'gated', params: [2, -1, 1, -3] };
+  const cleanExamples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) {
+      cleanExamples.push({ x, z, y: predictProgram(truth, x, z) });
+    }
+  }
+  const clean = induceProgramActiveDiscrimination(
+    cleanExamples, (x, z) => predictProgram(truth, x, z), [],
+  );
+  assert.equal(clean.signatureGradedAccept, true);
+  assert.equal(clean.oracleQueries, 8);
+  assert.equal(clean.probeMeanAbsError, 0);
+  assert.equal(clean.probeExactMatches, 8);
+  assert.equal(clean.finalAccept, true);
+
+  // No stage-1 acceptance, no spend: shuffled outcomes abstain
+  // and the oracle is never queried.
+  const shuffled = cleanExamples.map(
+    (ex, i) => ({ ...ex, y: cleanExamples[(i + 11) % cleanExamples.length]!.y }),
+  );
+  let shuffledOracleCalls = 0;
+  const shuffledActive = induceProgramActiveDiscrimination(shuffled, (x, z) => {
+    shuffledOracleCalls += 1;
+    return predictProgram(truth, x, z);
+  }, []);
+  if (!shuffledActive.signatureGradedAccept) {
+    assert.equal(shuffledActive.oracleQueries, 0);
+    assert.equal(shuffledOracleCalls, 0);
+    assert.equal(shuffledActive.rivals.length, 0);
+    assert.equal(shuffledActive.activeEvaluations, shuffledActive.evaluations);
+  }
+  assert.equal(
+    shuffledActive.finalAccept,
+    shuffledActive.signatureGradedAccept && shuffledActive.oracleQueries === 8
+      && shuffledActive.probeMeanAbsError !== null
+      && shuffledActive.probeMeanAbsError <= 0.5,
+  );
+  assert.throws(
+    () => induceProgramActiveDiscrimination([], (x, z) => x + z, []),
+    /at least one/,
+  );
+});
+
+test('active discrimination poolBound restricts probes, default unchanged', () => {
+  const truth: InducedProgram = { family: 'gated', params: [2, -1, 1, -3] };
+  const examples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) {
+      examples.push({ x, z, y: predictProgram(truth, x, z) });
+    }
+  }
+  const oracle = (x: number, z: number) => predictProgram(truth, x, z);
+  const square = induceProgramActiveDiscrimination(examples, oracle, [], { poolBound: 6 });
+  assert.equal(square.probePoolBound, 6);
+  assert.equal(square.oracleQueries, 8);
+  assert.equal(square.finalAccept, true);
+  for (const probe of square.probes) {
+    assert.ok(Math.abs(probe.x) <= 6 && Math.abs(probe.z) <= 6);
+  }
+  const dflt = induceProgramActiveDiscrimination(examples, oracle, []);
+  assert.equal(dflt.probePoolBound, 10);
+  assert.equal(dflt.finalAccept, true);
+  assert.throws(
+    () => induceProgramActiveDiscrimination(examples, oracle, [], { poolBound: -1 }),
+    /poolBound/,
+  );
+  assert.throws(
+    () => induceProgramActiveDiscrimination(examples, oracle, [], { poolBound: 2.5 }),
+    /poolBound/,
+  );
 });
