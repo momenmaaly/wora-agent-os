@@ -105,7 +105,7 @@ def run_arm(arm, fams, cands, point_budget, weights=(1.0,0.0), seed=0):
             fitsB = {}
             for f in fitsB_all: fitsB.update(f)
             inter = {k: v for k, v in fitsB.items() if k in fitsA}
-            fn = pick(inter, *weights) if inter else pick(fitsB, *weights)
+            fn = pick(inter, *weights) if inter else (lambda x: 0)
         rows.append({"family": name, "out_acc": score(fn, rule),
                      "solved": int(score(fn, rule) == 1.0)})
     return {"arm": arm, "rows": rows, "solved": sum(r["solved"] for r in rows),
