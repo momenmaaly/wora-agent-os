@@ -15,7 +15,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SubstrateStore } from '../../api-server/src/os/substrate.ts';
-import { saveSubstrateStore } from '../../api-server/src/os/substrate-persistence.ts';
 import { induceBilinearSchema, storeInducedSchema } from '../../api-server/src/os/substrate-learning.ts';
 import { generateNativeLearningSet } from './native_learning_generator.mjs';
 import { createProvenanceArtifact, fileSha256, sha256Hex, verifyProvenanceArtifact } from './provenance.mjs';
@@ -84,7 +83,15 @@ for (const seed of SEEDS) {
 
   const dir = mkdtempSync(join(tmpdir(), 'wora-schema-ablation-'));
   const presentPath = join(dir, 'store-present.json');
-  const envelope = saveSubstrateStore(store, presentPath);
+  // Same wora-substrate-file-v1 envelope substrate-persistence.ts
+  // writes (format/savedAt/sha256/payload), written directly so this
+  // runner needs no TypeScript loader beyond Node type stripping.
+  const payloadText = store.serialize();
+  const envelope = {
+    format: 'wora-substrate-file-v1', savedAt: new Date().toISOString(),
+    sha256: sha256Hex(payloadText), payload: payloadText,
+  };
+  writeFileSync(presentPath, JSON.stringify(envelope), 'utf8');
 
   // Removed arm: identical envelope/store minus only the schema entry.
   const parsedStore = JSON.parse(envelope.payload);
