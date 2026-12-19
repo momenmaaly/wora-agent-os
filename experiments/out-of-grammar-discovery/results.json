@@ -1,0 +1,3385 @@
+{
+ "provenance": {
+  "preregSha256": "a9ca4e5fe3ba29ab0a2fb99aec00ef2abf7e10977ca8908459afbff024a47acd",
+  "codeSha256": {
+   "lib.mjs": "20fa2c4d205e806c64973ac29f6462e48b5326928aa609d66213f6da1049e88b",
+   "generator.mjs": "ece8aca407d4c40c7d0b21fcd85397134b8aa57c44954fe94b10aacbda5e8801",
+   "run.mjs": "e71a0150e1519c0cf953c074b1133ab57491c5806154b96332f2a023fb44d29d"
+  },
+  "nodeVersion": "v24.22.1",
+  "startedAt": "2026-12-19T11:37:14.902Z",
+  "evalCapPerArmPerSeed": 20000000,
+  "wallCapMsPerArmPerSeed": 120000,
+  "branch": "research/out-of-grammar-discovery",
+  "baseCommit": "0fcd16dce92d49bf4cb8c16047ec517c5b6b5254",
+  "preregCommit": "f585406dfd051af793f27049d8e259dcf5a3fdff",
+  "amendmentCommit": "c2fff609735a46a1221e6f0deba4fcabcc848135",
+  "llmAssisted": "NOT RUN (no spending; not simulated)",
+  "externalModelContribution": "none",
+  "finishedAt": "2026-12-19T11:42:28.362Z"
+ },
+ "cases": [
+  {
+   "kind": "oog",
+   "seed": 20261701,
+   "family": "cubic_mixed",
+   "params": [
+    -2,
+    2,
+    2,
+    1,
+    0
+   ],
+   "truthTerms": [
+    {
+     "render": "(sq(x)*z)",
+     "coeff": -2
+    },
+    {
+     "render": "(sq(z)*x)",
+     "coeff": 2
+    },
+    {
+     "render": "x",
+     "coeff": 2
+    },
+    {
+     "render": "z",
+     "coeff": 1
+    }
+   ],
+   "overlap": 0,
+   "exactKeyHitsExtrapolation": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "witnessPoints": 961,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 13425,
+    "closestProgram": {
+     "family": "bilinear",
+     "params": [
+      0,
+      3,
+      -3,
+      0
+     ]
+    },
+    "evaluations": 7822479,
+    "wallMs": 1585.598756,
+    "pass": true
+   },
+   "arms": {
+    "native_discovery": {
+     "status": "exact",
+     "abstain": false,
+     "program": [
+      {
+       "render": "((x+x)+z)",
+       "coeff": 1
+      },
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": 2
+      }
+     ],
+     "evaluations": 8215005,
+     "wallMs": 11412.184,
+     "memoryDeltaBytes": 412766208,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "exactFitsInBeam": 1,
+     "exactFitsFoundAtDepth": 1,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "falseAccept": false,
+     "falseAbstain": false
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       1,
+       3,
+       -3,
+       -2
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 181.943,
+     "memoryDeltaBytes": 249856,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 3,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "exactFitCount": 0,
+     "totalAbsError": 2849,
+     "falseAccept": false
+    },
+    "supplied_guided": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       1,
+       3,
+       -3,
+       -2
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 197.733,
+     "memoryDeltaBytes": 2134016,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 3,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "candidatesPruned": 0,
+     "exactFitCount": 0,
+     "totalAbsError": 2849,
+     "falseAccept": false,
+     "reproducesExhaustive": true
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "program": null,
+     "evaluations": 36,
+     "wallMs": 0.091,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 37,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "heldOutAbstentions": 24
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.046,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 1,
+     "compositionTotal": 16,
+     "gridMatches": 38,
+     "gridTotal": 961,
+     "gridEquivalent": false
+    },
+    "random_synthesis": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": null,
+     "evaluations": 19999998,
+     "wallMs": 535.025,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 1,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "combosTried": 548741,
+     "falseAccept": false
+    },
+    "shuffled_native": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "max((1-x),z)",
+       "coeff": 2
+      },
+      {
+       "render": "min((z+z),x)",
+       "coeff": -2
+      },
+      {
+       "render": "min(abs(x),sq(z))",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(sq(x),z))",
+       "coeff": 2
+      },
+      {
+       "render": "sq(min(sq(z),x))",
+       "coeff": -1
+      }
+     ],
+     "evaluations": 16085106,
+     "wallMs": 21494.465,
+     "memoryDeltaBytes": 113864704,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 2,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "falseAccept": false
+    },
+    "empty_native": {
+     "status": "no_examples",
+     "abstain": true,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.031,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 1,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429
+    }
+   }
+  },
+  {
+   "kind": "oog",
+   "seed": 20261702,
+   "family": "abs_bilinear",
+   "params": [
+    -2,
+    1,
+    1,
+    2,
+    3
+   ],
+   "truthTerms": [
+    {
+     "render": "(abs(x)*z)",
+     "coeff": -2
+    },
+    {
+     "render": "(abs(z)*x)",
+     "coeff": 1
+    },
+    {
+     "render": "x",
+     "coeff": 1
+    },
+    {
+     "render": "z",
+     "coeff": 2
+    },
+    {
+     "render": "1",
+     "coeff": 3
+    }
+   ],
+   "overlap": 0,
+   "exactKeyHitsExtrapolation": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "witnessPoints": 961,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 570,
+    "closestProgram": {
+     "family": "bilinear",
+     "params": [
+      0,
+      3,
+      -3,
+      3
+     ]
+    },
+    "evaluations": 4068895,
+    "wallMs": 410.23508000000584,
+    "pass": true
+   },
+   "arms": {
+    "native_discovery": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "(abs(x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "(max(1,z)-x)",
+       "coeff": -1
+      },
+      {
+       "render": "abs((abs(x)-z))",
+       "coeff": 1
+      },
+      {
+       "render": "abs(min(1,z))",
+       "coeff": 1
+      }
+     ],
+     "evaluations": 16085106,
+     "wallMs": 19881.042,
+     "memoryDeltaBytes": 27000832,
+     "heldOutCorrect": 2,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 1,
+     "compositionTotal": 16,
+     "gridMatches": 65,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "falseAccept": false,
+     "falseAbstain": true
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       1,
+       0,
+       3,
+       -2,
+       -5
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 176.958,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 36,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "exactFitCount": 0,
+     "totalAbsError": 359,
+     "falseAccept": false
+    },
+    "supplied_guided": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       1,
+       0,
+       3,
+       -2,
+       -5
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 201.547,
+     "memoryDeltaBytes": 413696,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 36,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "candidatesPruned": 0,
+     "exactFitCount": 0,
+     "totalAbsError": 359,
+     "falseAccept": false,
+     "reproducesExhaustive": true
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "program": null,
+     "evaluations": 36,
+     "wallMs": 0.035,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 1,
+     "compositionTotal": 16,
+     "gridMatches": 40,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "heldOutAbstentions": 24
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.029,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 56,
+     "gridTotal": 961,
+     "gridEquivalent": false
+    },
+    "random_synthesis": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": null,
+     "evaluations": 19999998,
+     "wallMs": 410.366,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 1,
+     "compositionTotal": 16,
+     "gridMatches": 5,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "combosTried": 548741,
+     "falseAccept": false
+    },
+    "shuffled_native": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "((1+1)+x)",
+       "coeff": 1
+      },
+      {
+       "render": "abs((abs(z)+x))",
+       "coeff": -1
+      },
+      {
+       "render": "max(1,min(x,z))",
+       "coeff": -1
+      },
+      {
+       "render": "min(abs(x),abs(z))",
+       "coeff": 1
+      },
+      {
+       "render": "min(abs(z),sq(x))",
+       "coeff": 2
+      }
+     ],
+     "evaluations": 16083810,
+     "wallMs": 17488.733,
+     "memoryDeltaBytes": 19218432,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 9,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "falseAccept": false
+    },
+    "empty_native": {
+     "status": "no_examples",
+     "abstain": true,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.036,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 1,
+     "compositionTotal": 16,
+     "gridMatches": 5,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429
+    }
+   }
+  },
+  {
+   "kind": "oog",
+   "seed": 20261703,
+   "family": "maxmin_square",
+   "params": [
+    -1,
+    2,
+    2,
+    -1,
+    4
+   ],
+   "truthTerms": [
+    {
+     "render": "sq(max(x,z))",
+     "coeff": -1
+    },
+    {
+     "render": "sq(min(x,z))",
+     "coeff": 2
+    },
+    {
+     "render": "x",
+     "coeff": 2
+    },
+    {
+     "render": "z",
+     "coeff": -1
+    },
+    {
+     "render": "1",
+     "coeff": 4
+    }
+   ],
+   "overlap": 0,
+   "exactKeyHitsExtrapolation": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "witnessPoints": 961,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 375,
+    "closestProgram": {
+     "family": "gated",
+     "params": [
+      -3,
+      -3,
+      -3,
+      5
+     ]
+    },
+    "evaluations": 4641968,
+    "wallMs": 813.7386419999966,
+    "pass": true
+   },
+   "arms": {
+    "native_discovery": {
+     "status": "exact",
+     "abstain": false,
+     "program": [
+      {
+       "render": "((z-1)-1)",
+       "coeff": -1
+      },
+      {
+       "render": "(1+x)",
+       "coeff": 2
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": -1
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      }
+     ],
+     "evaluations": 12160290,
+     "wallMs": 12007.491,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "exactFitsInBeam": 12,
+     "exactFitsFoundAtDepth": 12,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "falseAccept": false,
+     "falseAbstain": false
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       0,
+       1,
+       -2,
+       -3,
+       5
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 184.383,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 1,
+     "compositionTotal": 16,
+     "gridMatches": 0,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "exactFitCount": 0,
+     "totalAbsError": 464,
+     "falseAccept": false
+    },
+    "supplied_guided": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       0,
+       1,
+       -2,
+       -3,
+       5
+      ]
+     },
+     "evaluations": 1615794,
+     "wallMs": 126.609,
+     "memoryDeltaBytes": 151552,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 1,
+     "compositionTotal": 16,
+     "gridMatches": 0,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "candidatesPruned": 1303,
+     "exactFitCount": 0,
+     "totalAbsError": 464,
+     "falseAccept": false,
+     "reproducesExhaustive": true
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "program": null,
+     "evaluations": 36,
+     "wallMs": 0.06,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 36,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "heldOutAbstentions": 24
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.032,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 43,
+     "gridTotal": 961,
+     "gridEquivalent": false
+    },
+    "random_synthesis": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": null,
+     "evaluations": 19999998,
+     "wallMs": 307.676,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 0,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "combosTried": 548741,
+     "falseAccept": false
+    },
+    "shuffled_native": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "max((x+z),1)",
+       "coeff": 2
+      },
+      {
+       "render": "min((1-z),x)",
+       "coeff": -1
+      },
+      {
+       "render": "min((x-z),1)",
+       "coeff": 1
+      },
+      {
+       "render": "min(abs(x),sq(z))",
+       "coeff": -2
+      },
+      {
+       "render": "sq(sq((1+1)))",
+       "coeff": 1
+      }
+     ],
+     "evaluations": 16082946,
+     "wallMs": 15381.111,
+     "memoryDeltaBytes": 3047424,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 5,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "falseAccept": false
+    },
+    "empty_native": {
+     "status": "no_examples",
+     "abstain": true,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.02,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 0,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429
+    }
+   }
+  },
+  {
+   "kind": "oog",
+   "seed": 20261704,
+   "family": "quartic_interaction",
+   "params": [
+    1,
+    1,
+    3,
+    -1,
+    5
+   ],
+   "truthTerms": [
+    {
+     "render": "sq((x*z))",
+     "coeff": 1
+    },
+    {
+     "render": "(x*z)",
+     "coeff": 1
+    },
+    {
+     "render": "x",
+     "coeff": 3
+    },
+    {
+     "render": "z",
+     "coeff": -1
+    },
+    {
+     "render": "1",
+     "coeff": 5
+    }
+   ],
+   "overlap": 0,
+   "exactKeyHitsExtrapolation": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "witnessPoints": 961,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 49950,
+    "closestProgram": {
+     "family": "quadratic",
+     "params": [
+      2,
+      2,
+      -1,
+      3,
+      5
+     ]
+    },
+    "evaluations": 4556439,
+    "wallMs": 494.12314100000367,
+    "pass": true
+   },
+   "arms": {
+    "native_discovery": {
+     "status": "exact",
+     "abstain": false,
+     "program": [
+      {
+       "render": "((1+1)+x)",
+       "coeff": 2
+      },
+      {
+       "render": "((1-x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(1+x)",
+       "coeff": 1
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": 1
+      }
+     ],
+     "evaluations": 12157386,
+     "wallMs": 8771.466,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "exactFitsInBeam": 6,
+     "exactFitsFoundAtDepth": 6,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "falseAccept": false,
+     "falseAbstain": false
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       2,
+       3,
+       -3,
+       5
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 93.657,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 7,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "exactFitCount": 0,
+     "totalAbsError": 5604,
+     "falseAccept": false
+    },
+    "supplied_guided": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       2,
+       3,
+       -3,
+       5
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 112.479,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 7,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "candidatesPruned": 0,
+     "exactFitCount": 0,
+     "totalAbsError": 5604,
+     "falseAccept": false,
+     "reproducesExhaustive": true
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "program": null,
+     "evaluations": 36,
+     "wallMs": 0.043,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 38,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "heldOutAbstentions": 24
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.137,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 36,
+     "gridTotal": 961,
+     "gridEquivalent": false
+    },
+    "random_synthesis": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": null,
+     "evaluations": 19999998,
+     "wallMs": 299.353,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 2,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "combosTried": 548741,
+     "falseAccept": false
+    },
+    "shuffled_native": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "max((x*z),x)",
+       "coeff": -2
+      },
+      {
+       "render": "sq((1+z))",
+       "coeff": 1
+      },
+      {
+       "render": "sq((abs(z)-x))",
+       "coeff": -1
+      },
+      {
+       "render": "sq((x+z))",
+       "coeff": 2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      }
+     ],
+     "evaluations": 16085106,
+     "wallMs": 14124.105,
+     "memoryDeltaBytes": 4272128,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 1,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "falseAccept": false
+    },
+    "empty_native": {
+     "status": "no_examples",
+     "abstain": true,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.049,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 2,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429
+    }
+   }
+  },
+  {
+   "kind": "oog",
+   "seed": 20261705,
+   "family": "cubic_mixed",
+   "params": [
+    2,
+    2,
+    -2,
+    -3,
+    3
+   ],
+   "truthTerms": [
+    {
+     "render": "(sq(x)*z)",
+     "coeff": 2
+    },
+    {
+     "render": "(sq(z)*x)",
+     "coeff": 2
+    },
+    {
+     "render": "x",
+     "coeff": -2
+    },
+    {
+     "render": "z",
+     "coeff": -3
+    },
+    {
+     "render": "1",
+     "coeff": 3
+    }
+   ],
+   "overlap": 0,
+   "exactKeyHitsExtrapolation": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "witnessPoints": 961,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 13335,
+    "closestProgram": {
+     "family": "bilinear",
+     "params": [
+      0,
+      3,
+      3,
+      3
+     ]
+    },
+    "evaluations": 6988689,
+    "wallMs": 1891.5285280000098,
+    "pass": true
+   },
+   "arms": {
+    "native_discovery": {
+     "status": "exact",
+     "abstain": false,
+     "program": [
+      {
+       "render": "((x+z)-1)",
+       "coeff": -2
+      },
+      {
+       "render": "(1-z)",
+       "coeff": 1
+      },
+      {
+       "render": "(sq(x)*z)",
+       "coeff": 2
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": 2
+      }
+     ],
+     "evaluations": 12156418,
+     "wallMs": 10980.287,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "exactFitsInBeam": 4,
+     "exactFitsFoundAtDepth": 4,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "falseAccept": false,
+     "falseAbstain": false
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       1,
+       3,
+       3,
+       -4
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 210.695,
+     "memoryDeltaBytes": 20480,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 6,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "exactFitCount": 0,
+     "totalAbsError": 4115,
+     "falseAccept": false
+    },
+    "supplied_guided": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       1,
+       3,
+       3,
+       -4
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 293.605,
+     "memoryDeltaBytes": 73728,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 6,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "candidatesPruned": 0,
+     "exactFitCount": 0,
+     "totalAbsError": 4115,
+     "falseAccept": false,
+     "reproducesExhaustive": true
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "program": null,
+     "evaluations": 36,
+     "wallMs": 0.052,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 38,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "heldOutAbstentions": 24
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.048,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 1,
+     "compositionTotal": 16,
+     "gridMatches": 36,
+     "gridTotal": 961,
+     "gridEquivalent": false
+    },
+    "random_synthesis": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": null,
+     "evaluations": 19999998,
+     "wallMs": 398.038,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 2,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "combosTried": 548741,
+     "falseAccept": false
+    },
+    "shuffled_native": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "((x+z)+z)",
+       "coeff": -2
+      },
+      {
+       "render": "(abs(x)*z)",
+       "coeff": 2
+      },
+      {
+       "render": "(abs(z)*sq(x))",
+       "coeff": 1
+      },
+      {
+       "render": "(min(1,x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "sq((abs(x)-x))",
+       "coeff": -2
+      }
+     ],
+     "evaluations": 16085106,
+     "wallMs": 16039.144,
+     "memoryDeltaBytes": 8400896,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 1,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "falseAccept": false
+    },
+    "empty_native": {
+     "status": "no_examples",
+     "abstain": true,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.025,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 2,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429
+    }
+   }
+  },
+  {
+   "kind": "oog",
+   "seed": 20261706,
+   "family": "abs_bilinear",
+   "params": [
+    -1,
+    -1,
+    -2,
+    0,
+    -4
+   ],
+   "truthTerms": [
+    {
+     "render": "(abs(x)*z)",
+     "coeff": -1
+    },
+    {
+     "render": "(abs(z)*x)",
+     "coeff": -1
+    },
+    {
+     "render": "x",
+     "coeff": -2
+    },
+    {
+     "render": "1",
+     "coeff": -4
+    }
+   ],
+   "overlap": 0,
+   "exactKeyHitsExtrapolation": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "witnessPoints": 961,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 390,
+    "closestProgram": {
+     "family": "bilinear",
+     "params": [
+      0,
+      -3,
+      -3,
+      -4
+     ]
+    },
+    "evaluations": 1856658,
+    "wallMs": 255.74720899999375,
+    "pass": true
+   },
+   "arms": {
+    "native_discovery": {
+     "status": "exact",
+     "abstain": false,
+     "program": [
+      {
+       "render": "((1+1)+x)",
+       "coeff": -2
+      },
+      {
+       "render": "(abs(x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": -1
+      }
+     ],
+     "evaluations": 8215005,
+     "wallMs": 5732.193,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "exactFitsInBeam": 1,
+     "exactFitsFoundAtDepth": 1,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "falseAccept": false,
+     "falseAbstain": false
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "bilinear",
+      "params": [
+       1,
+       -3,
+       -2,
+       2
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 96.311,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 9,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "exactFitCount": 0,
+     "totalAbsError": 320,
+     "falseAccept": false
+    },
+    "supplied_guided": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "bilinear",
+      "params": [
+       1,
+       -3,
+       -2,
+       2
+      ]
+     },
+     "evaluations": 1571484,
+     "wallMs": 95.707,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 9,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "candidatesPruned": 2780,
+     "exactFitCount": 0,
+     "totalAbsError": 320,
+     "falseAccept": false,
+     "reproducesExhaustive": true
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "program": null,
+     "evaluations": 36,
+     "wallMs": 0.054,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 51,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "heldOutAbstentions": 24
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.036,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 1,
+     "compositionTotal": 16,
+     "gridMatches": 133,
+     "gridTotal": 961,
+     "gridEquivalent": false
+    },
+    "random_synthesis": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": null,
+     "evaluations": 19999998,
+     "wallMs": 316.658,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 17,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "combosTried": 548741,
+     "falseAccept": false
+    },
+    "shuffled_native": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "(1-abs(x))",
+       "coeff": -1
+      },
+      {
+       "render": "abs((1-abs(x)))",
+       "coeff": -1
+      },
+      {
+       "render": "min(1,abs(x))",
+       "coeff": 1
+      },
+      {
+       "render": "min(1,abs(z))",
+       "coeff": -1
+      },
+      {
+       "render": "min(abs(x),abs(z))",
+       "coeff": -2
+      }
+     ],
+     "evaluations": 16075602,
+     "wallMs": 14293.246,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 15,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "falseAccept": false
+    },
+    "empty_native": {
+     "status": "no_examples",
+     "abstain": true,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.021,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 17,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429
+    }
+   }
+  },
+  {
+   "kind": "oog",
+   "seed": 20261707,
+   "family": "maxmin_square",
+   "params": [
+    -2,
+    -1,
+    0,
+    -3,
+    4
+   ],
+   "truthTerms": [
+    {
+     "render": "sq(max(x,z))",
+     "coeff": -2
+    },
+    {
+     "render": "sq(min(x,z))",
+     "coeff": -1
+    },
+    {
+     "render": "z",
+     "coeff": -3
+    },
+    {
+     "render": "1",
+     "coeff": 4
+    }
+   ],
+   "overlap": 0,
+   "exactKeyHitsExtrapolation": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "witnessPoints": 961,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 216,
+    "closestProgram": {
+     "family": "quadratic",
+     "params": [
+      -1,
+      -1,
+      0,
+      -3,
+      -5
+     ]
+    },
+    "evaluations": 1687317,
+    "wallMs": 251.45706399998744,
+    "pass": true
+   },
+   "arms": {
+    "native_discovery": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "(abs(z)-abs(x))",
+       "coeff": -1
+      },
+      {
+       "render": "min((1-z),1)",
+       "coeff": 2
+      },
+      {
+       "render": "min(1,max(x,z))",
+       "coeff": -2
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(abs(z),x))",
+       "coeff": -1
+      }
+     ],
+     "evaluations": 16084674,
+     "wallMs": 13880.703,
+     "memoryDeltaBytes": 18923520,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 44,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "falseAccept": false,
+     "falseAbstain": true
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       -1,
+       -2,
+       0,
+       -3,
+       4
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 91.83,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 21,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 12,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 9,
+     "compositionTotal": 16,
+     "gridMatches": 511,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "exactFitCount": 0,
+     "totalAbsError": 218,
+     "falseAccept": false
+    },
+    "supplied_guided": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       -1,
+       -2,
+       0,
+       -3,
+       4
+      ]
+     },
+     "evaluations": 1467114,
+     "wallMs": 187.152,
+     "memoryDeltaBytes": 163840,
+     "heldOutCorrect": 21,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 12,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 9,
+     "compositionTotal": 16,
+     "gridMatches": 511,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "candidatesPruned": 6259,
+     "exactFitCount": 0,
+     "totalAbsError": 218,
+     "falseAccept": false,
+     "reproducesExhaustive": true
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "program": null,
+     "evaluations": 36,
+     "wallMs": 0.059,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 37,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "heldOutAbstentions": 24
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.041,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 40,
+     "gridTotal": 961,
+     "gridEquivalent": false
+    },
+    "random_synthesis": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": null,
+     "evaluations": 19999998,
+     "wallMs": 216.03,
+     "memoryDeltaBytes": 524288,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 2,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "combosTried": 548741,
+     "falseAccept": false
+    },
+    "shuffled_native": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "(x-min(1,z))",
+       "coeff": -1
+      },
+      {
+       "render": "abs((1+z))",
+       "coeff": 2
+      },
+      {
+       "render": "min((1+x),1)",
+       "coeff": 1
+      },
+      {
+       "render": "min((x*z),x)",
+       "coeff": 1
+      },
+      {
+       "render": "sq(sq((1+1)))",
+       "coeff": -2
+      }
+     ],
+     "evaluations": 16085106,
+     "wallMs": 12805.59,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 1,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "falseAccept": false
+    },
+    "empty_native": {
+     "status": "no_examples",
+     "abstain": true,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.035,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 2,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429
+    }
+   }
+  },
+  {
+   "kind": "oog",
+   "seed": 20261708,
+   "family": "quartic_interaction",
+   "params": [
+    2,
+    -2,
+    0,
+    -2,
+    -5
+   ],
+   "truthTerms": [
+    {
+     "render": "sq((x*z))",
+     "coeff": 2
+    },
+    {
+     "render": "(x*z)",
+     "coeff": -2
+    },
+    {
+     "render": "z",
+     "coeff": -2
+    },
+    {
+     "render": "1",
+     "coeff": -5
+    }
+   ],
+   "overlap": 0,
+   "exactKeyHitsExtrapolation": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "witnessPoints": 961,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 100790,
+    "closestProgram": {
+     "family": "quadratic",
+     "params": [
+      2,
+      2,
+      -1,
+      -3,
+      5
+     ]
+    },
+    "evaluations": 3321339,
+    "wallMs": 215.89693399998941,
+    "pass": true
+   },
+   "arms": {
+    "native_discovery": {
+     "status": "exact",
+     "abstain": false,
+     "program": [
+      {
+       "render": "((1+x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "1",
+       "coeff": -5
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": 2
+      }
+     ],
+     "evaluations": 8215005,
+     "wallMs": 2897.201,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "exactFitsInBeam": 1,
+     "exactFitsFoundAtDepth": 1,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "falseAccept": false,
+     "falseAbstain": false
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       2,
+       3,
+       -3,
+       5
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 68.709,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 3,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "exactFitCount": 0,
+     "totalAbsError": 12677,
+     "falseAccept": false
+    },
+    "supplied_guided": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       2,
+       3,
+       -3,
+       5
+      ]
+     },
+     "evaluations": 1654884,
+     "wallMs": 38.878,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 3,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "candidatesConsidered": 45969,
+     "candidatesPruned": 0,
+     "exactFitCount": 0,
+     "totalAbsError": 12677,
+     "falseAccept": false,
+     "reproducesExhaustive": true
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "program": null,
+     "evaluations": 36,
+     "wallMs": 0.074,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 3,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 3,
+     "compositionTotal": 16,
+     "gridMatches": 36,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "heldOutAbstentions": 24
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.042,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 52,
+     "gridTotal": 961,
+     "gridEquivalent": false
+    },
+    "random_synthesis": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": null,
+     "evaluations": 19999998,
+     "wallMs": 147.418,
+     "memoryDeltaBytes": 655360,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 0,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "combosTried": 548741,
+     "falseAccept": false
+    },
+    "shuffled_native": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "((1+z)*x)",
+       "coeff": 2
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": 2
+      },
+      {
+       "render": "(sq(x)*z)",
+       "coeff": 1
+      },
+      {
+       "render": "sq((x+x))",
+       "coeff": 2
+      },
+      {
+       "render": "sq(sq((1+1)))",
+       "coeff": 2
+      }
+     ],
+     "evaluations": 16085106,
+     "wallMs": 13795.66,
+     "memoryDeltaBytes": 999424,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 0,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "falseAccept": false
+    },
+    "empty_native": {
+     "status": "no_examples",
+     "abstain": true,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.021,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 0,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429
+    }
+   }
+  },
+  {
+   "kind": "in_grammar",
+   "seed": 20261711,
+   "family": "bilinear",
+   "params": [
+    -3,
+    -2,
+    -2,
+    0
+   ],
+   "truthTerms": null,
+   "overlap": 0,
+   "exactKeyHitsExtrapolation": 0,
+   "certificate": null,
+   "arms": {
+    "native_discovery": {
+     "status": "exact",
+     "abstain": false,
+     "program": [
+      {
+       "render": "((1+x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "((x+x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "((x+x)+z)",
+       "coeff": -1
+      }
+     ],
+     "evaluations": 8226621,
+     "wallMs": 6206.776,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "exactFitsInBeam": 33,
+     "exactFitsFoundAtDepth": 33,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "falseAccept": false,
+     "falseAbstain": null
+    },
+    "supplied_exhaustive": {
+     "status": "exact",
+     "abstain": false,
+     "program": {
+      "family": "bilinear",
+      "params": [
+       -3,
+       -2,
+       -2,
+       0
+      ]
+     },
+     "evaluations": 1654948,
+     "wallMs": 97.944,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "candidatesConsidered": 45969,
+     "exactFitCount": 1,
+     "totalAbsError": 0,
+     "falseAccept": false
+    },
+    "supplied_guided": {
+     "status": "exact",
+     "abstain": false,
+     "program": {
+      "family": "bilinear",
+      "params": [
+       -3,
+       -2,
+       -2,
+       0
+      ]
+     },
+     "evaluations": 278608,
+     "wallMs": 24.379,
+     "memoryDeltaBytes": 262144,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "candidatesConsidered": 45969,
+     "candidatesPruned": 45878,
+     "exactFitCount": 1,
+     "totalAbsError": 0,
+     "falseAccept": false,
+     "reproducesExhaustive": true
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "program": null,
+     "evaluations": 36,
+     "wallMs": 0.044,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 39,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "heldOutAbstentions": 24
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.03,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 1,
+     "compositionTotal": 16,
+     "gridMatches": 39,
+     "gridTotal": 961,
+     "gridEquivalent": false
+    },
+    "random_synthesis": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": null,
+     "evaluations": 19999998,
+     "wallMs": 295.092,
+     "memoryDeltaBytes": 786432,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 3,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "combosTried": 548741,
+     "falseAccept": false
+    },
+    "shuffled_native": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "(min(1,x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(min(1,z)*x)",
+       "coeff": 2
+      },
+      {
+       "render": "max(abs(x),z)",
+       "coeff": -1
+      },
+      {
+       "render": "min((x*z),z)",
+       "coeff": -1
+      },
+      {
+       "render": "min(sq(sq(z)),x)",
+       "coeff": 2
+      }
+     ],
+     "evaluations": 16085106,
+     "wallMs": 13390.157,
+     "memoryDeltaBytes": 18960384,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 4,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "falseAccept": false
+    },
+    "empty_native": {
+     "status": "no_examples",
+     "abstain": true,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.021,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 3,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429
+    }
+   }
+  },
+  {
+   "kind": "in_grammar",
+   "seed": 20261712,
+   "family": "modular",
+   "params": [
+    -4,
+    -1,
+    2,
+    7,
+    -2
+   ],
+   "truthTerms": null,
+   "overlap": 0,
+   "exactKeyHitsExtrapolation": 0,
+   "certificate": null,
+   "arms": {
+    "native_discovery": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "((z-1)-1)",
+       "coeff": -1
+      },
+      {
+       "render": "1",
+       "coeff": -1
+      },
+      {
+       "render": "abs(min(1,z))",
+       "coeff": 1
+      },
+      {
+       "render": "min((1+1),z)",
+       "coeff": 1
+      },
+      {
+       "render": "min((1-1),z)",
+       "coeff": 1
+      }
+     ],
+     "evaluations": 16076250,
+     "wallMs": 13796.688,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 8,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 5,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 3,
+     "compositionTotal": 16,
+     "gridMatches": 101,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "falseAccept": false,
+     "falseAbstain": null
+    },
+    "supplied_exhaustive": {
+     "status": "exact",
+     "abstain": false,
+     "program": {
+      "family": "modular",
+      "params": [
+       3,
+       -1,
+       2,
+       7,
+       -2
+      ]
+     },
+     "evaluations": 1655140,
+     "wallMs": 105.465,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "candidatesConsidered": 45969,
+     "exactFitCount": 4,
+     "totalAbsError": 0,
+     "falseAccept": false
+    },
+    "supplied_guided": {
+     "status": "exact",
+     "abstain": false,
+     "program": {
+      "family": "modular",
+      "params": [
+       3,
+       -1,
+       2,
+       7,
+       -2
+      ]
+     },
+     "evaluations": 368620,
+     "wallMs": 77.709,
+     "memoryDeltaBytes": 1441792,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "candidatesConsidered": 45969,
+     "candidatesPruned": 42884,
+     "exactFitCount": 4,
+     "totalAbsError": 0,
+     "falseAccept": false,
+     "reproducesExhaustive": true
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "program": null,
+     "evaluations": 36,
+     "wallMs": 0.044,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 7,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 4,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 3,
+     "compositionTotal": 16,
+     "gridMatches": 168,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "heldOutAbstentions": 24
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.03,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 7,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 4,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 3,
+     "compositionTotal": 16,
+     "gridMatches": 146,
+     "gridTotal": 961,
+     "gridEquivalent": false
+    },
+    "random_synthesis": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": null,
+     "evaluations": 19999998,
+     "wallMs": 247.966,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 8,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 4,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 4,
+     "compositionTotal": 16,
+     "gridMatches": 137,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "combosTried": 548741,
+     "falseAccept": false
+    },
+    "shuffled_native": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "((1-1)-1)",
+       "coeff": -1
+      },
+      {
+       "render": "(min(1,x)-1)",
+       "coeff": -1
+      },
+      {
+       "render": "1",
+       "coeff": -1
+      },
+      {
+       "render": "min((1+x),1)",
+       "coeff": 2
+      },
+      {
+       "render": "min(1,abs(x))",
+       "coeff": -1
+      }
+     ],
+     "evaluations": 16072578,
+     "wallMs": 13298.456,
+     "memoryDeltaBytes": 4173824,
+     "heldOutCorrect": 4,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 3,
+     "compositionTotal": 16,
+     "gridMatches": 88,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "falseAccept": false
+    },
+    "empty_native": {
+     "status": "no_examples",
+     "abstain": true,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.02,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 8,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 4,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 4,
+     "compositionTotal": 16,
+     "gridMatches": 137,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429
+    }
+   }
+  },
+  {
+   "kind": "in_grammar",
+   "seed": 20261713,
+   "family": "gated",
+   "params": [
+    3,
+    0,
+    3,
+    -2
+   ],
+   "truthTerms": null,
+   "overlap": 0,
+   "exactKeyHitsExtrapolation": 0,
+   "certificate": null,
+   "arms": {
+    "native_discovery": {
+     "status": "exact",
+     "abstain": false,
+     "program": [
+      {
+       "render": "(1-abs(x))",
+       "coeff": -1
+      },
+      {
+       "render": "(1-min(x,z))",
+       "coeff": -1
+      },
+      {
+       "render": "(min(x,z)+x)",
+       "coeff": 2
+      },
+      {
+       "render": "min((1-1),x)",
+       "coeff": -1
+      }
+     ],
+     "evaluations": 12157386,
+     "wallMs": 8960.502,
+     "memoryDeltaBytes": 3088384,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "exactFitsInBeam": 6,
+     "exactFitsFoundAtDepth": 6,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "falseAccept": false,
+     "falseAbstain": null
+    },
+    "supplied_exhaustive": {
+     "status": "exact",
+     "abstain": false,
+     "program": {
+      "family": "gated",
+      "params": [
+       3,
+       0,
+       3,
+       -2
+      ]
+     },
+     "evaluations": 1654948,
+     "wallMs": 101.756,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "candidatesConsidered": 45969,
+     "exactFitCount": 1,
+     "totalAbsError": 0,
+     "falseAccept": false
+    },
+    "supplied_guided": {
+     "status": "exact",
+     "abstain": false,
+     "program": {
+      "family": "gated",
+      "params": [
+       3,
+       0,
+       3,
+       -2
+      ]
+     },
+     "evaluations": 1199368,
+     "wallMs": 200.934,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "candidatesConsidered": 45969,
+     "candidatesPruned": 15186,
+     "exactFitCount": 1,
+     "totalAbsError": 0,
+     "falseAccept": false,
+     "reproducesExhaustive": true
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "program": null,
+     "evaluations": 36,
+     "wallMs": 0.053,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 1,
+     "compositionTotal": 16,
+     "gridMatches": 36,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "heldOutAbstentions": 24
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.033,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 4,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 3,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 1,
+     "compositionTotal": 16,
+     "gridMatches": 175,
+     "gridTotal": 961,
+     "gridEquivalent": false
+    },
+    "random_synthesis": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": null,
+     "evaluations": 19999998,
+     "wallMs": 229.329,
+     "memoryDeltaBytes": 262144,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 0,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "combosTried": 548741,
+     "falseAccept": false
+    },
+    "shuffled_native": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "((1+1)+1)",
+       "coeff": -1
+      },
+      {
+       "render": "(1+max(x,z))",
+       "coeff": -1
+      },
+      {
+       "render": "abs((abs(x)-z))",
+       "coeff": -2
+      },
+      {
+       "render": "abs(min(abs(x),z))",
+       "coeff": 1
+      },
+      {
+       "render": "max((z-x),x)",
+       "coeff": 2
+      }
+     ],
+     "evaluations": 16077978,
+     "wallMs": 13691.805,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 13,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "falseAccept": false
+    },
+    "empty_native": {
+     "status": "no_examples",
+     "abstain": true,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.02,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 0,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429
+    }
+   }
+  },
+  {
+   "kind": "in_grammar",
+   "seed": 20261714,
+   "family": "quadratic",
+   "params": [
+    1,
+    2,
+    2,
+    -1,
+    3
+   ],
+   "truthTerms": null,
+   "overlap": 0,
+   "exactKeyHitsExtrapolation": 0,
+   "certificate": null,
+   "arms": {
+    "native_discovery": {
+     "status": "exact",
+     "abstain": false,
+     "program": [
+      {
+       "render": "((z-1)-1)",
+       "coeff": -1
+      },
+      {
+       "render": "(1+sq(x))",
+       "coeff": 1
+      },
+      {
+       "render": "(sq(z)+x)",
+       "coeff": 2
+      }
+     ],
+     "evaluations": 8220450,
+     "wallMs": 5970.041,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "exactFitsInBeam": 16,
+     "exactFitsFoundAtDepth": 16,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "falseAccept": false,
+     "falseAbstain": null
+    },
+    "supplied_exhaustive": {
+     "status": "exact",
+     "abstain": false,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       1,
+       2,
+       2,
+       -1,
+       3
+      ]
+     },
+     "evaluations": 1654948,
+     "wallMs": 106.224,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "candidatesConsidered": 45969,
+     "exactFitCount": 1,
+     "totalAbsError": 0,
+     "falseAccept": false
+    },
+    "supplied_guided": {
+     "status": "exact",
+     "abstain": false,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       1,
+       2,
+       2,
+       -1,
+       3
+      ]
+     },
+     "evaluations": 1528138,
+     "wallMs": 94.226,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 16,
+     "compositionTotal": 16,
+     "gridMatches": 961,
+     "gridTotal": 961,
+     "gridEquivalent": true,
+     "candidatesConsidered": 45969,
+     "candidatesPruned": 4227,
+     "exactFitCount": 1,
+     "totalAbsError": 0,
+     "falseAccept": false,
+     "reproducesExhaustive": true
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "program": null,
+     "evaluations": 36,
+     "wallMs": 0.028,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 36,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "heldOutAbstentions": 24
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.045,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 38,
+     "gridTotal": 961,
+     "gridEquivalent": false
+    },
+    "random_synthesis": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": null,
+     "evaluations": 19999998,
+     "wallMs": 324.213,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 0,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "combosTried": 548741,
+     "falseAccept": false
+    },
+    "shuffled_native": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "program": [
+      {
+       "render": "(max(x,z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "(min(1,x)-1)",
+       "coeff": -2
+      },
+      {
+       "render": "(x-min(1,z))",
+       "coeff": -2
+      },
+      {
+       "render": "max((x-z),z)",
+       "coeff": -1
+      },
+      {
+       "render": "sq(sq((1+1)))",
+       "coeff": 2
+      }
+     ],
+     "evaluations": 16085106,
+     "wallMs": 14177.181,
+     "memoryDeltaBytes": 19009536,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 1,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "falseAccept": false
+    },
+    "empty_native": {
+     "status": "no_examples",
+     "abstain": true,
+     "program": null,
+     "evaluations": 0,
+     "wallMs": 0.02,
+     "memoryDeltaBytes": 0,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "extrapolationTotal": 24,
+     "compositionCorrect": 0,
+     "compositionTotal": 16,
+     "gridMatches": 0,
+     "gridTotal": 961,
+     "gridEquivalent": false,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429
+    }
+   }
+  }
+ ],
+ "gate": {
+  "items": [
+   {
+    "seed": 20261701,
+    "item": "overlap_zero",
+    "pass": true
+   },
+   {
+    "seed": 20261701,
+    "item": "certificate_pass",
+    "pass": true
+   },
+   {
+    "seed": 20261701,
+    "item": "supplied_abstains",
+    "pass": true
+   },
+   {
+    "seed": 20261701,
+    "item": "shuffled_abstains_or_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261701,
+    "item": "empty_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261702,
+    "item": "overlap_zero",
+    "pass": true
+   },
+   {
+    "seed": 20261702,
+    "item": "certificate_pass",
+    "pass": true
+   },
+   {
+    "seed": 20261702,
+    "item": "supplied_abstains",
+    "pass": true
+   },
+   {
+    "seed": 20261702,
+    "item": "shuffled_abstains_or_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261702,
+    "item": "empty_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261703,
+    "item": "overlap_zero",
+    "pass": true
+   },
+   {
+    "seed": 20261703,
+    "item": "certificate_pass",
+    "pass": true
+   },
+   {
+    "seed": 20261703,
+    "item": "supplied_abstains",
+    "pass": true
+   },
+   {
+    "seed": 20261703,
+    "item": "shuffled_abstains_or_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261703,
+    "item": "empty_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261704,
+    "item": "overlap_zero",
+    "pass": true
+   },
+   {
+    "seed": 20261704,
+    "item": "certificate_pass",
+    "pass": true
+   },
+   {
+    "seed": 20261704,
+    "item": "supplied_abstains",
+    "pass": true
+   },
+   {
+    "seed": 20261704,
+    "item": "shuffled_abstains_or_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261704,
+    "item": "empty_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261705,
+    "item": "overlap_zero",
+    "pass": true
+   },
+   {
+    "seed": 20261705,
+    "item": "certificate_pass",
+    "pass": true
+   },
+   {
+    "seed": 20261705,
+    "item": "supplied_abstains",
+    "pass": true
+   },
+   {
+    "seed": 20261705,
+    "item": "shuffled_abstains_or_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261705,
+    "item": "empty_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261706,
+    "item": "overlap_zero",
+    "pass": true
+   },
+   {
+    "seed": 20261706,
+    "item": "certificate_pass",
+    "pass": true
+   },
+   {
+    "seed": 20261706,
+    "item": "supplied_abstains",
+    "pass": true
+   },
+   {
+    "seed": 20261706,
+    "item": "shuffled_abstains_or_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261706,
+    "item": "empty_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261707,
+    "item": "overlap_zero",
+    "pass": true
+   },
+   {
+    "seed": 20261707,
+    "item": "certificate_pass",
+    "pass": true
+   },
+   {
+    "seed": 20261707,
+    "item": "supplied_abstains",
+    "pass": true
+   },
+   {
+    "seed": 20261707,
+    "item": "shuffled_abstains_or_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261707,
+    "item": "empty_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261708,
+    "item": "overlap_zero",
+    "pass": true
+   },
+   {
+    "seed": 20261708,
+    "item": "certificate_pass",
+    "pass": true
+   },
+   {
+    "seed": 20261708,
+    "item": "supplied_abstains",
+    "pass": true
+   },
+   {
+    "seed": 20261708,
+    "item": "shuffled_abstains_or_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261708,
+    "item": "empty_chance",
+    "pass": true
+   },
+   {
+    "seed": 20261711,
+    "item": "supplied_exact_in_grammar",
+    "pass": true
+   },
+   {
+    "seed": 20261712,
+    "item": "supplied_exact_in_grammar",
+    "pass": true
+   },
+   {
+    "seed": 20261713,
+    "item": "supplied_exact_in_grammar",
+    "pass": true
+   },
+   {
+    "seed": 20261714,
+    "item": "supplied_exact_in_grammar",
+    "pass": true
+   }
+  ],
+  "passed": 44,
+  "total": 44,
+  "pass": true
+ },
+ "summary": {
+  "nativeStructuralRecovery": 0,
+  "nativeGridEquivalent": 6,
+  "nativeDiscoveryOrEquivalent": 6,
+  "oogTotal": 8,
+  "nativeFalseAccept": 0,
+  "nativeFalseAbstain": 2,
+  "meanHeldOutAccuracy": {
+   "native_discovery": 0.759375,
+   "supplied_exhaustive": 0.06875,
+   "supplied_guided": 0.06875,
+   "retrieval_only": 0.0125,
+   "memorization_nn": 0.0125,
+   "random_synthesis": 0.003125,
+   "shuffled_native": 0,
+   "empty_native": 0.003125
+  },
+  "guidedReproducesExhaustive": 12,
+  "casesTotal": 12
+ },
+ "acceptance": {
+  "gatePass": true,
+  "discoveryAtLeast6of8": true,
+  "falseAcceptZero": true,
+  "falseAbstainAtMost2": true,
+  "controlsAtMostChance": true,
+  "all": true
+ }
+}
