@@ -1,0 +1,845 @@
+/**
+ * WORA Personal — native relationship induction over substrate
+ * experience (lab/shadow only; nothing in the runtime calls this yet,
+ * so planner/runtime behaviour is unchanged).
+ *
+ * Scientific boundary (momen, 2026-12-19): storage, retrieval,
+ * acquisition, and native learning are four distinct capabilities.
+ * This module is the first candidate native-learning mechanism: it
+ * induces a reusable schema `y = a*x*z + b*x + c*z + d` from
+ * experience examples by exhaustive search over a declared class.
+ * The class and bounds are designer-supplied, so even a perfect
+ * sealed result (docs/NATIVE_LEARNING_PREREG.md) supports at most a
+ * scoped PARTIALLY VERIFIED label, never general native learning.
+ * The specific coefficients are not in this code; they must be
+ * recovered from experience. No external model is consulted.
+ */
+import type { SubstrateStore } from './substrate.js';
+
+export interface RelationshipExample {
+  x: number;
+  z: number;
+  y: number;
+}
+
+export interface BilinearSchema {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+}
+
+export interface InductionResult {
+  schema: BilinearSchema;
+  /** Actual candidate-example evaluations performed. */
+  evaluations: number;
+  candidatesConsidered: number;
+  /** Distinct schemas fitting every example exactly (identifiability). */
+  exactFitCount: number;
+  totalAbsError: number;
+  examplesUsed: number;
+}
+
+export const INDUCTION_BOUNDS = { abc: 3, d: 5 } as const;
+
+export function predictSchema(schema: BilinearSchema, x: number, z: number): number {
+  return schema.a * x * z + schema.b * x + schema.c * z + schema.d;
+}
+
+/** Nested application f(f(x,z),w): a surface form absent from acquisition. */
+export function predictComposed(schema: BilinearSchema, x: number, z: number, w: number): number {
+  return predictSchema(schema, predictSchema(schema, x, z), w);
+}
+
+function complexity(s: BilinearSchema): number {
+  return Math.abs(s.a) + Math.abs(s.b) + Math.abs(s.c) + Math.abs(s.d);
+}
+
+/**
+ * Exhaustive induction. Selection rule frozen in the pre-registration:
+ * minimum total absolute error, ties by smallest |a|+|b|+|c|+|d|, then
+ * lexicographic (a,b,c,d). Every candidate is scored on every example
+ * and counted; there is no fallback to any other data source.
+ */
+export function induceBilinearSchema(
+  examples: RelationshipExample[],
+  bounds: { abc: number; d: number } = INDUCTION_BOUNDS,
+): InductionResult {
+  if (examples.length === 0) throw new Error('induction requires at least one example');
+  let evaluations = 0;
+  let candidatesConsidered = 0;
+  let exactFitCount = 0;
+  let best: BilinearSchema | null = null;
+  let bestError = Number.POSITIVE_INFINITY;
+  for (let a = -bounds.abc; a <= bounds.abc; a += 1) {
+    for (let b = -bounds.abc; b <= bounds.abc; b += 1) {
+      for (let c = -bounds.abc; c <= bounds.abc; c += 1) {
+        for (let d = -bounds.d; d <= bounds.d; d += 1) {
+          const candidate = { a, b, c, d };
+          candidatesConsidered += 1;
+          let error = 0;
+          for (const ex of examples) {
+            evaluations += 1;
+            error += Math.abs(predictSchema(candidate, ex.x, ex.z) - ex.y);
+          }
+          if (error === 0) exactFitCount += 1;
+          const better = error < bestError
+            || (error === bestError && best !== null && complexity(candidate) < complexity(best));
+          // Lexicographic tie-break is implicit: loops ascend a,b,c,d
+          // and equal-error/equal-complexity candidates never replace.
+          if (better || best === null) {
+            best = candidate;
+            bestError = error;
+          }
+        }
+      }
+    }
+  }
+  return {
+    schema: best as BilinearSchema,
+    evaluations,
+    candidatesConsidered,
+    exactFitCount,
+    totalAbsError: bestError,
+    examplesUsed: examples.length,
+  };
+}
+
+/** Store an induced schema as a substrate entry with full provenance. */
+export function storeInducedSchema(
+  store: SubstrateStore,
+  key: string,
+  result: InductionResult,
+  sourceRef: string,
+): void {
+  store.put({
+    key,
+    kind: 'schema',
+    tags: ['native-learning', 'bilinear-relationship'],
+    payload: {
+      schema: result.schema,
+      evaluations: result.evaluations,
+      exactFitCount: result.exactFitCount,
+      totalAbsError: result.totalAbsError,
+      examplesUsed: result.examplesUsed,
+    },
+    provenance: { source: 'experience', sourceRef, createdBy: 'substrate-learning' },
+    evidenceStatus: 'candidate',
+  });
+}
+
+/** Read back a stored schema payload; null if absent or malformed. */
+export function readStoredSchema(store: SubstrateStore, key: string): BilinearSchema | null {
+  const entry = store.getByKey(key);
+  if (!entry) return null;
+  const payload = entry.payload as { schema?: Partial<BilinearSchema> } | null;
+  const s = payload?.schema;
+  if (!s || typeof s.a !== 'number' || typeof s.b !== 'number'
+    || typeof s.c !== 'number' || typeof s.d !== 'number') return null;
+  return { a: s.a, b: s.b, c: s.c, d: s.d };
+}
+
+/**
+ * Family-selection / program-grammar induction
+ * (docs/FAMILY_SELECTION_PREREG.md, committed before this code).
+ *
+ * The learner is given only examples; the true family is not supplied
+ * and varies per seed. It searches the union grammar below exhaustively
+ * and selects by minimum total absolute error, then minimum complexity
+ * (10*parameter count + sum |coefficients|, modulus magnitude
+ * excluded), then family order bilinear < modular < gated < quadratic,
+ * then lexicographic ascending enumeration. The grammar and bounds are
+ * still designer-supplied, so even a perfect sealed result supports at
+ * most a scoped PARTIALLY VERIFIED label (form selection + parameter
+ * induction within a supplied grammar), never general native learning.
+ * No seed, family label, parameter, or expected answer is in this code;
+ * no external model is consulted; no fallback to other data exists.
+ */
+
+export type ProgramFamily = 'bilinear' | 'modular' | 'gated' | 'quadratic';
+
+export interface InducedProgram {
+  family: ProgramFamily;
+  /** Family-specific integer parameters, in declared order. */
+  params: number[];
+}
+
+export type InductionStatus = 'exact' | 'no_exact_fit' | 'ambiguous_exact_fits';
+
+export interface ProgramInductionResult {
+  program: InducedProgram;
+  /** Actual candidate-example + exact-fit probe evaluations. */
+  evaluations: number;
+  candidatesConsidered: number;
+  /** Programs fitting every example exactly. */
+  exactFitCount: number;
+  /** Distinct prediction signatures among exact fits (probe grid). */
+  distinctExactSignatures: number;
+  totalAbsError: number;
+  examplesUsed: number;
+  /**
+   * Abstention rule (docs/GRAMMAR_MISSPEC_CONTINUAL_PREREG.md):
+   * exact only when a unique prediction-equivalent program fits all
+   * experience; no_exact_fit when none does (grammar misspecification
+   * or corrupted evidence); ambiguous_exact_fits when exact fits
+   * disagree on the probe grid. Exact-fit refusal in a noise-free
+   * setting, not calibrated confidence.
+   */
+  status: InductionStatus;
+  abstain: boolean;
+}
+
+export const PROGRAM_GRAMMAR = {
+  bilinear: { paramCount: 4, candidates: 3773 },
+  modular: { paramCount: 5, candidates: 24948 },
+  gated: { paramCount: 4, candidates: 3773 },
+  quadratic: { paramCount: 5, candidates: 13475 },
+} as const;
+
+const PROBE_COORDS = [-20, -13, -7, -1, 0, 3, 9, 20];
+
+function posmod(value: number, modulus: number): number {
+  return ((value % modulus) + modulus) % modulus;
+}
+
+/** Apply an induced program. Params per family, in declared order. */
+export function predictProgram(program: InducedProgram, x: number, z: number): number {
+  const [p0, p1, p2, p3, p4] = program.params;
+  // Malformed params (too few for the family) are rejected explicitly
+  // instead of silently producing NaN from undefined coefficients.
+  if (p0 === undefined || p1 === undefined || p2 === undefined || p3 === undefined
+    || ((program.family === 'modular' || program.family === 'quadratic')
+      && p4 === undefined)) {
+    throw new Error(
+      `program ${program.family} requires ${program.family === 'modular'
+        || program.family === 'quadratic' ? 5 : 4} params, got ${program.params.length}`,
+    );
+  }
+  const q = p4 ?? 0; // defined for modular/quadratic by the guard above
+  switch (program.family) {
+    case 'bilinear': return p0 * x * z + p1 * x + p2 * z + p3;
+    case 'modular': return posmod(p0 * x + p1 * z + p2, p3) + q;
+    case 'gated': return Math.max(p0 * x, p1 * z) + p2 * Math.min(x, z) + p3;
+    case 'quadratic': return p0 * x * x + p1 * z * z + p2 * x + p3 * z + q;
+    default: throw new Error(`unknown program family ${String(program.family)}`);
+  }
+}
+
+/** Nested application f(f(x,z),w): a surface form absent from acquisition. */
+export function predictProgramComposed(
+  program: InducedProgram, x: number, z: number, w: number,
+): number {
+  return predictProgram(program, predictProgram(program, x, z), w);
+}
+
+/** Pairwise aggregation f(x,z)+f(z,w): reuses the program, no adapter. */
+export function predictProgramAggregated(
+  program: InducedProgram, x: number, z: number, w: number,
+): number {
+  return predictProgram(program, x, z) + predictProgram(program, z, w);
+}
+
+function programComplexity(program: InducedProgram): number {
+  // Modular complexity excludes the modulus (params[3]).
+  const coeffs = program.params.filter(
+    (_value, index) => !(program.family === 'modular' && index === 3),
+  );
+  return 10 * program.params.length
+    + coeffs.reduce((sum, value) => sum + Math.abs(value), 0);
+}
+
+/**
+ * Exhaustive union-grammar induction. Every candidate is scored on
+ * every example and counted (no early exit). Exact fits additionally
+ * pay 64 probe-grid evaluations each for the signature count.
+ */
+export function induceProgram(examples: RelationshipExample[]): ProgramInductionResult {
+  if (examples.length === 0) throw new Error('induction requires at least one example');
+  let evaluations = 0;
+  let candidatesConsidered = 0;
+  let exactFitCount = 0;
+  const exactSignatures = new Set<string>();
+  let best: InducedProgram | null = null;
+  let bestError = Number.POSITIVE_INFINITY;
+  let bestComplexity = Number.POSITIVE_INFINITY;
+
+  const consider = (program: InducedProgram): void => {
+    candidatesConsidered += 1;
+    let error = 0;
+    for (const ex of examples) {
+      evaluations += 1;
+      error += Math.abs(predictProgram(program, ex.x, ex.z) - ex.y);
+    }
+    if (error === 0) {
+      exactFitCount += 1;
+      const signature: number[] = [];
+      for (const px of PROBE_COORDS) {
+        for (const pz of PROBE_COORDS) {
+          evaluations += 1;
+          signature.push(predictProgram(program, px, pz));
+        }
+      }
+      exactSignatures.add(signature.join(','));
+    }
+    const complexity = programComplexity(program);
+    // Family order and lexicographic tie-breaks are implicit: families
+    // are enumerated in declared order with ascending parameters, and
+    // equal-error/equal-complexity candidates never replace the best.
+    if (best === null || error < bestError
+      || (error === bestError && complexity < bestComplexity)) {
+      best = program;
+      bestError = error;
+      bestComplexity = complexity;
+    }
+  };
+
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      consider({ family: 'bilinear', params: [a, b, c, d] });
+    }
+  }
+  for (let a = -4; a <= 4; a += 1) for (let b = -4; b <= 4; b += 1) {
+    for (let c = -5; c <= 5; c += 1) for (const m of [7, 9, 11, 13]) {
+      for (let d = -3; d <= 3; d += 1) {
+        consider({ family: 'modular', params: [a, b, c, m, d] });
+      }
+    }
+  }
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      consider({ family: 'gated', params: [a, b, c, d] });
+    }
+  }
+  for (let a = -2; a <= 2; a += 1) for (let b = -2; b <= 2; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -3; d <= 3; d += 1) {
+      for (let e = -5; e <= 5; e += 1) {
+        consider({ family: 'quadratic', params: [a, b, c, d, e] });
+      }
+    }
+  }
+
+  const status: InductionStatus = bestError > 0
+    ? 'no_exact_fit'
+    : exactSignatures.size === 1 ? 'exact' : 'ambiguous_exact_fits';
+  if (best === null) throw new Error('grammar enumeration produced no candidate');
+  return {
+    program: best,
+    evaluations,
+    candidatesConsidered,
+    exactFitCount,
+    distinctExactSignatures: exactSignatures.size,
+    totalAbsError: bestError,
+    examplesUsed: examples.length,
+    status,
+    abstain: status !== 'exact',
+  };
+}
+
+/** Store an induced program as a substrate entry with full provenance. */
+export function storeInducedProgram(
+  store: SubstrateStore,
+  key: string,
+  result: ProgramInductionResult,
+  sourceRef: string,
+): void {
+  store.put({
+    key,
+    kind: 'schema',
+    tags: ['native-learning', 'program-grammar', result.program.family],
+    payload: {
+      program: result.program,
+      evaluations: result.evaluations,
+      candidatesConsidered: result.candidatesConsidered,
+      exactFitCount: result.exactFitCount,
+      distinctExactSignatures: result.distinctExactSignatures,
+      totalAbsError: result.totalAbsError,
+      examplesUsed: result.examplesUsed,
+      status: result.status,
+      abstain: result.abstain,
+    },
+    provenance: { source: 'experience', sourceRef, createdBy: 'substrate-learning' },
+    evidenceStatus: 'candidate',
+  });
+}
+
+/** Read back a stored program payload; null if absent or malformed. */
+export function readStoredProgram(store: SubstrateStore, key: string): InducedProgram | null {
+  const entry = store.getByKey(key);
+  if (!entry) return null;
+  const payload = entry.payload as { program?: Partial<InducedProgram> } | null;
+  const program = payload?.program;
+  if (!program || typeof program.family !== 'string' || !Array.isArray(program.params)
+    || !program.params.every((value) => typeof value === 'number')) return null;
+  if (!['bilinear', 'modular', 'gated', 'quadratic'].includes(program.family)) return null;
+  return { family: program.family as ProgramFamily, params: [...program.params] };
+}
+
+/** Read back a stored induction status; null if absent or malformed.
+ * Entries stored before the abstention rule have no status: null, so
+ * callers must not treat a legacy program as an exact claim. */
+export function readStoredProgramStatus(
+  store: SubstrateStore, key: string,
+): { status: InductionStatus; abstain: boolean } | null {
+  const entry = store.getByKey(key);
+  if (!entry) return null;
+  const payload = entry.payload as { status?: unknown; abstain?: unknown } | null;
+  if (payload?.status !== 'exact' && payload?.status !== 'no_exact_fit'
+    && payload?.status !== 'ambiguous_exact_fits') return null;
+  if (typeof payload.abstain !== 'boolean') return null;
+  return { status: payload.status, abstain: payload.abstain };
+}
+
+/**
+ * Guided-search induction (docs/Q1_REPAIR_GUIDED_SEARCH_PREREG.md,
+ * frozen before this code). Complexity-ordered enumeration with a
+ * 6-example screen and branch-and-bound expansion; returns exactly
+ * the exhaustive induceProgram result (program, status, abstain,
+ * totalAbsError, exactFitCount, distinctExactSignatures) by
+ * construction: screen partial error lower-bounds total error, and
+ * candidates are pruned/skipped/abandoned only when they cannot beat
+ * or tie-win against the incumbent, with all zero-screen candidates
+ * expanded while the incumbent total is 0 so exact fits are counted.
+ * Each candidate-example pair is evaluated at most once. Auxiliary
+ * cost (enumeration, sorts, stored candidate records) is reported in
+ * the result, not hidden inside the evaluation count. Lab/shadow
+ * only; nothing in the runtime calls this yet.
+ */
+
+export interface GuidedInductionResult extends ProgramInductionResult {
+  screenEvaluations: number;
+  expansionEvaluations: number;
+  probeEvaluations: number;
+  candidatesScreened: number;
+  candidatesExpanded: number;
+  candidatesPruned: number;
+  candidatesAbandoned: number;
+  sortComparisons: number;
+}
+
+export const GUIDED_SCREEN_EXAMPLES = 6;
+
+const FAMILY_ORDER: Record<ProgramFamily, number> = {
+  bilinear: 0, modular: 1, gated: 2, quadratic: 3,
+};
+
+function enumerateCandidates(): InducedProgram[] {
+  const candidates: InducedProgram[] = [];
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      candidates.push({ family: 'bilinear', params: [a, b, c, d] });
+    }
+  }
+  for (let a = -4; a <= 4; a += 1) for (let b = -4; b <= 4; b += 1) {
+    for (let c = -5; c <= 5; c += 1) for (const m of [7, 9, 11, 13]) {
+      for (let d = -3; d <= 3; d += 1) {
+        candidates.push({ family: 'modular', params: [a, b, c, m, d] });
+      }
+    }
+  }
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      candidates.push({ family: 'gated', params: [a, b, c, d] });
+    }
+  }
+  for (let a = -2; a <= 2; a += 1) for (let b = -2; b <= 2; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -3; d <= 3; d += 1) {
+      for (let e = -5; e <= 5; e += 1) {
+        candidates.push({ family: 'quadratic', params: [a, b, c, d, e] });
+      }
+    }
+  }
+  return candidates;
+}
+
+export function induceProgramGuided(
+  examples: RelationshipExample[],
+): GuidedInductionResult {
+  if (examples.length === 0) throw new Error('induction requires at least one example');
+  let sortComparisons = 0;
+  const ranked = enumerateCandidates().map((program) => ({
+    program,
+    complexity: programComplexity(program),
+    familyOrder: FAMILY_ORDER[program.family],
+    screenPartial: 0,
+    rank: 0,
+  }));
+  ranked.sort((u, v) => {
+    sortComparisons += 1;
+    if (u.complexity !== v.complexity) return u.complexity - v.complexity;
+    if (u.familyOrder !== v.familyOrder) return u.familyOrder - v.familyOrder;
+    // Equal complexity and family order imply the same family, hence
+    // equal param counts; the min-length bound only defines the
+    // unreachable cross-length case instead of yielding NaN.
+    const shared = Math.min(u.program.params.length, v.program.params.length);
+    for (let i = 0; i < shared; i += 1) {
+      const up = u.program.params[i] ?? 0;
+      const vp = v.program.params[i] ?? 0;
+      if (up !== vp) return up - vp;
+    }
+    return u.program.params.length - v.program.params.length;
+  });
+  ranked.forEach((entry, index) => { entry.rank = index; });
+
+  const screenCount = Math.min(GUIDED_SCREEN_EXAMPLES, examples.length);
+  const screenExamples = examples.slice(0, screenCount);
+  const expansionExamples = examples.slice(screenCount);
+  let screenEvaluations = 0;
+  for (const entry of ranked) {
+    let partial = 0;
+    for (const ex of screenExamples) {
+      screenEvaluations += 1;
+      partial += Math.abs(predictProgram(entry.program, ex.x, ex.z) - ex.y);
+    }
+    entry.screenPartial = partial;
+  }
+
+  const expansionOrder = [...ranked].sort((u, v) => {
+    sortComparisons += 1;
+    if (u.screenPartial !== v.screenPartial) return u.screenPartial - v.screenPartial;
+    return u.rank - v.rank;
+  });
+
+  let expansionEvaluations = 0;
+  let probeEvaluations = 0;
+  let candidatesExpanded = 0;
+  let candidatesAbandoned = 0;
+  let exactFitCount = 0;
+  const exactSignatures = new Set<string>();
+  let best: InducedProgram | null = null;
+  let bestError = Number.POSITIVE_INFINITY;
+  let bestRank = Number.POSITIVE_INFINITY;
+
+  for (const entry of expansionOrder) {
+    if (entry.screenPartial > bestError) break;
+    if (entry.screenPartial === bestError && bestError > 0 && entry.rank > bestRank) {
+      continue;
+    }
+    candidatesExpanded += 1;
+    let cumulative = entry.screenPartial;
+    let abandoned = false;
+    for (const ex of expansionExamples) {
+      expansionEvaluations += 1;
+      cumulative += Math.abs(predictProgram(entry.program, ex.x, ex.z) - ex.y);
+      if (cumulative > bestError
+        || (cumulative === bestError && bestError > 0 && entry.rank > bestRank)) {
+        abandoned = true;
+        break;
+      }
+    }
+    if (abandoned) {
+      candidatesAbandoned += 1;
+      continue;
+    }
+    if (cumulative === 0) {
+      exactFitCount += 1;
+      const signature: number[] = [];
+      for (const px of PROBE_COORDS) {
+        for (const pz of PROBE_COORDS) {
+          probeEvaluations += 1;
+          signature.push(predictProgram(entry.program, px, pz));
+        }
+      }
+      exactSignatures.add(signature.join(','));
+    }
+    if (best === null || cumulative < bestError
+      || (cumulative === bestError && entry.rank < bestRank)) {
+      best = entry.program;
+      bestError = cumulative;
+      bestRank = entry.rank;
+    }
+  }
+
+  const status: InductionStatus = bestError > 0
+    ? 'no_exact_fit'
+    : exactSignatures.size === 1 ? 'exact' : 'ambiguous_exact_fits';
+  if (best === null) throw new Error('guided enumeration produced no candidate');
+  return {
+    program: best,
+    evaluations: screenEvaluations + expansionEvaluations + probeEvaluations,
+    candidatesConsidered: ranked.length,
+    exactFitCount,
+    distinctExactSignatures: exactSignatures.size,
+    totalAbsError: bestError,
+    examplesUsed: examples.length,
+    status,
+    abstain: status !== 'exact',
+    screenEvaluations,
+    expansionEvaluations,
+    probeEvaluations,
+    candidatesScreened: ranked.length,
+    candidatesExpanded,
+    candidatesPruned: ranked.length - candidatesExpanded,
+    candidatesAbandoned,
+    sortComparisons,
+  };
+}
+
+/**
+ * Bucketed guided-search induction
+ * (docs/GUIDED_COMPUTE_REPAIR_PREREG.md, frozen before this code).
+ * Same search as induceProgramGuided — complexity rank order,
+ * 6-example screen, expansion in (screenPartial, rank) order, same
+ * prune/skip/abandon rules, exact fits counted/probed while the
+ * incumbent total is 0 — with both 45,969-record sorts replaced by
+ * counting buckets: a complexity histogram pass, then a second
+ * enumeration pass writing flat candidate records (typed arrays, no
+ * per-candidate objects) directly at rank positions, then a counting
+ * bucket by screenPartial for expansion order. No sort is performed.
+ * By construction it returns the identical program, status,
+ * abstain, totalAbsError, exactFitCount, distinctExactSignatures,
+ * and counted evaluations as induceProgramGuided. Auxiliary
+ * operations and bytes are counted and reported, not hidden.
+ * Lab/shadow only; nothing in the runtime calls this yet.
+ */
+
+export interface BucketedGuidedInductionResult extends GuidedInductionResult {
+  bucketOperations: number;
+  candidateRecordsMaterialized: number;
+  auxiliaryBytes: number;
+  maxScreenPartial: number;
+}
+
+const FAMILY_BY_CODE: ProgramFamily[] = ['bilinear', 'modular', 'gated', 'quadratic'];
+const PARAM_COUNT_BY_CODE = [4, 5, 4, 5];
+const COMPLEXITY_MIN = 40;
+const COMPLEXITY_RANGE = 27; // complexity 40..66 for this grammar
+const CANDIDATE_COUNT = 45969;
+
+function predictFlat(
+  familyCode: number, params: Int8Array, offset: number, x: number, z: number,
+): number {
+  // Offsets are always inside the flat record by construction; the
+  // ?? 0 only defines the unreachable out-of-bounds case.
+  const p0 = params[offset] ?? 0;
+  const p1 = params[offset + 1] ?? 0;
+  const p2 = params[offset + 2] ?? 0;
+  const p3 = params[offset + 3] ?? 0;
+  const p4 = params[offset + 4] ?? 0;
+  switch (familyCode) {
+    case 0: return p0 * x * z + p1 * x + p2 * z + p3;
+    case 1: return posmod(p0 * x + p1 * z + p2, p3) + p4;
+    case 2: return Math.max(p0 * x, p1 * z) + p2 * Math.min(x, z) + p3;
+    default: return p0 * x * x + p1 * z * z + p2 * x + p3 * z + p4;
+  }
+}
+
+function flatComplexity(familyCode: number, p: number[]): number {
+  const paramCount = PARAM_COUNT_BY_CODE[familyCode] ?? 0;
+  let sum = 10 * paramCount;
+  for (let i = 0; i < paramCount; i += 1) {
+    if (familyCode === 1 && i === 3) continue; // modulus excluded
+    sum += Math.abs(p[i] ?? 0);
+  }
+  return sum;
+}
+
+/** Enumerate the grammar in family/lexicographic order. */
+function enumerateGrammar(
+  visit: (familyCode: number, params: number[]) => void,
+): void {
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      visit(0, [a, b, c, d]);
+    }
+  }
+  for (let a = -4; a <= 4; a += 1) for (let b = -4; b <= 4; b += 1) {
+    for (let c = -5; c <= 5; c += 1) for (const m of [7, 9, 11, 13]) {
+      for (let d = -3; d <= 3; d += 1) {
+        visit(1, [a, b, c, m, d]);
+      }
+    }
+  }
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      visit(2, [a, b, c, d]);
+    }
+  }
+  for (let a = -2; a <= 2; a += 1) for (let b = -2; b <= 2; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -3; d <= 3; d += 1) {
+      for (let e = -5; e <= 5; e += 1) {
+        visit(3, [a, b, c, d, e]);
+      }
+    }
+  }
+}
+
+export function induceProgramGuidedBucketed(
+  examples: RelationshipExample[],
+): BucketedGuidedInductionResult {
+  if (examples.length === 0) throw new Error('induction requires at least one example');
+  let bucketOperations = 0;
+
+  // Pass 1: complexity histogram. Within a complexity bucket,
+  // enumeration order is already (family, lexicographic), so a
+  // stable fill by ascending complexity yields rank order.
+  const complexityCounts = new Int32Array(COMPLEXITY_RANGE);
+  enumerateGrammar((familyCode, params) => {
+    const bucket = flatComplexity(familyCode, params) - COMPLEXITY_MIN;
+    complexityCounts[bucket] = (complexityCounts[bucket] ?? 0) + 1;
+    bucketOperations += 1;
+  });
+  const bucketCursor = new Int32Array(COMPLEXITY_RANGE);
+  let nextRank = 0;
+  for (let i = 0; i < COMPLEXITY_RANGE; i += 1) {
+    bucketCursor[i] = nextRank;
+    nextRank += complexityCounts[i] ?? 0;
+    bucketOperations += 1;
+  }
+  if (nextRank !== CANDIDATE_COUNT) {
+    throw new Error(`grammar enumeration mismatch: ${nextRank}`);
+  }
+
+  // Pass 2: write flat records directly at rank positions.
+  const familyCodes = new Uint8Array(CANDIDATE_COUNT);
+  const flatParams = new Int8Array(CANDIDATE_COUNT * 5);
+  enumerateGrammar((familyCode, params) => {
+    const bucket = flatComplexity(familyCode, params) - COMPLEXITY_MIN;
+    const rank = bucketCursor[bucket] ?? 0;
+    bucketCursor[bucket] = rank + 1;
+    familyCodes[rank] = familyCode;
+    const offset = rank * 5;
+    for (let i = 0; i < params.length; i += 1) flatParams[offset + i] = params[i] ?? 0;
+    bucketOperations += 1;
+  });
+
+  const screenCount = Math.min(GUIDED_SCREEN_EXAMPLES, examples.length);
+  const screenExamples = examples.slice(0, screenCount);
+  const expansionExamples = examples.slice(screenCount);
+  const screenPartial = new Int32Array(CANDIDATE_COUNT);
+  let screenEvaluations = 0;
+  let maxScreenPartial = 0;
+  for (let rank = 0; rank < CANDIDATE_COUNT; rank += 1) {
+    const familyCode = familyCodes[rank] ?? 0;
+    const offset = rank * 5;
+    let partial = 0;
+    for (const ex of screenExamples) {
+      screenEvaluations += 1;
+      partial += Math.abs(
+        predictFlat(familyCode, flatParams, offset, ex.x, ex.z) - ex.y,
+      );
+    }
+    screenPartial[rank] = partial;
+    if (partial > maxScreenPartial) maxScreenPartial = partial;
+  }
+
+  // Counting bucket by screenPartial; stable fill in rank order
+  // gives exactly (screenPartial, rank) expansion order. No sort.
+  const screenCounts = new Int32Array(maxScreenPartial + 1);
+  for (let rank = 0; rank < CANDIDATE_COUNT; rank += 1) {
+    const partial = screenPartial[rank] ?? 0;
+    screenCounts[partial] = (screenCounts[partial] ?? 0) + 1;
+    bucketOperations += 1;
+  }
+  const screenCursor = new Int32Array(maxScreenPartial + 1);
+  let nextSlot = 0;
+  for (let i = 0; i <= maxScreenPartial; i += 1) {
+    screenCursor[i] = nextSlot;
+    nextSlot += screenCounts[i] ?? 0;
+    bucketOperations += 1;
+  }
+  const expansionOrder = new Int32Array(CANDIDATE_COUNT);
+  for (let rank = 0; rank < CANDIDATE_COUNT; rank += 1) {
+    const partial = screenPartial[rank] ?? 0;
+    const slot = screenCursor[partial] ?? 0;
+    expansionOrder[slot] = rank;
+    screenCursor[partial] = slot + 1;
+    bucketOperations += 1;
+  }
+
+  let expansionEvaluations = 0;
+  let probeEvaluations = 0;
+  let candidatesExpanded = 0;
+  let candidatesAbandoned = 0;
+  let exactFitCount = 0;
+  const exactSignatures = new Set<string>();
+  let bestRank = -1;
+  let bestError = Number.POSITIVE_INFINITY;
+
+  for (let slot = 0; slot < CANDIDATE_COUNT; slot += 1) {
+    const rank = expansionOrder[slot] ?? 0;
+    const partial = screenPartial[rank] ?? 0;
+    if (partial > bestError) break;
+    if (partial === bestError && bestError > 0 && rank > bestRank) continue;
+    candidatesExpanded += 1;
+    const familyCode = familyCodes[rank] ?? 0;
+    const offset = rank * 5;
+    let cumulative = partial;
+    let abandoned = false;
+    for (const ex of expansionExamples) {
+      expansionEvaluations += 1;
+      cumulative += Math.abs(
+        predictFlat(familyCode, flatParams, offset, ex.x, ex.z) - ex.y,
+      );
+      if (cumulative > bestError
+        || (cumulative === bestError && bestError > 0 && rank > bestRank)) {
+        abandoned = true;
+        break;
+      }
+    }
+    if (abandoned) {
+      candidatesAbandoned += 1;
+      continue;
+    }
+    if (cumulative === 0) {
+      exactFitCount += 1;
+      const signature: number[] = [];
+      for (const px of PROBE_COORDS) {
+        for (const pz of PROBE_COORDS) {
+          probeEvaluations += 1;
+          signature.push(predictFlat(familyCode, flatParams, offset, px, pz));
+        }
+      }
+      exactSignatures.add(signature.join(','));
+    }
+    if (bestRank < 0 || cumulative < bestError
+      || (cumulative === bestError && rank < bestRank)) {
+      bestRank = rank;
+      bestError = cumulative;
+    }
+  }
+
+  if (bestRank < 0) throw new Error('bucketed enumeration produced no candidate');
+  const bestFamily = familyCodes[bestRank] ?? 0;
+  const bestFamilyName = FAMILY_BY_CODE[bestFamily];
+  if (bestFamilyName === undefined) {
+    throw new Error(`unknown family code ${bestFamily}`);
+  }
+  const bestOffset = bestRank * 5;
+  const program: InducedProgram = {
+    family: bestFamilyName,
+    params: Array.from(
+      flatParams.subarray(
+        bestOffset, bestOffset + (PARAM_COUNT_BY_CODE[bestFamily] ?? 0),
+      ),
+    ),
+  };
+  const status: InductionStatus = bestError > 0
+    ? 'no_exact_fit'
+    : exactSignatures.size === 1 ? 'exact' : 'ambiguous_exact_fits';
+  return {
+    program,
+    evaluations: screenEvaluations + expansionEvaluations + probeEvaluations,
+    candidatesConsidered: CANDIDATE_COUNT,
+    exactFitCount,
+    distinctExactSignatures: exactSignatures.size,
+    totalAbsError: bestError,
+    examplesUsed: examples.length,
+    status,
+    abstain: status !== 'exact',
+    screenEvaluations,
+    expansionEvaluations,
+    probeEvaluations,
+    candidatesScreened: CANDIDATE_COUNT,
+    candidatesExpanded,
+    candidatesPruned: CANDIDATE_COUNT - candidatesExpanded,
+    candidatesAbandoned,
+    sortComparisons: 0,
+    bucketOperations,
+    candidateRecordsMaterialized: CANDIDATE_COUNT,
+    auxiliaryBytes: familyCodes.byteLength + flatParams.byteLength
+      + complexityCounts.byteLength + bucketCursor.byteLength
+      + screenPartial.byteLength + screenCounts.byteLength
+      + screenCursor.byteLength + expansionOrder.byteLength,
+    maxScreenPartial,
+  };
+}
