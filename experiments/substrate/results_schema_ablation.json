@@ -1,0 +1,483 @@
+{
+  "provenance": {
+    "format": "wora-run-provenance-v1",
+    "runId": "0ea96c57-461d-4452-ac27-61b0c5d0c566",
+    "preregPath": "docs/NATIVE_LEARNING_ABLATION_PREREG.md",
+    "preregSha256": "97c84c2f5386fdcd239ac9dffa2f5e251862a43c66db995ef013a0a783778cbe",
+    "implementationCommit": "f57f3b6456b3defa4d22b8fb571b4ed9dfb047c5",
+    "seeds": [
+      20261401,
+      20261402,
+      20261403
+    ],
+    "startedAt": "2026-12-19T01:08:43.320Z",
+    "finishedAt": "2026-12-19T01:08:44.812Z",
+    "environment": {
+      "node": "v24.22.1",
+      "platform": "linux",
+      "arch": "x64"
+    },
+    "command": [
+      "/home/hatch/workspace/goals/wora-autonomous-research-mission/hidden_files/instinct-return-remediation/item1/work/mirror/experiments/substrate/run_schema_ablation.mjs",
+      "--implementation-commit",
+      "f57f3b6456b3defa4d22b8fb571b4ed9dfb047c5"
+    ],
+    "implementationFileSha256": {
+      "experiments/substrate/run_schema_ablation.mjs": "4649bf6d3c9aed4a5b01d28b24df3880918b98c32ed22473afdc4457ea15bab9",
+      "experiments/substrate/ablation_predict_child.mjs": "6aba3492e094fbf363868ad6f14394faf45766917cd670f38a0a96d59a45eee0",
+      "experiments/substrate/provenance.mjs": "e8ba97aef48763bcb5c82ff2668231c65153117480ca28604090ddcc9deaf45e",
+      "experiments/substrate/native_learning_generator.mjs": "24990c9a192b54d5c4ed9e4721aae3756578c92b43f4ac05e7b8c9530f51ffba",
+      "api-server/src/os/substrate-learning.ts": "660161fa4ceb280f29d0023a935f4b6a2473e37a17cadc429a4d58a1af327166",
+      "api-server/src/os/substrate.ts": "fae28536c027eb5a9df71feee35bf59dfa294b2383db6c35aab9445abb7c6609"
+    },
+    "payloadSha256": "05f49a009d8430c85a2fe36490080ba199bc3ecaf0ac1710878a3aa1fd0a2c87",
+    "envelopeSha256": "0507b2db20ac1a4a0bc5b055e83257cfe765cf2ec1153f1f45e2adf6f8f58d02"
+  },
+  "payload": {
+    "experiment": "schema-remove-restore-ablation",
+    "prereg": "docs/NATIVE_LEARNING_ABLATION_PREREG.md",
+    "originalExperiment": {
+      "preregCommit": "6b84ca7af2a9dcde1a1b50f99ecf47e387bca677",
+      "implementationCommit": "0562f694a239d2b5deb327421f78e6236441297b",
+      "status": "PARTIALLY VERIFIED (scoped: integer bilinear relationship induction within designer-supplied class); unchanged by this ablation"
+    },
+    "seeds": [
+      20261401,
+      20261402,
+      20261403
+    ],
+    "communicationBytes": 0,
+    "perSeed": [
+      {
+        "seed": 20261401,
+        "truth": {
+          "a": 1,
+          "b": 1,
+          "c": 1,
+          "d": -4
+        },
+        "gate": {
+          "seed": 20261401,
+          "exactFitCount": 1,
+          "inducedSchemaEqualsTruth": true,
+          "presentRestoredFilesIdentical": true,
+          "removedEntriesIdenticalMinusSchema": true,
+          "removedStoreHasNoSchemaEntry": true,
+          "removedStoreHasNoExperiencePayload": true,
+          "removedChildSchemaAbsent": true,
+          "removedChildEntryKeys": [
+            "distractor:0",
+            "distractor:1",
+            "distractor:2"
+          ],
+          "removedPredictionsEqualFrozenFallback": true,
+          "inputsContainNoAnswers": true,
+          "restoredPredictionsIdenticalToPresent": true,
+          "childInspection": {
+            "importsSubstrateStoreOnly": true,
+            "noLearnerReference": true,
+            "noGeneratorReference": true,
+            "noExperienceReference": true,
+            "rejectsAnswersInInputs": true
+          },
+          "passed": true
+        },
+        "induction": {
+          "evaluations": 90552,
+          "exactFitCount": 1,
+          "schema": {
+            "a": 1,
+            "b": 1,
+            "c": 1,
+            "d": -4
+          }
+        },
+        "arms": {
+          "present": {
+            "exact": 40,
+            "total": 40,
+            "accuracy": 1,
+            "meanAbsError": 0,
+            "extrapolation": {
+              "exact": 24,
+              "total": 24,
+              "accuracy": 1
+            },
+            "composition": {
+              "exact": 16,
+              "total": 16,
+              "accuracy": 1
+            },
+            "schemaPresent": true,
+            "schema": {
+              "a": 1,
+              "b": 1,
+              "c": 1,
+              "d": -4
+            },
+            "fallbackUsed": false,
+            "entryKeys": [
+              "distractor:0",
+              "distractor:1",
+              "distractor:2",
+              "schema:native-learning-bilinear"
+            ],
+            "evaluations": 56,
+            "bytesStored": 2781,
+            "wallMs": 164,
+            "ipcBytes": 351
+          },
+          "removed": {
+            "exact": 0,
+            "total": 40,
+            "accuracy": 0,
+            "meanAbsError": 122.375,
+            "extrapolation": {
+              "exact": 0,
+              "total": 24,
+              "accuracy": 0
+            },
+            "composition": {
+              "exact": 0,
+              "total": 16,
+              "accuracy": 0
+            },
+            "schemaPresent": false,
+            "schema": null,
+            "fallbackUsed": true,
+            "entryKeys": [
+              "distractor:0",
+              "distractor:1",
+              "distractor:2"
+            ],
+            "evaluations": 56,
+            "bytesStored": 2052,
+            "wallMs": 238,
+            "ipcBytes": 245
+          },
+          "restored": {
+            "exact": 40,
+            "total": 40,
+            "accuracy": 1,
+            "meanAbsError": 0,
+            "extrapolation": {
+              "exact": 24,
+              "total": 24,
+              "accuracy": 1
+            },
+            "composition": {
+              "exact": 16,
+              "total": 16,
+              "accuracy": 1
+            },
+            "schemaPresent": true,
+            "schema": {
+              "a": 1,
+              "b": 1,
+              "c": 1,
+              "d": -4
+            },
+            "fallbackUsed": false,
+            "entryKeys": [
+              "distractor:0",
+              "distractor:1",
+              "distractor:2",
+              "schema:native-learning-bilinear"
+            ],
+            "evaluations": 56,
+            "bytesStored": 2781,
+            "wallMs": 148,
+            "ipcBytes": 351
+          }
+        }
+      },
+      {
+        "seed": 20261402,
+        "truth": {
+          "a": 1,
+          "b": 2,
+          "c": -1,
+          "d": -4
+        },
+        "gate": {
+          "seed": 20261402,
+          "exactFitCount": 1,
+          "inducedSchemaEqualsTruth": true,
+          "presentRestoredFilesIdentical": true,
+          "removedEntriesIdenticalMinusSchema": true,
+          "removedStoreHasNoSchemaEntry": true,
+          "removedStoreHasNoExperiencePayload": true,
+          "removedChildSchemaAbsent": true,
+          "removedChildEntryKeys": [
+            "distractor:0",
+            "distractor:1",
+            "distractor:2"
+          ],
+          "removedPredictionsEqualFrozenFallback": true,
+          "inputsContainNoAnswers": true,
+          "restoredPredictionsIdenticalToPresent": true,
+          "childInspection": {
+            "importsSubstrateStoreOnly": true,
+            "noLearnerReference": true,
+            "noGeneratorReference": true,
+            "noExperienceReference": true,
+            "rejectsAnswersInInputs": true
+          },
+          "passed": true
+        },
+        "induction": {
+          "evaluations": 90552,
+          "exactFitCount": 1,
+          "schema": {
+            "a": 1,
+            "b": 2,
+            "c": -1,
+            "d": -4
+          }
+        },
+        "arms": {
+          "present": {
+            "exact": 40,
+            "total": 40,
+            "accuracy": 1,
+            "meanAbsError": 0,
+            "extrapolation": {
+              "exact": 24,
+              "total": 24,
+              "accuracy": 1
+            },
+            "composition": {
+              "exact": 16,
+              "total": 16,
+              "accuracy": 1
+            },
+            "schemaPresent": true,
+            "schema": {
+              "a": 1,
+              "b": 2,
+              "c": -1,
+              "d": -4
+            },
+            "fallbackUsed": false,
+            "entryKeys": [
+              "distractor:0",
+              "distractor:1",
+              "distractor:2",
+              "schema:native-learning-bilinear"
+            ],
+            "evaluations": 56,
+            "bytesStored": 2782,
+            "wallMs": 162,
+            "ipcBytes": 355
+          },
+          "removed": {
+            "exact": 0,
+            "total": 40,
+            "accuracy": 0,
+            "meanAbsError": 146.8,
+            "extrapolation": {
+              "exact": 0,
+              "total": 24,
+              "accuracy": 0
+            },
+            "composition": {
+              "exact": 0,
+              "total": 16,
+              "accuracy": 0
+            },
+            "schemaPresent": false,
+            "schema": null,
+            "fallbackUsed": true,
+            "entryKeys": [
+              "distractor:0",
+              "distractor:1",
+              "distractor:2"
+            ],
+            "evaluations": 56,
+            "bytesStored": 2052,
+            "wallMs": 146,
+            "ipcBytes": 255
+          },
+          "restored": {
+            "exact": 40,
+            "total": 40,
+            "accuracy": 1,
+            "meanAbsError": 0,
+            "extrapolation": {
+              "exact": 24,
+              "total": 24,
+              "accuracy": 1
+            },
+            "composition": {
+              "exact": 16,
+              "total": 16,
+              "accuracy": 1
+            },
+            "schemaPresent": true,
+            "schema": {
+              "a": 1,
+              "b": 2,
+              "c": -1,
+              "d": -4
+            },
+            "fallbackUsed": false,
+            "entryKeys": [
+              "distractor:0",
+              "distractor:1",
+              "distractor:2",
+              "schema:native-learning-bilinear"
+            ],
+            "evaluations": 56,
+            "bytesStored": 2782,
+            "wallMs": 150,
+            "ipcBytes": 355
+          }
+        }
+      },
+      {
+        "seed": 20261403,
+        "truth": {
+          "a": 1,
+          "b": 2,
+          "c": -3,
+          "d": -4
+        },
+        "gate": {
+          "seed": 20261403,
+          "exactFitCount": 1,
+          "inducedSchemaEqualsTruth": true,
+          "presentRestoredFilesIdentical": true,
+          "removedEntriesIdenticalMinusSchema": true,
+          "removedStoreHasNoSchemaEntry": true,
+          "removedStoreHasNoExperiencePayload": true,
+          "removedChildSchemaAbsent": true,
+          "removedChildEntryKeys": [
+            "distractor:0",
+            "distractor:1",
+            "distractor:2"
+          ],
+          "removedPredictionsEqualFrozenFallback": true,
+          "inputsContainNoAnswers": true,
+          "restoredPredictionsIdenticalToPresent": true,
+          "childInspection": {
+            "importsSubstrateStoreOnly": true,
+            "noLearnerReference": true,
+            "noGeneratorReference": true,
+            "noExperienceReference": true,
+            "rejectsAnswersInInputs": true
+          },
+          "passed": true
+        },
+        "induction": {
+          "evaluations": 90552,
+          "exactFitCount": 1,
+          "schema": {
+            "a": 1,
+            "b": 2,
+            "c": -3,
+            "d": -4
+          }
+        },
+        "arms": {
+          "present": {
+            "exact": 40,
+            "total": 40,
+            "accuracy": 1,
+            "meanAbsError": 0,
+            "extrapolation": {
+              "exact": 24,
+              "total": 24,
+              "accuracy": 1
+            },
+            "composition": {
+              "exact": 16,
+              "total": 16,
+              "accuracy": 1
+            },
+            "schemaPresent": true,
+            "schema": {
+              "a": 1,
+              "b": 2,
+              "c": -3,
+              "d": -4
+            },
+            "fallbackUsed": false,
+            "entryKeys": [
+              "distractor:0",
+              "distractor:1",
+              "distractor:2",
+              "schema:native-learning-bilinear"
+            ],
+            "evaluations": 56,
+            "bytesStored": 2782,
+            "wallMs": 155,
+            "ipcBytes": 353
+          },
+          "removed": {
+            "exact": 0,
+            "total": 40,
+            "accuracy": 0,
+            "meanAbsError": 181.1,
+            "extrapolation": {
+              "exact": 0,
+              "total": 24,
+              "accuracy": 0
+            },
+            "composition": {
+              "exact": 0,
+              "total": 16,
+              "accuracy": 0
+            },
+            "schemaPresent": false,
+            "schema": null,
+            "fallbackUsed": true,
+            "entryKeys": [
+              "distractor:0",
+              "distractor:1",
+              "distractor:2"
+            ],
+            "evaluations": 56,
+            "bytesStored": 2052,
+            "wallMs": 146,
+            "ipcBytes": 263
+          },
+          "restored": {
+            "exact": 40,
+            "total": 40,
+            "accuracy": 1,
+            "meanAbsError": 0,
+            "extrapolation": {
+              "exact": 24,
+              "total": 24,
+              "accuracy": 1
+            },
+            "composition": {
+              "exact": 16,
+              "total": 16,
+              "accuracy": 1
+            },
+            "schemaPresent": true,
+            "schema": {
+              "a": 1,
+              "b": 2,
+              "c": -3,
+              "d": -4
+            },
+            "fallbackUsed": false,
+            "entryKeys": [
+              "distractor:0",
+              "distractor:1",
+              "distractor:2",
+              "schema:native-learning-bilinear"
+            ],
+            "evaluations": 56,
+            "bytesStored": 2782,
+            "wallMs": 148,
+            "ipcBytes": 353
+          }
+        }
+      }
+    ],
+    "gatePassed": true
+  }
+}
