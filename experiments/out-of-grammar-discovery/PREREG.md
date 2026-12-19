@@ -188,3 +188,15 @@ results with costs, gate items. Results JSON + evidence markdown
 committed after prereg commit (prereg alone first if push allows; if
 push blocked after one attempt per commit, frozen local hash/timestamp
 disclosed and GitHub-verifiability NOT claimed).
+
+## Amendment 1 (2026-12-19, before implementation and before any data)
+A sizing count of the term library as specified above (expressions
+size <= 5, signature dedupe on the stated probe grid; no experiment
+data generated or seen) gives 429 library terms. Beam expansion
+cumulative evaluations through depth 5 are therefore approximately
+16M, exceeding the 12M cap above and aborting search before the depth
+at which exact fits for 5-term truths can appear. The per-arm
+per-seed evaluation cap is raised to 20,000,000 for ALL arms equally.
+Nothing else changes: families, seeds, arms, gate, metrics, acceptance
+unchanged. Original prereg sha256
+ca6787dba73b4730b4bf316ab102fdffe7871df30b8e7b60e1df2774a2e3cfc5.
