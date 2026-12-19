@@ -24,7 +24,7 @@ test('durable persistence: save/load round-trip exact, overwrite updates', () =>
   const path = tempPath();
   const store = sampleStore();
   const envelope = saveSubstrateStore(store, path);
-  assert.equal(envelope.format, 'wora-substrate-file-v1');
+  assert.equal(envelope.format, 'wora-substrate-file-v2');
   const loaded = loadSubstrateStore(path);
   assert.equal(loaded.entries().length, 2);
   assert.equal(loaded.stats().headHash, store.stats().headHash);
