@@ -1,0 +1,52 @@
+GATE {"shuffledHits":0,"emptyHits":0,"tamperDetected":true,"roundTripOk":true,"persistenceReloadOk":true,"corruptFileDetected":true,"indexMatchesBruteForce":true,"passed":true}
+{
+  "seed": 20261220,
+  "gate": {
+    "shuffledHits": 0,
+    "emptyHits": 0,
+    "tamperDetected": true,
+    "roundTripOk": true,
+    "persistenceReloadOk": true,
+    "corruptFileDetected": true,
+    "indexMatchesBruteForce": true,
+    "passed": true
+  },
+  "storage": {
+    "entries": 200,
+    "serializedBytes": 109348,
+    "bytesPerEntry": 547,
+    "versionedKeys": 20,
+    "provenanceComplete": 200,
+    "integrity": true,
+    "durableFileBytes": 122661,
+    "reloadEntries": 200,
+    "reloadHeadHashMatches": true
+  },
+  "retrieval": {
+    "exactHitRate": 1,
+    "exactQueries": 200,
+    "meanBytesScannedExact": 545,
+    "tagPrecision": 1,
+    "tagRecall": 1,
+    "tagQueries": 100,
+    "meanBytesScannedTagIndexed": 8664,
+    "meanBytesScannedTagLinearBaseline": 109028,
+    "indexedToLinearRatio": 0.0795,
+    "meanEntriesScannedTag": 15.34,
+    "wallMs": 132,
+    "shadowHitCount": 5,
+    "shadowBehaviourChanged": false
+  },
+  "acquisition": {
+    "experienceRecords": 100,
+    "entriesCreated": 80,
+    "versionedRepeats": 20,
+    "candidateStatus": 80,
+    "provenanceFromExperience": 80,
+    "acquisitionsCounted": 100
+  },
+  "nativeLearning": {
+    "status": "NOT VERIFIED",
+    "note": "No held-out transfer or behaviour-change-beyond-retrieval test run or claimed in this increment."
+  }
+}

@@ -1,0 +1,511 @@
+{
+  "experiment": "native-learning-transfer",
+  "prereg": "docs/NATIVE_LEARNING_PREREG.md",
+  "seeds": [
+    20261221,
+    20261222,
+    20261223
+  ],
+  "communicationBytes": 0,
+  "perSeed": [
+    {
+      "seed": 20261221,
+      "truth": {
+        "a": 1,
+        "b": -1,
+        "c": 0,
+        "d": -1
+      },
+      "gate": {
+        "seed": 20261221,
+        "exactKeyHits": 0,
+        "overlap": 0,
+        "shuffledAccuracy": 0,
+        "emptyAccuracy": 0,
+        "retentionIdentical": true,
+        "passed": true
+      },
+      "arms": {
+        "native": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 24,
+            "total": 24,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "schema": {
+            "a": 1,
+            "b": -1,
+            "c": 0,
+            "d": -1
+          },
+          "exactFitCount": 1,
+          "evaluations": 90608,
+          "bytesStored": 13215,
+          "bytesScanned": 26120,
+          "wallMs": 62
+        },
+        "retrieval_only": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 113.75,
+          "extrapolation": {
+            "exact": 0,
+            "total": 24,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "evaluations": 960,
+          "bytesStored": 509,
+          "bytesScanned": 20360,
+          "wallMs": 0
+        },
+        "shuffled": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 128.7,
+          "extrapolation": {
+            "exact": 0,
+            "total": 24,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "schema": {
+            "a": 0,
+            "b": 2,
+            "c": 0,
+            "d": 0
+          },
+          "exactFitCount": 0,
+          "evaluations": 90608,
+          "bytesStored": 509,
+          "bytesScanned": 0,
+          "wallMs": 1
+        },
+        "empty": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 126.425,
+          "extrapolation": {
+            "exact": 0,
+            "total": 24,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "evaluations": 56,
+          "bytesStored": 0,
+          "bytesScanned": 0,
+          "wallMs": 0
+        },
+        "non_learning_baseline": {
+          "exact": 1,
+          "total": 40,
+          "accuracy": 0.025,
+          "meanAbsError": 125.2,
+          "extrapolation": {
+            "exact": 0,
+            "total": 24,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 1,
+            "total": 16,
+            "accuracy": 0.0625
+          },
+          "evaluations": 24,
+          "bytesStored": 509,
+          "bytesScanned": 509,
+          "wallMs": 0
+        },
+        "llm_assisted": {
+          "status": "NOT RUN",
+          "reason": "No external-model provider is run inside WORA in this increment: no-spending authorization, and answers from the authoring assistant would not be a WORA arm. No external answer entered any native arm."
+        },
+        "retention": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 24,
+            "total": 24,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "schema": {
+            "a": 1,
+            "b": -1,
+            "c": 0,
+            "d": -1
+          },
+          "evaluations": 56,
+          "bytesStored": 14950,
+          "bytesScanned": 14950,
+          "ipcBytes": 1829,
+          "wallMs": 208
+        }
+      }
+    },
+    {
+      "seed": 20261222,
+      "truth": {
+        "a": 1,
+        "b": -1,
+        "c": -3,
+        "d": 0
+      },
+      "gate": {
+        "seed": 20261222,
+        "exactKeyHits": 0,
+        "overlap": 0,
+        "shuffledAccuracy": 0,
+        "emptyAccuracy": 0,
+        "retentionIdentical": true,
+        "passed": true
+      },
+      "arms": {
+        "native": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 24,
+            "total": 24,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "schema": {
+            "a": 1,
+            "b": -1,
+            "c": -3,
+            "d": 0
+          },
+          "exactFitCount": 1,
+          "evaluations": 90608,
+          "bytesStored": 13210,
+          "bytesScanned": 26120,
+          "wallMs": 5
+        },
+        "retrieval_only": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 130.75,
+          "extrapolation": {
+            "exact": 0,
+            "total": 24,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "evaluations": 960,
+          "bytesStored": 504,
+          "bytesScanned": 20160,
+          "wallMs": 1
+        },
+        "shuffled": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 141.975,
+          "extrapolation": {
+            "exact": 0,
+            "total": 24,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "schema": {
+            "a": 0,
+            "b": -1,
+            "c": 1,
+            "d": 0
+          },
+          "exactFitCount": 0,
+          "evaluations": 90608,
+          "bytesStored": 504,
+          "bytesScanned": 0,
+          "wallMs": 0
+        },
+        "empty": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 141.875,
+          "extrapolation": {
+            "exact": 0,
+            "total": 24,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "evaluations": 56,
+          "bytesStored": 0,
+          "bytesScanned": 0,
+          "wallMs": 0
+        },
+        "non_learning_baseline": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 140.05,
+          "extrapolation": {
+            "exact": 0,
+            "total": 24,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "evaluations": 24,
+          "bytesStored": 504,
+          "bytesScanned": 504,
+          "wallMs": 0
+        },
+        "llm_assisted": {
+          "status": "NOT RUN",
+          "reason": "No external-model provider is run inside WORA in this increment: no-spending authorization, and answers from the authoring assistant would not be a WORA arm. No external answer entered any native arm."
+        },
+        "retention": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 24,
+            "total": 24,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "schema": {
+            "a": 1,
+            "b": -1,
+            "c": -3,
+            "d": 0
+          },
+          "evaluations": 56,
+          "bytesStored": 14945,
+          "bytesScanned": 14945,
+          "ipcBytes": 1842,
+          "wallMs": 175
+        }
+      }
+    },
+    {
+      "seed": 20261223,
+      "truth": {
+        "a": 1,
+        "b": 0,
+        "c": 2,
+        "d": 0
+      },
+      "gate": {
+        "seed": 20261223,
+        "exactKeyHits": 0,
+        "overlap": 0,
+        "shuffledAccuracy": 0,
+        "emptyAccuracy": 0.025,
+        "retentionIdentical": true,
+        "passed": true
+      },
+      "arms": {
+        "native": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 24,
+            "total": 24,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "schema": {
+            "a": 1,
+            "b": 0,
+            "c": 2,
+            "d": 0
+          },
+          "exactFitCount": 1,
+          "evaluations": 90608,
+          "bytesStored": 13196,
+          "bytesScanned": 26040,
+          "wallMs": 1
+        },
+        "retrieval_only": {
+          "exact": 1,
+          "total": 40,
+          "accuracy": 0.025,
+          "meanAbsError": 111.425,
+          "extrapolation": {
+            "exact": 0,
+            "total": 24,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 1,
+            "total": 16,
+            "accuracy": 0.0625
+          },
+          "evaluations": 960,
+          "bytesStored": 492,
+          "bytesScanned": 19680,
+          "wallMs": 0
+        },
+        "shuffled": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 119.55,
+          "extrapolation": {
+            "exact": 0,
+            "total": 24,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "schema": {
+            "a": 0,
+            "b": 0,
+            "c": 0,
+            "d": 2
+          },
+          "exactFitCount": 0,
+          "evaluations": 90608,
+          "bytesStored": 492,
+          "bytesScanned": 0,
+          "wallMs": 3
+        },
+        "empty": {
+          "exact": 1,
+          "total": 40,
+          "accuracy": 0.025,
+          "meanAbsError": 120.425,
+          "extrapolation": {
+            "exact": 0,
+            "total": 24,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 1,
+            "total": 16,
+            "accuracy": 0.0625
+          },
+          "evaluations": 56,
+          "bytesStored": 0,
+          "bytesScanned": 0,
+          "wallMs": 0
+        },
+        "non_learning_baseline": {
+          "exact": 1,
+          "total": 40,
+          "accuracy": 0.025,
+          "meanAbsError": 119.45,
+          "extrapolation": {
+            "exact": 0,
+            "total": 24,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 1,
+            "total": 16,
+            "accuracy": 0.0625
+          },
+          "evaluations": 24,
+          "bytesStored": 492,
+          "bytesScanned": 492,
+          "wallMs": 0
+        },
+        "llm_assisted": {
+          "status": "NOT RUN",
+          "reason": "No external-model provider is run inside WORA in this increment: no-spending authorization, and answers from the authoring assistant would not be a WORA arm. No external answer entered any native arm."
+        },
+        "retention": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 24,
+            "total": 24,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "schema": {
+            "a": 1,
+            "b": 0,
+            "c": 2,
+            "d": 0
+          },
+          "evaluations": 56,
+          "bytesStored": 14931,
+          "bytesScanned": 14931,
+          "ipcBytes": 1831,
+          "wallMs": 171
+        }
+      }
+    }
+  ],
+  "acceptance": {
+    "passed": true,
+    "label": "PARTIALLY VERIFIED (scoped: integer bilinear relationship induction within designer-supplied class)"
+  }
+}
