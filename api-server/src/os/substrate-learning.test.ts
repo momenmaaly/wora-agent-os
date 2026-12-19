@@ -7,11 +7,12 @@ import {
   predictProgram, predictProgramAggregated, predictProgramComposed,
   predictSchema, readStoredProgram, readStoredProgramStatus, readStoredSchema,
   storeInducedProgram, storeInducedSchema,
+  type InducedProgram, type RelationshipExample,
 } from './substrate-learning.js';
 
 test('induction recovers an unknown relationship and transfers out of range', () => {
   const truth = { a: -2, b: 1, c: 3, d: -4 };
-  const examples = [];
+  const examples: RelationshipExample[] = [];
   for (let x = -3; x <= 3; x += 1) {
     for (let z = -3; z <= 3; z += 2) {
       examples.push({ x, z, y: predictSchema(truth, x, z) });
@@ -27,11 +28,11 @@ test('induction recovers an unknown relationship and transfers out of range', ()
 
 test('shuffled outcomes do not yield an exact schema; stored schema round-trips', () => {
   const truth = { a: 1, b: -1, c: 2, d: 3 };
-  const examples = [];
+  const examples: RelationshipExample[] = [];
   for (let x = -4; x <= 4; x += 1) {
     for (let z = -4; z <= 4; z += 3) examples.push({ x, z, y: predictSchema(truth, x, z) });
   }
-  const shuffled = examples.map((ex, i) => ({ ...ex, y: examples[(i + 7) % examples.length].y }));
+  const shuffled = examples.map((ex, i) => ({ ...ex, y: examples[(i + 7) % examples.length]!.y }));
   assert.equal(induceBilinearSchema(shuffled).exactFitCount, 0);
   const store = new SubstrateStore();
   storeInducedSchema(store, 'schema:test', induceBilinearSchema(examples), 'test-experience');
@@ -42,14 +43,14 @@ test('shuffled outcomes do not yield an exact schema; stored schema round-trips'
 
 
 test('grammar induction selects the form itself across families', () => {
-  const truths = [
+  const truths: InducedProgram[] = [
     { family: 'bilinear', params: [-2, 1, 3, -4] },
     { family: 'modular', params: [3, -2, 1, 11, 2] },
     { family: 'gated', params: [2, -1, 1, -3] },
     { family: 'quadratic', params: [1, -2, 2, -1, 4] },
   ];
   for (const truth of truths) {
-    const examples = [];
+    const examples: RelationshipExample[] = [];
     for (let x = -6; x <= 6; x += 2) {
       for (let z = -6; z <= 6; z += 2) {
         examples.push({ x, z, y: predictProgram(truth, x, z) });
@@ -73,12 +74,12 @@ test('grammar induction selects the form itself across families', () => {
 });
 
 test('shuffled outcomes yield no exact program; stored program round-trips', () => {
-  const truth = { family: 'modular', params: [2, 3, -1, 9, 1] };
-  const examples = [];
+  const truth: InducedProgram = { family: 'modular', params: [2, 3, -1, 9, 1] };
+  const examples: RelationshipExample[] = [];
   for (let x = -5; x <= 5; x += 1) {
     for (let z = -5; z <= 5; z += 2) examples.push({ x, z, y: predictProgram(truth, x, z) });
   }
-  const shuffled = examples.map((ex, i) => ({ ...ex, y: examples[(i + 11) % examples.length].y }));
+  const shuffled = examples.map((ex, i) => ({ ...ex, y: examples[(i + 11) % examples.length]!.y }));
   assert.equal(induceProgram(shuffled).exactFitCount, 0);
   const store = new SubstrateStore();
   const result = induceProgram(examples);
@@ -89,7 +90,7 @@ test('shuffled outcomes yield no exact program; stored program round-trips', () 
 });
 
 test('out-of-grammar truth abstains with no_exact_fit; in-grammar does not', () => {
-  const examples = [];
+  const examples: RelationshipExample[] = [];
   for (let x = -6; x <= 6; x += 1) {
     for (let z = -6; z <= 6; z += 2) {
       examples.push({ x, z, y: x * x * z + 2 * x - z + 1 });
@@ -108,10 +109,10 @@ test('out-of-grammar truth abstains with no_exact_fit; in-grammar does not', () 
 });
 
 test('two programs stored sequentially under distinct keys both round-trip', () => {
-  const truthA = { family: 'bilinear', params: [2, -1, 3, -4] };
-  const truthB = { family: 'quadratic', params: [1, -2, 2, -1, 4] };
-  const examplesFor = (truth) => {
-    const examples = [];
+  const truthA: InducedProgram = { family: 'bilinear', params: [2, -1, 3, -4] };
+  const truthB: InducedProgram = { family: 'quadratic', params: [1, -2, 2, -1, 4] };
+  const examplesFor = (truth: InducedProgram) => {
+    const examples: RelationshipExample[] = [];
     for (let x = -6; x <= 6; x += 2) {
       for (let z = -6; z <= 6; z += 2) {
         examples.push({ x, z, y: predictProgram(truth, x, z) });
@@ -138,17 +139,17 @@ test('two programs stored sequentially under distinct keys both round-trip', () 
 test('guided search reproduces exhaustive program/status at fewer evaluations', () => {
   const cases = [
     // In-grammar truths, one per family.
-    (x, z) => predictProgram({ family: 'bilinear', params: [-2, 1, 3, -4] }, x, z),
-    (x, z) => predictProgram({ family: 'modular', params: [3, -2, 1, 11, 2] }, x, z),
-    (x, z) => predictProgram({ family: 'gated', params: [2, -1, 1, -3] }, x, z),
-    (x, z) => predictProgram({ family: 'quadratic', params: [1, -2, 2, -1, 4] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'bilinear', params: [-2, 1, 3, -4] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'modular', params: [3, -2, 1, 11, 2] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'gated', params: [2, -1, 1, -3] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'quadratic', params: [1, -2, 2, -1, 4] }, x, z),
     // Out-of-grammar truths with non-collapse exclusions (b != c).
-    (x, z) => x * x * z + 2 * x - z + 1,
-    (x, z) => 2 * Math.abs(x - z) + x - 2 * z + 3,
-    (x, z) => (x >= z ? 2 * x : -z) + Math.min(x, z) - 1,
+    (x: number, z: number) => x * x * z + 2 * x - z + 1,
+    (x: number, z: number) => 2 * Math.abs(x - z) + x - 2 * z + 3,
+    (x: number, z: number) => (x >= z ? 2 * x : -z) + Math.min(x, z) - 1,
   ];
   for (const f of cases) {
-    const examples = [];
+    const examples: RelationshipExample[] = [];
     for (let x = -6; x <= 6; x += 1) {
       for (let z = -6; z <= 6; z += 2) examples.push({ x, z, y: f(x, z) });
     }
@@ -169,13 +170,13 @@ test('guided search reproduces exhaustive program/status at fewer evaluations', 
     );
   }
   // Shuffled outcomes: guided abstains exactly as exhaustive does.
-  const examples = [];
+  const examples: RelationshipExample[] = [];
   for (let x = -5; x <= 5; x += 1) {
     for (let z = -5; z <= 5; z += 2) {
       examples.push({ x, z, y: predictProgram({ family: 'modular', params: [2, 3, -1, 9, 1] }, x, z) });
     }
   }
-  const shuffled = examples.map((ex, i) => ({ ...ex, y: examples[(i + 11) % examples.length].y }));
+  const shuffled = examples.map((ex, i) => ({ ...ex, y: examples[(i + 11) % examples.length]!.y }));
   const exhaustive = induceProgram(shuffled);
   const guided = induceProgramGuided(shuffled);
   assert.deepEqual(guided.program, exhaustive.program);
@@ -187,16 +188,16 @@ test('guided search reproduces exhaustive program/status at fewer evaluations', 
 
 test('bucketed guided search reproduces exhaustive and sort-based guided exactly', () => {
   const cases = [
-    (x, z) => predictProgram({ family: 'bilinear', params: [-2, 1, 3, -4] }, x, z),
-    (x, z) => predictProgram({ family: 'modular', params: [3, -2, 1, 11, 2] }, x, z),
-    (x, z) => predictProgram({ family: 'gated', params: [2, -1, 1, -3] }, x, z),
-    (x, z) => predictProgram({ family: 'quadratic', params: [1, -2, 2, -1, 4] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'bilinear', params: [-2, 1, 3, -4] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'modular', params: [3, -2, 1, 11, 2] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'gated', params: [2, -1, 1, -3] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'quadratic', params: [1, -2, 2, -1, 4] }, x, z),
     // Out-of-grammar: abstention must be reproduced, not force-fit.
-    (x, z) => x * x * z + 2 * x - z + 1,
-    (x, z) => 2 * Math.abs(x - z) + x - 2 * z + 3,
+    (x: number, z: number) => x * x * z + 2 * x - z + 1,
+    (x: number, z: number) => 2 * Math.abs(x - z) + x - 2 * z + 3,
   ];
   for (const f of cases) {
-    const examples = [];
+    const examples: RelationshipExample[] = [];
     for (let x = -6; x <= 6; x += 1) {
       for (let z = -6; z <= 6; z += 2) examples.push({ x, z, y: f(x, z) });
     }
