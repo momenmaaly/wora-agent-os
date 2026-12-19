@@ -138,3 +138,206 @@ export function readStoredSchema(store: SubstrateStore, key: string): BilinearSc
     || typeof s.c !== 'number' || typeof s.d !== 'number') return null;
   return { a: s.a, b: s.b, c: s.c, d: s.d };
 }
+
+/**
+ * Family-selection / program-grammar induction
+ * (docs/FAMILY_SELECTION_PREREG.md, committed before this code).
+ *
+ * The learner is given only examples; the true family is not supplied
+ * and varies per seed. It searches the union grammar below exhaustively
+ * and selects by minimum total absolute error, then minimum complexity
+ * (10*parameter count + sum |coefficients|, modulus magnitude
+ * excluded), then family order bilinear < modular < gated < quadratic,
+ * then lexicographic ascending enumeration. The grammar and bounds are
+ * still designer-supplied, so even a perfect sealed result supports at
+ * most a scoped PARTIALLY VERIFIED label (form selection + parameter
+ * induction within a supplied grammar), never general native learning.
+ * No seed, family label, parameter, or expected answer is in this code;
+ * no external model is consulted; no fallback to other data exists.
+ */
+
+export type ProgramFamily = 'bilinear' | 'modular' | 'gated' | 'quadratic';
+
+export interface InducedProgram {
+  family: ProgramFamily;
+  /** Family-specific integer parameters, in declared order. */
+  params: number[];
+}
+
+export interface ProgramInductionResult {
+  program: InducedProgram;
+  /** Actual candidate-example + exact-fit probe evaluations. */
+  evaluations: number;
+  candidatesConsidered: number;
+  /** Programs fitting every example exactly. */
+  exactFitCount: number;
+  /** Distinct prediction signatures among exact fits (probe grid). */
+  distinctExactSignatures: number;
+  totalAbsError: number;
+  examplesUsed: number;
+}
+
+export const PROGRAM_GRAMMAR = {
+  bilinear: { paramCount: 4, candidates: 3773 },
+  modular: { paramCount: 5, candidates: 24948 },
+  gated: { paramCount: 4, candidates: 3773 },
+  quadratic: { paramCount: 5, candidates: 13475 },
+} as const;
+
+const PROBE_COORDS = [-20, -13, -7, -1, 0, 3, 9, 20];
+
+function posmod(value: number, modulus: number): number {
+  return ((value % modulus) + modulus) % modulus;
+}
+
+/** Apply an induced program. Params per family, in declared order. */
+export function predictProgram(program: InducedProgram, x: number, z: number): number {
+  const p = program.params;
+  switch (program.family) {
+    case 'bilinear': return p[0] * x * z + p[1] * x + p[2] * z + p[3];
+    case 'modular': return posmod(p[0] * x + p[1] * z + p[2], p[3]) + p[4];
+    case 'gated': return Math.max(p[0] * x, p[1] * z) + p[2] * Math.min(x, z) + p[3];
+    case 'quadratic': return p[0] * x * x + p[1] * z * z + p[2] * x + p[3] * z + p[4];
+    default: throw new Error(`unknown program family ${String(program.family)}`);
+  }
+}
+
+/** Nested application f(f(x,z),w): a surface form absent from acquisition. */
+export function predictProgramComposed(
+  program: InducedProgram, x: number, z: number, w: number,
+): number {
+  return predictProgram(program, predictProgram(program, x, z), w);
+}
+
+/** Pairwise aggregation f(x,z)+f(z,w): reuses the program, no adapter. */
+export function predictProgramAggregated(
+  program: InducedProgram, x: number, z: number, w: number,
+): number {
+  return predictProgram(program, x, z) + predictProgram(program, z, w);
+}
+
+function programComplexity(program: InducedProgram): number {
+  const coeffs = program.family === 'modular'
+    ? [program.params[0], program.params[1], program.params[2], program.params[4]]
+    : program.params;
+  return 10 * program.params.length
+    + coeffs.reduce((sum, value) => sum + Math.abs(value), 0);
+}
+
+/**
+ * Exhaustive union-grammar induction. Every candidate is scored on
+ * every example and counted (no early exit). Exact fits additionally
+ * pay 64 probe-grid evaluations each for the signature count.
+ */
+export function induceProgram(examples: RelationshipExample[]): ProgramInductionResult {
+  if (examples.length === 0) throw new Error('induction requires at least one example');
+  let evaluations = 0;
+  let candidatesConsidered = 0;
+  let exactFitCount = 0;
+  const exactSignatures = new Set<string>();
+  let best: InducedProgram | null = null;
+  let bestError = Number.POSITIVE_INFINITY;
+  let bestComplexity = Number.POSITIVE_INFINITY;
+
+  const consider = (program: InducedProgram): void => {
+    candidatesConsidered += 1;
+    let error = 0;
+    for (const ex of examples) {
+      evaluations += 1;
+      error += Math.abs(predictProgram(program, ex.x, ex.z) - ex.y);
+    }
+    if (error === 0) {
+      exactFitCount += 1;
+      const signature: number[] = [];
+      for (const px of PROBE_COORDS) {
+        for (const pz of PROBE_COORDS) {
+          evaluations += 1;
+          signature.push(predictProgram(program, px, pz));
+        }
+      }
+      exactSignatures.add(signature.join(','));
+    }
+    const complexity = programComplexity(program);
+    // Family order and lexicographic tie-breaks are implicit: families
+    // are enumerated in declared order with ascending parameters, and
+    // equal-error/equal-complexity candidates never replace the best.
+    if (best === null || error < bestError
+      || (error === bestError && complexity < bestComplexity)) {
+      best = program;
+      bestError = error;
+      bestComplexity = complexity;
+    }
+  };
+
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      consider({ family: 'bilinear', params: [a, b, c, d] });
+    }
+  }
+  for (let a = -4; a <= 4; a += 1) for (let b = -4; b <= 4; b += 1) {
+    for (let c = -5; c <= 5; c += 1) for (const m of [7, 9, 11, 13]) {
+      for (let d = -3; d <= 3; d += 1) {
+        consider({ family: 'modular', params: [a, b, c, m, d] });
+      }
+    }
+  }
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      consider({ family: 'gated', params: [a, b, c, d] });
+    }
+  }
+  for (let a = -2; a <= 2; a += 1) for (let b = -2; b <= 2; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -3; d <= 3; d += 1) {
+      for (let e = -5; e <= 5; e += 1) {
+        consider({ family: 'quadratic', params: [a, b, c, d, e] });
+      }
+    }
+  }
+
+  return {
+    program: best as InducedProgram,
+    evaluations,
+    candidatesConsidered,
+    exactFitCount,
+    distinctExactSignatures: exactSignatures.size,
+    totalAbsError: bestError,
+    examplesUsed: examples.length,
+  };
+}
+
+/** Store an induced program as a substrate entry with full provenance. */
+export function storeInducedProgram(
+  store: SubstrateStore,
+  key: string,
+  result: ProgramInductionResult,
+  sourceRef: string,
+): void {
+  store.put({
+    key,
+    kind: 'schema',
+    tags: ['native-learning', 'program-grammar', result.program.family],
+    payload: {
+      program: result.program,
+      evaluations: result.evaluations,
+      candidatesConsidered: result.candidatesConsidered,
+      exactFitCount: result.exactFitCount,
+      distinctExactSignatures: result.distinctExactSignatures,
+      totalAbsError: result.totalAbsError,
+      examplesUsed: result.examplesUsed,
+    },
+    provenance: { source: 'experience', sourceRef, createdBy: 'substrate-learning' },
+    evidenceStatus: 'candidate',
+  });
+}
+
+/** Read back a stored program payload; null if absent or malformed. */
+export function readStoredProgram(store: SubstrateStore, key: string): InducedProgram | null {
+  const entry = store.getByKey(key);
+  if (!entry) return null;
+  const payload = entry.payload as { program?: Partial<InducedProgram> } | null;
+  const program = payload?.program;
+  if (!program || typeof program.family !== 'string' || !Array.isArray(program.params)
+    || !program.params.every((value) => typeof value === 'number')) return null;
+  if (!['bilinear', 'modular', 'gated', 'quadratic'].includes(program.family)) return null;
+  return { family: program.family as ProgramFamily, params: [...program.params] };
+}

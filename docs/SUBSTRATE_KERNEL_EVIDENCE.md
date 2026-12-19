@@ -145,3 +145,23 @@ learning PARTIALLY VERIFIED scoped to integer bilinear induction
 within a designer-supplied class; general native learning NOT
 VERIFIED. Infrastructure labels unchanged. Instinct review pending;
 no merge.
+
+---
+
+# Cycle 2026-12-19: family-selection / program-grammar induction
+
+Pre-registration `docs/FAMILY_SELECTION_PREREG.md` committed 620ba2a
+before code/data; evidence `docs/FAMILY_SELECTION_EVIDENCE.md`; raw
+`experiments/substrate/results_family_selection.json`. True family
+varied per seed (bilinear/modular/gated/quadratic, each twice, learner
+given examples only). Gate passed on seeds 20261301-20261308
+(exactKeyHits 0, shuffled <= 0.125, empty <= 0.225 vs 0.25 bound,
+retention identical). Native selected the correct family 8/8 and
+scored 40/40 held-out per seed (16 extrapolation + 12 composition +
+12 aggregation) vs retrieval-only 0-6/40, shuffled 0-5/40, empty
+0-9/40, baseline 0-7/40; retention after fresh-process reload 40/40;
+llm_assisted NOT RUN (no-spending; not simulated). Capability 4 label
+extended: form selection among four declared grammar families +
+parameter induction PARTIALLY VERIFIED (scoped); grammar still
+designer-supplied, general native learning NOT VERIFIED.
+Infrastructure labels unchanged. Instinct review pending; no merge.
