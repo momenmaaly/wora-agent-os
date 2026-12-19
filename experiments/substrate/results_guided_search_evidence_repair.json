@@ -1,0 +1,5445 @@
+{
+  "experiment": "guided-search-evidence-repair",
+  "prereg": "docs/GUIDED_SEARCH_EVIDENCE_REPAIR_PREREG.md",
+  "baseCommit": "1371561801c3694da11af4fcd11653763ab8668d",
+  "node": "v24.22.1",
+  "platform": "linux/x64",
+  "reps": 5,
+  "gate": {
+    "exactKeyHitsTotal": 0,
+    "shuffledSearches": 20,
+    "shuffledAbstainAllArms": true,
+    "shuffledForceFitMax": 0.125,
+    "shuffledForceFitBound": 0.25,
+    "shuffledExceedances": [],
+    "exactReproductionCount": 48,
+    "exactReproductionTotal": 48,
+    "deterministicAll": true,
+    "passed": true
+  },
+  "resources": {
+    "medianInternalWallMs": {
+      "exhaustive": 7091.028302000001,
+      "guided": 5078.610682,
+      "guidedFraction": 0.7162022862844301
+    },
+    "medianParentWallMs": {
+      "exhaustive": 17378.388550999985,
+      "guided": 15312.905661999963,
+      "guidedFraction": 0.8811464663171448
+    },
+    "medianPeakRssKiB": {
+      "exhaustive": 4673716,
+      "guided": 4669560,
+      "guidedFraction": 0.9991107718141197
+    },
+    "evaluations": {
+      "exhaustive": 79435776,
+      "guided": 30315550,
+      "guidedFraction": 0.3816359772201382
+    },
+    "guidedSlowerSearches": [
+      {
+        "kind": "oog-shuffled",
+        "seed": 20261801,
+        "internalWallRatio": 1.0947599055950494
+      },
+      {
+        "kind": "oog-shuffled",
+        "seed": 20261806,
+        "internalWallRatio": 1.0231766231846757
+      },
+      {
+        "kind": "oog-shuffled",
+        "seed": 20261807,
+        "internalWallRatio": 1.0627049128831265
+      },
+      {
+        "kind": "ing-shuffled",
+        "seed": 20261814,
+        "internalWallRatio": 1.4137933367539104
+      },
+      {
+        "kind": "cont-shuffled-b",
+        "seed": 20261822,
+        "internalWallRatio": 1.019538476029152
+      },
+      {
+        "kind": "cont-shuffled-b",
+        "seed": 20261825,
+        "internalWallRatio": 1.3193606553938442
+      }
+    ],
+    "guidedHeavierSearches": [
+      {
+        "kind": "oog-native",
+        "seed": 20261804,
+        "peakRssRatio": 1.0008623167576889
+      },
+      {
+        "kind": "oog-native",
+        "seed": 20261805,
+        "peakRssRatio": 1.001521131392863
+      },
+      {
+        "kind": "oog-native",
+        "seed": 20261808,
+        "peakRssRatio": 1.0031704203895089
+      },
+      {
+        "kind": "oog-shuffled",
+        "seed": 20261801,
+        "peakRssRatio": 1.0026386312100597
+      },
+      {
+        "kind": "oog-shuffled",
+        "seed": 20261805,
+        "peakRssRatio": 1.0008635223487807
+      },
+      {
+        "kind": "oog-shuffled",
+        "seed": 20261807,
+        "peakRssRatio": 1.003667078697981
+      },
+      {
+        "kind": "ing-shuffled",
+        "seed": 20261811,
+        "peakRssRatio": 1.0029632068483003
+      },
+      {
+        "kind": "ing-shuffled",
+        "seed": 20261812,
+        "peakRssRatio": 1.0018942513589195
+      },
+      {
+        "kind": "ing-shuffled",
+        "seed": 20261814,
+        "peakRssRatio": 1.0019741712593568
+      },
+      {
+        "kind": "cont-a",
+        "seed": 20261828,
+        "peakRssRatio": 1.0000410172272354
+      },
+      {
+        "kind": "cont-b",
+        "seed": 20261826,
+        "peakRssRatio": 1.000082135523614
+      },
+      {
+        "kind": "cont-shuffled-b",
+        "seed": 20261821,
+        "peakRssRatio": 1.0005342758507316
+      },
+      {
+        "kind": "cont-shuffled-b",
+        "seed": 20261823,
+        "peakRssRatio": 1.0019325657894738
+      },
+      {
+        "kind": "cont-shuffled-b",
+        "seed": 20261825,
+        "peakRssRatio": 1.0012331469911213
+      },
+      {
+        "kind": "cont-shuffled-b",
+        "seed": 20261827,
+        "peakRssRatio": 1.000041123493852
+      },
+      {
+        "kind": "cont-shuffled-b",
+        "seed": 20261828,
+        "peakRssRatio": 1.0029254223320971
+      }
+    ]
+  },
+  "descriptive": {
+    "falseAcceptanceOogNative": 0,
+    "oogNativeTotal": 8,
+    "falseAbstentionIngNative": 0,
+    "ingNativeTotal": 4,
+    "nativeForceFitExact": [
+      {
+        "kind": "oog-native",
+        "seed": 20261801,
+        "truthFamily": "cubic_cross",
+        "programFamily": "bilinear",
+        "forceFitExact": 1,
+        "abstain": true
+      },
+      {
+        "kind": "oog-native",
+        "seed": 20261802,
+        "truthFamily": "abs_diff",
+        "programFamily": "gated",
+        "forceFitExact": 18,
+        "abstain": true
+      },
+      {
+        "kind": "oog-native",
+        "seed": 20261803,
+        "truthFamily": "step_select",
+        "programFamily": "gated",
+        "forceFitExact": 0,
+        "abstain": true
+      },
+      {
+        "kind": "oog-native",
+        "seed": 20261804,
+        "truthFamily": "mod5_linear",
+        "programFamily": "bilinear",
+        "forceFitExact": 7,
+        "abstain": true
+      },
+      {
+        "kind": "oog-native",
+        "seed": 20261805,
+        "truthFamily": "cubic_cross",
+        "programFamily": "bilinear",
+        "forceFitExact": 0,
+        "abstain": true
+      },
+      {
+        "kind": "oog-native",
+        "seed": 20261806,
+        "truthFamily": "abs_diff",
+        "programFamily": "gated",
+        "forceFitExact": 8,
+        "abstain": true
+      },
+      {
+        "kind": "oog-native",
+        "seed": 20261807,
+        "truthFamily": "step_select",
+        "programFamily": "gated",
+        "forceFitExact": 18,
+        "abstain": true
+      },
+      {
+        "kind": "oog-native",
+        "seed": 20261808,
+        "truthFamily": "mod5_linear",
+        "programFamily": "bilinear",
+        "forceFitExact": 6,
+        "abstain": true
+      },
+      {
+        "kind": "ing-native",
+        "seed": 20261811,
+        "truthFamily": "bilinear",
+        "programFamily": "bilinear",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "ing-native",
+        "seed": 20261812,
+        "truthFamily": "modular",
+        "programFamily": "modular",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "ing-native",
+        "seed": 20261813,
+        "truthFamily": "gated",
+        "programFamily": "gated",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "ing-native",
+        "seed": 20261814,
+        "truthFamily": "quadratic",
+        "programFamily": "quadratic",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-a",
+        "seed": 20261821,
+        "truthFamily": "bilinear",
+        "programFamily": "bilinear",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-a",
+        "seed": 20261822,
+        "truthFamily": "gated",
+        "programFamily": "gated",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-a",
+        "seed": 20261823,
+        "truthFamily": "modular",
+        "programFamily": "modular",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-a",
+        "seed": 20261824,
+        "truthFamily": "quadratic",
+        "programFamily": "quadratic",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-a",
+        "seed": 20261825,
+        "truthFamily": "bilinear",
+        "programFamily": "bilinear",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-a",
+        "seed": 20261826,
+        "truthFamily": "gated",
+        "programFamily": "gated",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-a",
+        "seed": 20261827,
+        "truthFamily": "modular",
+        "programFamily": "modular",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-a",
+        "seed": 20261828,
+        "truthFamily": "quadratic",
+        "programFamily": "quadratic",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-b",
+        "seed": 20261821,
+        "truthFamily": "modular",
+        "programFamily": "modular",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-b",
+        "seed": 20261822,
+        "truthFamily": "quadratic",
+        "programFamily": "quadratic",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-b",
+        "seed": 20261823,
+        "truthFamily": "gated",
+        "programFamily": "gated",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-b",
+        "seed": 20261824,
+        "truthFamily": "bilinear",
+        "programFamily": "bilinear",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-b",
+        "seed": 20261825,
+        "truthFamily": "modular",
+        "programFamily": "modular",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-b",
+        "seed": 20261826,
+        "truthFamily": "quadratic",
+        "programFamily": "quadratic",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-b",
+        "seed": 20261827,
+        "truthFamily": "gated",
+        "programFamily": "gated",
+        "forceFitExact": 40,
+        "abstain": false
+      },
+      {
+        "kind": "cont-b",
+        "seed": 20261828,
+        "truthFamily": "bilinear",
+        "programFamily": "bilinear",
+        "forceFitExact": 40,
+        "abstain": false
+      }
+    ]
+  },
+  "acceptance": {
+    "gatePassed": true,
+    "internalWallFraction": 0.7162022862844301,
+    "internalWallBound": 0.85,
+    "peakRssFraction": 0.9991107718141197,
+    "peakRssBound": 1.1,
+    "passed": true
+  },
+  "label": "PARTIALLY VERIFIED scoped: bucketed guided search reproduces exhaustive exactly on 48 fresh-seed searches under the unchanged 0.25 shuffled gate, at lower end-to-end internal wall (setup/screening/ordering/search/verification) and peak RSS within bound, this grammar/machine/Node only",
+  "perSearch": [
+    {
+      "kind": "oog-native",
+      "seed": 20261801,
+      "index": 0,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "cubic_cross",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              1,
+              3,
+              3,
+              4
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 1170,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 1,
+          "forceFitTotal": 40,
+          "forceFit": 0.025,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 145.949073,
+          "medianParentWallMs": 342.87164500000654,
+          "medianPeakRssKiB": 97444,
+          "internalWallMsReps": [
+            147.34711999999996,
+            191.20827100000002,
+            145.949073,
+            128.06800099999998,
+            107.640781
+          ],
+          "peakRssKiBReps": [
+            97444,
+            96748,
+            97468,
+            97452,
+            97328
+          ]
+        },
+        "guided": {
+          "truthFamily": "cubic_cross",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              1,
+              3,
+              3,
+              4
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 1170,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1291827,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 1016013,
+          "probeEvaluations": 0,
+          "bucketOperations": 184298,
+          "auxiliaryBytes": 646942,
+          "forceFitExact": 1,
+          "forceFitTotal": 40,
+          "forceFit": 0.025,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 125.555523,
+          "medianParentWallMs": 323.51071400000365,
+          "medianPeakRssKiB": 97380,
+          "internalWallMsReps": [
+            168.070244,
+            203.32239199999998,
+            125.555523,
+            119.48065000000003,
+            91.77660399999999
+          ],
+          "peakRssKiBReps": [
+            96924,
+            97336,
+            97508,
+            97380,
+            97416
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.8602694105498018,
+        "parentWall": 0.943533006352851,
+        "peakRss": 0.9993432125118017,
+        "evaluations": 0.7806148346349351
+      }
+    },
+    {
+      "kind": "oog-native",
+      "seed": 20261802,
+      "index": 1,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "abs_diff",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              0,
+              1,
+              -3,
+              5
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 41,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 18,
+          "forceFitTotal": 40,
+          "forceFit": 0.45,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 192.90045899999998,
+          "medianParentWallMs": 396.2404879999958,
+          "medianPeakRssKiB": 97304,
+          "internalWallMsReps": [
+            207.79428000000001,
+            192.90045899999998,
+            176.27402899999998,
+            124.90256299999999,
+            200.341961
+          ],
+          "peakRssKiBReps": [
+            97304,
+            97200,
+            96856,
+            97352,
+            97328
+          ]
+        },
+        "guided": {
+          "truthFamily": "abs_diff",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              0,
+              1,
+              -3,
+              5
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 41,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 278788,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 2974,
+          "probeEvaluations": 0,
+          "bucketOperations": 184358,
+          "auxiliaryBytes": 647422,
+          "forceFitExact": 18,
+          "forceFitTotal": 40,
+          "forceFit": 0.45,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 99.91534200000001,
+          "medianParentWallMs": 310.4912440000044,
+          "medianPeakRssKiB": 96728,
+          "internalWallMsReps": [
+            112.12837100000002,
+            107.16187199999996,
+            99.91534200000001,
+            71.025057,
+            65.819919
+          ],
+          "peakRssKiBReps": [
+            95976,
+            97576,
+            96728,
+            96660,
+            97204
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.517963215421898,
+        "parentWall": 0.783592927535481,
+        "peakRss": 0.9940804077941298,
+        "evaluations": 0.16846377147884686
+      }
+    },
+    {
+      "kind": "oog-native",
+      "seed": 20261803,
+      "index": 2,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "step_select",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              3,
+              -1,
+              2,
+              0
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 145,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 130.822633,
+          "medianParentWallMs": 388.8519349999988,
+          "medianPeakRssKiB": 97176,
+          "internalWallMsReps": [
+            130.822633,
+            270.58852099999996,
+            155.972687,
+            122.16190100000003,
+            124.04850199999998
+          ],
+          "peakRssKiBReps": [
+            97380,
+            97176,
+            97304,
+            96768,
+            96688
+          ]
+        },
+        "guided": {
+          "truthFamily": "step_select",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              3,
+              -1,
+              2,
+              0
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 145,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 533761,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 257947,
+          "probeEvaluations": 0,
+          "bucketOperations": 184327,
+          "auxiliaryBytes": 647174,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 113.061441,
+          "medianParentWallMs": 325.53058299999975,
+          "medianPeakRssKiB": 97104,
+          "internalWallMsReps": [
+            115.60634800000003,
+            113.061441,
+            127.43046500000003,
+            90.898237,
+            54.303515000000004
+          ],
+          "peakRssKiBReps": [
+            97436,
+            97104,
+            96804,
+            97592,
+            96548
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.864234562531699,
+        "parentWall": 0.8371581923592608,
+        "peakRss": 0.9992590763151395,
+        "evaluations": 0.3225368062051479
+      }
+    },
+    {
+      "kind": "oog-native",
+      "seed": 20261804,
+      "index": 3,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "mod5_linear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              0,
+              -2,
+              1,
+              -1
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 88,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 7,
+          "forceFitTotal": 40,
+          "forceFit": 0.175,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 142.579518,
+          "medianParentWallMs": 348.6498819999979,
+          "medianPeakRssKiB": 97412,
+          "internalWallMsReps": [
+            262.544766,
+            203.75888700000002,
+            135.61354899999998,
+            142.579518,
+            110.37094499999998
+          ],
+          "peakRssKiBReps": [
+            97140,
+            97464,
+            97496,
+            97412,
+            96916
+          ]
+        },
+        "guided": {
+          "truthFamily": "mod5_linear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              0,
+              -2,
+              1,
+              -1
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 88,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 383571,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 107757,
+          "probeEvaluations": 0,
+          "bucketOperations": 184318,
+          "auxiliaryBytes": 647102,
+          "forceFitExact": 7,
+          "forceFitTotal": 40,
+          "forceFit": 0.175,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 94.03025399999999,
+          "medianParentWallMs": 257.87121499999193,
+          "medianPeakRssKiB": 97496,
+          "internalWallMsReps": [
+            182.26655900000003,
+            125.48613799999998,
+            61.86787100000001,
+            93.25304799999998,
+            94.03025399999999
+          ],
+          "peakRssKiBReps": [
+            97708,
+            97560,
+            97496,
+            96972,
+            97340
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.6594934203663109,
+        "parentWall": 0.7396280002182634,
+        "peakRss": 1.0008623167576889,
+        "evaluations": 0.2317812003741652
+      }
+    },
+    {
+      "kind": "oog-native",
+      "seed": 20261805,
+      "index": 4,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "cubic_cross",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              0,
+              -3,
+              3,
+              -3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 826,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 134.67364999999998,
+          "medianParentWallMs": 366.90402300001006,
+          "medianPeakRssKiB": 97296,
+          "internalWallMsReps": [
+            269.90171,
+            202.61540200000002,
+            134.67364999999998,
+            117.53101600000002,
+            117.97916799999999
+          ],
+          "peakRssKiBReps": [
+            97556,
+            96404,
+            97296,
+            97176,
+            97428
+          ]
+        },
+        "guided": {
+          "truthFamily": "cubic_cross",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              0,
+              -3,
+              3,
+              -3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 826,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1190331,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 914517,
+          "probeEvaluations": 0,
+          "bucketOperations": 184259,
+          "auxiliaryBytes": 646630,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 112.59404,
+          "medianParentWallMs": 305.77588200000173,
+          "medianPeakRssKiB": 97444,
+          "internalWallMsReps": [
+            137.77993800000002,
+            200.54156999999998,
+            112.59404,
+            88.401892,
+            107.198848
+          ],
+          "peakRssKiBReps": [
+            97032,
+            97608,
+            97444,
+            97236,
+            97788
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.8360510018106736,
+        "parentWall": 0.8333947376750168,
+        "peakRss": 1.001521131392863,
+        "evaluations": 0.7192836476756075
+      }
+    },
+    {
+      "kind": "oog-native",
+      "seed": 20261806,
+      "index": 5,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "abs_diff",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              0,
+              -1,
+              -3,
+              -4
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 60,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 8,
+          "forceFitTotal": 40,
+          "forceFit": 0.2,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 121.478838,
+          "medianParentWallMs": 287.2468480000098,
+          "medianPeakRssKiB": 97280,
+          "internalWallMsReps": [
+            192.379447,
+            140.82419499999997,
+            105.20646900000003,
+            94.811507,
+            121.478838
+          ],
+          "peakRssKiBReps": [
+            97316,
+            97280,
+            97240,
+            97468,
+            97048
+          ]
+        },
+        "guided": {
+          "truthFamily": "abs_diff",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              0,
+              -1,
+              -3,
+              -4
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 60,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 284999,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 9185,
+          "probeEvaluations": 0,
+          "bucketOperations": 184447,
+          "auxiliaryBytes": 648134,
+          "forceFitExact": 8,
+          "forceFitTotal": 40,
+          "forceFit": 0.2,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 71.380671,
+          "medianParentWallMs": 303.5702029999811,
+          "medianPeakRssKiB": 97208,
+          "internalWallMsReps": [
+            37.37663500000002,
+            103.49311900000004,
+            71.380671,
+            79.53920800000003,
+            52.85455099999999
+          ],
+          "peakRssKiBReps": [
+            97516,
+            97708,
+            97208,
+            96752,
+            97084
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.5875975781065671,
+        "parentWall": 1.0568269246942992,
+        "peakRss": 0.9992598684210526,
+        "evaluations": 0.17221690462896494
+      }
+    },
+    {
+      "kind": "oog-native",
+      "seed": 20261807,
+      "index": 6,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "step_select",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              2,
+              -1,
+              1,
+              -4
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 90,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 18,
+          "forceFitTotal": 40,
+          "forceFit": 0.45,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 127.45074600000001,
+          "medianParentWallMs": 279.1047850000032,
+          "medianPeakRssKiB": 97312,
+          "internalWallMsReps": [
+            178.211376,
+            141.356043,
+            105.00043,
+            127.45074600000001,
+            106.33413099999999
+          ],
+          "peakRssKiBReps": [
+            97312,
+            97068,
+            96860,
+            97424,
+            97372
+          ]
+        },
+        "guided": {
+          "truthFamily": "step_select",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              2,
+              -1,
+              1,
+              -4
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 90,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 312478,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 36664,
+          "probeEvaluations": 0,
+          "bucketOperations": 184532,
+          "auxiliaryBytes": 648814,
+          "forceFitExact": 18,
+          "forceFitTotal": 40,
+          "forceFit": 0.45,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 90.018156,
+          "medianParentWallMs": 252.43642299997737,
+          "medianPeakRssKiB": 97256,
+          "internalWallMsReps": [
+            95.79718499999996,
+            114.11593299999998,
+            90.018156,
+            82.59760599999998,
+            63.42427600000002
+          ],
+          "peakRssKiBReps": [
+            97196,
+            97224,
+            97576,
+            97256,
+            97676
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.7062975998586937,
+        "parentWall": 0.9044503590290452,
+        "peakRss": 0.9994245314041433,
+        "evaluations": 0.1888216938468195
+      }
+    },
+    {
+      "kind": "oog-native",
+      "seed": 20261808,
+      "index": 7,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "mod5_linear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              0,
+              1,
+              -1,
+              0
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 74,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 6,
+          "forceFitTotal": 40,
+          "forceFit": 0.15,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 113.270826,
+          "medianParentWallMs": 283.79053300002124,
+          "medianPeakRssKiB": 97148,
+          "internalWallMsReps": [
+            149.133489,
+            170.125437,
+            99.81998900000002,
+            113.270826,
+            103.481291
+          ],
+          "peakRssKiBReps": [
+            96744,
+            97464,
+            97148,
+            97348,
+            97024
+          ]
+        },
+        "guided": {
+          "truthFamily": "mod5_linear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              0,
+              1,
+              -1,
+              0
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 74,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 477310,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 201496,
+          "probeEvaluations": 0,
+          "bucketOperations": 184354,
+          "auxiliaryBytes": 647390,
+          "forceFitExact": 6,
+          "forceFitTotal": 40,
+          "forceFit": 0.15,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 101.25396,
+          "medianParentWallMs": 280.5589860000182,
+          "medianPeakRssKiB": 97456,
+          "internalWallMsReps": [
+            179.119457,
+            165.61673399999998,
+            101.25396,
+            94.017956,
+            84.29937800000002
+          ],
+          "peakRssKiBReps": [
+            97548,
+            97152,
+            97388,
+            97456,
+            97552
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.8939103172073629,
+        "parentWall": 0.988612914723259,
+        "peakRss": 1.0031704203895089,
+        "evaluations": 0.2884250497315824
+      }
+    },
+    {
+      "kind": "oog-shuffled",
+      "seed": 20261801,
+      "index": 0,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "cubic_cross",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              4,
+              3,
+              -5,
+              13,
+              -2
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 1482,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 121.939368,
+          "medianParentWallMs": 273.0239040000015,
+          "medianPeakRssKiB": 97020,
+          "internalWallMsReps": [
+            191.546538,
+            192.60357399999998,
+            98.45348000000001,
+            104.259919,
+            121.939368
+          ],
+          "peakRssKiBReps": [
+            97020,
+            96868,
+            97164,
+            97224,
+            96792
+          ]
+        },
+        "guided": {
+          "truthFamily": "cubic_cross",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              4,
+              3,
+              -5,
+              13,
+              -2
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 1482,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1469629,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 1193815,
+          "probeEvaluations": 0,
+          "bucketOperations": 184435,
+          "auxiliaryBytes": 648038,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 133.494331,
+          "medianParentWallMs": 292.21657300001243,
+          "medianPeakRssKiB": 97276,
+          "internalWallMsReps": [
+            367.860848,
+            193.22812,
+            100.66523699999999,
+            133.494331,
+            119.60506599999997
+          ],
+          "peakRssKiBReps": [
+            97276,
+            97600,
+            97380,
+            96972,
+            96816
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 1.0947599055950494,
+        "parentWall": 1.0702966616432634,
+        "peakRss": 1.0026386312100597,
+        "evaluations": 0.8880555978545929
+      }
+    },
+    {
+      "kind": "oog-shuffled",
+      "seed": 20261802,
+      "index": 1,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "abs_diff",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              4,
+              0,
+              -5,
+              13,
+              3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 267,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 140.038387,
+          "medianParentWallMs": 297.58794999998645,
+          "medianPeakRssKiB": 97312,
+          "internalWallMsReps": [
+            263.47117499999996,
+            204.21996900000005,
+            113.84783099999999,
+            113.410955,
+            140.038387
+          ],
+          "peakRssKiBReps": [
+            96884,
+            97248,
+            97344,
+            97364,
+            97312
+          ]
+        },
+        "guided": {
+          "truthFamily": "abs_diff",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              4,
+              0,
+              -5,
+              13,
+              3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 267,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 827542,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 551728,
+          "probeEvaluations": 0,
+          "bucketOperations": 184336,
+          "auxiliaryBytes": 647246,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 111.94359499999999,
+          "medianParentWallMs": 298.90587699998287,
+          "medianPeakRssKiB": 97312,
+          "internalWallMsReps": [
+            210.652157,
+            190.20743900000002,
+            62.170255,
+            90.87459100000001,
+            111.94359499999999
+          ],
+          "peakRssKiBReps": [
+            97412,
+            97104,
+            97116,
+            97416,
+            97312
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.7993779234260959,
+        "parentWall": 1.004428697465729,
+        "peakRss": 1,
+        "evaluations": 0.5000604271961056
+      }
+    },
+    {
+      "kind": "oog-shuffled",
+      "seed": 20261803,
+      "index": 2,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "step_select",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              1,
+              2,
+              7,
+              -3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 309,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 110.12727999999998,
+          "medianParentWallMs": 361.72744899999816,
+          "medianPeakRssKiB": 97240,
+          "internalWallMsReps": [
+            283.824885,
+            138.988172,
+            96.98127099999999,
+            103.194661,
+            110.12727999999998
+          ],
+          "peakRssKiBReps": [
+            97204,
+            97644,
+            97500,
+            97240,
+            97008
+          ]
+        },
+        "guided": {
+          "truthFamily": "step_select",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              1,
+              2,
+              7,
+              -3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 309,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 943189,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 667375,
+          "probeEvaluations": 0,
+          "bucketOperations": 184307,
+          "auxiliaryBytes": 647014,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 106.440359,
+          "medianParentWallMs": 281.42473499999323,
+          "medianPeakRssKiB": 96968,
+          "internalWallMsReps": [
+            198.519367,
+            132.83265800000004,
+            106.440359,
+            73.87195699999998,
+            102.42090999999999
+          ],
+          "peakRssKiBReps": [
+            96696,
+            96968,
+            97284,
+            97152,
+            96660
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.9665212742928002,
+        "parentWall": 0.7780021554294451,
+        "peakRss": 0.9972027972027973,
+        "evaluations": 0.569942666676335
+      }
+    },
+    {
+      "kind": "oog-shuffled",
+      "seed": 20261804,
+      "index": 3,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "mod5_linear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              2,
+              2,
+              0,
+              -5
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 225,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 153.65389,
+          "medianParentWallMs": 317.06348299997626,
+          "medianPeakRssKiB": 97388,
+          "internalWallMsReps": [
+            250.480479,
+            202.167079,
+            121.673138,
+            131.23905799999997,
+            153.65389
+          ],
+          "peakRssKiBReps": [
+            97176,
+            97424,
+            97388,
+            96972,
+            97604
+          ]
+        },
+        "guided": {
+          "truthFamily": "mod5_linear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              2,
+              2,
+              0,
+              -5
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 225,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 818293,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 542479,
+          "probeEvaluations": 0,
+          "bucketOperations": 184318,
+          "auxiliaryBytes": 647102,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 79.73632400000002,
+          "medianParentWallMs": 248.0812600000063,
+          "medianPeakRssKiB": 97296,
+          "internalWallMsReps": [
+            191.81391899999997,
+            123.509323,
+            79.372097,
+            79.73632400000002,
+            67.365487
+          ],
+          "peakRssKiBReps": [
+            96924,
+            97020,
+            97632,
+            97792,
+            97296
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.5189346263866149,
+        "parentWall": 0.7824340338809211,
+        "peakRss": 0.9990553250913871,
+        "evaluations": 0.49447151582829973
+      }
+    },
+    {
+      "kind": "oog-shuffled",
+      "seed": 20261805,
+      "index": 4,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "cubic_cross",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              0,
+              0,
+              -1,
+              -5
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 1093,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 126.49286799999999,
+          "medianParentWallMs": 307.64048899998306,
+          "medianPeakRssKiB": 97276,
+          "internalWallMsReps": [
+            208.813228,
+            211.475101,
+            119.58397500000004,
+            104.339047,
+            126.49286799999999
+          ],
+          "peakRssKiBReps": [
+            97552,
+            97276,
+            97008,
+            96760,
+            97560
+          ]
+        },
+        "guided": {
+          "truthFamily": "cubic_cross",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              0,
+              0,
+              -1,
+              -5
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 1093,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1432387,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 1156573,
+          "probeEvaluations": 0,
+          "bucketOperations": 184243,
+          "auxiliaryBytes": 646502,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 121.133309,
+          "medianParentWallMs": 312.887659,
+          "medianPeakRssKiB": 97360,
+          "internalWallMsReps": [
+            210.75639300000003,
+            141.07974800000005,
+            118.24231200000003,
+            121.133309,
+            116.62202200000002
+          ],
+          "peakRssKiBReps": [
+            97004,
+            96860,
+            97748,
+            97360,
+            97520
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.9576295558418362,
+        "parentWall": 1.0170561749432703,
+        "peakRss": 1.0008635223487807,
+        "evaluations": 0.8655513014809497
+      }
+    },
+    {
+      "kind": "oog-shuffled",
+      "seed": 20261806,
+      "index": 5,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "abs_diff",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              -4,
+              0,
+              -5,
+              13,
+              0
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 294,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 117.72690000000003,
+          "medianParentWallMs": 293.2591059999977,
+          "medianPeakRssKiB": 97220,
+          "internalWallMsReps": [
+            196.9812,
+            189.940219,
+            112.62205300000002,
+            95.89148599999999,
+            117.72690000000003
+          ],
+          "peakRssKiBReps": [
+            97220,
+            96804,
+            97464,
+            97220,
+            97308
+          ]
+        },
+        "guided": {
+          "truthFamily": "abs_diff",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              -4,
+              0,
+              -5,
+              13,
+              0
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 294,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1023419,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 747605,
+          "probeEvaluations": 0,
+          "bucketOperations": 184473,
+          "auxiliaryBytes": 648342,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 120.45541200000002,
+          "medianParentWallMs": 287.9860869999975,
+          "medianPeakRssKiB": 97220,
+          "internalWallMsReps": [
+            190.59788500000002,
+            139.49012500000003,
+            103.824176,
+            108.25064499999999,
+            120.45541200000002
+          ],
+          "peakRssKiBReps": [
+            96920,
+            97228,
+            97220,
+            97320,
+            96896
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 1.0231766231846757,
+        "parentWall": 0.9820192488754288,
+        "peakRss": 1,
+        "evaluations": 0.6184234061118483
+      }
+    },
+    {
+      "kind": "oog-shuffled",
+      "seed": 20261807,
+      "index": 6,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "step_select",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              0,
+              0,
+              0,
+              -5
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 226,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 1,
+          "forceFitTotal": 40,
+          "forceFit": 0.025,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 130.599097,
+          "medianParentWallMs": 458.4301010000054,
+          "medianPeakRssKiB": 97080,
+          "internalWallMsReps": [
+            193.89732400000003,
+            277.20252200000004,
+            130.599097,
+            112.92152199999998,
+            123.42253299999999
+          ],
+          "peakRssKiBReps": [
+            97320,
+            97080,
+            96872,
+            97456,
+            96900
+          ]
+        },
+        "guided": {
+          "truthFamily": "step_select",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              0,
+              0,
+              0,
+              -5
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 226,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 822010,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 546196,
+          "probeEvaluations": 0,
+          "bucketOperations": 184470,
+          "auxiliaryBytes": 648318,
+          "forceFitExact": 1,
+          "forceFitTotal": 40,
+          "forceFit": 0.025,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 138.788302,
+          "medianParentWallMs": 411.8608280000044,
+          "medianPeakRssKiB": 97436,
+          "internalWallMsReps": [
+            138.788302,
+            230.411365,
+            183.477765,
+            93.29890700000001,
+            105.91764600000002
+          ],
+          "peakRssKiBReps": [
+            97320,
+            97724,
+            97436,
+            97584,
+            97140
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 1.0627049128831265,
+        "parentWall": 0.8984157608795404,
+        "peakRss": 1.003667078697981,
+        "evaluations": 0.49671759470754445
+      }
+    },
+    {
+      "kind": "oog-shuffled",
+      "seed": 20261808,
+      "index": 7,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "mod5_linear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              -1,
+              1,
+              1,
+              7,
+              -3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 152,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 196.148481,
+          "medianParentWallMs": 418.03441900000325,
+          "medianPeakRssKiB": 97164,
+          "internalWallMsReps": [
+            216.20960299999996,
+            200.65015300000005,
+            196.148481,
+            132.67753499999998,
+            107.332447
+          ],
+          "peakRssKiBReps": [
+            97164,
+            96792,
+            97504,
+            97368,
+            96736
+          ]
+        },
+        "guided": {
+          "truthFamily": "mod5_linear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              -1,
+              1,
+              1,
+              7,
+              -3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 152,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 836664,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 560850,
+          "probeEvaluations": 0,
+          "bucketOperations": 184354,
+          "auxiliaryBytes": 647390,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 137.08755000000002,
+          "medianParentWallMs": 420.6012989999999,
+          "medianPeakRssKiB": 97104,
+          "internalWallMsReps": [
+            137.08755000000002,
+            185.815743,
+            138.74806099999995,
+            102.27544300000002,
+            92.065147
+          ],
+          "peakRssKiBReps": [
+            97572,
+            96748,
+            96740,
+            97460,
+            97104
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.6988968219437806,
+        "parentWall": 1.0061403556342012,
+        "peakRss": 0.9993824873409904,
+        "evaluations": 0.5055725960248574
+      }
+    },
+    {
+      "kind": "ing-native",
+      "seed": 20261811,
+      "index": 0,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              2,
+              2,
+              -1,
+              -2
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 212.52114999999998,
+          "medianParentWallMs": 503.8222300000052,
+          "medianPeakRssKiB": 97472,
+          "internalWallMsReps": [
+            275.160309,
+            230.12256200000002,
+            212.52114999999998,
+            104.98172199999999,
+            121.69626399999999
+          ],
+          "peakRssKiBReps": [
+            97272,
+            97472,
+            97344,
+            97676,
+            97916
+          ]
+        },
+        "guided": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              2,
+              2,
+              -1,
+              -2
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184482,
+          "auxiliaryBytes": 648414,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 95.104175,
+          "medianParentWallMs": 408.24006699999154,
+          "medianPeakRssKiB": 97116,
+          "internalWallMsReps": [
+            95.104175,
+            103.84308399999998,
+            94.40961299999998,
+            70.757205,
+            106.62431600000002
+          ],
+          "peakRssKiBReps": [
+            97360,
+            97020,
+            97116,
+            97432,
+            96648
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.4475045189619951,
+        "parentWall": 0.8102859355768944,
+        "peakRss": 0.9963476690741957,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "ing-native",
+      "seed": 20261812,
+      "index": 1,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              4,
+              -4,
+              9,
+              -1
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 2,
+          "distinctExactSignatures": 1,
+          "evaluations": 1655012,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 194.897945,
+          "medianParentWallMs": 472.185845,
+          "medianPeakRssKiB": 97644,
+          "internalWallMsReps": [
+            203.03992900000003,
+            194.897945,
+            295.1585749999999,
+            125.477084,
+            137.725828
+          ],
+          "peakRssKiBReps": [
+            97704,
+            97644,
+            97928,
+            97028,
+            97384
+          ]
+        },
+        "guided": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              4,
+              -4,
+              9,
+              -1
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 2,
+          "distinctExactSignatures": 1,
+          "evaluations": 276065,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 123,
+          "probeEvaluations": 128,
+          "bucketOperations": 184165,
+          "auxiliaryBytes": 645878,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 97.79674400000002,
+          "medianParentWallMs": 397.2991150000016,
+          "medianPeakRssKiB": 97192,
+          "internalWallMsReps": [
+            101.1676,
+            99.60681900000003,
+            97.79674400000002,
+            72.77293900000001,
+            50.544595999999984
+          ],
+          "peakRssKiBReps": [
+            96964,
+            97136,
+            97376,
+            97248,
+            97192
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.5017843774597008,
+        "parentWall": 0.8414041191768501,
+        "peakRss": 0.9953709393306296,
+        "evaluations": 0.1668054370602751
+      }
+    },
+    {
+      "kind": "ing-native",
+      "seed": 20261813,
+      "index": 2,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              2,
+              -3,
+              2,
+              -2
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 198.126028,
+          "medianParentWallMs": 442.8059360000043,
+          "medianPeakRssKiB": 97540,
+          "internalWallMsReps": [
+            198.798787,
+            216.41361799999999,
+            198.126028,
+            112.46147099999999,
+            128.418727
+          ],
+          "peakRssKiBReps": [
+            97396,
+            97540,
+            97584,
+            97440,
+            97720
+          ]
+        },
+        "guided": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              2,
+              -3,
+              2,
+              -2
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184409,
+          "auxiliaryBytes": 647830,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 99.38060100000001,
+          "medianParentWallMs": 390.17983699999604,
+          "medianPeakRssKiB": 97372,
+          "internalWallMsReps": [
+            99.38060100000001,
+            155.83808599999998,
+            107.61792600000001,
+            71.18656900000002,
+            72.85753500000001
+          ],
+          "peakRssKiBReps": [
+            96652,
+            97372,
+            97376,
+            96688,
+            97460
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.501602954458866,
+        "parentWall": 0.8811531311540328,
+        "peakRss": 0.9982776296903835,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "ing-native",
+      "seed": 20261814,
+      "index": 3,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              2,
+              -2,
+              0,
+              -1,
+              3
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 192.276413,
+          "medianParentWallMs": 460.38037699999404,
+          "medianPeakRssKiB": 97440,
+          "internalWallMsReps": [
+            215.851606,
+            275.769432,
+            192.276413,
+            120.639679,
+            147.13963899999996
+          ],
+          "peakRssKiBReps": [
+            97524,
+            97172,
+            97476,
+            96688,
+            97440
+          ]
+        },
+        "guided": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              2,
+              -2,
+              0,
+              -1,
+              3
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184317,
+          "auxiliaryBytes": 647094,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 106.086559,
+          "medianParentWallMs": 337.84419399999024,
+          "medianPeakRssKiB": 97328,
+          "internalWallMsReps": [
+            156.677505,
+            110.17473100000001,
+            106.086559,
+            36.14075100000002,
+            35.64406599999998
+          ],
+          "peakRssKiBReps": [
+            97500,
+            97424,
+            97196,
+            97328,
+            97256
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.5517398486105521,
+        "parentWall": 0.7338370853282363,
+        "peakRss": 0.9988505747126437,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "ing-shuffled",
+      "seed": 20261811,
+      "index": 0,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              -1,
+              -2,
+              2,
+              7,
+              -3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 796,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 194.215872,
+          "medianParentWallMs": 473.09876399999484,
+          "medianPeakRssKiB": 97192,
+          "internalWallMsReps": [
+            195.56655899999998,
+            199.071686,
+            194.215872,
+            107.55146700000003,
+            124.03731499999998
+          ],
+          "peakRssKiBReps": [
+            96976,
+            97240,
+            97192,
+            97256,
+            96628
+          ]
+        },
+        "guided": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              -1,
+              -2,
+              2,
+              7,
+              -3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 796,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1363321,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 1087507,
+          "probeEvaluations": 0,
+          "bucketOperations": 184413,
+          "auxiliaryBytes": 647862,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 146.45451000000003,
+          "medianParentWallMs": 424.60899100000097,
+          "medianPeakRssKiB": 97480,
+          "internalWallMsReps": [
+            146.45451000000003,
+            192.96975300000003,
+            192.92930199999998,
+            113.363584,
+            125.21818600000003
+          ],
+          "peakRssKiBReps": [
+            97220,
+            97480,
+            97532,
+            97356,
+            97496
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.754081056773774,
+        "parentWall": 0.89750602476739,
+        "peakRss": 1.0029632068483003,
+        "evaluations": 0.8238166542186642
+      }
+    },
+    {
+      "kind": "ing-shuffled",
+      "seed": 20261812,
+      "index": 1,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              -1,
+              1,
+              3,
+              7,
+              -1
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 59,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 5,
+          "forceFitTotal": 40,
+          "forceFit": 0.125,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 155.60715999999996,
+          "medianParentWallMs": 476.544332999998,
+          "medianPeakRssKiB": 97136,
+          "internalWallMsReps": [
+            155.60715999999996,
+            227.04254200000003,
+            195.35781499999996,
+            148.965417,
+            120.713189
+          ],
+          "peakRssKiBReps": [
+            97136,
+            97440,
+            97004,
+            96788,
+            97380
+          ]
+        },
+        "guided": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              -1,
+              1,
+              3,
+              7,
+              -1
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 59,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 592410,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 316596,
+          "probeEvaluations": 0,
+          "bucketOperations": 184163,
+          "auxiliaryBytes": 645862,
+          "forceFitExact": 5,
+          "forceFitTotal": 40,
+          "forceFit": 0.125,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 129.51181599999995,
+          "medianParentWallMs": 401.16323199999897,
+          "medianPeakRssKiB": 97320,
+          "internalWallMsReps": [
+            175.18411500000002,
+            144.175773,
+            129.51181599999995,
+            70.436474,
+            103.25358999999997
+          ],
+          "peakRssKiBReps": [
+            97436,
+            96724,
+            97320,
+            97360,
+            97316
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.8322998504696055,
+        "parentWall": 0.8418172334031315,
+        "peakRss": 1.0018942513589195,
+        "evaluations": 0.35797675244911425
+      }
+    },
+    {
+      "kind": "ing-shuffled",
+      "seed": 20261813,
+      "index": 2,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              4,
+              3,
+              3,
+              9,
+              -3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 293,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 1,
+          "forceFitTotal": 40,
+          "forceFit": 0.025,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 193.21453000000002,
+          "medianParentWallMs": 423.1203480000004,
+          "medianPeakRssKiB": 97408,
+          "internalWallMsReps": [
+            193.21453000000002,
+            284.352436,
+            242.39885700000002,
+            115.98716999999999,
+            137.796573
+          ],
+          "peakRssKiBReps": [
+            97376,
+            97512,
+            97408,
+            97264,
+            97416
+          ]
+        },
+        "guided": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              4,
+              3,
+              3,
+              9,
+              -3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 293,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1004744,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 728930,
+          "probeEvaluations": 0,
+          "bucketOperations": 184360,
+          "auxiliaryBytes": 647438,
+          "forceFitExact": 1,
+          "forceFitTotal": 40,
+          "forceFit": 0.025,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 180.57656300000002,
+          "medianParentWallMs": 428.56890099999146,
+          "medianPeakRssKiB": 97220,
+          "internalWallMsReps": [
+            180.57656300000002,
+            184.00513600000005,
+            193.53706400000002,
+            95.613369,
+            105.75363899999999
+          ],
+          "peakRssKiBReps": [
+            96976,
+            97188,
+            97700,
+            97220,
+            97532
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.9345910113488877,
+        "parentWall": 1.0128770762875037,
+        "peakRss": 0.998069973718791,
+        "evaluations": 0.6071386272391297
+      }
+    },
+    {
+      "kind": "ing-shuffled",
+      "seed": 20261814,
+      "index": 3,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              -1,
+              1,
+              13,
+              0
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 917,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 135.82893199999998,
+          "medianParentWallMs": 402.87019200000213,
+          "medianPeakRssKiB": 97256,
+          "internalWallMsReps": [
+            191.74748000000002,
+            135.82893199999998,
+            179.18777999999998,
+            105.92572799999999,
+            103.23372
+          ],
+          "peakRssKiBReps": [
+            97076,
+            97456,
+            97256,
+            97592,
+            96900
+          ]
+        },
+        "guided": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              -1,
+              1,
+              13,
+              0
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 917,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1393447,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 1117633,
+          "probeEvaluations": 0,
+          "bucketOperations": 184254,
+          "auxiliaryBytes": 646590,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 192.03403899999998,
+          "medianParentWallMs": 435.2213580000025,
+          "medianPeakRssKiB": 97448,
+          "internalWallMsReps": [
+            205.924235,
+            192.03403899999998,
+            220.28769,
+            92.82213199999998,
+            106.65098499999999
+          ],
+          "peakRssKiBReps": [
+            96960,
+            97456,
+            97540,
+            97360,
+            97448
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 1.4137933367539104,
+        "parentWall": 1.0803017116739186,
+        "peakRss": 1.0019741712593568,
+        "evaluations": 0.8420209513174337
+      }
+    },
+    {
+      "kind": "cont-a",
+      "seed": 20261821,
+      "index": 0,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              2,
+              2,
+              -2,
+              2
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 196.73045499999998,
+          "medianParentWallMs": 493.86168899999757,
+          "medianPeakRssKiB": 97708,
+          "internalWallMsReps": [
+            196.73045499999998,
+            209.38476500000002,
+            276.05559199999993,
+            113.453319,
+            120.56897200000003
+          ],
+          "peakRssKiBReps": [
+            97532,
+            97408,
+            97728,
+            97708,
+            97772
+          ]
+        },
+        "guided": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              2,
+              2,
+              -2,
+              2
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184157,
+          "auxiliaryBytes": 645814,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 100.16811100000001,
+          "medianParentWallMs": 397.75351700000465,
+          "medianPeakRssKiB": 97396,
+          "internalWallMsReps": [
+            110.21990900000003,
+            100.16811100000001,
+            176.19694399999997,
+            47.20678000000001,
+            41.07979
+          ],
+          "peakRssKiBReps": [
+            97452,
+            97396,
+            97552,
+            97288,
+            97308
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.5091642318419892,
+        "parentWall": 0.8053945585562654,
+        "peakRss": 0.9968068121341139,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "cont-a",
+      "seed": 20261822,
+      "index": 1,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              2,
+              2,
+              3,
+              2
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 191.995632,
+          "medianParentWallMs": 482.82888900000034,
+          "medianPeakRssKiB": 97528,
+          "internalWallMsReps": [
+            192.478366,
+            205.07219700000002,
+            191.995632,
+            147.697605,
+            147.538737
+          ],
+          "peakRssKiBReps": [
+            97108,
+            97784,
+            97568,
+            97488,
+            97528
+          ]
+        },
+        "guided": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              2,
+              2,
+              3,
+              2
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184585,
+          "auxiliaryBytes": 649238,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 90.99097599999999,
+          "medianParentWallMs": 386.2365920000011,
+          "medianPeakRssKiB": 97368,
+          "internalWallMsReps": [
+            90.01212699999996,
+            110.57001400000001,
+            108.61753599999997,
+            90.99097599999999,
+            55.547751000000005
+          ],
+          "peakRssKiBReps": [
+            97524,
+            97528,
+            96468,
+            97368,
+            96472
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.47392211506145093,
+        "parentWall": 0.7999450753660285,
+        "peakRss": 0.9983594454925765,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "cont-a",
+      "seed": 20261823,
+      "index": 2,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              4,
+              2,
+              11,
+              2
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 193.982252,
+          "medianParentWallMs": 419.66667699999743,
+          "medianPeakRssKiB": 97468,
+          "internalWallMsReps": [
+            193.982252,
+            206.94765,
+            253.94687900000002,
+            122.00467600000002,
+            133.311547
+          ],
+          "peakRssKiBReps": [
+            97468,
+            97160,
+            97572,
+            97628,
+            96920
+          ]
+        },
+        "guided": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              4,
+              2,
+              11,
+              2
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275955,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 77,
+          "probeEvaluations": 64,
+          "bucketOperations": 184302,
+          "auxiliaryBytes": 646974,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 96.78737999999998,
+          "medianParentWallMs": 387.6941279999992,
+          "medianPeakRssKiB": 97360,
+          "internalWallMsReps": [
+            96.78737999999998,
+            108.455533,
+            101.50627899999998,
+            58.93312900000001,
+            81.69676399999997
+          ],
+          "peakRssKiBReps": [
+            97436,
+            97000,
+            97360,
+            97156,
+            97696
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.4989496667973521,
+        "parentWall": 0.9238144204620792,
+        "peakRss": 0.9988919440226536,
+        "evaluations": 0.16674542039991588
+      }
+    },
+    {
+      "kind": "cont-a",
+      "seed": 20261824,
+      "index": 3,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              2,
+              -2,
+              -1,
+              2,
+              -1
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 198.250054,
+          "medianParentWallMs": 477.1015689999913,
+          "medianPeakRssKiB": 97424,
+          "internalWallMsReps": [
+            198.26741899999996,
+            198.250054,
+            287.480008,
+            125.49025499999999,
+            126.13837699999999
+          ],
+          "peakRssKiBReps": [
+            97152,
+            97424,
+            97408,
+            97452,
+            97612
+          ]
+        },
+        "guided": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              2,
+              -2,
+              -1,
+              2,
+              -1
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184668,
+          "auxiliaryBytes": 649902,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 99.77039500000001,
+          "medianParentWallMs": 393.61531999999715,
+          "medianPeakRssKiB": 97200,
+          "internalWallMsReps": [
+            166.71098500000002,
+            99.77039500000001,
+            114.26150199999995,
+            79.389333,
+            62.50723099999999
+          ],
+          "peakRssKiBReps": [
+            97200,
+            97084,
+            97532,
+            96996,
+            97460
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.5032553231990545,
+        "parentWall": 0.8250136775383448,
+        "peakRss": 0.9977007718837247,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "cont-a",
+      "seed": 20261825,
+      "index": 4,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              2,
+              -3,
+              -3,
+              3
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 153.1279,
+          "medianParentWallMs": 475.55503899999894,
+          "medianPeakRssKiB": 97444,
+          "internalWallMsReps": [
+            222.09819599999997,
+            199.19496100000003,
+            147.40934299999998,
+            148.0876,
+            153.1279
+          ],
+          "peakRssKiBReps": [
+            97444,
+            98028,
+            97360,
+            97988,
+            97144
+          ]
+        },
+        "guided": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              2,
+              -3,
+              -3,
+              3
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184412,
+          "auxiliaryBytes": 647854,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 81.38432599999999,
+          "medianParentWallMs": 272.01762400000007,
+          "medianPeakRssKiB": 97132,
+          "internalWallMsReps": [
+            103.65658400000001,
+            173.577395,
+            63.60469699999999,
+            81.38432599999999,
+            40.497466
+          ],
+          "peakRssKiBReps": [
+            97132,
+            96984,
+            97264,
+            96680,
+            97652
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.5314794103491264,
+        "parentWall": 0.5720002979507923,
+        "peakRss": 0.996798160995033,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "cont-a",
+      "seed": 20261826,
+      "index": 5,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              2,
+              -2,
+              1,
+              4
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 140.96111000000002,
+          "medianParentWallMs": 398.24384300000384,
+          "medianPeakRssKiB": 97476,
+          "internalWallMsReps": [
+            193.55415,
+            140.96111000000002,
+            177.11107500000003,
+            116.21524199999999,
+            120.08716999999999
+          ],
+          "peakRssKiBReps": [
+            97420,
+            97476,
+            97584,
+            97552,
+            97012
+          ]
+        },
+        "guided": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              2,
+              -2,
+              1,
+              4
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184401,
+          "auxiliaryBytes": 647766,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 76.384916,
+          "medianParentWallMs": 304.3067180000071,
+          "medianPeakRssKiB": 97344,
+          "internalWallMsReps": [
+            104.85954899999999,
+            95.93377999999998,
+            34.053009,
+            75.64676899999998,
+            76.384916
+          ],
+          "peakRssKiBReps": [
+            97492,
+            97364,
+            97024,
+            97328,
+            97344
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.5418864536466831,
+        "parentWall": 0.7641215886920922,
+        "peakRss": 0.9986458205096639,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "cont-a",
+      "seed": 20261827,
+      "index": 6,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              -3,
+              -1,
+              13,
+              -1
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 146.37162600000002,
+          "medianParentWallMs": 343.3034219999972,
+          "medianPeakRssKiB": 97604,
+          "internalWallMsReps": [
+            201.41144599999998,
+            248.93694399999998,
+            145.61683399999998,
+            139.75796599999998,
+            146.37162600000002
+          ],
+          "peakRssKiBReps": [
+            97084,
+            97648,
+            97604,
+            97344,
+            97680
+          ]
+        },
+        "guided": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              -3,
+              -1,
+              13,
+              -1
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275950,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 72,
+          "probeEvaluations": 64,
+          "bucketOperations": 184344,
+          "auxiliaryBytes": 647310,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 56.910154000000006,
+          "medianParentWallMs": 238.6206489999895,
+          "medianPeakRssKiB": 97164,
+          "internalWallMsReps": [
+            112.94547699999998,
+            100.54498700000002,
+            56.910154000000006,
+            40.40820199999999,
+            49.50465600000001
+          ],
+          "peakRssKiBReps": [
+            97120,
+            97480,
+            97188,
+            96844,
+            97164
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.3888059151573543,
+        "parentWall": 0.6950721539850874,
+        "peakRss": 0.9954919880332773,
+        "evaluations": 0.16674239915695235
+      }
+    },
+    {
+      "kind": "cont-a",
+      "seed": 20261828,
+      "index": 7,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              2,
+              -1,
+              -3,
+              3,
+              -5
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 122.11465099999998,
+          "medianParentWallMs": 292.8929369999969,
+          "medianPeakRssKiB": 97520,
+          "internalWallMsReps": [
+            205.56234199999997,
+            144.01892699999996,
+            122.11465099999998,
+            110.62110000000001,
+            110.35129599999999
+          ],
+          "peakRssKiBReps": [
+            97520,
+            97576,
+            97348,
+            97320,
+            97528
+          ]
+        },
+        "guided": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              2,
+              -1,
+              -3,
+              3,
+              -5
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184444,
+          "auxiliaryBytes": 648110,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 70.48124200000001,
+          "medianParentWallMs": 243.76630699999805,
+          "medianPeakRssKiB": 97524,
+          "internalWallMsReps": [
+            111.55220799999995,
+            40.70851299999998,
+            75.21942900000002,
+            70.48124200000001,
+            35.250144000000006
+          ],
+          "peakRssKiBReps": [
+            97452,
+            97524,
+            97372,
+            97664,
+            97692
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.5771726932258113,
+        "parentWall": 0.8322710321963163,
+        "peakRss": 1.0000410172272354,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "cont-b",
+      "seed": 20261821,
+      "index": 0,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              2,
+              2,
+              -1,
+              13,
+              -1
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 129.214711,
+          "medianParentWallMs": 316.1331979999959,
+          "medianPeakRssKiB": 97528,
+          "internalWallMsReps": [
+            219.019898,
+            200.430674,
+            127.312408,
+            119.10961400000002,
+            129.214711
+          ],
+          "peakRssKiBReps": [
+            97528,
+            96896,
+            97080,
+            97812,
+            97532
+          ]
+        },
+        "guided": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              2,
+              2,
+              -1,
+              13,
+              -1
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275948,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 70,
+          "probeEvaluations": 64,
+          "bucketOperations": 184543,
+          "auxiliaryBytes": 648902,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 79.04691,
+          "medianParentWallMs": 258.36684900001273,
+          "medianPeakRssKiB": 97468,
+          "internalWallMsReps": [
+            113.45582300000001,
+            107.100379,
+            34.57373999999999,
+            43.26059000000001,
+            79.04691
+          ],
+          "peakRssKiBReps": [
+            97468,
+            96960,
+            97476,
+            97228,
+            97784
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.6117485338027804,
+        "parentWall": 0.817272120215657,
+        "peakRss": 0.9993847920597162,
+        "evaluations": 0.16674119065976695
+      }
+    },
+    {
+      "kind": "cont-b",
+      "seed": 20261822,
+      "index": 1,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              -1,
+              -2,
+              1,
+              -2,
+              5
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 135.89064499999998,
+          "medianParentWallMs": 298.0989960000006,
+          "medianPeakRssKiB": 97332,
+          "internalWallMsReps": [
+            212.980189,
+            175.90444500000004,
+            135.89064499999998,
+            135.03317900000002,
+            93.55898699999997
+          ],
+          "peakRssKiBReps": [
+            97860,
+            97120,
+            97332,
+            97420,
+            97176
+          ]
+        },
+        "guided": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              -1,
+              -2,
+              1,
+              -2,
+              5
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184533,
+          "auxiliaryBytes": 648822,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 88.439358,
+          "medianParentWallMs": 271.92867999999726,
+          "medianPeakRssKiB": 97000,
+          "internalWallMsReps": [
+            114.80209299999996,
+            105.20333399999998,
+            59.67604400000002,
+            88.439358,
+            72.17504199999999
+          ],
+          "peakRssKiBReps": [
+            96868,
+            97000,
+            96860,
+            97532,
+            97472
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.650812703111388,
+        "parentWall": 0.9122093118354437,
+        "peakRss": 0.9965889943697859,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "cont-b",
+      "seed": 20261823,
+      "index": 2,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              -3,
+              3,
+              -2,
+              0
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 134.83092500000004,
+          "medianParentWallMs": 308.15682299999753,
+          "medianPeakRssKiB": 97504,
+          "internalWallMsReps": [
+            287.996853,
+            191.32573800000003,
+            134.83092500000004,
+            126.45044499999997,
+            120.36262299999999
+          ],
+          "peakRssKiBReps": [
+            97948,
+            97504,
+            97648,
+            96884,
+            97504
+          ]
+        },
+        "guided": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              -3,
+              3,
+              -2,
+              0
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184349,
+          "auxiliaryBytes": 647350,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 91.66759100000002,
+          "medianParentWallMs": 290.0633830000006,
+          "medianPeakRssKiB": 97456,
+          "internalWallMsReps": [
+            108.41385000000002,
+            91.66759100000002,
+            85.43088499999999,
+            43.316704999999985,
+            96.529684
+          ],
+          "peakRssKiBReps": [
+            96932,
+            97456,
+            97332,
+            97464,
+            97624
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.67987066765284,
+        "parentWall": 0.9412849606124183,
+        "peakRss": 0.9995077125041024,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "cont-b",
+      "seed": 20261824,
+      "index": 3,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              1,
+              -2,
+              0,
+              5
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 116.51908799999998,
+          "medianParentWallMs": 299.93285700000706,
+          "medianPeakRssKiB": 97672,
+          "internalWallMsReps": [
+            198.91238700000002,
+            213.74251300000003,
+            96.218907,
+            115.15569200000002,
+            116.51908799999998
+          ],
+          "peakRssKiBReps": [
+            97420,
+            97672,
+            97360,
+            97716,
+            97732
+          ]
+        },
+        "guided": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              1,
+              -2,
+              0,
+              5
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184347,
+          "auxiliaryBytes": 647334,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 88.41734599999998,
+          "medianParentWallMs": 265.39951699998346,
+          "medianPeakRssKiB": 97168,
+          "internalWallMsReps": [
+            155.00955299999998,
+            92.05340899999999,
+            56.78187199999999,
+            88.41734599999998,
+            74.46026
+          ],
+          "peakRssKiBReps": [
+            97156,
+            97324,
+            97584,
+            96828,
+            97168
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.7588228462618931,
+        "parentWall": 0.8848630978765265,
+        "peakRss": 0.9948398722254075,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "cont-b",
+      "seed": 20261825,
+      "index": 4,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              3,
+              2,
+              11,
+              1
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 120.97008499999998,
+          "medianParentWallMs": 300.5336280000047,
+          "medianPeakRssKiB": 97612,
+          "internalWallMsReps": [
+            195.76143100000002,
+            213.464545,
+            120.623794,
+            120.97008499999998,
+            111.18111999999999
+          ],
+          "peakRssKiBReps": [
+            97824,
+            97840,
+            97604,
+            97612,
+            97560
+          ]
+        },
+        "guided": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              3,
+              2,
+              11,
+              1
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275938,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 60,
+          "probeEvaluations": 64,
+          "bucketOperations": 184443,
+          "auxiliaryBytes": 648102,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 75.206129,
+          "medianParentWallMs": 253.99414900000556,
+          "medianPeakRssKiB": 97300,
+          "internalWallMsReps": [
+            89.81439100000003,
+            109.56132100000002,
+            62.14850200000001,
+            39.227029999999985,
+            75.206129
+          ],
+          "peakRssKiBReps": [
+            97008,
+            97300,
+            97476,
+            96796,
+            97348
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.6216919579745688,
+        "parentWall": 0.8451438552493753,
+        "peakRss": 0.9968036716797115,
+        "evaluations": 0.16673514817383991
+      }
+    },
+    {
+      "kind": "cont-b",
+      "seed": 20261826,
+      "index": 5,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              2,
+              1,
+              1,
+              3,
+              -4
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 132.79262799999998,
+          "medianParentWallMs": 285.94240099999297,
+          "medianPeakRssKiB": 97400,
+          "internalWallMsReps": [
+            205.885527,
+            198.93937699999998,
+            132.706028,
+            107.335292,
+            132.79262799999998
+          ],
+          "peakRssKiBReps": [
+            97156,
+            97756,
+            97472,
+            97400,
+            97196
+          ]
+        },
+        "guided": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              2,
+              1,
+              1,
+              3,
+              -4
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184244,
+          "auxiliaryBytes": 646510,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 100.43010399999997,
+          "medianParentWallMs": 402.4672879999998,
+          "medianPeakRssKiB": 97408,
+          "internalWallMsReps": [
+            105.77103599999998,
+            118.05939799999999,
+            100.43010399999997,
+            37.593579999999974,
+            64.20594899999998
+          ],
+          "peakRssKiBReps": [
+            97440,
+            97380,
+            97296,
+            97436,
+            97408
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.7562927664930315,
+        "parentWall": 1.4075117456959791,
+        "peakRss": 1.000082135523614,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "cont-b",
+      "seed": 20261827,
+      "index": 6,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              -1,
+              -3,
+              -1,
+              1
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 139.84488599999997,
+          "medianParentWallMs": 309.5034519999899,
+          "medianPeakRssKiB": 97640,
+          "internalWallMsReps": [
+            203.39891699999998,
+            177.47441100000003,
+            109.30109100000001,
+            139.84488599999997,
+            117.54860200000002
+          ],
+          "peakRssKiBReps": [
+            96936,
+            97528,
+            97640,
+            97764,
+            97776
+          ]
+        },
+        "guided": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "gated",
+            "params": [
+              -1,
+              -3,
+              -1,
+              1
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275938,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 60,
+          "probeEvaluations": 64,
+          "bucketOperations": 184446,
+          "auxiliaryBytes": 648126,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 50.076944999999995,
+          "medianParentWallMs": 238.8653270000068,
+          "medianPeakRssKiB": 97296,
+          "internalWallMsReps": [
+            112.5539,
+            108.40117099999998,
+            50.076944999999995,
+            34.636874999999975,
+            41.456114000000014
+          ],
+          "peakRssKiBReps": [
+            97296,
+            97360,
+            97336,
+            97240,
+            96588
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.35808921178569236,
+        "parentWall": 0.7717695084060471,
+        "peakRss": 0.9964768537484637,
+        "evaluations": 0.16673514817383991
+      }
+    },
+    {
+      "kind": "cont-b",
+      "seed": 20261828,
+      "index": 7,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              1,
+              0,
+              -2,
+              4
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 1654948,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 142.031046,
+          "medianParentWallMs": 344.5410489999922,
+          "medianPeakRssKiB": 97464,
+          "internalWallMsReps": [
+            141.856584,
+            269.128941,
+            142.031046,
+            122.323375,
+            166.64059999999998
+          ],
+          "peakRssKiBReps": [
+            97692,
+            97632,
+            97012,
+            97464,
+            97232
+          ]
+        },
+        "guided": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "bilinear",
+            "params": [
+              1,
+              0,
+              -2,
+              4
+            ]
+          },
+          "status": "exact",
+          "abstain": false,
+          "totalAbsError": 0,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "evaluations": 275908,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 30,
+          "probeEvaluations": 64,
+          "bucketOperations": 184430,
+          "auxiliaryBytes": 647998,
+          "forceFitExact": 40,
+          "forceFitTotal": 40,
+          "forceFit": 1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 72.194151,
+          "medianParentWallMs": 262.3071090000012,
+          "medianPeakRssKiB": 97124,
+          "internalWallMsReps": [
+            104.44322399999999,
+            168.02852199999998,
+            68.724897,
+            72.194151,
+            70.92780200000001
+          ],
+          "peakRssKiBReps": [
+            96824,
+            97284,
+            96820,
+            97556,
+            97124
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.5082983828760932,
+        "parentWall": 0.7613232436637968,
+        "peakRss": 0.9965115324632685,
+        "evaluations": 0.16671702071605876
+      }
+    },
+    {
+      "kind": "cont-shuffled-b",
+      "seed": 20261821,
+      "index": 0,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              4,
+              -2,
+              5,
+              11,
+              -1
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 82,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 4,
+          "forceFitTotal": 40,
+          "forceFit": 0.1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 113.38270299999999,
+          "medianParentWallMs": 337.34835000001476,
+          "medianPeakRssKiB": 97328,
+          "internalWallMsReps": [
+            187.76163100000002,
+            191.21469,
+            93.52027000000001,
+            113.38270299999999,
+            103.10604799999999
+          ],
+          "peakRssKiBReps": [
+            97508,
+            97144,
+            97372,
+            97188,
+            97328
+          ]
+        },
+        "guided": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              4,
+              -2,
+              5,
+              11,
+              -1
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 82,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 667581,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 391767,
+          "probeEvaluations": 0,
+          "bucketOperations": 184553,
+          "auxiliaryBytes": 648982,
+          "forceFitExact": 4,
+          "forceFitTotal": 40,
+          "forceFit": 0.1,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 100.79011399999999,
+          "medianParentWallMs": 250.75260700000217,
+          "medianPeakRssKiB": 97380,
+          "internalWallMsReps": [
+            130.35511199999996,
+            133.825127,
+            89.61638300000001,
+            100.22709,
+            100.79011399999999
+          ],
+          "peakRssKiBReps": [
+            97056,
+            96884,
+            97380,
+            97732,
+            97504
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.8889373011331366,
+        "parentWall": 0.7433046789764681,
+        "peakRss": 1.0005342758507316,
+        "evaluations": 0.40340048003364587
+      }
+    },
+    {
+      "kind": "cont-shuffled-b",
+      "seed": 20261822,
+      "index": 1,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              -1,
+              -1,
+              1,
+              0,
+              -3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 842,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 106.20081100000002,
+          "medianParentWallMs": 262.5685710000107,
+          "medianPeakRssKiB": 97320,
+          "internalWallMsReps": [
+            213.37508100000002,
+            229.18763900000005,
+            86.697506,
+            106.20081100000002,
+            101.963324
+          ],
+          "peakRssKiBReps": [
+            97476,
+            97228,
+            97492,
+            96984,
+            97320
+          ]
+        },
+        "guided": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              -1,
+              -1,
+              1,
+              0,
+              -3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 842,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 908911,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 633097,
+          "probeEvaluations": 0,
+          "bucketOperations": 184615,
+          "auxiliaryBytes": 649478,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 108.275813,
+          "medianParentWallMs": 276.6621809999924,
+          "medianPeakRssKiB": 96852,
+          "internalWallMsReps": [
+            185.895061,
+            185.49816599999997,
+            93.91645400000002,
+            108.275813,
+            95.03285799999998
+          ],
+          "peakRssKiBReps": [
+            96852,
+            97488,
+            97304,
+            96812,
+            96820
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 1.019538476029152,
+        "parentWall": 1.0536759214795024,
+        "peakRss": 0.9951911220715166,
+        "evaluations": 0.5492294323952616
+      }
+    },
+    {
+      "kind": "cont-shuffled-b",
+      "seed": 20261823,
+      "index": 2,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              -3,
+              -5,
+              13,
+              3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 261,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 2,
+          "forceFitTotal": 40,
+          "forceFit": 0.05,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 119.06300399999998,
+          "medianParentWallMs": 292.6861069999868,
+          "medianPeakRssKiB": 97280,
+          "internalWallMsReps": [
+            185.94077999999996,
+            178.43106500000002,
+            70.58672899999999,
+            119.06300399999998,
+            102.91108600000001
+          ],
+          "peakRssKiBReps": [
+            97148,
+            96660,
+            97308,
+            97280,
+            97612
+          ]
+        },
+        "guided": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              -3,
+              -5,
+              13,
+              3
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 261,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 918611,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 642797,
+          "probeEvaluations": 0,
+          "bucketOperations": 184401,
+          "auxiliaryBytes": 647766,
+          "forceFitExact": 2,
+          "forceFitTotal": 40,
+          "forceFit": 0.05,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 110.47094499999997,
+          "medianParentWallMs": 280.6245050000143,
+          "medianPeakRssKiB": 97468,
+          "internalWallMsReps": [
+            179.20279299999999,
+            191.57611300000002,
+            98.435442,
+            110.47094499999997,
+            101.667471
+          ],
+          "peakRssKiBReps": [
+            97564,
+            97520,
+            97468,
+            97408,
+            97400
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.9278360304095804,
+        "parentWall": 0.9587899742710609,
+        "peakRss": 1.0019325657894738,
+        "evaluations": 0.5550908704175036
+      }
+    },
+    {
+      "kind": "cont-shuffled-b",
+      "seed": 20261824,
+      "index": 3,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              1,
+              -3,
+              -2,
+              9,
+              0
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 348,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 116.90037899999999,
+          "medianParentWallMs": 292.4982149999996,
+          "medianPeakRssKiB": 97336,
+          "internalWallMsReps": [
+            176.11094499999996,
+            294.809111,
+            106.93522200000001,
+            116.90037899999999,
+            114.55621300000001
+          ],
+          "peakRssKiBReps": [
+            97492,
+            97148,
+            97320,
+            97336,
+            97448
+          ]
+        },
+        "guided": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              1,
+              -3,
+              -2,
+              9,
+              0
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 348,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1035131,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 759317,
+          "probeEvaluations": 0,
+          "bucketOperations": 184355,
+          "auxiliaryBytes": 647398,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 102.160109,
+          "medianParentWallMs": 263.841379999998,
+          "medianPeakRssKiB": 97272,
+          "internalWallMsReps": [
+            137.52249300000005,
+            214.23271799999998,
+            95.39258799999999,
+            102.160109,
+            62.68272399999998
+          ],
+          "peakRssKiBReps": [
+            96800,
+            97272,
+            97256,
+            97524,
+            97500
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.8739074233454797,
+        "parentWall": 0.9020273166453285,
+        "peakRss": 0.999342483767568,
+        "evaluations": 0.6255006393197348
+      }
+    },
+    {
+      "kind": "cont-shuffled-b",
+      "seed": 20261825,
+      "index": 4,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              2,
+              -2,
+              4,
+              9,
+              2
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 79,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 5,
+          "forceFitTotal": 40,
+          "forceFit": 0.125,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 110.891246,
+          "medianParentWallMs": 281.5693210000172,
+          "medianPeakRssKiB": 97312,
+          "internalWallMsReps": [
+            135.161872,
+            182.592868,
+            110.891246,
+            92.66814100000002,
+            109.13126600000004
+          ],
+          "peakRssKiBReps": [
+            96980,
+            97348,
+            96844,
+            97408,
+            97312
+          ]
+        },
+        "guided": {
+          "truthFamily": "modular",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              2,
+              -2,
+              4,
+              9,
+              2
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 79,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 656185,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 380371,
+          "probeEvaluations": 0,
+          "bucketOperations": 184439,
+          "auxiliaryBytes": 648070,
+          "forceFitExact": 5,
+          "forceFitTotal": 40,
+          "forceFit": 0.125,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 146.305547,
+          "medianParentWallMs": 301.32228100000066,
+          "medianPeakRssKiB": 97432,
+          "internalWallMsReps": [
+            189.920539,
+            186.193489,
+            146.305547,
+            98.808472,
+            91.86871199999999
+          ],
+          "peakRssKiBReps": [
+            97140,
+            97572,
+            97432,
+            97844,
+            96576
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 1.3193606553938442,
+        "parentWall": 1.07015309739651,
+        "peakRss": 1.0012331469911213,
+        "evaluations": 0.396514196765453
+      }
+    },
+    {
+      "kind": "cont-shuffled-b",
+      "seed": 20261826,
+      "index": 5,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              0,
+              1,
+              2,
+              -2,
+              5
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 704,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 138.25457099999997,
+          "medianParentWallMs": 297.59263700000884,
+          "medianPeakRssKiB": 97308,
+          "internalWallMsReps": [
+            194.59361900000002,
+            138.25457099999997,
+            141.20169100000004,
+            118.66449599999999,
+            116.203404
+          ],
+          "peakRssKiBReps": [
+            97308,
+            97208,
+            97320,
+            97224,
+            97316
+          ]
+        },
+        "guided": {
+          "truthFamily": "quadratic",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "quadratic",
+            "params": [
+              0,
+              1,
+              2,
+              -2,
+              5
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 704,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1284486,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 1008672,
+          "probeEvaluations": 0,
+          "bucketOperations": 184277,
+          "auxiliaryBytes": 646774,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 130.62681900000004,
+          "medianParentWallMs": 287.10799899999984,
+          "medianPeakRssKiB": 97292,
+          "internalWallMsReps": [
+            189.94563699999998,
+            137.51674400000002,
+            99.166969,
+            117.92361499999998,
+            130.62681900000004
+          ],
+          "peakRssKiBReps": [
+            97128,
+            96776,
+            97292,
+            97568,
+            97440
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.9448282111410267,
+        "parentWall": 0.9647684898870375,
+        "peakRss": 0.9998355736424549,
+        "evaluations": 0.7761788741688239
+      }
+    },
+    {
+      "kind": "cont-shuffled-b",
+      "seed": 20261827,
+      "index": 6,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              -2,
+              3,
+              0,
+              13,
+              2
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 245,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 139.45699499999998,
+          "medianParentWallMs": 314.69327799999155,
+          "medianPeakRssKiB": 97268,
+          "internalWallMsReps": [
+            211.41303699999997,
+            216.40800099999996,
+            101.276985,
+            134.390034,
+            139.45699499999998
+          ],
+          "peakRssKiBReps": [
+            97268,
+            97500,
+            97492,
+            96844,
+            97116
+          ]
+        },
+        "guided": {
+          "truthFamily": "gated",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              -2,
+              3,
+              0,
+              13,
+              2
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 245,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 944940,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 669126,
+          "probeEvaluations": 0,
+          "bucketOperations": 184444,
+          "auxiliaryBytes": 648110,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 130.87361899999996,
+          "medianParentWallMs": 309.1848250000039,
+          "medianPeakRssKiB": 97272,
+          "internalWallMsReps": [
+            189.697505,
+            177.077415,
+            130.87361899999996,
+            122.51063500000004,
+            98.174531
+          ],
+          "peakRssKiBReps": [
+            97408,
+            97208,
+            97328,
+            97240,
+            97272
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.9384514487781698,
+        "parentWall": 0.9824958034216804,
+        "peakRss": 1.000041123493852,
+        "evaluations": 0.5710007468801439
+      }
+    },
+    {
+      "kind": "cont-shuffled-b",
+      "seed": 20261828,
+      "index": 7,
+      "arms": {
+        "exhaustive": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              -4,
+              2,
+              -3,
+              13,
+              1
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 343,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1654884,
+          "screenEvaluations": null,
+          "expansionEvaluations": null,
+          "probeEvaluations": null,
+          "bucketOperations": null,
+          "auxiliaryBytes": null,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 168.710855,
+          "medianParentWallMs": 377.8805379999976,
+          "medianPeakRssKiB": 97080,
+          "internalWallMsReps": [
+            193.89752500000003,
+            188.19634299999998,
+            168.710855,
+            162.86783000000003,
+            130.59863699999997
+          ],
+          "peakRssKiBReps": [
+            97080,
+            97480,
+            97064,
+            96652,
+            97336
+          ]
+        },
+        "guided": {
+          "truthFamily": "bilinear",
+          "exactKeyHits": 0,
+          "program": {
+            "family": "modular",
+            "params": [
+              -4,
+              2,
+              -3,
+              13,
+              1
+            ]
+          },
+          "status": "no_exact_fit",
+          "abstain": true,
+          "totalAbsError": 343,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "evaluations": 1101079,
+          "screenEvaluations": 275814,
+          "expansionEvaluations": 825265,
+          "probeEvaluations": 0,
+          "bucketOperations": 184416,
+          "auxiliaryBytes": 647886,
+          "forceFitExact": 0,
+          "forceFitTotal": 40,
+          "forceFit": 0,
+          "deterministicAcrossReps": true,
+          "medianInternalWallMs": 126.91810600000002,
+          "medianParentWallMs": 339.1714639999991,
+          "medianPeakRssKiB": 97364,
+          "internalWallMsReps": [
+            135.53837700000003,
+            134.198687,
+            126.91810600000002,
+            123.19177699999997,
+            108.23634399999997
+          ],
+          "peakRssKiBReps": [
+            97588,
+            97364,
+            97060,
+            97596,
+            97264
+          ]
+        }
+      },
+      "exactReproduction": true,
+      "ratios": {
+        "internalWall": 0.7522818019030253,
+        "parentWall": 0.897562668337265,
+        "peakRss": 1.0029254223320971,
+        "evaluations": 0.665351166607448
+      }
+    }
+  ]
+}
