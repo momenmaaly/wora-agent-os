@@ -1,0 +1,356 @@
+/**
+ * WORA Personal — native relationship induction over substrate
+ * experience (lab/shadow only; nothing in the runtime calls this yet,
+ * so planner/runtime behaviour is unchanged).
+ *
+ * Scientific boundary (momen, 2026-12-19): storage, retrieval,
+ * acquisition, and native learning are four distinct capabilities.
+ * This module is the first candidate native-learning mechanism: it
+ * induces a reusable schema `y = a*x*z + b*x + c*z + d` from
+ * experience examples by exhaustive search over a declared class.
+ * The class and bounds are designer-supplied, so even a perfect
+ * sealed result (docs/NATIVE_LEARNING_PREREG.md) supports at most a
+ * scoped PARTIALLY VERIFIED label, never general native learning.
+ * The specific coefficients are not in this code; they must be
+ * recovered from experience. No external model is consulted.
+ */
+import type { SubstrateStore } from './substrate.js';
+
+export interface RelationshipExample {
+  x: number;
+  z: number;
+  y: number;
+}
+
+export interface BilinearSchema {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+}
+
+export interface InductionResult {
+  schema: BilinearSchema;
+  /** Actual candidate-example evaluations performed. */
+  evaluations: number;
+  candidatesConsidered: number;
+  /** Distinct schemas fitting every example exactly (identifiability). */
+  exactFitCount: number;
+  totalAbsError: number;
+  examplesUsed: number;
+}
+
+export const INDUCTION_BOUNDS = { abc: 3, d: 5 } as const;
+
+export function predictSchema(schema: BilinearSchema, x: number, z: number): number {
+  return schema.a * x * z + schema.b * x + schema.c * z + schema.d;
+}
+
+/** Nested application f(f(x,z),w): a surface form absent from acquisition. */
+export function predictComposed(schema: BilinearSchema, x: number, z: number, w: number): number {
+  return predictSchema(schema, predictSchema(schema, x, z), w);
+}
+
+function complexity(s: BilinearSchema): number {
+  return Math.abs(s.a) + Math.abs(s.b) + Math.abs(s.c) + Math.abs(s.d);
+}
+
+/**
+ * Exhaustive induction. Selection rule frozen in the pre-registration:
+ * minimum total absolute error, ties by smallest |a|+|b|+|c|+|d|, then
+ * lexicographic (a,b,c,d). Every candidate is scored on every example
+ * and counted; there is no fallback to any other data source.
+ */
+export function induceBilinearSchema(
+  examples: RelationshipExample[],
+  bounds: { abc: number; d: number } = INDUCTION_BOUNDS,
+): InductionResult {
+  if (examples.length === 0) throw new Error('induction requires at least one example');
+  let evaluations = 0;
+  let candidatesConsidered = 0;
+  let exactFitCount = 0;
+  let best: BilinearSchema | null = null;
+  let bestError = Number.POSITIVE_INFINITY;
+  for (let a = -bounds.abc; a <= bounds.abc; a += 1) {
+    for (let b = -bounds.abc; b <= bounds.abc; b += 1) {
+      for (let c = -bounds.abc; c <= bounds.abc; c += 1) {
+        for (let d = -bounds.d; d <= bounds.d; d += 1) {
+          const candidate = { a, b, c, d };
+          candidatesConsidered += 1;
+          let error = 0;
+          for (const ex of examples) {
+            evaluations += 1;
+            error += Math.abs(predictSchema(candidate, ex.x, ex.z) - ex.y);
+          }
+          if (error === 0) exactFitCount += 1;
+          const better = error < bestError
+            || (error === bestError && best !== null && complexity(candidate) < complexity(best));
+          // Lexicographic tie-break is implicit: loops ascend a,b,c,d
+          // and equal-error/equal-complexity candidates never replace.
+          if (better || best === null) {
+            best = candidate;
+            bestError = error;
+          }
+        }
+      }
+    }
+  }
+  return {
+    schema: best as BilinearSchema,
+    evaluations,
+    candidatesConsidered,
+    exactFitCount,
+    totalAbsError: bestError,
+    examplesUsed: examples.length,
+  };
+}
+
+/** Store an induced schema as a substrate entry with full provenance. */
+export function storeInducedSchema(
+  store: SubstrateStore,
+  key: string,
+  result: InductionResult,
+  sourceRef: string,
+): void {
+  store.put({
+    key,
+    kind: 'schema',
+    tags: ['native-learning', 'bilinear-relationship'],
+    payload: {
+      schema: result.schema,
+      evaluations: result.evaluations,
+      exactFitCount: result.exactFitCount,
+      totalAbsError: result.totalAbsError,
+      examplesUsed: result.examplesUsed,
+    },
+    provenance: { source: 'experience', sourceRef, createdBy: 'substrate-learning' },
+    evidenceStatus: 'candidate',
+  });
+}
+
+/** Read back a stored schema payload; null if absent or malformed. */
+export function readStoredSchema(store: SubstrateStore, key: string): BilinearSchema | null {
+  const entry = store.getByKey(key);
+  if (!entry) return null;
+  const payload = entry.payload as { schema?: Partial<BilinearSchema> } | null;
+  const s = payload?.schema;
+  if (!s || typeof s.a !== 'number' || typeof s.b !== 'number'
+    || typeof s.c !== 'number' || typeof s.d !== 'number') return null;
+  return { a: s.a, b: s.b, c: s.c, d: s.d };
+}
+
+/**
+ * Family-selection / program-grammar induction
+ * (docs/FAMILY_SELECTION_PREREG.md, committed before this code).
+ *
+ * The learner is given only examples; the true family is not supplied
+ * and varies per seed. It searches the union grammar below exhaustively
+ * and selects by minimum total absolute error, then minimum complexity
+ * (10*parameter count + sum |coefficients|, modulus magnitude
+ * excluded), then family order bilinear < modular < gated < quadratic,
+ * then lexicographic ascending enumeration. The grammar and bounds are
+ * still designer-supplied, so even a perfect sealed result supports at
+ * most a scoped PARTIALLY VERIFIED label (form selection + parameter
+ * induction within a supplied grammar), never general native learning.
+ * No seed, family label, parameter, or expected answer is in this code;
+ * no external model is consulted; no fallback to other data exists.
+ */
+
+export type ProgramFamily = 'bilinear' | 'modular' | 'gated' | 'quadratic';
+
+export interface InducedProgram {
+  family: ProgramFamily;
+  /** Family-specific integer parameters, in declared order. */
+  params: number[];
+}
+
+export interface ProgramInductionResult {
+  program: InducedProgram;
+  /** Actual candidate-example + exact-fit probe evaluations. */
+  evaluations: number;
+  candidatesConsidered: number;
+  /** Programs fitting every example exactly. */
+  exactFitCount: number;
+  /** Distinct prediction signatures among exact fits (probe grid). */
+  distinctExactSignatures: number;
+  totalAbsError: number;
+  examplesUsed: number;
+}
+
+export const PROGRAM_GRAMMAR = {
+  bilinear: { paramCount: 4, candidates: 3773 },
+  modular: { paramCount: 5, candidates: 24948 },
+  gated: { paramCount: 4, candidates: 3773 },
+  quadratic: { paramCount: 5, candidates: 13475 },
+} as const;
+
+const PROBE_COORDS = [-20, -13, -7, -1, 0, 3, 9, 20];
+
+function posmod(value: number, modulus: number): number {
+  return ((value % modulus) + modulus) % modulus;
+}
+
+/** Apply an induced program. Params per family, in declared order. */
+export function predictProgram(program: InducedProgram, x: number, z: number): number {
+  const [p0, p1, p2, p3, p4] = program.params;
+  // Malformed params (too few for the family) are rejected explicitly
+  // instead of silently producing NaN from undefined coefficients.
+  if (p0 === undefined || p1 === undefined || p2 === undefined || p3 === undefined
+    || ((program.family === 'modular' || program.family === 'quadratic')
+      && p4 === undefined)) {
+    throw new Error(
+      `program ${program.family} requires ${program.family === 'modular'
+        || program.family === 'quadratic' ? 5 : 4} params, got ${program.params.length}`,
+    );
+  }
+  const q = p4 ?? 0; // defined for modular/quadratic by the guard above
+  switch (program.family) {
+    case 'bilinear': return p0 * x * z + p1 * x + p2 * z + p3;
+    case 'modular': return posmod(p0 * x + p1 * z + p2, p3) + q;
+    case 'gated': return Math.max(p0 * x, p1 * z) + p2 * Math.min(x, z) + p3;
+    case 'quadratic': return p0 * x * x + p1 * z * z + p2 * x + p3 * z + q;
+    default: throw new Error(`unknown program family ${String(program.family)}`);
+  }
+}
+
+/** Nested application f(f(x,z),w): a surface form absent from acquisition. */
+export function predictProgramComposed(
+  program: InducedProgram, x: number, z: number, w: number,
+): number {
+  return predictProgram(program, predictProgram(program, x, z), w);
+}
+
+/** Pairwise aggregation f(x,z)+f(z,w): reuses the program, no adapter. */
+export function predictProgramAggregated(
+  program: InducedProgram, x: number, z: number, w: number,
+): number {
+  return predictProgram(program, x, z) + predictProgram(program, z, w);
+}
+
+function programComplexity(program: InducedProgram): number {
+  // Modular complexity excludes the modulus (params[3]).
+  const coeffs = program.params.filter(
+    (_value, index) => !(program.family === 'modular' && index === 3),
+  );
+  return 10 * program.params.length
+    + coeffs.reduce((sum, value) => sum + Math.abs(value), 0);
+}
+
+/**
+ * Exhaustive union-grammar induction. Every candidate is scored on
+ * every example and counted (no early exit). Exact fits additionally
+ * pay 64 probe-grid evaluations each for the signature count.
+ */
+export function induceProgram(examples: RelationshipExample[]): ProgramInductionResult {
+  if (examples.length === 0) throw new Error('induction requires at least one example');
+  let evaluations = 0;
+  let candidatesConsidered = 0;
+  let exactFitCount = 0;
+  const exactSignatures = new Set<string>();
+  let best: InducedProgram | null = null;
+  let bestError = Number.POSITIVE_INFINITY;
+  let bestComplexity = Number.POSITIVE_INFINITY;
+
+  const consider = (program: InducedProgram): void => {
+    candidatesConsidered += 1;
+    let error = 0;
+    for (const ex of examples) {
+      evaluations += 1;
+      error += Math.abs(predictProgram(program, ex.x, ex.z) - ex.y);
+    }
+    if (error === 0) {
+      exactFitCount += 1;
+      const signature: number[] = [];
+      for (const px of PROBE_COORDS) {
+        for (const pz of PROBE_COORDS) {
+          evaluations += 1;
+          signature.push(predictProgram(program, px, pz));
+        }
+      }
+      exactSignatures.add(signature.join(','));
+    }
+    const complexity = programComplexity(program);
+    // Family order and lexicographic tie-breaks are implicit: families
+    // are enumerated in declared order with ascending parameters, and
+    // equal-error/equal-complexity candidates never replace the best.
+    if (best === null || error < bestError
+      || (error === bestError && complexity < bestComplexity)) {
+      best = program;
+      bestError = error;
+      bestComplexity = complexity;
+    }
+  };
+
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      consider({ family: 'bilinear', params: [a, b, c, d] });
+    }
+  }
+  for (let a = -4; a <= 4; a += 1) for (let b = -4; b <= 4; b += 1) {
+    for (let c = -5; c <= 5; c += 1) for (const m of [7, 9, 11, 13]) {
+      for (let d = -3; d <= 3; d += 1) {
+        consider({ family: 'modular', params: [a, b, c, m, d] });
+      }
+    }
+  }
+  for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -5; d <= 5; d += 1) {
+      consider({ family: 'gated', params: [a, b, c, d] });
+    }
+  }
+  for (let a = -2; a <= 2; a += 1) for (let b = -2; b <= 2; b += 1) {
+    for (let c = -3; c <= 3; c += 1) for (let d = -3; d <= 3; d += 1) {
+      for (let e = -5; e <= 5; e += 1) {
+        consider({ family: 'quadratic', params: [a, b, c, d, e] });
+      }
+    }
+  }
+
+  if (best === null) throw new Error('grammar enumeration produced no candidate');
+  return {
+    program: best,
+    evaluations,
+    candidatesConsidered,
+    exactFitCount,
+    distinctExactSignatures: exactSignatures.size,
+    totalAbsError: bestError,
+    examplesUsed: examples.length,
+  };
+}
+
+/** Store an induced program as a substrate entry with full provenance. */
+export function storeInducedProgram(
+  store: SubstrateStore,
+  key: string,
+  result: ProgramInductionResult,
+  sourceRef: string,
+): void {
+  store.put({
+    key,
+    kind: 'schema',
+    tags: ['native-learning', 'program-grammar', result.program.family],
+    payload: {
+      program: result.program,
+      evaluations: result.evaluations,
+      candidatesConsidered: result.candidatesConsidered,
+      exactFitCount: result.exactFitCount,
+      distinctExactSignatures: result.distinctExactSignatures,
+      totalAbsError: result.totalAbsError,
+      examplesUsed: result.examplesUsed,
+    },
+    provenance: { source: 'experience', sourceRef, createdBy: 'substrate-learning' },
+    evidenceStatus: 'candidate',
+  });
+}
+
+/** Read back a stored program payload; null if absent or malformed. */
+export function readStoredProgram(store: SubstrateStore, key: string): InducedProgram | null {
+  const entry = store.getByKey(key);
+  if (!entry) return null;
+  const payload = entry.payload as { program?: Partial<InducedProgram> } | null;
+  const program = payload?.program;
+  if (!program || typeof program.family !== 'string' || !Array.isArray(program.params)
+    || !program.params.every((value) => typeof value === 'number')) return null;
+  if (!['bilinear', 'modular', 'gated', 'quadratic'].includes(program.family)) return null;
+  return { family: program.family as ProgramFamily, params: [...program.params] };
+}
