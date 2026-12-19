@@ -909,3 +909,141 @@ export function induceProgramGraded(
       && margin >= GRADED_MARGIN_MIN,
   };
 }
+
+/**
+ * Signature-margin graded report
+ * (docs/SIGNATURE_MARGIN_PREREG.md, frozen before this code).
+ * Same exhaustive search, selection, exact-fit counting, status,
+ * and abstention as induceProgram, and the same program-margin
+ * fields as induceProgramGraded, additionally computing the
+ * runner-up error over distinct probe-grid prediction
+ * signatures instead of distinct programs: functionally
+ * equivalent parameterizations (e.g. modular coefficients
+ * shifted by the modulus) no longer zero the margin. Pass 1
+ * records every candidate's totalAbsError; pass 2 compares each
+ * candidate's 64-point probe signature against the best
+ * program's, stopping at the first differing point, counting
+ * actual probe evaluations. The frozen tolerance rule is
+ * unchanged except for the margin definition:
+ * signatureGradedAccept = meanAbsError <= 0.5 and
+ * signatureMargin >= 1. Signature equivalence is equivalence on
+ * the probe grid, not proven functional identity. Lab/shadow
+ * only; nothing in the runtime calls this yet.
+ */
+
+export interface SignatureGradedInductionResult extends GradedInductionResult {
+  secondBestSignatureTotalAbsError: number;
+  signatureMargin: number;
+  signatureGradedAccept: boolean;
+  signatureProbeEvaluations: number;
+  candidateRecordsMaterialized: number;
+  auxiliaryBytes: number;
+}
+
+export function induceProgramSignatureGraded(
+  examples: RelationshipExample[],
+): SignatureGradedInductionResult {
+  if (examples.length === 0) throw new Error('induction requires at least one example');
+  const candidates = enumerateCandidates();
+  const candidateErrors = new Float64Array(candidates.length);
+  let evaluations = 0;
+  let exactFitCount = 0;
+  const exactSignatures = new Set<string>();
+  let best: InducedProgram | null = null;
+  let bestError = Number.POSITIVE_INFINITY;
+  let bestComplexity = Number.POSITIVE_INFINITY;
+  let secondBestError = Number.POSITIVE_INFINITY;
+
+  for (let index = 0; index < candidates.length; index += 1) {
+    const program = candidates[index]!;
+    let error = 0;
+    for (const ex of examples) {
+      evaluations += 1;
+      error += Math.abs(predictProgram(program, ex.x, ex.z) - ex.y);
+    }
+    candidateErrors[index] = error;
+    if (error === 0) {
+      exactFitCount += 1;
+      const signature: number[] = [];
+      for (const px of PROBE_COORDS) {
+        for (const pz of PROBE_COORDS) {
+          evaluations += 1;
+          signature.push(predictProgram(program, px, pz));
+        }
+      }
+      exactSignatures.add(signature.join(','));
+    }
+    const complexity = programComplexity(program);
+    if (best === null || error < bestError
+      || (error === bestError && complexity < bestComplexity)) {
+      if (best !== null && bestError < secondBestError) {
+        secondBestError = bestError;
+      }
+      best = program;
+      bestError = error;
+      bestComplexity = complexity;
+    } else if (error < secondBestError) {
+      secondBestError = error;
+    }
+  }
+
+  const bestProgram = best!;
+  let signatureProbeEvaluations = 0;
+  const bestSignature: number[] = [];
+  for (const px of PROBE_COORDS) {
+    for (const pz of PROBE_COORDS) {
+      signatureProbeEvaluations += 1;
+      bestSignature.push(predictProgram(bestProgram, px, pz));
+    }
+  }
+  let secondBestSignatureError = Number.POSITIVE_INFINITY;
+  for (let index = 0; index < candidates.length; index += 1) {
+    const program = candidates[index]!;
+    let distinct = false;
+    let point = 0;
+    for (const px of PROBE_COORDS) {
+      for (const pz of PROBE_COORDS) {
+        signatureProbeEvaluations += 1;
+        if (predictProgram(program, px, pz) !== bestSignature[point]) {
+          distinct = true;
+          break;
+        }
+        point += 1;
+      }
+      if (distinct) break;
+    }
+    if (distinct && candidateErrors[index]! < secondBestSignatureError) {
+      secondBestSignatureError = candidateErrors[index]!;
+    }
+  }
+
+  const status: InductionStatus = bestError > 0
+    ? 'no_exact_fit'
+    : exactSignatures.size === 1 ? 'exact' : 'ambiguous_exact_fits';
+  const meanAbsError = bestError / examples.length;
+  const margin = secondBestError - bestError;
+  const signatureMargin = secondBestSignatureError - bestError;
+  return {
+    program: bestProgram,
+    evaluations: evaluations + signatureProbeEvaluations,
+    candidatesConsidered: CANDIDATE_COUNT,
+    exactFitCount,
+    distinctExactSignatures: exactSignatures.size,
+    totalAbsError: bestError,
+    examplesUsed: examples.length,
+    status,
+    abstain: status !== 'exact',
+    meanAbsError,
+    secondBestTotalAbsError: secondBestError,
+    margin,
+    gradedAccept: meanAbsError <= GRADED_MEAN_ABS_ERROR_TOLERANCE
+      && margin >= GRADED_MARGIN_MIN,
+    secondBestSignatureTotalAbsError: secondBestSignatureError,
+    signatureMargin,
+    signatureGradedAccept: meanAbsError <= GRADED_MEAN_ABS_ERROR_TOLERANCE
+      && signatureMargin >= GRADED_MARGIN_MIN,
+    signatureProbeEvaluations,
+    candidateRecordsMaterialized: candidates.length,
+    auxiliaryBytes: candidateErrors.byteLength + bestSignature.length * 8,
+  };
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SubstrateStore } from './substrate.js';
 import {
   induceBilinearSchema, induceProgram, induceProgramGraded, induceProgramGuided,
-  induceProgramGuidedBucketed, predictComposed,
+  induceProgramGuidedBucketed, induceProgramSignatureGraded, predictComposed,
   predictProgram, predictProgramAggregated, predictProgramComposed,
   predictSchema, readStoredProgram, readStoredProgramStatus, readStoredSchema,
   storeInducedProgram, storeInducedSchema,
@@ -271,4 +271,64 @@ test('graded report equals exhaustive and tolerance rule accepts near-fit only',
   assert.equal(exactGraded.totalAbsError, 0);
   assert.equal(exactGraded.gradedAccept, true);
   assert.throws(() => induceProgramGraded([]), /at least one/);
+});
+
+test('signature margin ignores equivalent parameterizations, equals exhaustive core', () => {
+  const cases: Array<(x: number, z: number) => number> = [
+    (x: number, z: number) => predictProgram({ family: 'bilinear', params: [-2, 1, 3, -4] }, x, z),
+    (x: number, z: number) => x * x * z + 2 * x - z + 1,
+    (x: number, z: number) => predictProgram({ family: 'gated', params: [2, -1, 1, -3] }, x, z)
+      + ((x + 2 * z) % 5 === 0 ? 1 : (x - z) % 7 === 0 ? -1 : 0),
+  ];
+  for (const f of cases) {
+    const examples: RelationshipExample[] = [];
+    for (let x = -6; x <= 6; x += 1) {
+      for (let z = -6; z <= 6; z += 2) examples.push({ x, z, y: f(x, z) });
+    }
+    const exhaustive = induceProgram(examples);
+    const graded = induceProgramGraded(examples);
+    const signature = induceProgramSignatureGraded(examples);
+    assert.deepEqual(signature.program, exhaustive.program);
+    assert.equal(signature.status, exhaustive.status);
+    assert.equal(signature.abstain, exhaustive.abstain);
+    assert.equal(signature.totalAbsError, exhaustive.totalAbsError);
+    assert.equal(signature.exactFitCount, exhaustive.exactFitCount);
+    assert.equal(signature.distinctExactSignatures, exhaustive.distinctExactSignatures);
+    assert.equal(signature.margin, graded.margin);
+    assert.equal(signature.gradedAccept, graded.gradedAccept);
+    assert.ok(signature.signatureMargin >= signature.margin);
+    assert.ok(signature.secondBestSignatureTotalAbsError >= signature.totalAbsError);
+    assert.equal(
+      signature.evaluations - exhaustive.evaluations,
+      signature.signatureProbeEvaluations,
+    );
+    assert.ok(signature.signatureProbeEvaluations >= 64);
+    assert.equal(signature.candidateRecordsMaterialized, 45969);
+    assert.equal(
+      signature.signatureGradedAccept,
+      signature.meanAbsError <= 0.5 && signature.signatureMargin >= 1,
+    );
+    if (graded.gradedAccept) assert.equal(signature.signatureGradedAccept, true);
+  }
+  // Equivalent modular parameterizations: b and b + m are the same
+  // function, so the program margin is 0 and program-margin graded
+  // acceptance fails on a clean exact fit, while the signature
+  // margin is over distinct functions and acceptance succeeds.
+  const truth: InducedProgram = { family: 'modular', params: [3, -4, -3, 7, -3] };
+  const examples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) {
+      examples.push({ x, z, y: predictProgram(truth, x, z) });
+    }
+  }
+  const signature = induceProgramSignatureGraded(examples);
+  assert.equal(signature.totalAbsError, 0);
+  assert.equal(signature.status, 'exact');
+  assert.ok(signature.exactFitCount >= 2);
+  assert.equal(signature.distinctExactSignatures, 1);
+  assert.equal(signature.margin, 0);
+  assert.equal(signature.gradedAccept, false);
+  assert.ok(signature.signatureMargin >= 1);
+  assert.equal(signature.signatureGradedAccept, true);
+  assert.throws(() => induceProgramSignatureGraded([]), /at least one/);
 });
