@@ -128,3 +128,20 @@ Label: PARTIALLY VERIFIED (mechanical ingestion only).
 NOT VERIFIED. No held-out transfer or behaviour-change-beyond-
 retrieval test run or claimed. Cognitive capability progress this
 cycle: none claimed. Infrastructure progress only.
+
+---
+
+# Cycle 2026-12-19: native-learning transfer test
+
+Pre-registration `docs/NATIVE_LEARNING_PREREG.md` committed 6b84ca7
+before code/data; evidence `docs/NATIVE_LEARNING_EVIDENCE.md`; raw
+`experiments/substrate/results_native_learning.json`. Gate passed on
+seeds 20261221-20261223 (exactKeyHits 0, shuffled 0, empty <=0.025,
+retention identical). Native 40/40 held-out per seed (24 extrapolation
++ 16 composition) vs retrieval-only 0/0/1 of 40, shuffled 0/40,
+retention after fresh-process reload 40/40; llm_assisted NOT RUN
+(no-spending; not simulated). Capability 4 label updated: native
+learning PARTIALLY VERIFIED scoped to integer bilinear induction
+within a designer-supplied class; general native learning NOT
+VERIFIED. Infrastructure labels unchanged. Instinct review pending;
+no merge.
