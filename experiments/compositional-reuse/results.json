@@ -1,0 +1,2656 @@
+{
+ "experiment": "compositional-reuse",
+ "preregSha256": "a8680b7ff70724fa0753f2cb2a7d72f8f58864dbfed542c702215f04936ea9c9",
+ "libraries": {
+  "reuse": [
+   "((1+1)+1)",
+   "((1+1)-x)",
+   "((1+x)*z)",
+   "((1+x)+x)",
+   "((1+z)*x)",
+   "((x*z)-z)",
+   "((x+z)-1)",
+   "((z-1)-x)",
+   "(1-z)",
+   "(abs(x)*z)",
+   "(abs(z)*x)",
+   "(sq(x)*z)",
+   "(sq(z)*x)",
+   "(x*z)",
+   "1",
+   "sq((x*z))",
+   "x",
+   "z"
+  ],
+  "wrong": [
+   "((1+1)-x)",
+   "(1+min(1,z))",
+   "(1+min(x,z))",
+   "(max(1,x)*z)",
+   "(min(1,x)+x)",
+   "(min(x,z)*z)",
+   "(sq(x)*x)",
+   "(sq(z)*x)",
+   "(sq(z)+z)",
+   "1",
+   "abs((1+z))",
+   "abs((x+x))",
+   "abs(min(sq(x),z))",
+   "max((1-x),z)",
+   "max((x*z),z)",
+   "max((x-z),z)",
+   "max(1,min(x,z))",
+   "min((1+1),z)",
+   "min((1+x),1)",
+   "min((x+x),z)",
+   "min((x+z),1)",
+   "min((z-x),1)",
+   "min(1,abs(x))",
+   "min(abs(x),sq(z))",
+   "min(abs(z),sq(x))",
+   "min(max(1,z),x)",
+   "sq((1+1))",
+   "sq((1-abs(z)))",
+   "sq((abs(x)+x))",
+   "sq((abs(z)+z))",
+   "sq((abs(z)-x))",
+   "sq((x+x))",
+   "sq((x+z))",
+   "sq(max(1,z))",
+   "sq(min(abs(z),x))",
+   "sq(min(sq(x),z))",
+   "sq(sq((1+1)))",
+   "x",
+   "z"
+  ],
+  "random": [
+   "((1+1)+z)",
+   "((1+z)*x)",
+   "((z-1)-1)",
+   "(1+abs(x))",
+   "(1+max(1,x))",
+   "(abs(x)-x)",
+   "(max(1,z)+x)",
+   "(sq(sq(x))*x)",
+   "(sq(x)*x)",
+   "1",
+   "abs((1-abs(x)))",
+   "max(sq(z),x)",
+   "min((x+x),x)",
+   "min((z-x),x)",
+   "min(sq(z),x)",
+   "sq(min(x,z))",
+   "x",
+   "z"
+  ],
+  "fullSize": 429
+ },
+ "phaseACost": {
+  "evaluations": 109072740,
+  "wallMs": 44977,
+  "amortizedEvaluationsPerPhaseBSeed": 13634093
+ },
+ "phaseA": [
+  {
+   "seed": 20262701,
+   "family": "cubic_mixed",
+   "params": [
+    2,
+    -1,
+    2,
+    -3,
+    3
+   ],
+   "status": "exact",
+   "abstain": false,
+   "heldOutCorrect": 24,
+   "heldOutTotal": 24,
+   "extrapolationCorrect": 24,
+   "interpolationCorrect": 0,
+   "gridAgreement961": 961,
+   "evaluations": 12156418,
+   "wallMs": 5610,
+   "program": [
+    {
+     "render": "((z-1)-x)",
+     "coeff": -2
+    },
+    {
+     "render": "(1-z)",
+     "coeff": 1
+    },
+    {
+     "render": "(sq(x)*z)",
+     "coeff": 2
+    },
+    {
+     "render": "(sq(z)*x)",
+     "coeff": -1
+    }
+   ],
+   "shuffledStatus": "no_exact_fit"
+  },
+  {
+   "seed": 20262702,
+   "family": "abs_bilinear",
+   "params": [
+    -2,
+    -2,
+    2,
+    -2,
+    -1
+   ],
+   "status": "exact",
+   "abstain": false,
+   "heldOutCorrect": 24,
+   "heldOutTotal": 24,
+   "extrapolationCorrect": 24,
+   "interpolationCorrect": 0,
+   "gridAgreement961": 961,
+   "evaluations": 12166582,
+   "wallMs": 5054,
+   "program": [
+    {
+     "render": "((1+1)+1)",
+     "coeff": -1
+    },
+    {
+     "render": "((z-1)-x)",
+     "coeff": -2
+    },
+    {
+     "render": "(abs(x)*z)",
+     "coeff": -2
+    },
+    {
+     "render": "(abs(z)*x)",
+     "coeff": -2
+    }
+   ],
+   "shuffledStatus": "no_exact_fit"
+  },
+  {
+   "seed": 20262703,
+   "family": "maxmin_square",
+   "params": [
+    -2,
+    2,
+    -2,
+    1,
+    1
+   ],
+   "status": "no_exact_fit",
+   "abstain": true,
+   "heldOutCorrect": 0,
+   "heldOutTotal": 24,
+   "extrapolationCorrect": 0,
+   "interpolationCorrect": 0,
+   "gridAgreement961": null,
+   "evaluations": 16085106,
+   "wallMs": 6906,
+   "program": [
+    {
+     "render": "((1+x)+x)",
+     "coeff": -2
+    },
+    {
+     "render": "(max(1,z)*z)",
+     "coeff": -1
+    },
+    {
+     "render": "abs((abs(x)+z))",
+     "coeff": 2
+    },
+    {
+     "render": "sq(max(x,z))",
+     "coeff": -1
+    },
+    {
+     "render": "sq(min(x,z))",
+     "coeff": 1
+    }
+   ],
+   "shuffledStatus": "no_exact_fit"
+  },
+  {
+   "seed": 20262704,
+   "family": "quartic_interaction",
+   "params": [
+    -2,
+    3,
+    1,
+    2,
+    -2
+   ],
+   "status": "exact",
+   "abstain": false,
+   "heldOutCorrect": 24,
+   "heldOutTotal": 24,
+   "extrapolationCorrect": 24,
+   "interpolationCorrect": 0,
+   "gridAgreement961": 961,
+   "evaluations": 12172390,
+   "wallMs": 4449,
+   "program": [
+    {
+     "render": "((1+1)-x)",
+     "coeff": -1
+    },
+    {
+     "render": "((1+x)*z)",
+     "coeff": 2
+    },
+    {
+     "render": "(x*z)",
+     "coeff": 1
+    },
+    {
+     "render": "sq((x*z))",
+     "coeff": -2
+    }
+   ],
+   "shuffledStatus": "no_exact_fit"
+  },
+  {
+   "seed": 20262705,
+   "family": "cubic_mixed",
+   "params": [
+    2,
+    -2,
+    -2,
+    -2,
+    -4
+   ],
+   "status": "exact",
+   "abstain": false,
+   "heldOutCorrect": 24,
+   "heldOutTotal": 24,
+   "extrapolationCorrect": 24,
+   "interpolationCorrect": 0,
+   "gridAgreement961": 961,
+   "evaluations": 12163678,
+   "wallMs": 4804,
+   "program": [
+    {
+     "render": "((1+1)+1)",
+     "coeff": -2
+    },
+    {
+     "render": "((x+z)-1)",
+     "coeff": -2
+    },
+    {
+     "render": "(sq(x)*z)",
+     "coeff": 2
+    },
+    {
+     "render": "(sq(z)*x)",
+     "coeff": -2
+    }
+   ],
+   "shuffledStatus": "no_exact_fit"
+  },
+  {
+   "seed": 20262706,
+   "family": "abs_bilinear",
+   "params": [
+    2,
+    2,
+    3,
+    -3,
+    -1
+   ],
+   "status": "no_exact_fit",
+   "abstain": true,
+   "heldOutCorrect": 14,
+   "heldOutTotal": 24,
+   "extrapolationCorrect": 14,
+   "interpolationCorrect": 0,
+   "gridAgreement961": null,
+   "evaluations": 16085106,
+   "wallMs": 6893,
+   "program": [
+    {
+     "render": "((1+z)-x)",
+     "coeff": -1
+    },
+    {
+     "render": "(abs(x)*z)",
+     "coeff": 1
+    },
+    {
+     "render": "(abs(z)*x)",
+     "coeff": 2
+    },
+    {
+     "render": "(max(1,x)*z)",
+     "coeff": 1
+    },
+    {
+     "render": "(z-x)",
+     "coeff": -2
+    }
+   ],
+   "shuffledStatus": "no_exact_fit"
+  },
+  {
+   "seed": 20262707,
+   "family": "maxmin_square",
+   "params": [
+    -1,
+    -2,
+    1,
+    -3,
+    -2
+   ],
+   "status": "no_exact_fit",
+   "abstain": true,
+   "heldOutCorrect": 10,
+   "heldOutTotal": 24,
+   "extrapolationCorrect": 10,
+   "interpolationCorrect": 0,
+   "gridAgreement961": null,
+   "evaluations": 16085106,
+   "wallMs": 6847,
+   "program": [
+    {
+     "render": "((1+z)-x)",
+     "coeff": -1
+    },
+    {
+     "render": "((1-1)-1)",
+     "coeff": -1
+    },
+    {
+     "render": "(sq(x)+sq(z))",
+     "coeff": -1
+    },
+    {
+     "render": "abs((1+z))",
+     "coeff": -2
+    },
+    {
+     "render": "sq(min(abs(z),x))",
+     "coeff": -1
+    }
+   ],
+   "shuffledStatus": "no_exact_fit"
+  },
+  {
+   "seed": 20262708,
+   "family": "quartic_interaction",
+   "params": [
+    -1,
+    -3,
+    -3,
+    2,
+    -1
+   ],
+   "status": "exact",
+   "abstain": false,
+   "heldOutCorrect": 24,
+   "heldOutTotal": 24,
+   "extrapolationCorrect": 24,
+   "interpolationCorrect": 0,
+   "gridAgreement961": 961,
+   "evaluations": 12158354,
+   "wallMs": 4413,
+   "program": [
+    {
+     "render": "((1+x)+x)",
+     "coeff": -1
+    },
+    {
+     "render": "((1+z)*x)",
+     "coeff": -1
+    },
+    {
+     "render": "((x*z)-z)",
+     "coeff": -2
+    },
+    {
+     "render": "sq((x*z))",
+     "coeff": -1
+    }
+   ],
+   "shuffledStatus": "no_exact_fit"
+  }
+ ],
+ "phaseB": [
+  {
+   "seed": 20262801,
+   "pair": [
+    "cubic_mixed",
+    "abs_bilinear"
+   ],
+   "coeffs": [
+    [
+     -2,
+     -1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "constant": 1,
+   "truthTerms": [
+    {
+     "render": "(sq(x)*z)",
+     "coeff": -2
+    },
+    {
+     "render": "(sq(z)*x)",
+     "coeff": -1
+    },
+    {
+     "render": "(abs(x)*z)",
+     "coeff": 1
+    },
+    {
+     "render": "(abs(z)*x)",
+     "coeff": 1
+    },
+    {
+     "render": "1",
+     "coeff": 1
+    }
+   ],
+   "representableInReuseLibrary": true,
+   "overlap": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 9585,
+    "pass": true
+   },
+   "arms": {
+    "reuse": {
+     "status": "exact",
+     "abstain": false,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "interpolationCorrect": 16,
+     "gridAgreement961": 961,
+     "evaluations": 621677,
+     "wallMs": 322,
+     "program": [
+      {
+       "render": "(abs(x)*z)",
+       "coeff": 1
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": -1
+      },
+      {
+       "render": "1",
+       "coeff": 1
+      }
+     ]
+    },
+    "fresh": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 20,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 11,
+     "interpolationCorrect": 9,
+     "gridAgreement961": null,
+     "evaluations": 16085106,
+     "wallMs": 6708,
+     "program": [
+      {
+       "render": "(abs(x)*z)",
+       "coeff": 1
+      },
+      {
+       "render": "(max(1,z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": -1
+      },
+      {
+       "render": "min(1,max(x,z))",
+       "coeff": 1
+      }
+     ]
+    },
+    "wrong_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 1405260,
+     "wallMs": 418,
+     "program": [
+      {
+       "render": "(max(1,x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(min(x,z)*z)",
+       "coeff": 2
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": -1
+      },
+      {
+       "render": "sq((abs(z)+z))",
+       "coeff": -1
+      },
+      {
+       "render": "sq(min(abs(z),x))",
+       "coeff": -1
+      }
+     ]
+    },
+    "random_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 626472,
+     "wallMs": 203,
+     "program": [
+      {
+       "render": "((1+1)+z)",
+       "coeff": -2
+      },
+      {
+       "render": "((1+z)*x)",
+       "coeff": -2
+      },
+      {
+       "render": "((z-1)-1)",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": -2
+      },
+      {
+       "render": "z",
+       "coeff": -2
+      }
+     ]
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 1,
+     "gridAgreement961": null,
+     "evaluations": 1654884,
+     "wallMs": 77,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       -2,
+       -1,
+       -1,
+       -3,
+       5
+      ]
+     }
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 36,
+     "wallMs": 0,
+     "program": null
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "heldOutCorrect": 2,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 2,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 2880,
+     "wallMs": 0,
+     "program": null
+    },
+    "shuffled_reuse": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 616752,
+     "wallMs": 160,
+     "program": [
+      {
+       "render": "((1+1)+1)",
+       "coeff": -1
+      },
+      {
+       "render": "((1+x)+x)",
+       "coeff": -2
+      },
+      {
+       "render": "((x+z)-1)",
+       "coeff": -2
+      },
+      {
+       "render": "((z-1)-x)",
+       "coeff": -1
+      },
+      {
+       "render": "(1-z)",
+       "coeff": 2
+      }
+     ]
+    },
+    "empty_reuse": {
+     "status": "no_examples",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 0,
+     "wallMs": 0,
+     "program": null
+    },
+    "llm_assisted": {
+     "status": "NOT_RUN",
+     "reason": "no-spending boundary; never simulated"
+    }
+   }
+  },
+  {
+   "seed": 20262802,
+   "pair": [
+    "cubic_mixed",
+    "maxmin_square"
+   ],
+   "coeffs": [
+    [
+     -1,
+     1
+    ],
+    [
+     1,
+     -2
+    ]
+   ],
+   "constant": 2,
+   "truthTerms": [
+    {
+     "render": "(sq(x)*z)",
+     "coeff": -1
+    },
+    {
+     "render": "(sq(z)*x)",
+     "coeff": 1
+    },
+    {
+     "render": "sq(max(x,z))",
+     "coeff": 1
+    },
+    {
+     "render": "sq(min(x,z))",
+     "coeff": -2
+    },
+    {
+     "render": "1",
+     "coeff": 2
+    }
+   ],
+   "representableInReuseLibrary": false,
+   "overlap": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 6660,
+    "pass": true
+   },
+   "arms": {
+    "reuse": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 619776,
+     "wallMs": 174,
+     "program": [
+      {
+       "render": "((1+1)+1)",
+       "coeff": -2
+      },
+      {
+       "render": "((1+1)-x)",
+       "coeff": -2
+      },
+      {
+       "render": "((x+z)-1)",
+       "coeff": 2
+      },
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": 1
+      }
+     ]
+    },
+    "fresh": {
+     "status": "exact",
+     "abstain": false,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "interpolationCorrect": 16,
+     "gridAgreement961": 961,
+     "evaluations": 16086921,
+     "wallMs": 7042,
+     "program": [
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "1",
+       "coeff": 2
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": 1
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": -2
+      }
+     ]
+    },
+    "wrong_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 1403100,
+     "wallMs": 556,
+     "program": [
+      {
+       "render": "(max(1,x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "abs((1+z))",
+       "coeff": -2
+      },
+      {
+       "render": "min(abs(z),sq(x))",
+       "coeff": 2
+      },
+      {
+       "render": "sq((abs(z)-x))",
+       "coeff": -2
+      },
+      {
+       "render": "sq((x+z))",
+       "coeff": 1
+      }
+     ]
+    },
+    "random_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 623232,
+     "wallMs": 157,
+     "program": [
+      {
+       "render": "((z-1)-1)",
+       "coeff": -2
+      },
+      {
+       "render": "min((x+x),x)",
+       "coeff": 2
+      },
+      {
+       "render": "min((z-x),x)",
+       "coeff": -2
+      },
+      {
+       "render": "min(sq(z),x)",
+       "coeff": 2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": -2
+      }
+     ]
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 2,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "interpolationCorrect": 1,
+     "gridAgreement961": null,
+     "evaluations": 1654884,
+     "wallMs": 50,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       -1,
+       -1,
+       3,
+       -1,
+       1
+      ]
+     }
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 36,
+     "wallMs": 0,
+     "program": null
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 2880,
+     "wallMs": 0,
+     "program": null
+    },
+    "shuffled_reuse": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 609408,
+     "wallMs": 136,
+     "program": [
+      {
+       "render": "((1+1)+1)",
+       "coeff": -2
+      },
+      {
+       "render": "((1+1)-x)",
+       "coeff": -2
+      },
+      {
+       "render": "((1+x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(abs(x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": -1
+      }
+     ]
+    },
+    "empty_reuse": {
+     "status": "no_examples",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 0,
+     "wallMs": 0,
+     "program": null
+    },
+    "llm_assisted": {
+     "status": "NOT_RUN",
+     "reason": "no-spending boundary; never simulated"
+    }
+   }
+  },
+  {
+   "seed": 20262803,
+   "pair": [
+    "cubic_mixed",
+    "quartic_interaction"
+   ],
+   "coeffs": [
+    [
+     -1,
+     1
+    ],
+    [
+     2,
+     2
+    ]
+   ],
+   "constant": 4,
+   "truthTerms": [
+    {
+     "render": "(sq(x)*z)",
+     "coeff": -1
+    },
+    {
+     "render": "(sq(z)*x)",
+     "coeff": 1
+    },
+    {
+     "render": "sq((x*z))",
+     "coeff": 2
+    },
+    {
+     "render": "(x*z)",
+     "coeff": 2
+    },
+    {
+     "render": "1",
+     "coeff": 4
+    }
+   ],
+   "representableInReuseLibrary": true,
+   "overlap": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 106559,
+    "pass": true
+   },
+   "arms": {
+    "reuse": {
+     "status": "exact",
+     "abstain": false,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "interpolationCorrect": 16,
+     "gridAgreement961": 961,
+     "evaluations": 625522,
+     "wallMs": 123,
+     "program": [
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "(x*z)",
+       "coeff": 2
+      },
+      {
+       "render": "1",
+       "coeff": 4
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": 2
+      }
+     ]
+    },
+    "fresh": {
+     "status": "exact",
+     "abstain": false,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "interpolationCorrect": 16,
+     "gridAgreement961": 961,
+     "evaluations": 16096601,
+     "wallMs": 6696,
+     "program": [
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "(x*z)",
+       "coeff": 2
+      },
+      {
+       "render": "sq((1+1))",
+       "coeff": 1
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": 2
+      }
+     ]
+    },
+    "wrong_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 1407204,
+     "wallMs": 402,
+     "program": [
+      {
+       "render": "(sq(x)*x)",
+       "coeff": -2
+      },
+      {
+       "render": "sq((abs(x)+x))",
+       "coeff": 2
+      },
+      {
+       "render": "sq((abs(z)+z))",
+       "coeff": 2
+      },
+      {
+       "render": "sq((x+x))",
+       "coeff": 2
+      },
+      {
+       "render": "sq((x+z))",
+       "coeff": 2
+      }
+     ]
+    },
+    "random_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 620640,
+     "wallMs": 136,
+     "program": [
+      {
+       "render": "(1+abs(x))",
+       "coeff": 2
+      },
+      {
+       "render": "(abs(x)-x)",
+       "coeff": 2
+      },
+      {
+       "render": "max(sq(z),x)",
+       "coeff": 2
+      },
+      {
+       "render": "min((z-x),x)",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      }
+     ]
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 1654884,
+     "wallMs": 54,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       2,
+       -3,
+       3,
+       5
+      ]
+     }
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 36,
+     "wallMs": 0,
+     "program": null
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 2880,
+     "wallMs": 0,
+     "program": null
+    },
+    "shuffled_reuse": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 1,
+     "gridAgreement961": null,
+     "evaluations": 604224,
+     "wallMs": 277,
+     "program": [
+      {
+       "render": "((1+1)+1)",
+       "coeff": 2
+      },
+      {
+       "render": "((z-1)-x)",
+       "coeff": -2
+      },
+      {
+       "render": "(abs(x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(sq(x)*z)",
+       "coeff": 1
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": -1
+      }
+     ]
+    },
+    "empty_reuse": {
+     "status": "no_examples",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 0,
+     "wallMs": 0,
+     "program": null
+    },
+    "llm_assisted": {
+     "status": "NOT_RUN",
+     "reason": "no-spending boundary; never simulated"
+    }
+   }
+  },
+  {
+   "seed": 20262804,
+   "pair": [
+    "abs_bilinear",
+    "maxmin_square"
+   ],
+   "coeffs": [
+    [
+     -2,
+     -2
+    ],
+    [
+     -2,
+     2
+    ]
+   ],
+   "constant": 4,
+   "truthTerms": [
+    {
+     "render": "(abs(x)*z)",
+     "coeff": -2
+    },
+    {
+     "render": "(abs(z)*x)",
+     "coeff": -2
+    },
+    {
+     "render": "sq(max(x,z))",
+     "coeff": -2
+    },
+    {
+     "render": "sq(min(x,z))",
+     "coeff": 2
+    },
+    {
+     "render": "1",
+     "coeff": 4
+    }
+   ],
+   "representableInReuseLibrary": false,
+   "overlap": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 811,
+    "pass": true
+   },
+   "arms": {
+    "reuse": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 623016,
+     "wallMs": 136,
+     "program": [
+      {
+       "render": "((x+z)-1)",
+       "coeff": -2
+      },
+      {
+       "render": "(1-z)",
+       "coeff": 2
+      },
+      {
+       "render": "(abs(x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": -2
+      },
+      {
+       "render": "z",
+       "coeff": -2
+      }
+     ]
+    },
+    "fresh": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 23,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 13,
+     "interpolationCorrect": 10,
+     "gridAgreement961": null,
+     "evaluations": 16083162,
+     "wallMs": 6806,
+     "program": [
+      {
+       "render": "(abs(x)*x)",
+       "coeff": -2
+      },
+      {
+       "render": "(abs(z)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "1",
+       "coeff": 5
+      },
+      {
+       "render": "min(1,abs(x))",
+       "coeff": 1
+      },
+      {
+       "render": "min(1,max(x,z))",
+       "coeff": -2
+      }
+     ]
+    },
+    "wrong_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 4,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "interpolationCorrect": 3,
+     "gridAgreement961": null,
+     "evaluations": 1404612,
+     "wallMs": 360,
+     "program": [
+      {
+       "render": "(max(1,x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(min(x,z)*z)",
+       "coeff": 2
+      },
+      {
+       "render": "min(max(1,z),x)",
+       "coeff": -2
+      },
+      {
+       "render": "sq((abs(x)+x))",
+       "coeff": -1
+      },
+      {
+       "render": "sq(min(abs(z),x))",
+       "coeff": 2
+      }
+     ]
+    },
+    "random_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 2,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "interpolationCorrect": 1,
+     "gridAgreement961": null,
+     "evaluations": 622800,
+     "wallMs": 129,
+     "program": [
+      {
+       "render": "((1+1)+z)",
+       "coeff": -2
+      },
+      {
+       "render": "((1+z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "(max(1,z)+x)",
+       "coeff": -2
+      },
+      {
+       "render": "min((x+x),x)",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      }
+     ]
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 1654884,
+     "wallMs": 49,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       -1,
+       2,
+       -3,
+       -3,
+       -5
+      ]
+     }
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 36,
+     "wallMs": 0,
+     "program": null
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "heldOutCorrect": 2,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 2,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 2880,
+     "wallMs": 0,
+     "program": null
+    },
+    "shuffled_reuse": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 600336,
+     "wallMs": 137,
+     "program": [
+      {
+       "render": "((1+1)+1)",
+       "coeff": 1
+      },
+      {
+       "render": "((1+1)-x)",
+       "coeff": 2
+      },
+      {
+       "render": "((1+x)+x)",
+       "coeff": 2
+      },
+      {
+       "render": "((x+z)-1)",
+       "coeff": 1
+      },
+      {
+       "render": "1",
+       "coeff": 3
+      }
+     ]
+    },
+    "empty_reuse": {
+     "status": "no_examples",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 0,
+     "wallMs": 0,
+     "program": null
+    },
+    "llm_assisted": {
+     "status": "NOT_RUN",
+     "reason": "no-spending boundary; never simulated"
+    }
+   }
+  },
+  {
+   "seed": 20262805,
+   "pair": [
+    "abs_bilinear",
+    "quartic_interaction"
+   ],
+   "coeffs": [
+    [
+     -1,
+     2
+    ],
+    [
+     -2,
+     -1
+    ]
+   ],
+   "constant": -5,
+   "truthTerms": [
+    {
+     "render": "(abs(x)*z)",
+     "coeff": -1
+    },
+    {
+     "render": "(abs(z)*x)",
+     "coeff": 2
+    },
+    {
+     "render": "sq((x*z))",
+     "coeff": -2
+    },
+    {
+     "render": "(x*z)",
+     "coeff": -1
+    },
+    {
+     "render": "1",
+     "coeff": -5
+    }
+   ],
+   "representableInReuseLibrary": true,
+   "overlap": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 100755,
+    "pass": true
+   },
+   "arms": {
+    "reuse": {
+     "status": "exact",
+     "abstain": false,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "interpolationCorrect": 16,
+     "gridAgreement961": 961,
+     "evaluations": 623189,
+     "wallMs": 130,
+     "program": [
+      {
+       "render": "(abs(x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": 2
+      },
+      {
+       "render": "(x*z)",
+       "coeff": -1
+      },
+      {
+       "render": "1",
+       "coeff": -5
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": -2
+      }
+     ]
+    },
+    "fresh": {
+     "status": "exact",
+     "abstain": false,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "interpolationCorrect": 16,
+     "gridAgreement961": 961,
+     "evaluations": 16086273,
+     "wallMs": 6699,
+     "program": [
+      {
+       "render": "((x*z)+1)",
+       "coeff": -1
+      },
+      {
+       "render": "(abs(x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": 2
+      },
+      {
+       "render": "sq((1+1))",
+       "coeff": -1
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": -2
+      }
+     ]
+    },
+    "wrong_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 1406772,
+     "wallMs": 364,
+     "program": [
+      {
+       "render": "sq((abs(x)+x))",
+       "coeff": -2
+      },
+      {
+       "render": "sq((abs(z)-x))",
+       "coeff": -2
+      },
+      {
+       "render": "sq((x+x))",
+       "coeff": -2
+      },
+      {
+       "render": "sq((x+z))",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(sq(x),z))",
+       "coeff": -2
+      }
+     ]
+    },
+    "random_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 621072,
+     "wallMs": 128,
+     "program": [
+      {
+       "render": "(1+abs(x))",
+       "coeff": -2
+      },
+      {
+       "render": "abs((1-abs(x)))",
+       "coeff": -2
+      },
+      {
+       "render": "max(sq(z),x)",
+       "coeff": -2
+      },
+      {
+       "render": "min((z-x),x)",
+       "coeff": 2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": -2
+      }
+     ]
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 2,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 2,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 1654884,
+     "wallMs": 50,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       -2,
+       -2,
+       0,
+       2,
+       -5
+      ]
+     }
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 36,
+     "wallMs": 0,
+     "program": null
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "heldOutCorrect": 4,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 2,
+     "interpolationCorrect": 2,
+     "gridAgreement961": null,
+     "evaluations": 2880,
+     "wallMs": 0,
+     "program": null
+    },
+    "shuffled_reuse": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 595584,
+     "wallMs": 129,
+     "program": [
+      {
+       "render": "((1+1)+1)",
+       "coeff": -2
+      },
+      {
+       "render": "((1+1)-x)",
+       "coeff": -2
+      },
+      {
+       "render": "((1+x)+x)",
+       "coeff": -1
+      },
+      {
+       "render": "1",
+       "coeff": -5
+      },
+      {
+       "render": "z",
+       "coeff": -2
+      }
+     ]
+    },
+    "empty_reuse": {
+     "status": "no_examples",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 0,
+     "wallMs": 0,
+     "program": null
+    },
+    "llm_assisted": {
+     "status": "NOT_RUN",
+     "reason": "no-spending boundary; never simulated"
+    }
+   }
+  },
+  {
+   "seed": 20262806,
+   "pair": [
+    "maxmin_square",
+    "quartic_interaction"
+   ],
+   "coeffs": [
+    [
+     -2,
+     1
+    ],
+    [
+     2,
+     1
+    ]
+   ],
+   "constant": 1,
+   "truthTerms": [
+    {
+     "render": "sq(max(x,z))",
+     "coeff": -2
+    },
+    {
+     "render": "sq(min(x,z))",
+     "coeff": 1
+    },
+    {
+     "render": "sq((x*z))",
+     "coeff": 2
+    },
+    {
+     "render": "(x*z)",
+     "coeff": 1
+    },
+    {
+     "render": "1",
+     "coeff": 1
+    }
+   ],
+   "representableInReuseLibrary": false,
+   "overlap": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 100346,
+    "pass": true
+   },
+   "arms": {
+    "reuse": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 619992,
+     "wallMs": 143,
+     "program": [
+      {
+       "render": "((1+1)+1)",
+       "coeff": -2
+      },
+      {
+       "render": "((1+x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "((1+x)+x)",
+       "coeff": -2
+      },
+      {
+       "render": "((x*z)-z)",
+       "coeff": 2
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": 2
+      }
+     ]
+    },
+    "fresh": {
+     "status": "exact",
+     "abstain": false,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "interpolationCorrect": 16,
+     "gridAgreement961": 961,
+     "evaluations": 12154966,
+     "wallMs": 4835,
+     "program": [
+      {
+       "render": "((x*z)+1)",
+       "coeff": 1
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": 2
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 1
+      }
+     ]
+    },
+    "wrong_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 1407204,
+     "wallMs": 398,
+     "program": [
+      {
+       "render": "sq((abs(z)-x))",
+       "coeff": 2
+      },
+      {
+       "render": "sq((x+x))",
+       "coeff": 2
+      },
+      {
+       "render": "sq((x+z))",
+       "coeff": 2
+      },
+      {
+       "render": "sq(min(abs(z),x))",
+       "coeff": 2
+      },
+      {
+       "render": "sq(min(sq(x),z))",
+       "coeff": 2
+      }
+     ]
+    },
+    "random_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 621936,
+     "wallMs": 219,
+     "program": [
+      {
+       "render": "((1+z)*x)",
+       "coeff": 2
+      },
+      {
+       "render": "(1+abs(x))",
+       "coeff": 2
+      },
+      {
+       "render": "(abs(x)-x)",
+       "coeff": 2
+      },
+      {
+       "render": "max(sq(z),x)",
+       "coeff": 2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      }
+     ]
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 1,
+     "gridAgreement961": null,
+     "evaluations": 1654884,
+     "wallMs": 77,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       2,
+       -3,
+       -3,
+       5
+      ]
+     }
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 36,
+     "wallMs": 0,
+     "program": null
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 2880,
+     "wallMs": 0,
+     "program": null
+    },
+    "shuffled_reuse": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 597960,
+     "wallMs": 131,
+     "program": [
+      {
+       "render": "((1+1)+1)",
+       "coeff": 2
+      },
+      {
+       "render": "((1+1)-x)",
+       "coeff": 2
+      },
+      {
+       "render": "((x+z)-1)",
+       "coeff": -2
+      },
+      {
+       "render": "((z-1)-x)",
+       "coeff": -2
+      },
+      {
+       "render": "1",
+       "coeff": 5
+      }
+     ]
+    },
+    "empty_reuse": {
+     "status": "no_examples",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 0,
+     "wallMs": 0,
+     "program": null
+    },
+    "llm_assisted": {
+     "status": "NOT_RUN",
+     "reason": "no-spending boundary; never simulated"
+    }
+   }
+  },
+  {
+   "seed": 20262807,
+   "pair": [
+    "cubic_mixed",
+    "abs_bilinear"
+   ],
+   "coeffs": [
+    [
+     -2,
+     2
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "constant": 0,
+   "truthTerms": [
+    {
+     "render": "(sq(x)*z)",
+     "coeff": -2
+    },
+    {
+     "render": "(sq(z)*x)",
+     "coeff": 2
+    },
+    {
+     "render": "(abs(x)*z)",
+     "coeff": 1
+    },
+    {
+     "render": "(abs(z)*x)",
+     "coeff": 1
+    },
+    {
+     "render": "1",
+     "coeff": 0
+    }
+   ],
+   "representableInReuseLibrary": true,
+   "overlap": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 13410,
+    "pass": true
+   },
+   "arms": {
+    "reuse": {
+     "status": "exact",
+     "abstain": false,
+     "heldOutCorrect": 40,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 24,
+     "interpolationCorrect": 16,
+     "gridAgreement961": 961,
+     "evaluations": 481732,
+     "wallMs": 94,
+     "program": [
+      {
+       "render": "(abs(x)*z)",
+       "coeff": 1
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": 2
+      }
+     ]
+    },
+    "fresh": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 16085106,
+     "wallMs": 6892,
+     "program": [
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": 2
+      },
+      {
+       "render": "abs((abs(x)+z))",
+       "coeff": 1
+      },
+      {
+       "render": "abs((abs(z)-x))",
+       "coeff": -2
+      },
+      {
+       "render": "max((x+z),z)",
+       "coeff": 2
+      }
+     ]
+    },
+    "wrong_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 1,
+     "gridAgreement961": null,
+     "evaluations": 1404612,
+     "wallMs": 369,
+     "program": [
+      {
+       "render": "(max(1,x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(min(x,z)*z)",
+       "coeff": 2
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": 2
+      },
+      {
+       "render": "sq((abs(z)+z))",
+       "coeff": -1
+      },
+      {
+       "render": "sq(min(sq(x),z))",
+       "coeff": 2
+      }
+     ]
+    },
+    "random_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 622800,
+     "wallMs": 176,
+     "program": [
+      {
+       "render": "((1+1)+z)",
+       "coeff": -2
+      },
+      {
+       "render": "((1+z)*x)",
+       "coeff": -2
+      },
+      {
+       "render": "(sq(x)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "max(sq(z),x)",
+       "coeff": 2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      }
+     ]
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 1,
+     "gridAgreement961": null,
+     "evaluations": 1654884,
+     "wallMs": 54,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       2,
+       3,
+       -3,
+       -5
+      ]
+     }
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "heldOutCorrect": 4,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "interpolationCorrect": 3,
+     "gridAgreement961": null,
+     "evaluations": 36,
+     "wallMs": 0,
+     "program": null
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "heldOutCorrect": 2,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 2,
+     "gridAgreement961": null,
+     "evaluations": 2880,
+     "wallMs": 0,
+     "program": null
+    },
+    "shuffled_reuse": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 613512,
+     "wallMs": 156,
+     "program": [
+      {
+       "render": "((1+1)+1)",
+       "coeff": 2
+      },
+      {
+       "render": "((1+1)-x)",
+       "coeff": 2
+      },
+      {
+       "render": "((x*z)-z)",
+       "coeff": -2
+      },
+      {
+       "render": "((z-1)-x)",
+       "coeff": 2
+      },
+      {
+       "render": "z",
+       "coeff": 2
+      }
+     ]
+    },
+    "empty_reuse": {
+     "status": "no_examples",
+     "abstain": true,
+     "heldOutCorrect": 4,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "interpolationCorrect": 3,
+     "gridAgreement961": null,
+     "evaluations": 0,
+     "wallMs": 0,
+     "program": null
+    },
+    "llm_assisted": {
+     "status": "NOT_RUN",
+     "reason": "no-spending boundary; never simulated"
+    }
+   }
+  },
+  {
+   "seed": 20262808,
+   "pair": [
+    "abs_bilinear",
+    "quartic_interaction"
+   ],
+   "coeffs": [
+    [
+     1,
+     1
+    ],
+    [
+     -2,
+     1
+    ]
+   ],
+   "constant": -3,
+   "truthTerms": [
+    {
+     "render": "(abs(x)*z)",
+     "coeff": 1
+    },
+    {
+     "render": "(abs(z)*x)",
+     "coeff": 1
+    },
+    {
+     "render": "sq((x*z))",
+     "coeff": -2
+    },
+    {
+     "render": "(x*z)",
+     "coeff": 1
+    },
+    {
+     "render": "1",
+     "coeff": -3
+    }
+   ],
+   "representableInReuseLibrary": true,
+   "overlap": 0,
+   "certificate": {
+    "programsEnumerated": 45969,
+    "matchingPrograms": 0,
+    "minMaxAbsDiff": 100573,
+    "pass": true
+   },
+   "arms": {
+    "reuse": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 618048,
+     "wallMs": 142,
+     "program": [
+      {
+       "render": "((1+1)+1)",
+       "coeff": -1
+      },
+      {
+       "render": "((1+x)*z)",
+       "coeff": 1
+      },
+      {
+       "render": "(abs(x)*z)",
+       "coeff": 1
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": -2
+      }
+     ]
+    },
+    "fresh": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 20,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 13,
+     "interpolationCorrect": 7,
+     "gridAgreement961": null,
+     "evaluations": 16084458,
+     "wallMs": 6882,
+     "program": [
+      {
+       "render": "(abs(x)*z)",
+       "coeff": 1
+      },
+      {
+       "render": "(max(1,z)*x)",
+       "coeff": 2
+      },
+      {
+       "render": "max((x-z),1)",
+       "coeff": -1
+      },
+      {
+       "render": "min(1,max(x,z))",
+       "coeff": -2
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": -2
+      }
+     ]
+    },
+    "wrong_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 1406772,
+     "wallMs": 354,
+     "program": [
+      {
+       "render": "(sq(z)*x)",
+       "coeff": 2
+      },
+      {
+       "render": "sq((abs(z)-x))",
+       "coeff": -2
+      },
+      {
+       "render": "sq((x+x))",
+       "coeff": -2
+      },
+      {
+       "render": "sq((x+z))",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(sq(x),z))",
+       "coeff": -2
+      }
+     ]
+    },
+    "random_library": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 621288,
+     "wallMs": 129,
+     "program": [
+      {
+       "render": "((1+z)*x)",
+       "coeff": -2
+      },
+      {
+       "render": "(1+abs(x))",
+       "coeff": -2
+      },
+      {
+       "render": "(abs(x)-x)",
+       "coeff": -2
+      },
+      {
+       "render": "max(sq(z),x)",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": -2
+      }
+     ]
+    },
+    "supplied_exhaustive": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 1,
+     "gridAgreement961": null,
+     "evaluations": 1654884,
+     "wallMs": 53,
+     "program": {
+      "family": "quadratic",
+      "params": [
+       -2,
+       -2,
+       1,
+       3,
+       -4
+      ]
+     }
+    },
+    "retrieval_only": {
+     "status": "retrieval",
+     "abstain": null,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 36,
+     "wallMs": 0,
+     "program": null
+    },
+    "memorization_nn": {
+     "status": "memorization",
+     "abstain": false,
+     "heldOutCorrect": 1,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 1,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 2880,
+     "wallMs": 0,
+     "program": null
+    },
+    "shuffled_reuse": {
+     "status": "no_exact_fit",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 596664,
+     "wallMs": 139,
+     "program": [
+      {
+       "render": "((1+1)+1)",
+       "coeff": -2
+      },
+      {
+       "render": "((1+1)-x)",
+       "coeff": -2
+      },
+      {
+       "render": "(abs(x)*z)",
+       "coeff": 1
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": -1
+      },
+      {
+       "render": "1",
+       "coeff": -5
+      }
+     ]
+    },
+    "empty_reuse": {
+     "status": "no_examples",
+     "abstain": true,
+     "heldOutCorrect": 0,
+     "heldOutTotal": 40,
+     "extrapolationCorrect": 0,
+     "interpolationCorrect": 0,
+     "gridAgreement961": null,
+     "evaluations": 0,
+     "wallMs": 0,
+     "program": null
+    },
+    "llm_assisted": {
+     "status": "NOT_RUN",
+     "reason": "no-spending boundary; never simulated"
+    }
+   }
+  }
+ ],
+ "gate": {
+  "phaseAExact": 5,
+  "phaseAExactAtLeast5": true,
+  "certificatesPass": true,
+  "overlapZero": true,
+  "suppliedAbstains8": true,
+  "shuffledAbstainsAtLeast7": true,
+  "shuffledMeanAcc": 0.003125,
+  "emptyMaxHeldOut": 4,
+  "pass": false
+ },
+ "acceptance": {
+  "reuseSolved": 4,
+  "freshSolved": 4,
+  "wrongSolved": 0,
+  "randomSolved": 0,
+  "reuseMinusFresh": 0,
+  "controlMeanAcc": {
+   "supplied": 0.024999999999999998,
+   "retrieval": 0.0125,
+   "memorization": 0.037500000000000006,
+   "fresh": 0.696875,
+   "wrong": 0.015625,
+   "random": 0.00625,
+   "reuse": 0.5062500000000001
+  },
+  "falseAcceptance": {
+   "reuse": 0,
+   "fresh": 0,
+   "wrong_library": 0,
+   "random_library": 0
+  },
+  "pass": false
+ },
+ "label": "NOT VERIFIED as scoped"
+}
