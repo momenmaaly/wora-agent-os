@@ -1102,6 +1102,24 @@ export interface ActiveDiscriminationOptions {
    * acquisition-square-only variant.
    */
   poolBound?: number;
+  /**
+   * Probe selection protocol. Default 'summed' preserves the
+   * registered mechanism exactly (summed-disagreement greedy,
+   * Chebyshev >= 3, budget 8). 'octant-adaptive' is the
+   * square-pool repair v3 protocol
+   * (docs/SQUARE_POOL_REPAIR_V3_PREREG.md, frozen before this
+   * code; prereg sha256 1875fe0229070a788113ffd0134b3c6f81d387
+   * f00aec0efd83f1606e7158d64e, 17295 bytes; landed alone as
+   * 34380f3): round 1 spends 8 probes, one per octant
+   * (x >= 0, z >= 0, x >= z), highest summed disagreement in
+   * the octant; if any round-1 probe has absError > 0 under
+   * the clean oracle, round 2 spends up to 8 additional
+   * counted probes in the erroneous octant(s). Final accept
+   * requires 8 or 16 probes and probeMeanAbsError <= 0.5,
+   * tolerance unchanged. The adaptive mean is a regional
+   * falsification statistic, not a global error estimate.
+   */
+  probeSelection?: 'summed' | 'octant-adaptive';
 }
 
 export interface ActiveDiscriminationResult extends SignatureGradedInductionResult {
@@ -1117,6 +1135,18 @@ export interface ActiveDiscriminationResult extends SignatureGradedInductionResu
   rivalSignatureEvaluations: number;
   probeSelectionEvaluations: number;
   activeSortComparisons: number;
+  /** Selection protocol used ('summed' default, or v3 octant-adaptive). */
+  probeSelection: 'summed' | 'octant-adaptive';
+  /** Round-1 probes spent (8 for octant-adaptive, else probes spent). */
+  probeRound1Count: number;
+  /** Octant-adaptive round 2 triggered by a round-1 probe error. */
+  probeFollowupTriggered: boolean;
+  /** Round-2 follow-up probes spent (0 unless triggered). */
+  probeFollowupCount: number;
+  /** Probes filled from outside their registered region (pool exhaustion). */
+  probeFillCount: number;
+  /** Mean abs error over round-1 probes only, null if none spent. */
+  round1ProbeMeanAbsError: number | null;
   /** Stage-1 evaluations + all counted stage-2 evaluations. */
   activeEvaluations: number;
   finalAccept: boolean;
@@ -1146,6 +1176,10 @@ export function induceProgramActiveDiscrimination(
   if (!Number.isInteger(poolBound) || poolBound < 0) {
     throw new Error('poolBound must be a non-negative integer');
   }
+  const probeSelection = options.probeSelection ?? 'summed';
+  if (probeSelection !== 'summed' && probeSelection !== 'octant-adaptive') {
+    throw new Error("probeSelection must be 'summed' or 'octant-adaptive'");
+  }
   const stage1 = induceProgramSignatureGraded(examples);
   const base: ActiveDiscriminationResult = {
     ...stage1,
@@ -1161,6 +1195,12 @@ export function induceProgramActiveDiscrimination(
     rivalSignatureEvaluations: 0,
     probeSelectionEvaluations: 0,
     activeSortComparisons: 0,
+    probeSelection,
+    probeRound1Count: 0,
+    probeFollowupTriggered: false,
+    probeFollowupCount: 0,
+    probeFillCount: 0,
+    round1ProbeMeanAbsError: null,
     activeEvaluations: stage1.evaluations,
     finalAccept: false,
   };
@@ -1224,23 +1264,10 @@ export function induceProgramActiveDiscrimination(
     if (u.x !== v.x) return u.x - v.x;
     return u.z - v.z;
   });
-  const selected: Array<{ x: number; z: number; score: number }> = [];
-  for (const point of pool) {
-    if (selected.length >= ACTIVE_PROBE_BUDGET) break;
-    const diverse = selected.every(
-      (s) => Math.max(Math.abs(s.x - point.x), Math.abs(s.z - point.z))
-        >= ACTIVE_PROBE_MIN_CHEBYSHEV,
-    );
-    if (diverse) selected.push(point);
-  }
-  if (selected.length < ACTIVE_PROBE_BUDGET) {
-    for (const point of pool) {
-      if (selected.length >= ACTIVE_PROBE_BUDGET) break;
-      if (!selected.includes(point)) selected.push(point);
-    }
-  }
-
-  const probes: ActiveProbeRecord[] = selected.map((point) => {
+  type PoolPoint = { x: number; z: number; score: number };
+  const octantOf = (point: PoolPoint): string =>
+    `${point.x >= 0 ? 1 : 0}${point.z >= 0 ? 1 : 0}${point.x >= point.z ? 1 : 0}`;
+  const queryProbe = (point: PoolPoint): ActiveProbeRecord => {
     const acceptedPrediction = predictProgram(stage1.program, point.x, point.z);
     const oracleAnswer = oracle(point.x, point.z);
     return {
@@ -1251,10 +1278,97 @@ export function induceProgramActiveDiscrimination(
       oracleAnswer,
       absError: Math.abs(oracleAnswer - acceptedPrediction),
     };
-  });
+  };
+
+  let probes: ActiveProbeRecord[];
+  let probeRound1Count: number;
+  let probeFollowupTriggered = false;
+  let probeFollowupCount = 0;
+  let probeFillCount = 0;
+  let round1ProbeMeanAbsError: number | null;
+  if (probeSelection === 'octant-adaptive') {
+    // Round 1: one probe per octant, highest summed score in
+    // the octant (pool is score-sorted); fill globally only
+    // when an octant has no pool point.
+    const round1: PoolPoint[] = [];
+    const seenOctants = new Set<string>();
+    for (const point of pool) {
+      if (round1.length >= ACTIVE_PROBE_BUDGET) break;
+      const octant = octantOf(point);
+      if (seenOctants.has(octant)) continue;
+      seenOctants.add(octant);
+      round1.push(point);
+    }
+    if (round1.length < ACTIVE_PROBE_BUDGET) {
+      for (const point of pool) {
+        if (round1.length >= ACTIVE_PROBE_BUDGET) break;
+        if (!round1.includes(point)) {
+          round1.push(point);
+          probeFillCount += 1;
+        }
+      }
+    }
+    probes = round1.map(queryProbe);
+    probeRound1Count = probes.length;
+    round1ProbeMeanAbsError = probes.length
+      ? probes.reduce((sum, p) => sum + p.absError, 0) / probes.length
+      : null;
+    // Round 2: same-octant follow-up on any round-1 error,
+    // reusing round-1 pool scores (no new selection
+    // evaluations); fill globally only on exhaustion.
+    const erroneousOctants = new Set<string>();
+    probes.forEach((probe, i) => {
+      if (probe.absError > 0) erroneousOctants.add(octantOf(round1[i]!));
+    });
+    if (erroneousOctants.size > 0) {
+      probeFollowupTriggered = true;
+      const remaining = pool.filter((point) => !round1.includes(point));
+      const followup: PoolPoint[] = [];
+      for (const point of remaining) {
+        if (followup.length >= ACTIVE_PROBE_BUDGET) break;
+        if (erroneousOctants.has(octantOf(point))) followup.push(point);
+      }
+      if (followup.length < ACTIVE_PROBE_BUDGET) {
+        for (const point of remaining) {
+          if (followup.length >= ACTIVE_PROBE_BUDGET) break;
+          if (!followup.includes(point)) {
+            followup.push(point);
+            probeFillCount += 1;
+          }
+        }
+      }
+      probeFollowupCount = followup.length;
+      probes = [...probes, ...followup.map(queryProbe)];
+    }
+  } else {
+    const selected: PoolPoint[] = [];
+    for (const point of pool) {
+      if (selected.length >= ACTIVE_PROBE_BUDGET) break;
+      const diverse = selected.every(
+        (s) => Math.max(Math.abs(s.x - point.x), Math.abs(s.z - point.z))
+          >= ACTIVE_PROBE_MIN_CHEBYSHEV,
+      );
+      if (diverse) selected.push(point);
+    }
+    if (selected.length < ACTIVE_PROBE_BUDGET) {
+      for (const point of pool) {
+        if (selected.length >= ACTIVE_PROBE_BUDGET) break;
+        if (!selected.includes(point)) selected.push(point);
+      }
+    }
+    probes = selected.map(queryProbe);
+    probeRound1Count = probes.length;
+    round1ProbeMeanAbsError = probes.length
+      ? probes.reduce((sum, p) => sum + p.absError, 0) / probes.length
+      : null;
+  }
   const probeMeanAbsError = probes.length
     ? probes.reduce((sum, p) => sum + p.absError, 0) / probes.length
     : null;
+  const probeCountOk = probeSelection === 'octant-adaptive'
+    ? (probes.length === ACTIVE_PROBE_BUDGET
+      || probes.length === 2 * ACTIVE_PROBE_BUDGET)
+    : probes.length === ACTIVE_PROBE_BUDGET;
   return {
     ...base,
     rivals,
@@ -1267,9 +1381,15 @@ export function induceProgramActiveDiscrimination(
     rivalSignatureEvaluations,
     probeSelectionEvaluations,
     activeSortComparisons,
+    probeSelection,
+    probeRound1Count,
+    probeFollowupTriggered,
+    probeFollowupCount,
+    probeFillCount,
+    round1ProbeMeanAbsError,
     activeEvaluations: stage1.evaluations + rivalSearchEvaluations
       + rivalSignatureEvaluations + probeSelectionEvaluations,
-    finalAccept: probes.length === ACTIVE_PROBE_BUDGET
+    finalAccept: probeCountOk
       && probeMeanAbsError !== null
       && probeMeanAbsError <= ACTIVE_PROBE_TOLERANCE,
   };

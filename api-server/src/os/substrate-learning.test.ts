@@ -467,3 +467,96 @@ test('active discrimination poolBound restricts probes, default unchanged', () =
     /poolBound/,
   );
 });
+
+test('octant-adaptive probing covers octants, follows up on error only', () => {
+  const truth: InducedProgram = { family: 'gated', params: [3, 2, -2, 2] };
+  const examples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) {
+      examples.push({ x, z, y: predictProgram(truth, x, z) });
+    }
+  }
+  const octantOf = (x: number, z: number): string =>
+    `${x >= 0 ? 1 : 0}${z >= 0 ? 1 : 0}${x >= z ? 1 : 0}`;
+  // Clean oracle equal to the accepted program: round 1 exact,
+  // no follow-up spend, one probe per octant inside the square.
+  let cleanCalls = 0;
+  const clean = induceProgramActiveDiscrimination(
+    examples,
+    (x, z) => { cleanCalls += 1; return predictProgram(truth, x, z); },
+    [],
+    { poolBound: 6, probeSelection: 'octant-adaptive' },
+  );
+  assert.equal(clean.probeSelection, 'octant-adaptive');
+  assert.equal(clean.signatureGradedAccept, true);
+  assert.equal(clean.probeRound1Count, 8);
+  assert.equal(clean.probeFollowupTriggered, false);
+  assert.equal(clean.probeFollowupCount, 0);
+  assert.equal(clean.oracleQueries, 8);
+  assert.equal(cleanCalls, 8);
+  assert.equal(clean.round1ProbeMeanAbsError, 0);
+  assert.equal(clean.probeMeanAbsError, 0);
+  assert.equal(clean.finalAccept, true);
+  // Two octants are geometrically empty (x >= 0, z < 0, x < z and
+  // x < 0, z >= 0, x >= z), so round 1 covers 6 octants and
+  // fills the remaining 2 slots by summed score.
+  assert.equal(new Set(clean.probes.map((p) => octantOf(p.x, p.z))).size, 6);
+  assert.equal(clean.probeFillCount, 2);
+  for (const probe of clean.probes) {
+    assert.ok(Math.abs(probe.x) <= 6 && Math.abs(probe.z) <= 6);
+  }
+  // Oracle is a step_select truth the gated program only
+  // near-fits: a round-1 error triggers same-octant follow-up.
+  const stepTruth = (x: number, z: number): number =>
+    (x >= z ? 3 * x : 2 * z) - 2 * Math.min(x, z) + 2;
+  let stepCalls = 0;
+  const stepped = induceProgramActiveDiscrimination(
+    examples,
+    (x, z) => { stepCalls += 1; return stepTruth(x, z); },
+    [],
+    { poolBound: 6, probeSelection: 'octant-adaptive' },
+  );
+  assert.equal(stepped.signatureGradedAccept, true);
+  assert.ok((stepped.round1ProbeMeanAbsError ?? 0) > 0);
+  assert.equal(stepped.probeFollowupTriggered, true);
+  assert.equal(stepped.probeFollowupCount, 8);
+  assert.equal(stepped.oracleQueries, 16);
+  assert.equal(stepCalls, 16);
+  const erroneousOctants = new Set(
+    stepped.probes.slice(0, 8).filter((p) => p.absError > 0)
+      .map((p) => octantOf(p.x, p.z)),
+  );
+  assert.ok(erroneousOctants.size >= 1);
+  if (stepped.probeFillCount === 0) {
+    for (const probe of stepped.probes.slice(8)) {
+      assert.ok(erroneousOctants.has(octantOf(probe.x, probe.z)));
+    }
+  }
+  assert.equal(
+    stepped.finalAccept,
+    stepped.probeMeanAbsError !== null && stepped.probeMeanAbsError <= 0.5,
+  );
+  assert.equal(
+    stepped.activeEvaluations,
+    stepped.evaluations + stepped.rivalSearchEvaluations
+      + stepped.rivalSignatureEvaluations + stepped.probeSelectionEvaluations,
+  );
+  // Default selection is unchanged and equals explicit 'summed'.
+  const oracle = (x: number, z: number) => predictProgram(truth, x, z);
+  const dflt = induceProgramActiveDiscrimination(examples, oracle, [], { poolBound: 6 });
+  const summed = induceProgramActiveDiscrimination(
+    examples, oracle, [], { poolBound: 6, probeSelection: 'summed' },
+  );
+  assert.equal(dflt.probeSelection, 'summed');
+  assert.deepEqual(
+    dflt.probes.map((p) => [p.x, p.z]),
+    summed.probes.map((p) => [p.x, p.z]),
+  );
+  assert.equal(dflt.probeFollowupTriggered, false);
+  assert.throws(
+    () => induceProgramActiveDiscrimination(
+      examples, oracle, [], { probeSelection: 'bogus' as never },
+    ),
+    /probeSelection/,
+  );
+});
