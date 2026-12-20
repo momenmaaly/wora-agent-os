@@ -88,4 +88,7 @@ the accounting disclosure; not a re-verification, not
 activation. Measured use gated on Instinct items 11-21 +
 momen merge decision (PR #74 high-risk, no merge on Pax
 authority). Rollback: revert the port commit; flag-off
-behaviour identical either way. Instinct item22.
+behaviour identical either way. Instinct item23 (the
+preregistration said item22; the parallel sprint B/C design
+package was filed as item22 first, so this package is item23
+to avoid a numbering collision).
