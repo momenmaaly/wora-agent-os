@@ -130,3 +130,35 @@ acquisition/native learning remain separate, general native
 learning NOT VERIFIED. Measured use gated on Instinct items
 11-20 + momen merge decision. Rollback: revert this commit;
 flag-off behaviour unchanged either way.
+
+## Variant A paths ported: integrated entry is B as a whole (2026-12-20)
+
+OOG near-fit incidence on a disjoint domain
+(`wora-oog-nearfit-incidence-v1`, 4096/family, 16384 stage-1
+searches, stage-1/truth only): trigger 0/16384 Wilson95
+[0, 0.000234], per family 0/4096 each; margin-0 minimum
+totalAbsError 37 vs trigger threshold 18. Too low to
+exercise (about 12,800 OOG tasks to expect 3 triggers at the
+upper rate), not a structural-zero proof; no fresh falsifier
+run, OOG near-fit stays unexercised. Prereg
+`docs/OOG_NEARFIT_INCIDENCE_A_PATH_PORT_PREREG.md` landed
+alone 8a43fa8; evidence
+`docs/OOG_NEARFIT_INCIDENCE_A_PATH_PORT_EVIDENCE.md`.
+
+Append-only `induceProgramAcceptanceB` (existing entries
+unmodified) now backs `evaluateProgramAcceptance` behind the
+same default-off flag: S3 octant-adaptive probing on stage-1
+acceptance (max 16 queries), exact-ambiguity trigger, and
+the near-fit trigger, all pools [-6,6]^2; legacy
+`options.poolBound` retained and ignored. Recorded B cases
+mirror exactly (clean idx60 ambiguity probes/survivor; OOG
+idx69 16 octant probes, probeMeanAbsError 0.4375, the one
+known B OOG false acceptance pinned; noisy idx22 near-fit
+unchanged). Flag-off equivalence test-proven; flag-on shadow
+counted only (ambiguity/octant-followup counters added),
+nothing stored as learned, planner shadow dormant, no
+merge/activation/deployment. No label upgrade: B PARTIALLY
+VERIFIED scoped as registered, general native learning NOT
+VERIFIED. Measured use gated on Instinct items 11-21 + momen
+merge decision. Rollback: revert the port commit; flag-off
+behaviour unchanged either way.

@@ -106,11 +106,13 @@ test('acceptance stack flag-off equivalence, flag-on shadow counted', () => {
   assert.equal(after.oracleQueries, before.oracleQueries + 8);
   assert.equal(after.acceptanceFinalAccepts, before.acceptanceFinalAccepts + 1);
   assert.equal(after.externalModelCalls, 0);
-  // Square-pool option reaches the mechanism through the entry.
+  // Variant B pool is fixed [-6,6]^2 as registered; the legacy
+  // poolBound option is retained for compatibility and ignored.
   const square = evaluateProgramAcceptance(
-    examples, oracle, [], ON, { poolBound: 6 },
+    examples, oracle, [], ON, { poolBound: 10 },
   );
   assert.ok(square !== null);
+  assert.equal(square.path, 'stage1_octant');
   assert.equal(square.probePoolBound, 6);
   for (const probe of square.probes) {
     assert.ok(Math.abs(probe.x) <= 6 && Math.abs(probe.z) <= 6);
@@ -179,5 +181,45 @@ test('near-fit acceptance flag-off equivalence, flag-on shadow counted', () => {
   assert.equal(after.oracleQueries, before.oracleQueries + 8);
   assert.equal(after.acceptanceNearFitTriggers, before.acceptanceNearFitTriggers + 1);
   assert.equal(after.acceptanceNearFitAccepts, before.acceptanceNearFitAccepts + 1);
+  assert.equal(after.externalModelCalls, 0);
+});
+
+test('exact-ambiguity acceptance flag-off equivalence, flag-on counted', () => {
+  // Modular wrap pair: [3,2,0,13,0] and truth [3,2,-1,13,1]
+  // agree except where (3x+2z) mod 13 = 0; acquisition avoids
+  // those inputs, so stage 1 abstains ambiguous_exact_fits.
+  const ambiguityTruth = (x: number, z: number) =>
+    ((3 * x + 2 * z - 1) % 13 + 13) % 13 + 1;
+  const ambiguityExamples: RelationshipExample[] = [];
+  for (let x = -4; x <= 4; x += 1) {
+    for (let z = -4; z <= 4; z += 1) {
+      if (((3 * x + 2 * z) % 13 + 13) % 13 === 0) continue;
+      ambiguityExamples.push({ x, z, y: ambiguityTruth(x, z) });
+    }
+  }
+  let oracleCalls = 0;
+  const oracle = (x: number, z: number) => {
+    oracleCalls += 1;
+    return ambiguityTruth(x, z);
+  };
+  const before = cognitiveLoopCounters();
+  assert.equal(
+    evaluateProgramAcceptance(ambiguityExamples, oracle, [], OFF), null,
+  );
+  assert.equal(oracleCalls, 0);
+  assert.deepEqual(cognitiveLoopCounters(), before);
+  const report = evaluateProgramAcceptance(ambiguityExamples, oracle, [], ON);
+  assert.ok(report !== null);
+  assert.equal(report.path, 'exact_ambiguity');
+  assert.equal(report.ambiguityTriggered, true);
+  assert.equal(report.finalAccept, true);
+  assert.deepEqual(report.program, { family: 'modular', params: [3, 2, -1, 13, 1] });
+  assert.equal(report.oracleQueries, 8);
+  assert.equal(oracleCalls, 8);
+  const after = cognitiveLoopCounters();
+  assert.equal(after.acceptanceAmbiguityTriggers,
+    before.acceptanceAmbiguityTriggers + 1);
+  assert.equal(after.acceptanceAmbiguityAccepts,
+    before.acceptanceAmbiguityAccepts + 1);
   assert.equal(after.externalModelCalls, 0);
 });

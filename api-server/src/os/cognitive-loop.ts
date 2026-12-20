@@ -31,11 +31,11 @@
 import { SubstrateStore, emptyShadowReport } from './substrate.js';
 import type { SubstrateShadowReport } from './substrate.js';
 import {
-  induceProgram, induceProgramNearFitAmbiguity, predictProgram,
+  induceProgram, induceProgramAcceptanceB, predictProgram,
   readStoredProgram, readStoredProgramStatus, storeInducedProgram,
 } from './substrate-learning.js';
 import type {
-  ActiveDiscriminationOptions, NearFitAmbiguityResult,
+  AcceptanceBResult, ActiveDiscriminationOptions,
   RelationshipExample,
 } from './substrate-learning.js';
 
@@ -63,6 +63,9 @@ export interface CognitiveLoopCounters {
   acceptanceFinalAccepts: number;
   acceptanceNearFitTriggers: number;
   acceptanceNearFitAccepts: number;
+  acceptanceAmbiguityTriggers: number;
+  acceptanceAmbiguityAccepts: number;
+  acceptanceOctantFollowups: number;
 }
 
 export interface LearnOutcome {
@@ -86,6 +89,8 @@ const counters: CognitiveLoopCounters = {
   externalModelCalls: 0,
   acceptanceRuns: 0, oracleQueries: 0, acceptanceFinalAccepts: 0,
   acceptanceNearFitTriggers: 0, acceptanceNearFitAccepts: 0,
+  acceptanceAmbiguityTriggers: 0, acceptanceAmbiguityAccepts: 0,
+  acceptanceOctantFollowups: 0,
 };
 
 export function cognitiveLoopCounters(): Readonly<CognitiveLoopCounters> {
@@ -228,9 +233,17 @@ export function captureRuntimeExperience(
  * near-fit ambiguity trigger (item20, gate 448/448, OOG final
  * FA 1/80, clean 224/224, noisy 128/128 vs A 124/128, PARTIALLY
  * VERIFIED scoped as registered) is consolidated here behind the
- * same default-off flag, shadow counted only; the variant A
- * exact-ambiguity/octant paths are not ported, so no label
- * upgrade and general native learning NOT VERIFIED. Activation /
+ * same default-off flag, shadow counted only. The variant A
+ * exact-ambiguity and octant-adaptive S3 paths are now ported
+ * (prereg docs/OOG_NEARFIT_INCIDENCE_A_PATH_PORT_PREREG.md,
+ * landed alone 8a43fa8; OOG near-fit incidence 0/16384 on a
+ * disjoint domain, too low to exercise, so no fresh falsifier
+ * was run), making this entry variant B as a whole modulo the
+ * signature-accounting disclosure; still no label upgrade,
+ * OOG near-fit unexercised, and general native learning NOT
+ * VERIFIED. The options.poolBound parameter is retained for
+ * call compatibility and ignored: B's pool is fixed [-6,6]^2
+ * as registered. Activation /
  * measured runtime use remains gated on Instinct re-review
  * (items 11-20) and momen's merge decision; not activation.
  */
@@ -240,11 +253,10 @@ export function evaluateProgramAcceptance(
   excludedInputs: Array<{ x: number; z: number }> = [],
   env: NodeJS.ProcessEnv = process.env,
   options: ActiveDiscriminationOptions = {},
-): NearFitAmbiguityResult | null {
+): AcceptanceBResult | null {
   if (!cognitiveLoopEnabled(env)) return null;
-  const result = induceProgramNearFitAmbiguity(
-    examples, oracle, excludedInputs, options,
-  );
+  void options;
+  const result = induceProgramAcceptanceB(examples, oracle, excludedInputs);
   counters.acceptanceRuns += 1;
   counters.oracleQueries += result.oracleQueries;
   counters.evaluations += result.activeEvaluations;
@@ -252,6 +264,13 @@ export function evaluateProgramAcceptance(
   if (result.nearFitTriggered) {
     counters.acceptanceNearFitTriggers += 1;
     if (result.finalAccept) counters.acceptanceNearFitAccepts += 1;
+  }
+  if (result.ambiguityTriggered) {
+    counters.acceptanceAmbiguityTriggers += 1;
+    if (result.finalAccept) counters.acceptanceAmbiguityAccepts += 1;
+  }
+  if (result.probeFollowupTriggered) {
+    counters.acceptanceOctantFollowups += 1;
   }
   return result;
 }

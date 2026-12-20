@@ -1492,3 +1492,464 @@ export function induceProgramNearFitAmbiguity(
       && JSON.stringify(accepted) !== JSON.stringify(base.program),
   };
 }
+
+/**
+ * Variant B as a whole (mainline consolidation of the variant A
+ * paths; prereg docs/OOG_NEARFIT_INCIDENCE_A_PATH_PORT_PREREG.md,
+ * landed alone as 8a43fa8 before this code; B registered in
+ * docs/ACCEPTANCE_FALSIFIER_PREREG.md, prereg 6eb5136 on PR #69,
+ * evidence docs/ACCEPTANCE_FALSIFIER_EVIDENCE.md, gate 448/448,
+ * OOG final false acceptance 1/80, clean 224/224, noisy 128/128
+ * vs A 124/128, PARTIALLY VERIFIED scoped as registered, OOG
+ * near-fit unexercised 0/80 and 0/16384 in the disjoint
+ * incidence sample). Append-only: existing entries above are
+ * unmodified. Frozen stage 1 (induceProgramSignatureGraded).
+ * Stage-1 acceptance spends S3 octant-adaptive probes in
+ * [-6,6]^2 (round 1 one per octant by summed rival
+ * disagreement, same-octant follow-up up to 8 more iff a
+ * round-1 error > 0, max 16 counted queries, finalAccept iff
+ * probes in {8,16} and probeMeanAbsError <= 0.5, up to 4
+ * signature-distinct rivals). Exact-ambiguity and near-fit
+ * triggers each spend exactly 8 pair-separating probes in
+ * [-6,6]^2 and final-accept only a unique representative
+ * exactly consistent with every probe answer. Any other
+ * abstention spends zero probes. Acquisition and
+ * caller-excluded inputs are blocked from every pool.
+ * Accounting: search re-scores are counted; signature
+ * evaluations count every candidate actually signed here (the
+ * lab runner counted representatives only from precomputed
+ * signatures); outcomes and probe selection mirror the
+ * registered runner. Called only through the default-off
+ * WORA_COGNITIVE_LOOP acceptance entry; shadow only, no label
+ * upgrade, general native learning NOT VERIFIED.
+ */
+export const ACCEPTANCE_B_POOL_BOUND = 6;
+export const ACCEPTANCE_B_PROBE_BUDGET = 8;
+
+export type AcceptanceBResult = Omit<NearFitAmbiguityResult, 'path'> & {
+  path: 'stage1_octant' | 'exact_ambiguity' | 'near_fit' | 'abstain';
+  ambiguityTriggered: boolean;
+  ambiguityRepresentatives: InducedProgram[];
+  ambiguitySurvivors: InducedProgram[];
+  ambiguityReason: 'unique_survivor' | 'no_exact_signature_survives'
+    | 'unresolved_ambiguity' | 'not_triggered';
+  ambiguityPairsTotal: number;
+  ambiguityPairsSeparated: number;
+  ambiguitySearchEvaluations: number;
+  ambiguitySignatureEvaluations: number;
+  ambiguitySelectionEvaluations: number;
+  probeRound1Count: number;
+  probeFollowupTriggered: boolean;
+  probeFollowupCount: number;
+  probeFillCount: number;
+  round1ProbeMeanAbsError: number | null;
+};
+
+interface AcceptanceBScored {
+  program: InducedProgram;
+  index: number;
+  error: number;
+  complexity: number;
+}
+
+function acceptanceBRescore(
+  examples: RelationshipExample[],
+): { scored: AcceptanceBScored[]; searchEvaluations: number } {
+  let searchEvaluations = 0;
+  const scored = enumerateCandidates().map((program, index) => {
+    let error = 0;
+    for (const ex of examples) {
+      searchEvaluations += 1;
+      error += Math.abs(predictProgram(program, ex.x, ex.z) - ex.y);
+    }
+    return { program, index, error, complexity: programComplexity(program) };
+  });
+  return { scored, searchEvaluations };
+}
+
+function acceptanceBRepresentatives(
+  entries: AcceptanceBScored[],
+): { representatives: InducedProgram[]; signatureEvaluations: number } {
+  let signatureEvaluations = 0;
+  const bySignature = new Map<string, AcceptanceBScored>();
+  for (const entry of entries) {
+    const sig = probeGridSignature(entry.program);
+    signatureEvaluations += sig.evaluations;
+    const current = bySignature.get(sig.signature);
+    if (current === undefined
+      || entry.complexity < current.complexity
+      || (entry.complexity === current.complexity
+        && entry.index < current.index)) {
+      bySignature.set(sig.signature, entry);
+    }
+  }
+  const representatives = [...bySignature.values()]
+    .sort((u, v) => (u.complexity - v.complexity) || (u.index - v.index))
+    .map((entry) => entry.program);
+  return { representatives, signatureEvaluations };
+}
+
+function acceptanceBPairSeparating(
+  representatives: InducedProgram[],
+  examples: RelationshipExample[],
+  excludedInputs: Array<{ x: number; z: number }>,
+  oracle: (x: number, z: number) => number,
+  baseProgram: InducedProgram,
+): {
+  probes: NearFitProbeRecord[];
+  survivors: InducedProgram[];
+  pairsTotal: number;
+  pairsSeparated: number;
+  selectionEvaluations: number;
+  poolSize: number;
+} {
+  const blocked = new Set<string>();
+  for (const ex of examples) blocked.add(`${ex.x},${ex.z}`);
+  for (const ex of excludedInputs) blocked.add(`${ex.x},${ex.z}`);
+  const pool: Array<{ x: number; z: number }> = [];
+  for (let x = -ACCEPTANCE_B_POOL_BOUND; x <= ACCEPTANCE_B_POOL_BOUND; x += 1) {
+    for (let z = -ACCEPTANCE_B_POOL_BOUND; z <= ACCEPTANCE_B_POOL_BOUND; z += 1) {
+      if (!blocked.has(`${x},${z}`)) pool.push({ x, z });
+    }
+  }
+  const pairs: Array<[number, number]> = [];
+  for (let a = 0; a < representatives.length; a += 1) {
+    for (let b = a + 1; b < representatives.length; b += 1) pairs.push([a, b]);
+  }
+  let selectionEvaluations = 0;
+  const poolPredictions = pool.map((point) => representatives.map((program) => {
+    selectionEvaluations += 1;
+    return predictProgram(program, point.x, point.z);
+  }));
+  const separated = new Set<number>();
+  const selected: number[] = [];
+  while (selected.length < ACCEPTANCE_B_PROBE_BUDGET
+    && selected.length < pool.length) {
+    let bestJ = -1;
+    let bestNew = -1;
+    let bestSpread = -1;
+    for (let j = 0; j < pool.length; j += 1) {
+      if (selected.includes(j)) continue;
+      let newly = 0;
+      let spread = 0;
+      pairs.forEach(([a, b], pairIndex) => {
+        const diff = Math.abs(poolPredictions[j]![a]! - poolPredictions[j]![b]!);
+        spread += diff;
+        if (diff > 0 && !separated.has(pairIndex)) newly += 1;
+      });
+      const better = newly > bestNew
+        || (newly === bestNew && spread > bestSpread)
+        || (newly === bestNew && spread === bestSpread && bestJ >= 0
+          && (pool[j]!.x < pool[bestJ]!.x
+            || (pool[j]!.x === pool[bestJ]!.x && pool[j]!.z < pool[bestJ]!.z)));
+      if (better) { bestJ = j; bestNew = newly; bestSpread = spread; }
+    }
+    selected.push(bestJ);
+    pairs.forEach(([a, b], pairIndex) => {
+      if (poolPredictions[bestJ]![a] !== poolPredictions[bestJ]![b]) {
+        separated.add(pairIndex);
+      }
+    });
+  }
+  const probes: NearFitProbeRecord[] = selected.map((j) => {
+    const point = pool[j]!;
+    const acceptedPrediction = predictProgram(baseProgram, point.x, point.z);
+    const oracleAnswer = oracle(point.x, point.z);
+    return {
+      x: point.x,
+      z: point.z,
+      disagreementScore: null,
+      acceptedPrediction,
+      oracleAnswer,
+      absError: Math.abs(oracleAnswer - acceptedPrediction),
+    };
+  });
+  const survivors = representatives.filter((program) => probes.every(
+    (probe) => predictProgram(program, probe.x, probe.z) === probe.oracleAnswer,
+  ));
+  return {
+    probes,
+    survivors,
+    pairsTotal: pairs.length,
+    pairsSeparated: separated.size,
+    selectionEvaluations,
+    poolSize: pool.length,
+  };
+}
+
+export function induceProgramAcceptanceB(
+  examples: RelationshipExample[],
+  oracle: (x: number, z: number) => number,
+  excludedInputs: Array<{ x: number; z: number }> = [],
+): AcceptanceBResult {
+  const stage1 = induceProgramSignatureGraded(examples);
+  const base: AcceptanceBResult = {
+    ...stage1,
+    rivals: [],
+    probes: [],
+    probeMeanAbsError: null,
+    probeExactMatches: 0,
+    oracleQueries: 0,
+    probePoolBound: ACCEPTANCE_B_POOL_BOUND,
+    probePoolSize: 0,
+    excludedInputCount: excludedInputs.length,
+    rivalSearchEvaluations: 0,
+    rivalSignatureEvaluations: 0,
+    probeSelectionEvaluations: 0,
+    activeSortComparisons: 0,
+    activeEvaluations: stage1.evaluations,
+    finalAccept: false,
+    path: 'abstain',
+    nearFitTriggered: false,
+    nearFitRepresentatives: [],
+    nearFitSurvivors: [],
+    nearFitReason: 'not_triggered',
+    nearFitPairsTotal: 0,
+    nearFitPairsSeparated: 0,
+    nearFitSearchEvaluations: 0,
+    nearFitSignatureEvaluations: 0,
+    nearFitSelectionEvaluations: 0,
+    acceptedProgramChanged: false,
+    ambiguityTriggered: false,
+    ambiguityRepresentatives: [],
+    ambiguitySurvivors: [],
+    ambiguityReason: 'not_triggered',
+    ambiguityPairsTotal: 0,
+    ambiguityPairsSeparated: 0,
+    ambiguitySearchEvaluations: 0,
+    ambiguitySignatureEvaluations: 0,
+    ambiguitySelectionEvaluations: 0,
+    probeRound1Count: 0,
+    probeFollowupTriggered: false,
+    probeFollowupCount: 0,
+    probeFillCount: 0,
+    round1ProbeMeanAbsError: null,
+  };
+
+  if (stage1.signatureGradedAccept) {
+    const { scored, searchEvaluations } = acceptanceBRescore(examples);
+    let activeSortComparisons = 0;
+    const ordered = [...scored].sort((u, v) => {
+      activeSortComparisons += 1;
+      if (u.error !== v.error) return u.error - v.error;
+      if (u.complexity !== v.complexity) return u.complexity - v.complexity;
+      return u.index - v.index;
+    });
+    let rivalSignatureEvaluations = 0;
+    const acceptedSig = probeGridSignature(stage1.program);
+    rivalSignatureEvaluations += acceptedSig.evaluations;
+    const seenSignatures = new Set<string>([acceptedSig.signature]);
+    const rivals: ActiveRivalRecord[] = [];
+    for (const entry of ordered) {
+      if (rivals.length >= ACTIVE_RIVAL_COUNT) break;
+      const sig = probeGridSignature(entry.program);
+      rivalSignatureEvaluations += sig.evaluations;
+      if (seenSignatures.has(sig.signature)) continue;
+      seenSignatures.add(sig.signature);
+      rivals.push({ program: entry.program, totalAbsError: entry.error });
+    }
+    const blocked = new Set<string>();
+    for (const ex of examples) blocked.add(`${ex.x},${ex.z}`);
+    for (const ex of excludedInputs) blocked.add(`${ex.x},${ex.z}`);
+    let probeSelectionEvaluations = 0;
+    const pool: Array<{ x: number; z: number; score: number }> = [];
+    for (let x = -ACCEPTANCE_B_POOL_BOUND; x <= ACCEPTANCE_B_POOL_BOUND; x += 1) {
+      for (let z = -ACCEPTANCE_B_POOL_BOUND; z <= ACCEPTANCE_B_POOL_BOUND; z += 1) {
+        if (blocked.has(`${x},${z}`)) continue;
+        probeSelectionEvaluations += 1;
+        const acceptedPrediction = predictProgram(stage1.program, x, z);
+        let score = 0;
+        for (const rival of rivals) {
+          probeSelectionEvaluations += 1;
+          score += Math.abs(acceptedPrediction
+            - predictProgram(rival.program, x, z));
+        }
+        pool.push({ x, z, score });
+      }
+    }
+    pool.sort((u, v) => {
+      activeSortComparisons += 1;
+      if (u.score !== v.score) return v.score - u.score;
+      if (u.x !== v.x) return u.x - v.x;
+      return u.z - v.z;
+    });
+    const octantOf = (p: { x: number; z: number }): string =>
+      `${p.x >= 0 ? 1 : 0}${p.z >= 0 ? 1 : 0}${p.x >= p.z ? 1 : 0}`;
+    let probeFillCount = 0;
+    const round1: Array<{ x: number; z: number; score: number }> = [];
+    const seenOctants = new Set<string>();
+    for (const point of pool) {
+      if (round1.length >= ACCEPTANCE_B_PROBE_BUDGET) break;
+      const octant = octantOf(point);
+      if (seenOctants.has(octant)) continue;
+      seenOctants.add(octant);
+      round1.push(point);
+    }
+    if (round1.length < ACCEPTANCE_B_PROBE_BUDGET) {
+      for (const point of pool) {
+        if (round1.length >= ACCEPTANCE_B_PROBE_BUDGET) break;
+        if (!round1.includes(point)) { round1.push(point); probeFillCount += 1; }
+      }
+    }
+    const query = (
+      points: Array<{ x: number; z: number; score: number }>,
+    ): NearFitProbeRecord[] => points.map((point) => {
+      const acceptedPrediction = predictProgram(stage1.program, point.x, point.z);
+      const oracleAnswer = oracle(point.x, point.z);
+      return {
+        x: point.x,
+        z: point.z,
+        disagreementScore: point.score,
+        acceptedPrediction,
+        oracleAnswer,
+        absError: Math.abs(oracleAnswer - acceptedPrediction),
+      };
+    });
+    let probes = query(round1);
+    const probeRound1Count = probes.length;
+    const round1ProbeMeanAbsError = probes.length
+      ? probes.reduce((sum, p) => sum + p.absError, 0) / probes.length
+      : null;
+    const errorOctants = new Set<string>();
+    probes.forEach((probe, i) => {
+      if (probe.absError > 0) errorOctants.add(octantOf(round1[i]!));
+    });
+    let probeFollowupTriggered = false;
+    let probeFollowupCount = 0;
+    if (errorOctants.size > 0) {
+      probeFollowupTriggered = true;
+      const remaining = pool.filter((point) => !round1.includes(point));
+      const follow: Array<{ x: number; z: number; score: number }> = [];
+      for (const point of remaining) {
+        if (follow.length >= ACCEPTANCE_B_PROBE_BUDGET) break;
+        if (errorOctants.has(octantOf(point))) follow.push(point);
+      }
+      if (follow.length < ACCEPTANCE_B_PROBE_BUDGET) {
+        for (const point of remaining) {
+          if (follow.length >= ACCEPTANCE_B_PROBE_BUDGET) break;
+          if (!follow.includes(point)) { follow.push(point); probeFillCount += 1; }
+        }
+      }
+      probeFollowupCount = follow.length;
+      probes = [...probes, ...query(follow)];
+    }
+    const probeMeanAbsError = probes.length
+      ? probes.reduce((sum, p) => sum + p.absError, 0) / probes.length
+      : null;
+    return {
+      ...base,
+      path: 'stage1_octant',
+      rivals,
+      probes,
+      probeMeanAbsError,
+      probeExactMatches: probes.filter((p) => p.absError === 0).length,
+      oracleQueries: probes.length,
+      probePoolSize: pool.length,
+      rivalSearchEvaluations: searchEvaluations,
+      rivalSignatureEvaluations,
+      probeSelectionEvaluations,
+      activeSortComparisons,
+      activeEvaluations: stage1.evaluations + searchEvaluations
+        + rivalSignatureEvaluations + probeSelectionEvaluations,
+      finalAccept: (probes.length === ACCEPTANCE_B_PROBE_BUDGET
+        || probes.length === 2 * ACCEPTANCE_B_PROBE_BUDGET)
+        && probeMeanAbsError !== null
+        && probeMeanAbsError <= ACTIVE_PROBE_TOLERANCE,
+      probeRound1Count,
+      probeFollowupTriggered,
+      probeFollowupCount,
+      probeFillCount,
+      round1ProbeMeanAbsError,
+    };
+  }
+
+  const exactAmbiguity = stage1.status === 'ambiguous_exact_fits'
+    && stage1.meanAbsError === 0
+    && stage1.signatureMargin === 0
+    && stage1.distinctExactSignatures >= 2;
+  const nearFitCandidate = stage1.signatureMargin === 0
+    && stage1.meanAbsError > 0
+    && stage1.meanAbsError <= GRADED_MEAN_ABS_ERROR_TOLERANCE;
+  if (!exactAmbiguity && !nearFitCandidate) return base;
+
+  const { scored, searchEvaluations } = acceptanceBRescore(examples);
+  const entries = exactAmbiguity
+    ? scored.filter((entry) => entry.error === 0)
+    : scored.filter((entry) => entry.error === stage1.totalAbsError);
+  const { representatives, signatureEvaluations } =
+    acceptanceBRepresentatives(entries);
+  if (representatives.length < 2) {
+    return {
+      ...base,
+      activeEvaluations: stage1.evaluations + searchEvaluations
+        + signatureEvaluations,
+      ...(exactAmbiguity
+        ? {
+          ambiguitySearchEvaluations: searchEvaluations,
+          ambiguitySignatureEvaluations: signatureEvaluations,
+        }
+        : {
+          nearFitSearchEvaluations: searchEvaluations,
+          nearFitSignatureEvaluations: signatureEvaluations,
+        }),
+    };
+  }
+  const outcome = acceptanceBPairSeparating(
+    representatives, examples, excludedInputs, oracle, stage1.program,
+  );
+  const finalAccept = outcome.probes.length === ACCEPTANCE_B_PROBE_BUDGET
+    && outcome.survivors.length === 1;
+  const accepted = finalAccept ? outcome.survivors[0]! : stage1.program;
+  const reason = finalAccept ? 'unique_survivor' as const
+    : outcome.survivors.length === 0
+      ? 'no_exact_signature_survives' as const
+      : 'unresolved_ambiguity' as const;
+  const probeMeanAbsError = outcome.probes.length
+    ? outcome.probes.reduce((sum, p) => sum + p.absError, 0)
+      / outcome.probes.length
+    : null;
+  const shared: AcceptanceBResult = {
+    ...base,
+    program: accepted,
+    probes: outcome.probes,
+    probeMeanAbsError,
+    probeExactMatches: outcome.probes.filter((p) => p.absError === 0).length,
+    oracleQueries: outcome.probes.length,
+    probePoolSize: outcome.poolSize,
+    activeEvaluations: stage1.evaluations + searchEvaluations
+      + signatureEvaluations + outcome.selectionEvaluations,
+    finalAccept,
+    acceptedProgramChanged: finalAccept
+      && JSON.stringify(accepted) !== JSON.stringify(stage1.program),
+    probeRound1Count: outcome.probes.length,
+    round1ProbeMeanAbsError: probeMeanAbsError,
+  };
+  if (exactAmbiguity) {
+    return {
+      ...shared,
+      path: 'exact_ambiguity',
+      ambiguityTriggered: true,
+      ambiguityRepresentatives: representatives,
+      ambiguitySurvivors: outcome.survivors,
+      ambiguityReason: reason,
+      ambiguityPairsTotal: outcome.pairsTotal,
+      ambiguityPairsSeparated: outcome.pairsSeparated,
+      ambiguitySearchEvaluations: searchEvaluations,
+      ambiguitySignatureEvaluations: signatureEvaluations,
+      ambiguitySelectionEvaluations: outcome.selectionEvaluations,
+    };
+  }
+  return {
+    ...shared,
+    path: 'near_fit',
+    nearFitTriggered: true,
+    nearFitRepresentatives: representatives,
+    nearFitSurvivors: outcome.survivors,
+    nearFitReason: reason,
+    nearFitPairsTotal: outcome.pairsTotal,
+    nearFitPairsSeparated: outcome.pairsSeparated,
+    nearFitSearchEvaluations: searchEvaluations,
+    nearFitSignatureEvaluations: signatureEvaluations,
+    nearFitSelectionEvaluations: outcome.selectionEvaluations,
+  };
+}

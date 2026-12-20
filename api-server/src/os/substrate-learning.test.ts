@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { SubstrateStore } from './substrate.js';
 import {
   induceBilinearSchema, induceProgram, induceProgramActiveDiscrimination,
-  induceProgramGraded, induceProgramGuided, induceProgramNearFitAmbiguity,
+  induceProgramAcceptanceB, induceProgramGraded, induceProgramGuided,
+  induceProgramNearFitAmbiguity,
   induceProgramGuidedBucketed, induceProgramSignatureGraded, predictComposed,
   predictProgram, predictProgramAggregated, predictProgramComposed,
   predictSchema, readStoredProgram, readStoredProgramStatus, readStoredSchema,
@@ -580,4 +581,134 @@ test('near-fit path does not trigger on stage-1 acceptance', () => {
   assert.equal(result.nearFitReason, 'not_triggered');
   assert.equal(result.oracleQueries, 8);
   assert.equal(result.finalAccept, true);
+});
+
+// Recorded variant B cases (docs/ACCEPTANCE_FALSIFIER_EVIDENCE.md,
+// raw results sha256 5cc0c311): examples regenerated from the
+// registered seed domain wora-acceptance-falsifier-v1.
+const CLEAN60_EXAMPLES: RelationshipExample[] = [
+  { x: -6, z: 1, y: 10 }, { x: 4, z: -1, y: 10 }, { x: 0, z: -3, y: 7 },
+  { x: 1, z: 2, y: 7 }, { x: -2, z: -1, y: 5 }, { x: -3, z: -3, y: 11 },
+  { x: -3, z: 0, y: 4 }, { x: -5, z: -5, y: 1 }, { x: 6, z: 5, y: 2 },
+  { x: -4, z: -1, y: 12 }, { x: -4, z: 5, y: 11 }, { x: -5, z: 3, y: 4 },
+  { x: 5, z: 0, y: 2 }, { x: 3, z: 3, y: 2 }, { x: 2, z: 2, y: 10 },
+  { x: -4, z: -3, y: 8 }, { x: 6, z: -6, y: 6 }, { x: 3, z: 0, y: 9 },
+  { x: 4, z: -5, y: 2 }, { x: 0, z: -6, y: 1 }, { x: 5, z: 3, y: 8 },
+  { x: 3, z: -1, y: 7 }, { x: -4, z: -6, y: 2 }, { x: -6, z: 3, y: 1 },
+  { x: -1, z: 2, y: 1 }, { x: 5, z: 4, y: 10 }, { x: 1, z: -1, y: 1 },
+  { x: -6, z: -2, y: 4 }, { x: 6, z: 1, y: 7 }, { x: 2, z: 5, y: 3 },
+  { x: -4, z: -4, y: 6 }, { x: -4, z: 4, y: 9 }, { x: -2, z: 4, y: 2 },
+  { x: 3, z: -3, y: 3 }, { x: 3, z: 6, y: 8 }, { x: 3, z: -4, y: 1 },
+];
+// Held-out inputs excluded from probe pools, as the registered
+// runner passed them (pool sizes 120 / 122 as recorded).
+const CLEAN60_EXCLUDED = [[-17,-7],[17,-15],[-17,-12],[-20,17],[17,-18],[-19,17],[20,-13],[-19,-9],[14,18],[-18,16],[7,9],[11,16],[-7,20],[20,14],[-19,-17],[11,15],[-8,-4],[-7,0],[-4,8],[3,-7],[-2,-2],[-2,-3],[-6,3],[2,1],[0,5],[6,0],[-4,-5],[6,-3],[1,3],[8,1],[6,-5],[8,4],[-3,8],[-7,-7],[-3,4],[4,1],[-4,3],[-5,2],[-6,-7],[3,7]]
+  .map(([x, z]) => ({ x: x!, z: z! }));
+const OOG69_EXCLUDED = [[8,-16],[-8,20],[19,19],[15,16],[-12,-9],[11,11],[-15,14],[-10,10],[12,-17],[-7,-17],[12,-20],[-15,-12],[-12,16],[-18,13],[14,19],[-9,-7],[1,5],[-6,4],[2,5],[-7,3],[-1,-7],[1,4],[-4,6],[-5,-2],[4,-2],[2,5],[-8,-8],[5,6],[-2,5],[-2,4],[7,2],[-7,2],[-4,-7],[-7,7],[0,4],[1,4],[4,4],[2,-2],[4,6],[-7,3]]
+  .map(([x, z]) => ({ x: x!, z: z! }));
+const OOG69_EXAMPLES: RelationshipExample[] = [
+  { x: 0, z: -4, y: -8 }, { x: 3, z: -4, y: -2 }, { x: 4, z: -3, y: 2 },
+  { x: -4, z: 4, y: -4 }, { x: -5, z: -2, y: -12 }, { x: -2, z: -4, y: -12 },
+  { x: 0, z: -6, y: -12 }, { x: -5, z: 4, y: -6 }, { x: 2, z: 0, y: 4 },
+  { x: 1, z: -4, y: -6 }, { x: -3, z: -1, y: -7 }, { x: -5, z: 5, y: -5 },
+  { x: -5, z: -1, y: -11 }, { x: -3, z: 3, y: -3 }, { x: -3, z: 0, y: -6 },
+  { x: -3, z: 5, y: -1 }, { x: 3, z: -6, y: -6 }, { x: 2, z: -2, y: 0 },
+  { x: 5, z: 2, y: 14 }, { x: 1, z: -6, y: -10 }, { x: -4, z: -2, y: -10 },
+  { x: -2, z: 5, y: 1 }, { x: 5, z: -6, y: -2 }, { x: -1, z: 2, y: 0 },
+  { x: -1, z: 1, y: -1 }, { x: 5, z: 1, y: 12 }, { x: 5, z: -3, y: 4 },
+  { x: 4, z: -5, y: -2 }, { x: 2, z: 4, y: 8 }, { x: 1, z: 6, y: 8 },
+  { x: -4, z: 2, y: -6 }, { x: 6, z: 4, y: 20 }, { x: 0, z: 1, y: 1 },
+  { x: -4, z: -3, y: -11 }, { x: -1, z: 5, y: 3 }, { x: -2, z: 6, y: 2 },
+];
+
+test('acceptance B exact-ambiguity mirrors recorded clean idx60', () => {
+  const truth: InducedProgram = { family: 'modular', params: [3, 2, -1, 13, 1] };
+  let oracleCalls = 0;
+  const result = induceProgramAcceptanceB(CLEAN60_EXAMPLES, (x, z) => {
+    oracleCalls += 1;
+    return predictProgram(truth, x, z);
+  }, CLEAN60_EXCLUDED);
+  assert.equal(result.status, 'ambiguous_exact_fits');
+  assert.equal(result.path, 'exact_ambiguity');
+  assert.equal(result.ambiguityTriggered, true);
+  assert.deepEqual(result.ambiguityRepresentatives, [
+    { family: 'modular', params: [3, 2, 0, 13, 0] },
+    truth,
+  ]);
+  assert.deepEqual(
+    result.probes.map((probe) => [probe.x, probe.z]),
+    [[-6, -4], [-5, 1], [-4, 6], [-3, -2], [-2, 3], [-1, -5], [0, 0], [1, 5]],
+  );
+  assert.deepEqual(result.ambiguitySurvivors, [truth]);
+  assert.equal(result.ambiguityReason, 'unique_survivor');
+  assert.equal(result.ambiguityPairsTotal, 1);
+  assert.equal(result.ambiguityPairsSeparated, 1);
+  assert.equal(result.oracleQueries, 8);
+  assert.equal(oracleCalls, 8);
+  assert.equal(result.finalAccept, true);
+  assert.deepEqual(result.program, truth);
+  assert.equal(result.acceptedProgramChanged, true);
+});
+
+test('acceptance B octant mirrors recorded OOG idx69 false acceptance', () => {
+  // Known B final false acceptance on OOG (1/80): step_select
+  // truth, gated program accepted after octant follow-up.
+  const truth = (x: number, z: number) =>
+    (x >= z ? 2 * x : z) + 2 * Math.min(x, z);
+  let oracleCalls = 0;
+  const result = induceProgramAcceptanceB(OOG69_EXAMPLES, (x, z) => {
+    oracleCalls += 1;
+    return truth(x, z);
+  }, OOG69_EXCLUDED);
+  assert.equal(result.signatureGradedAccept, true);
+  assert.equal(result.path, 'stage1_octant');
+  assert.deepEqual(result.program, { family: 'gated', params: [2, 1, 2, 0] });
+  assert.deepEqual(
+    result.probes.map((probe) => [probe.x, probe.z]),
+    [[6, -6], [6, 0], [4, 5], [-2, -6], [-6, -5], [-6, 0], [6, -5],
+      [6, -4], [3, 4], [3, 5], [2, 3], [3, 6], [1, 2], [0, 2], [0, 3],
+      [0, 5]],
+  );
+  assert.equal(result.probeRound1Count, 8);
+  assert.equal(result.probeFollowupTriggered, true);
+  assert.equal(result.probeFollowupCount, 8);
+  assert.equal(result.probeFillCount, 2);
+  assert.equal(result.round1ProbeMeanAbsError, 0.375);
+  assert.equal(result.probeMeanAbsError, 0.4375);
+  assert.equal(result.oracleQueries, 16);
+  assert.equal(oracleCalls, 16);
+  assert.equal(result.finalAccept, true);
+  for (const probe of result.probes) {
+    assert.ok(Math.abs(probe.x) <= 6 && Math.abs(probe.z) <= 6);
+  }
+});
+
+test('acceptance B near-fit and zero-spend abstention paths', () => {
+  const nearFit = induceProgramAcceptanceB(
+    NEAR_FIT_EXAMPLES,
+    (x, z) => predictProgram(NEAR_FIT_TRUTH, x, z),
+    [],
+  );
+  assert.equal(nearFit.path, 'near_fit');
+  assert.equal(nearFit.nearFitTriggered, true);
+  assert.equal(nearFit.finalAccept, true);
+  assert.deepEqual(nearFit.program, NEAR_FIT_TRUTH);
+  assert.equal(nearFit.oracleQueries, 8);
+
+  const oog: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 2) {
+    for (let z = -6; z <= 6; z += 3) {
+      oog.push({ x, z, y: 3 * Math.abs(x - z) + 2 * x - z + 1 });
+    }
+  }
+  let oracleCalls = 0;
+  const abstain = induceProgramAcceptanceB(oog, () => {
+    oracleCalls += 1;
+    return 0;
+  }, []);
+  assert.equal(abstain.signatureGradedAccept, false);
+  assert.equal(abstain.path, 'abstain');
+  assert.equal(abstain.oracleQueries, 0);
+  assert.equal(oracleCalls, 0);
+  assert.equal(abstain.finalAccept, false);
 });
