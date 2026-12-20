@@ -61,7 +61,7 @@ process.stdin.on('end', () => {
     throw new Error(`unknown job kind ${job.kind}`);
   }
   out.childWallMs = performance.now() - t0;
-  out.peakRssBytes = process.resourceUsage().maxrss * 1024;
+  out.peakRssBytes = process.resourceUsage().maxRSS * 1024;
   out.setupEvaluations = built.setupEvaluations;
   process.stdout.write(JSON.stringify(out));
 });
