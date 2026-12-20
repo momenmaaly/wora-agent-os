@@ -29,6 +29,24 @@ import { extractPaths, repairContextForObjective } from './repair-context.js';
 import { workspacePath } from './workspace.js';
 import { isChatCapableModel } from './model-capability.js';
 import { anchorArtifactToRepository, anchorExecToRepository } from './plan-working-directory.js';
+import { emptyShadowReport, type SubstrateShadowReport, type SubstrateStore } from './substrate.js';
+
+/**
+ * Shadow-mode substrate injection. Default: no store, every planner
+ * outcome carries an unqueried shadow report and behaviour is exactly
+ * as before. When a store is injected, outcomes carry its shadow
+ * retrieval report; the report never alters tasks, prompts, provider
+ * choice, or execution (behaviourChanged is always false).
+ */
+let plannerSubstrateStore: SubstrateStore | null = null;
+
+export function setPlannerSubstrateStore(store: SubstrateStore | null): void {
+  plannerSubstrateStore = store;
+}
+
+function substrateShadowFor(objective: string): SubstrateShadowReport {
+  return plannerSubstrateStore ? plannerSubstrateStore.shadowQuery(objective) : emptyShadowReport();
+}
 
 /**
  * A cloud workspace exists for every mission. A plan that pins a tool to
@@ -102,6 +120,8 @@ export interface PlannerOutcome {
   risks?: string[];
   /** Providers tried before this plan was produced, with why each one failed. */
   providerChain?: PlannerChainStep[];
+  /** Shadow-mode substrate retrieval report. Never alters the plan. */
+  substrateShadow?: SubstrateShadowReport;
 }
 
 export interface PlannerRecord {
@@ -645,6 +665,7 @@ export async function runModelPlanner(input: {
     promptHash: partial?.promptHash ?? null,
     modelPlanAccepted: false,
     usage: partial?.usage ?? null,
+    substrateShadow: substrateShadowFor(input.objective),
   });
 
   if (input.track === 'generic') return fallback('provider_not_configured', ['generic fallback track requested']);
@@ -717,6 +738,7 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
         promptHash,
         usage: { inputTokens, outputTokens },
         ...(chain.length ? { providerChain: chain } : {}),
+        substrateShadow: substrateShadowFor(input.objective),
       };
       let raw: unknown;
       try { raw = extractJson(reply.text); }
@@ -750,6 +772,7 @@ async function invokeProviderWithRetry(cfg: PlannerConfig, system: string, user:
         assumptions: validated.assumptions.map(redactPlannerText),
         risks: validated.risks.map(redactPlannerText),
         ...(chain.length ? { providerChain: chain } : {}),
+        substrateShadow: substrateShadowFor(input.objective),
       };
     } catch (err) {
       const timedOut = err instanceof Error && (err.name === 'TimeoutError' || /timed out/i.test(err.message));

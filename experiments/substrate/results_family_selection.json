@@ -1,0 +1,1751 @@
+{
+  "experiment": "family-selection-program-grammar-induction",
+  "prereg": "docs/FAMILY_SELECTION_PREREG.md",
+  "seeds": [
+    20261301,
+    20261302,
+    20261303,
+    20261304,
+    20261305,
+    20261306,
+    20261307,
+    20261308
+  ],
+  "communicationBytes": 0,
+  "perSeed": [
+    {
+      "seed": 20261301,
+      "truth": {
+        "family": "bilinear",
+        "params": [
+          1,
+          0,
+          -2,
+          -1
+        ]
+      },
+      "selectedFamilyMatchesTruth": true,
+      "gate": {
+        "seed": 20261301,
+        "exactKeyHits": 0,
+        "overlap": 0,
+        "shuffledAccuracy": 0,
+        "emptyAccuracy": 0,
+        "retentionIdentical": true,
+        "passed": true
+      },
+      "arms": {
+        "native": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "bilinear",
+            "params": [
+              1,
+              0,
+              -2,
+              -1
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "totalAbsError": 0,
+          "evaluations": 1655012,
+          "bytesStored": 19543,
+          "bytesScanned": 29320,
+          "wallMs": 153
+        },
+        "retrieval_only": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 98.075,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 1440,
+          "bytesStored": 745,
+          "bytesScanned": 29800,
+          "wallMs": 1
+        },
+        "shuffled": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 113.875,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "program": {
+            "family": "modular",
+            "params": [
+              -3,
+              2,
+              3,
+              13,
+              -2
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "totalAbsError": 287,
+          "evaluations": 1654948,
+          "bytesStored": 745,
+          "bytesScanned": 0,
+          "wallMs": 57
+        },
+        "empty": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 117.125,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 64,
+          "bytesStored": 0,
+          "bytesScanned": 0,
+          "wallMs": 0
+        },
+        "non_learning_baseline": {
+          "exact": 1,
+          "total": 40,
+          "accuracy": 0.025,
+          "meanAbsError": 113.6,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 1,
+            "total": 12,
+            "accuracy": 0.08333333333333333
+          },
+          "evaluations": 36,
+          "bytesStored": 745,
+          "bytesScanned": 745,
+          "wallMs": 0
+        },
+        "llm_assisted": {
+          "status": "NOT RUN",
+          "reason": "No external-model provider is run inside WORA in this increment: no-spending authorization, and answers from the authoring assistant would not be a WORA arm. It was not simulated and no external answer entered any native arm."
+        },
+        "retention": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "bilinear",
+            "params": [
+              1,
+              0,
+              -2,
+              -1
+            ]
+          },
+          "evaluations": 64,
+          "bytesStored": 22026,
+          "bytesScanned": 22026,
+          "ipcBytes": 1878,
+          "wallMs": 250
+        }
+      }
+    },
+    {
+      "seed": 20261302,
+      "truth": {
+        "family": "modular",
+        "params": [
+          2,
+          2,
+          4,
+          9,
+          0
+        ]
+      },
+      "selectedFamilyMatchesTruth": true,
+      "gate": {
+        "seed": 20261302,
+        "exactKeyHits": 0,
+        "overlap": 0,
+        "shuffledAccuracy": 0.125,
+        "emptyAccuracy": 0.05,
+        "retentionIdentical": true,
+        "passed": true
+      },
+      "arms": {
+        "native": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "modular",
+            "params": [
+              2,
+              2,
+              4,
+              9,
+              0
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 2,
+          "distinctExactSignatures": 1,
+          "totalAbsError": 0,
+          "evaluations": 1655076,
+          "bytesStored": 19509,
+          "bytesScanned": 29240,
+          "wallMs": 44
+        },
+        "retrieval_only": {
+          "exact": 4,
+          "total": 40,
+          "accuracy": 0.1,
+          "meanAbsError": 3.125,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 1,
+            "total": 12,
+            "accuracy": 0.08333333333333333
+          },
+          "aggregation": {
+            "exact": 3,
+            "total": 12,
+            "accuracy": 0.25
+          },
+          "evaluations": 1440,
+          "bytesStored": 713,
+          "bytesScanned": 28520,
+          "wallMs": 0
+        },
+        "shuffled": {
+          "exact": 5,
+          "total": 40,
+          "accuracy": 0.125,
+          "meanAbsError": 3.1,
+          "extrapolation": {
+            "exact": 1,
+            "total": 16,
+            "accuracy": 0.0625
+          },
+          "composition": {
+            "exact": 2,
+            "total": 12,
+            "accuracy": 0.16666666666666666
+          },
+          "aggregation": {
+            "exact": 2,
+            "total": 12,
+            "accuracy": 0.16666666666666666
+          },
+          "program": {
+            "family": "modular",
+            "params": [
+              -3,
+              1,
+              -1,
+              7,
+              1
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "totalAbsError": 63,
+          "evaluations": 1654948,
+          "bytesStored": 713,
+          "bytesScanned": 0,
+          "wallMs": 39
+        },
+        "empty": {
+          "exact": 2,
+          "total": 40,
+          "accuracy": 0.05,
+          "meanAbsError": 10.925,
+          "extrapolation": {
+            "exact": 1,
+            "total": 16,
+            "accuracy": 0.0625
+          },
+          "composition": {
+            "exact": 1,
+            "total": 12,
+            "accuracy": 0.08333333333333333
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 64,
+          "bytesStored": 0,
+          "bytesScanned": 0,
+          "wallMs": 0
+        },
+        "non_learning_baseline": {
+          "exact": 7,
+          "total": 40,
+          "accuracy": 0.175,
+          "meanAbsError": 2.55,
+          "extrapolation": {
+            "exact": 3,
+            "total": 16,
+            "accuracy": 0.1875
+          },
+          "composition": {
+            "exact": 2,
+            "total": 12,
+            "accuracy": 0.16666666666666666
+          },
+          "aggregation": {
+            "exact": 2,
+            "total": 12,
+            "accuracy": 0.16666666666666666
+          },
+          "evaluations": 36,
+          "bytesStored": 713,
+          "bytesScanned": 713,
+          "wallMs": 0
+        },
+        "llm_assisted": {
+          "status": "NOT RUN",
+          "reason": "No external-model provider is run inside WORA in this increment: no-spending authorization, and answers from the authoring assistant would not be a WORA arm. It was not simulated and no external answer entered any native arm."
+        },
+        "retention": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "modular",
+            "params": [
+              2,
+              2,
+              4,
+              9,
+              0
+            ]
+          },
+          "evaluations": 64,
+          "bytesStored": 21992,
+          "bytesScanned": 21992,
+          "ipcBytes": 1802,
+          "wallMs": 190
+        }
+      }
+    },
+    {
+      "seed": 20261303,
+      "truth": {
+        "family": "gated",
+        "params": [
+          1,
+          2,
+          1,
+          0
+        ]
+      },
+      "selectedFamilyMatchesTruth": true,
+      "gate": {
+        "seed": 20261303,
+        "exactKeyHits": 0,
+        "overlap": 0,
+        "shuffledAccuracy": 0.1,
+        "emptyAccuracy": 0.225,
+        "retentionIdentical": true,
+        "passed": true
+      },
+      "arms": {
+        "native": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "gated",
+            "params": [
+              1,
+              2,
+              1,
+              0
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "totalAbsError": 0,
+          "evaluations": 1655012,
+          "bytesStored": 19537,
+          "bytesScanned": 29000,
+          "wallMs": 39
+        },
+        "retrieval_only": {
+          "exact": 1,
+          "total": 40,
+          "accuracy": 0.025,
+          "meanAbsError": 10.425,
+          "extrapolation": {
+            "exact": 1,
+            "total": 16,
+            "accuracy": 0.0625
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 1440,
+          "bytesStored": 747,
+          "bytesScanned": 29880,
+          "wallMs": 0
+        },
+        "shuffled": {
+          "exact": 4,
+          "total": 40,
+          "accuracy": 0.1,
+          "meanAbsError": 16.45,
+          "extrapolation": {
+            "exact": 2,
+            "total": 16,
+            "accuracy": 0.125
+          },
+          "composition": {
+            "exact": 2,
+            "total": 12,
+            "accuracy": 0.16666666666666666
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "program": {
+            "family": "modular",
+            "params": [
+              3,
+              1,
+              -3,
+              7,
+              -3
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "totalAbsError": 179,
+          "evaluations": 1654948,
+          "bytesStored": 747,
+          "bytesScanned": 0,
+          "wallMs": 58
+        },
+        "empty": {
+          "exact": 9,
+          "total": 40,
+          "accuracy": 0.225,
+          "meanAbsError": 5.85,
+          "extrapolation": {
+            "exact": 5,
+            "total": 16,
+            "accuracy": 0.3125
+          },
+          "composition": {
+            "exact": 3,
+            "total": 12,
+            "accuracy": 0.25
+          },
+          "aggregation": {
+            "exact": 1,
+            "total": 12,
+            "accuracy": 0.08333333333333333
+          },
+          "evaluations": 64,
+          "bytesStored": 0,
+          "bytesScanned": 0,
+          "wallMs": 0
+        },
+        "non_learning_baseline": {
+          "exact": 2,
+          "total": 40,
+          "accuracy": 0.05,
+          "meanAbsError": 15.825,
+          "extrapolation": {
+            "exact": 1,
+            "total": 16,
+            "accuracy": 0.0625
+          },
+          "composition": {
+            "exact": 1,
+            "total": 12,
+            "accuracy": 0.08333333333333333
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 36,
+          "bytesStored": 747,
+          "bytesScanned": 747,
+          "wallMs": 0
+        },
+        "llm_assisted": {
+          "status": "NOT RUN",
+          "reason": "No external-model provider is run inside WORA in this increment: no-spending authorization, and answers from the authoring assistant would not be a WORA arm. It was not simulated and no external answer entered any native arm."
+        },
+        "retention": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "gated",
+            "params": [
+              1,
+              2,
+              1,
+              0
+            ]
+          },
+          "evaluations": 64,
+          "bytesStored": 22020,
+          "bytesScanned": 22020,
+          "ipcBytes": 1852,
+          "wallMs": 174
+        }
+      }
+    },
+    {
+      "seed": 20261304,
+      "truth": {
+        "family": "quadratic",
+        "params": [
+          1,
+          2,
+          -2,
+          0,
+          4
+        ]
+      },
+      "selectedFamilyMatchesTruth": true,
+      "gate": {
+        "seed": 20261304,
+        "exactKeyHits": 0,
+        "overlap": 0,
+        "shuffledAccuracy": 0.025,
+        "emptyAccuracy": 0,
+        "retentionIdentical": true,
+        "passed": true
+      },
+      "arms": {
+        "native": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "quadratic",
+            "params": [
+              1,
+              2,
+              -2,
+              0,
+              4
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "totalAbsError": 0,
+          "evaluations": 1655012,
+          "bytesStored": 19553,
+          "bytesScanned": 29440,
+          "wallMs": 45
+        },
+        "retrieval_only": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 2501.55,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 1440,
+          "bytesStored": 752,
+          "bytesScanned": 30080,
+          "wallMs": 0
+        },
+        "shuffled": {
+          "exact": 1,
+          "total": 40,
+          "accuracy": 0.025,
+          "meanAbsError": 389.85,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 1,
+            "total": 12,
+            "accuracy": 0.08333333333333333
+          },
+          "program": {
+            "family": "quadratic",
+            "params": [
+              1,
+              2,
+              -1,
+              -2,
+              0
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "totalAbsError": 703,
+          "evaluations": 1654948,
+          "bytesStored": 752,
+          "bytesScanned": 0,
+          "wallMs": 38
+        },
+        "empty": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 2563.825,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 64,
+          "bytesStored": 0,
+          "bytesScanned": 0,
+          "wallMs": 0
+        },
+        "non_learning_baseline": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 2517.85,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 36,
+          "bytesStored": 752,
+          "bytesScanned": 752,
+          "wallMs": 1
+        },
+        "llm_assisted": {
+          "status": "NOT RUN",
+          "reason": "No external-model provider is run inside WORA in this increment: no-spending authorization, and answers from the authoring assistant would not be a WORA arm. It was not simulated and no external answer entered any native arm."
+        },
+        "retention": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "quadratic",
+            "params": [
+              1,
+              2,
+              -2,
+              0,
+              4
+            ]
+          },
+          "evaluations": 64,
+          "bytesStored": 22036,
+          "bytesScanned": 22036,
+          "ipcBytes": 1896,
+          "wallMs": 173
+        }
+      }
+    },
+    {
+      "seed": 20261305,
+      "truth": {
+        "family": "bilinear",
+        "params": [
+          1,
+          3,
+          3,
+          1
+        ]
+      },
+      "selectedFamilyMatchesTruth": true,
+      "gate": {
+        "seed": 20261305,
+        "exactKeyHits": 0,
+        "overlap": 0,
+        "shuffledAccuracy": 0,
+        "emptyAccuracy": 0,
+        "retentionIdentical": true,
+        "passed": true
+      },
+      "arms": {
+        "native": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "bilinear",
+            "params": [
+              1,
+              3,
+              3,
+              1
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "totalAbsError": 0,
+          "evaluations": 1655012,
+          "bytesStored": 19557,
+          "bytesScanned": 29240,
+          "wallMs": 39
+        },
+        "retrieval_only": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 114.45,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 1440,
+          "bytesStored": 761,
+          "bytesScanned": 30440,
+          "wallMs": 0
+        },
+        "shuffled": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 136.35,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "program": {
+            "family": "gated",
+            "params": [
+              1,
+              0,
+              -1,
+              -5
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "totalAbsError": 524,
+          "evaluations": 1654948,
+          "bytesStored": 761,
+          "bytesScanned": 0,
+          "wallMs": 38
+        },
+        "empty": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 129.375,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 64,
+          "bytesStored": 0,
+          "bytesScanned": 0,
+          "wallMs": 0
+        },
+        "non_learning_baseline": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 131.725,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 36,
+          "bytesStored": 761,
+          "bytesScanned": 761,
+          "wallMs": 0
+        },
+        "llm_assisted": {
+          "status": "NOT RUN",
+          "reason": "No external-model provider is run inside WORA in this increment: no-spending authorization, and answers from the authoring assistant would not be a WORA arm. It was not simulated and no external answer entered any native arm."
+        },
+        "retention": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "bilinear",
+            "params": [
+              1,
+              3,
+              3,
+              1
+            ]
+          },
+          "evaluations": 64,
+          "bytesStored": 22040,
+          "bytesScanned": 22040,
+          "ipcBytes": 1885,
+          "wallMs": 181
+        }
+      }
+    },
+    {
+      "seed": 20261306,
+      "truth": {
+        "family": "modular",
+        "params": [
+          2,
+          -4,
+          2,
+          11,
+          -2
+        ]
+      },
+      "selectedFamilyMatchesTruth": true,
+      "gate": {
+        "seed": 20261306,
+        "exactKeyHits": 0,
+        "overlap": 0,
+        "shuffledAccuracy": 0.075,
+        "emptyAccuracy": 0.025,
+        "retentionIdentical": true,
+        "passed": true
+      },
+      "arms": {
+        "native": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "modular",
+            "params": [
+              2,
+              -4,
+              2,
+              11,
+              -2
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "totalAbsError": 0,
+          "evaluations": 1655012,
+          "bytesStored": 19535,
+          "bytesScanned": 29360,
+          "wallMs": 39
+        },
+        "retrieval_only": {
+          "exact": 1,
+          "total": 40,
+          "accuracy": 0.025,
+          "meanAbsError": 4.475,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 1,
+            "total": 12,
+            "accuracy": 0.08333333333333333
+          },
+          "evaluations": 1440,
+          "bytesStored": 736,
+          "bytesScanned": 29440,
+          "wallMs": 0
+        },
+        "shuffled": {
+          "exact": 3,
+          "total": 40,
+          "accuracy": 0.075,
+          "meanAbsError": 3.85,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 1,
+            "total": 12,
+            "accuracy": 0.08333333333333333
+          },
+          "aggregation": {
+            "exact": 2,
+            "total": 12,
+            "accuracy": 0.16666666666666666
+          },
+          "program": {
+            "family": "modular",
+            "params": [
+              2,
+              3,
+              0,
+              9,
+              -1
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "totalAbsError": 83,
+          "evaluations": 1654948,
+          "bytesStored": 736,
+          "bytesScanned": 0,
+          "wallMs": 41
+        },
+        "empty": {
+          "exact": 1,
+          "total": 40,
+          "accuracy": 0.025,
+          "meanAbsError": 14.075,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 1,
+            "total": 12,
+            "accuracy": 0.08333333333333333
+          },
+          "evaluations": 64,
+          "bytesStored": 0,
+          "bytesScanned": 0,
+          "wallMs": 0
+        },
+        "non_learning_baseline": {
+          "exact": 2,
+          "total": 40,
+          "accuracy": 0.05,
+          "meanAbsError": 3.5,
+          "extrapolation": {
+            "exact": 1,
+            "total": 16,
+            "accuracy": 0.0625
+          },
+          "composition": {
+            "exact": 1,
+            "total": 12,
+            "accuracy": 0.08333333333333333
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 36,
+          "bytesStored": 736,
+          "bytesScanned": 736,
+          "wallMs": 0
+        },
+        "llm_assisted": {
+          "status": "NOT RUN",
+          "reason": "No external-model provider is run inside WORA in this increment: no-spending authorization, and answers from the authoring assistant would not be a WORA arm. It was not simulated and no external answer entered any native arm."
+        },
+        "retention": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "modular",
+            "params": [
+              2,
+              -4,
+              2,
+              11,
+              -2
+            ]
+          },
+          "evaluations": 64,
+          "bytesStored": 22018,
+          "bytesScanned": 22018,
+          "ipcBytes": 1811,
+          "wallMs": 223
+        }
+      }
+    },
+    {
+      "seed": 20261307,
+      "truth": {
+        "family": "gated",
+        "params": [
+          1,
+          -3,
+          -1,
+          1
+        ]
+      },
+      "selectedFamilyMatchesTruth": true,
+      "gate": {
+        "seed": 20261307,
+        "exactKeyHits": 0,
+        "overlap": 0,
+        "shuffledAccuracy": 0.025,
+        "emptyAccuracy": 0.05,
+        "retentionIdentical": true,
+        "passed": true
+      },
+      "arms": {
+        "native": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "gated",
+            "params": [
+              1,
+              -3,
+              -1,
+              1
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "totalAbsError": 0,
+          "evaluations": 1655012,
+          "bytesStored": 19538,
+          "bytesScanned": 29080,
+          "wallMs": 45
+        },
+        "retrieval_only": {
+          "exact": 6,
+          "total": 40,
+          "accuracy": 0.15,
+          "meanAbsError": 15.875,
+          "extrapolation": {
+            "exact": 5,
+            "total": 16,
+            "accuracy": 0.3125
+          },
+          "composition": {
+            "exact": 1,
+            "total": 12,
+            "accuracy": 0.08333333333333333
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 1440,
+          "bytesStored": 746,
+          "bytesScanned": 29840,
+          "wallMs": 0
+        },
+        "shuffled": {
+          "exact": 1,
+          "total": 40,
+          "accuracy": 0.025,
+          "meanAbsError": 20.025,
+          "extrapolation": {
+            "exact": 1,
+            "total": 16,
+            "accuracy": 0.0625
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "program": {
+            "family": "modular",
+            "params": [
+              -4,
+              1,
+              -5,
+              13,
+              3
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "totalAbsError": 259,
+          "evaluations": 1654948,
+          "bytesStored": 746,
+          "bytesScanned": 0,
+          "wallMs": 38
+        },
+        "empty": {
+          "exact": 2,
+          "total": 40,
+          "accuracy": 0.05,
+          "meanAbsError": 32.425,
+          "extrapolation": {
+            "exact": 1,
+            "total": 16,
+            "accuracy": 0.0625
+          },
+          "composition": {
+            "exact": 1,
+            "total": 12,
+            "accuracy": 0.08333333333333333
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 64,
+          "bytesStored": 0,
+          "bytesScanned": 0,
+          "wallMs": 0
+        },
+        "non_learning_baseline": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 19.925,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 36,
+          "bytesStored": 746,
+          "bytesScanned": 746,
+          "wallMs": 0
+        },
+        "llm_assisted": {
+          "status": "NOT RUN",
+          "reason": "No external-model provider is run inside WORA in this increment: no-spending authorization, and answers from the authoring assistant would not be a WORA arm. It was not simulated and no external answer entered any native arm."
+        },
+        "retention": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "gated",
+            "params": [
+              1,
+              -3,
+              -1,
+              1
+            ]
+          },
+          "evaluations": 64,
+          "bytesStored": 22021,
+          "bytesScanned": 22021,
+          "ipcBytes": 1834,
+          "wallMs": 211
+        }
+      }
+    },
+    {
+      "seed": 20261308,
+      "truth": {
+        "family": "quadratic",
+        "params": [
+          1,
+          -2,
+          -3,
+          1,
+          0
+        ]
+      },
+      "selectedFamilyMatchesTruth": true,
+      "gate": {
+        "seed": 20261308,
+        "exactKeyHits": 0,
+        "overlap": 0,
+        "shuffledAccuracy": 0,
+        "emptyAccuracy": 0,
+        "retentionIdentical": true,
+        "passed": true
+      },
+      "arms": {
+        "native": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "quadratic",
+            "params": [
+              1,
+              -2,
+              -3,
+              1,
+              0
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 1,
+          "distinctExactSignatures": 1,
+          "totalAbsError": 0,
+          "evaluations": 1655012,
+          "bytesStored": 19570,
+          "bytesScanned": 29480,
+          "wallMs": 39
+        },
+        "retrieval_only": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 855.425,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 1440,
+          "bytesStored": 768,
+          "bytesScanned": 30720,
+          "wallMs": 0
+        },
+        "shuffled": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 862.225,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "program": {
+            "family": "bilinear",
+            "params": [
+              0,
+              -1,
+              0,
+              -5
+            ]
+          },
+          "candidatesConsidered": 45969,
+          "exactFitCount": 0,
+          "distinctExactSignatures": 0,
+          "totalAbsError": 779,
+          "evaluations": 1654948,
+          "bytesStored": 768,
+          "bytesScanned": 0,
+          "wallMs": 40
+        },
+        "empty": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 863.55,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 64,
+          "bytesStored": 0,
+          "bytesScanned": 0,
+          "wallMs": 0
+        },
+        "non_learning_baseline": {
+          "exact": 0,
+          "total": 40,
+          "accuracy": 0,
+          "meanAbsError": 862.85,
+          "extrapolation": {
+            "exact": 0,
+            "total": 16,
+            "accuracy": 0
+          },
+          "composition": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "aggregation": {
+            "exact": 0,
+            "total": 12,
+            "accuracy": 0
+          },
+          "evaluations": 36,
+          "bytesStored": 768,
+          "bytesScanned": 768,
+          "wallMs": 0
+        },
+        "llm_assisted": {
+          "status": "NOT RUN",
+          "reason": "No external-model provider is run inside WORA in this increment: no-spending authorization, and answers from the authoring assistant would not be a WORA arm. It was not simulated and no external answer entered any native arm."
+        },
+        "retention": {
+          "exact": 40,
+          "total": 40,
+          "accuracy": 1,
+          "meanAbsError": 0,
+          "extrapolation": {
+            "exact": 16,
+            "total": 16,
+            "accuracy": 1
+          },
+          "composition": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "aggregation": {
+            "exact": 12,
+            "total": 12,
+            "accuracy": 1
+          },
+          "program": {
+            "family": "quadratic",
+            "params": [
+              1,
+              -2,
+              -3,
+              1,
+              0
+            ]
+          },
+          "evaluations": 64,
+          "bytesStored": 22053,
+          "bytesScanned": 22053,
+          "ipcBytes": 1896,
+          "wallMs": 161
+        }
+      }
+    }
+  ],
+  "acceptance": {
+    "passed": true,
+    "label": "PARTIALLY VERIFIED (scoped: form selection among four declared grammar families + parameter induction from 36 examples, transfer to extrapolation/composition/aggregation, retained across reload)"
+  }
+}

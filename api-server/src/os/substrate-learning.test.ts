@@ -1,0 +1,562 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SubstrateStore } from './substrate.js';
+import {
+  induceBilinearSchema, induceProgram, induceProgramActiveDiscrimination,
+  induceProgramGraded, induceProgramGuided,
+  induceProgramGuidedBucketed, induceProgramSignatureGraded, predictComposed,
+  predictProgram, predictProgramAggregated, predictProgramComposed,
+  predictSchema, readStoredProgram, readStoredProgramStatus, readStoredSchema,
+  storeInducedProgram, storeInducedSchema,
+  type InducedProgram, type RelationshipExample,
+} from './substrate-learning.js';
+
+test('induction recovers an unknown relationship and transfers out of range', () => {
+  const truth = { a: -2, b: 1, c: 3, d: -4 };
+  const examples: RelationshipExample[] = [];
+  for (let x = -3; x <= 3; x += 1) {
+    for (let z = -3; z <= 3; z += 2) {
+      examples.push({ x, z, y: predictSchema(truth, x, z) });
+    }
+  }
+  const result = induceBilinearSchema(examples);
+  assert.deepEqual(result.schema, truth);
+  assert.equal(result.exactFitCount, 1);
+  assert.equal(result.evaluations, result.candidatesConsidered * examples.length);
+  assert.equal(predictSchema(result.schema, 17, -12), predictSchema(truth, 17, -12));
+  assert.equal(predictComposed(result.schema, 2, -1, 5), predictComposed(truth, 2, -1, 5));
+});
+
+test('shuffled outcomes do not yield an exact schema; stored schema round-trips', () => {
+  const truth = { a: 1, b: -1, c: 2, d: 3 };
+  const examples: RelationshipExample[] = [];
+  for (let x = -4; x <= 4; x += 1) {
+    for (let z = -4; z <= 4; z += 3) examples.push({ x, z, y: predictSchema(truth, x, z) });
+  }
+  const shuffled = examples.map((ex, i) => ({ ...ex, y: examples[(i + 7) % examples.length]!.y }));
+  assert.equal(induceBilinearSchema(shuffled).exactFitCount, 0);
+  const store = new SubstrateStore();
+  storeInducedSchema(store, 'schema:test', induceBilinearSchema(examples), 'test-experience');
+  assert.deepEqual(readStoredSchema(store, 'schema:test'), truth);
+  assert.equal(readStoredSchema(store, 'schema:missing'), null);
+  assert.throws(() => induceBilinearSchema([]), /at least one/);
+});
+
+
+test('grammar induction selects the form itself across families', () => {
+  const truths: InducedProgram[] = [
+    { family: 'bilinear', params: [-2, 1, 3, -4] },
+    { family: 'modular', params: [3, -2, 1, 11, 2] },
+    { family: 'gated', params: [2, -1, 1, -3] },
+    { family: 'quadratic', params: [1, -2, 2, -1, 4] },
+  ];
+  for (const truth of truths) {
+    const examples: RelationshipExample[] = [];
+    for (let x = -6; x <= 6; x += 2) {
+      for (let z = -6; z <= 6; z += 2) {
+        examples.push({ x, z, y: predictProgram(truth, x, z) });
+      }
+    }
+    const result = induceProgram(examples);
+    assert.equal(result.program.family, truth.family);
+    assert.equal(result.totalAbsError, 0);
+    assert.equal(result.distinctExactSignatures, 1);
+    assert.equal(result.candidatesConsidered, 45969);
+    assert.equal(predictProgram(result.program, 17, -12), predictProgram(truth, 17, -12));
+    assert.equal(
+      predictProgramComposed(result.program, 2, -1, 5),
+      predictProgramComposed(truth, 2, -1, 5),
+    );
+    assert.equal(
+      predictProgramAggregated(result.program, 2, -1, 5),
+      predictProgramAggregated(truth, 2, -1, 5),
+    );
+  }
+});
+
+test('shuffled outcomes yield no exact program; stored program round-trips', () => {
+  const truth: InducedProgram = { family: 'modular', params: [2, 3, -1, 9, 1] };
+  const examples: RelationshipExample[] = [];
+  for (let x = -5; x <= 5; x += 1) {
+    for (let z = -5; z <= 5; z += 2) examples.push({ x, z, y: predictProgram(truth, x, z) });
+  }
+  const shuffled = examples.map((ex, i) => ({ ...ex, y: examples[(i + 11) % examples.length]!.y }));
+  assert.equal(induceProgram(shuffled).exactFitCount, 0);
+  const store = new SubstrateStore();
+  const result = induceProgram(examples);
+  storeInducedProgram(store, 'schema:program-test', result, 'test-experience');
+  assert.deepEqual(readStoredProgram(store, 'schema:program-test'), result.program);
+  assert.equal(readStoredProgram(store, 'schema:missing'), null);
+  assert.throws(() => induceProgram([]), /at least one/);
+});
+
+test('out-of-grammar truth abstains with no_exact_fit; in-grammar does not', () => {
+  const examples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) {
+      examples.push({ x, z, y: x * x * z + 2 * x - z + 1 });
+    }
+  }
+  const result = induceProgram(examples);
+  assert.equal(result.status, 'no_exact_fit');
+  assert.equal(result.abstain, true);
+  assert.equal(result.exactFitCount, 0);
+  assert.ok(result.totalAbsError > 0);
+  const store = new SubstrateStore();
+  storeInducedProgram(store, 'schema:oog', result, 'test-experience');
+  assert.deepEqual(readStoredProgramStatus(store, 'schema:oog'),
+    { status: 'no_exact_fit', abstain: true });
+  assert.equal(readStoredProgramStatus(store, 'schema:missing'), null);
+});
+
+test('two programs stored sequentially under distinct keys both round-trip', () => {
+  const truthA: InducedProgram = { family: 'bilinear', params: [2, -1, 3, -4] };
+  const truthB: InducedProgram = { family: 'quadratic', params: [1, -2, 2, -1, 4] };
+  const examplesFor = (truth: InducedProgram) => {
+    const examples: RelationshipExample[] = [];
+    for (let x = -6; x <= 6; x += 2) {
+      for (let z = -6; z <= 6; z += 2) {
+        examples.push({ x, z, y: predictProgram(truth, x, z) });
+      }
+    }
+    return examples;
+  };
+  const store = new SubstrateStore();
+  const resultA = induceProgram(examplesFor(truthA));
+  assert.equal(resultA.status, 'exact');
+  assert.equal(resultA.abstain, false);
+  storeInducedProgram(store, 'schema:a', resultA, 'test-a');
+  const resultB = induceProgram(examplesFor(truthB));
+  storeInducedProgram(store, 'schema:b', resultB, 'test-b');
+  assert.deepEqual(readStoredProgram(store, 'schema:a'), truthA);
+  assert.deepEqual(readStoredProgram(store, 'schema:b'), truthB);
+  assert.deepEqual(readStoredProgramStatus(store, 'schema:a'),
+    { status: 'exact', abstain: false });
+  // Single-slot overwrite loses A by construction (ablation semantics).
+  storeInducedProgram(store, 'schema:a', resultB, 'test-overwrite');
+  assert.deepEqual(readStoredProgram(store, 'schema:a'), truthB);
+});
+
+test('guided search reproduces exhaustive program/status at fewer evaluations', () => {
+  const cases = [
+    // In-grammar truths, one per family.
+    (x: number, z: number) => predictProgram({ family: 'bilinear', params: [-2, 1, 3, -4] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'modular', params: [3, -2, 1, 11, 2] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'gated', params: [2, -1, 1, -3] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'quadratic', params: [1, -2, 2, -1, 4] }, x, z),
+    // Out-of-grammar truths with non-collapse exclusions (b != c).
+    (x: number, z: number) => x * x * z + 2 * x - z + 1,
+    (x: number, z: number) => 2 * Math.abs(x - z) + x - 2 * z + 3,
+    (x: number, z: number) => (x >= z ? 2 * x : -z) + Math.min(x, z) - 1,
+  ];
+  for (const f of cases) {
+    const examples: RelationshipExample[] = [];
+    for (let x = -6; x <= 6; x += 1) {
+      for (let z = -6; z <= 6; z += 2) examples.push({ x, z, y: f(x, z) });
+    }
+    const exhaustive = induceProgram(examples);
+    const guided = induceProgramGuided(examples);
+    assert.deepEqual(guided.program, exhaustive.program);
+    assert.equal(guided.status, exhaustive.status);
+    assert.equal(guided.abstain, exhaustive.abstain);
+    assert.equal(guided.totalAbsError, exhaustive.totalAbsError);
+    assert.equal(guided.exactFitCount, exhaustive.exactFitCount);
+    assert.equal(guided.distinctExactSignatures, exhaustive.distinctExactSignatures);
+    assert.ok(guided.evaluations < exhaustive.evaluations);
+    assert.equal(guided.candidatesScreened, 45969);
+    assert.equal(guided.screenEvaluations, 45969 * 6);
+    assert.equal(
+      guided.evaluations,
+      guided.screenEvaluations + guided.expansionEvaluations + guided.probeEvaluations,
+    );
+  }
+  // Shuffled outcomes: guided abstains exactly as exhaustive does.
+  const examples: RelationshipExample[] = [];
+  for (let x = -5; x <= 5; x += 1) {
+    for (let z = -5; z <= 5; z += 2) {
+      examples.push({ x, z, y: predictProgram({ family: 'modular', params: [2, 3, -1, 9, 1] }, x, z) });
+    }
+  }
+  const shuffled = examples.map((ex, i) => ({ ...ex, y: examples[(i + 11) % examples.length]!.y }));
+  const exhaustive = induceProgram(shuffled);
+  const guided = induceProgramGuided(shuffled);
+  assert.deepEqual(guided.program, exhaustive.program);
+  assert.equal(guided.status, exhaustive.status);
+  assert.equal(guided.abstain, true);
+  assert.equal(guided.totalAbsError, exhaustive.totalAbsError);
+  assert.throws(() => induceProgramGuided([]), /at least one/);
+});
+
+test('bucketed guided search reproduces exhaustive and sort-based guided exactly', () => {
+  const cases = [
+    (x: number, z: number) => predictProgram({ family: 'bilinear', params: [-2, 1, 3, -4] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'modular', params: [3, -2, 1, 11, 2] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'gated', params: [2, -1, 1, -3] }, x, z),
+    (x: number, z: number) => predictProgram({ family: 'quadratic', params: [1, -2, 2, -1, 4] }, x, z),
+    // Out-of-grammar: abstention must be reproduced, not force-fit.
+    (x: number, z: number) => x * x * z + 2 * x - z + 1,
+    (x: number, z: number) => 2 * Math.abs(x - z) + x - 2 * z + 3,
+  ];
+  for (const f of cases) {
+    const examples: RelationshipExample[] = [];
+    for (let x = -6; x <= 6; x += 1) {
+      for (let z = -6; z <= 6; z += 2) examples.push({ x, z, y: f(x, z) });
+    }
+    const exhaustive = induceProgram(examples);
+    const guided = induceProgramGuided(examples);
+    const bucketed = induceProgramGuidedBucketed(examples);
+    assert.deepEqual(bucketed.program, exhaustive.program);
+    assert.equal(bucketed.status, exhaustive.status);
+    assert.equal(bucketed.abstain, exhaustive.abstain);
+    assert.equal(bucketed.totalAbsError, exhaustive.totalAbsError);
+    assert.equal(bucketed.exactFitCount, exhaustive.exactFitCount);
+    assert.equal(bucketed.distinctExactSignatures, exhaustive.distinctExactSignatures);
+    assert.equal(bucketed.evaluations, guided.evaluations);
+    assert.equal(bucketed.screenEvaluations, guided.screenEvaluations);
+    assert.equal(bucketed.expansionEvaluations, guided.expansionEvaluations);
+    assert.equal(bucketed.probeEvaluations, guided.probeEvaluations);
+    assert.equal(bucketed.candidatesExpanded, guided.candidatesExpanded);
+    assert.equal(bucketed.candidatesAbandoned, guided.candidatesAbandoned);
+    assert.equal(bucketed.sortComparisons, 0);
+    assert.ok(bucketed.bucketOperations < guided.sortComparisons);
+    assert.ok(bucketed.auxiliaryBytes <= 900000);
+    assert.equal(bucketed.candidateRecordsMaterialized, 45969);
+  }
+  assert.throws(() => induceProgramGuidedBucketed([]), /at least one/);
+});
+
+test('graded report equals exhaustive and tolerance rule accepts near-fit only', () => {
+  const cases: Array<(x: number, z: number) => number> = [
+    // In-grammar exact: graded accepts, margin over distinct programs.
+    (x: number, z: number) => predictProgram({ family: 'bilinear', params: [-2, 1, 3, -4] }, x, z),
+    // Out-of-grammar: exact rule abstains; graded fields still reported.
+    (x: number, z: number) => x * x * z + 2 * x - z + 1,
+    // Noisy-style in-grammar: deterministic +-1 perturbations destroy
+    // exact fit; tolerance rule is the acceptance path under test.
+    (x: number, z: number) => predictProgram({ family: 'gated', params: [2, -1, 1, -3] }, x, z)
+      + ((x + 2 * z) % 5 === 0 ? 1 : (x - z) % 7 === 0 ? -1 : 0),
+  ];
+  for (const f of cases) {
+    const examples: RelationshipExample[] = [];
+    for (let x = -6; x <= 6; x += 1) {
+      for (let z = -6; z <= 6; z += 2) examples.push({ x, z, y: f(x, z) });
+    }
+    const exhaustive = induceProgram(examples);
+    const graded = induceProgramGraded(examples);
+    assert.deepEqual(graded.program, exhaustive.program);
+    assert.equal(graded.status, exhaustive.status);
+    assert.equal(graded.abstain, exhaustive.abstain);
+    assert.equal(graded.totalAbsError, exhaustive.totalAbsError);
+    assert.equal(graded.exactFitCount, exhaustive.exactFitCount);
+    assert.equal(graded.distinctExactSignatures, exhaustive.distinctExactSignatures);
+    assert.equal(graded.evaluations, exhaustive.evaluations);
+    assert.equal(graded.meanAbsError, graded.totalAbsError / examples.length);
+    assert.ok(graded.secondBestTotalAbsError >= graded.totalAbsError);
+    assert.equal(graded.margin, graded.secondBestTotalAbsError - graded.totalAbsError);
+    assert.equal(
+      graded.gradedAccept,
+      graded.meanAbsError <= 0.5 && graded.margin >= 1,
+    );
+  }
+  // Exact in-grammar case must graded-accept with zero error.
+  const exactExamples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 2) {
+    for (let z = -6; z <= 6; z += 2) {
+      exactExamples.push({
+        x, z,
+        y: predictProgram({ family: 'quadratic', params: [1, -2, 2, -1, 4] }, x, z),
+      });
+    }
+  }
+  const exactGraded = induceProgramGraded(exactExamples);
+  assert.equal(exactGraded.totalAbsError, 0);
+  assert.equal(exactGraded.gradedAccept, true);
+  assert.throws(() => induceProgramGraded([]), /at least one/);
+});
+
+test('signature margin ignores equivalent parameterizations, equals exhaustive core', () => {
+  const cases: Array<(x: number, z: number) => number> = [
+    (x: number, z: number) => predictProgram({ family: 'bilinear', params: [-2, 1, 3, -4] }, x, z),
+    (x: number, z: number) => x * x * z + 2 * x - z + 1,
+    (x: number, z: number) => predictProgram({ family: 'gated', params: [2, -1, 1, -3] }, x, z)
+      + ((x + 2 * z) % 5 === 0 ? 1 : (x - z) % 7 === 0 ? -1 : 0),
+  ];
+  for (const f of cases) {
+    const examples: RelationshipExample[] = [];
+    for (let x = -6; x <= 6; x += 1) {
+      for (let z = -6; z <= 6; z += 2) examples.push({ x, z, y: f(x, z) });
+    }
+    const exhaustive = induceProgram(examples);
+    const graded = induceProgramGraded(examples);
+    const signature = induceProgramSignatureGraded(examples);
+    assert.deepEqual(signature.program, exhaustive.program);
+    assert.equal(signature.status, exhaustive.status);
+    assert.equal(signature.abstain, exhaustive.abstain);
+    assert.equal(signature.totalAbsError, exhaustive.totalAbsError);
+    assert.equal(signature.exactFitCount, exhaustive.exactFitCount);
+    assert.equal(signature.distinctExactSignatures, exhaustive.distinctExactSignatures);
+    assert.equal(signature.margin, graded.margin);
+    assert.equal(signature.gradedAccept, graded.gradedAccept);
+    assert.ok(signature.signatureMargin >= signature.margin);
+    assert.ok(signature.secondBestSignatureTotalAbsError >= signature.totalAbsError);
+    assert.equal(
+      signature.evaluations - exhaustive.evaluations,
+      signature.signatureProbeEvaluations,
+    );
+    assert.ok(signature.signatureProbeEvaluations >= 64);
+    assert.equal(signature.candidateRecordsMaterialized, 45969);
+    assert.equal(
+      signature.signatureGradedAccept,
+      signature.meanAbsError <= 0.5 && signature.signatureMargin >= 1,
+    );
+    if (graded.gradedAccept) assert.equal(signature.signatureGradedAccept, true);
+  }
+  // Equivalent modular parameterizations: b and b + m are the same
+  // function, so the program margin is 0 and program-margin graded
+  // acceptance fails on a clean exact fit, while the signature
+  // margin is over distinct functions and acceptance succeeds.
+  const truth: InducedProgram = { family: 'modular', params: [3, -4, -3, 7, -3] };
+  const examples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) {
+      examples.push({ x, z, y: predictProgram(truth, x, z) });
+    }
+  }
+  const signature = induceProgramSignatureGraded(examples);
+  assert.equal(signature.totalAbsError, 0);
+  assert.equal(signature.status, 'exact');
+  assert.ok(signature.exactFitCount >= 2);
+  assert.equal(signature.distinctExactSignatures, 1);
+  assert.equal(signature.margin, 0);
+  assert.equal(signature.gradedAccept, false);
+  assert.ok(signature.signatureMargin >= 1);
+  assert.equal(signature.signatureGradedAccept, true);
+  assert.throws(() => induceProgramSignatureGraded([]), /at least one/);
+});
+
+test('active discrimination probes veto near-fit false accepts, confirm truths', () => {
+  // step_select truth fitted by a gated near-fit: the scaled
+  // cycle's false-acceptance mode. Oracle is the clean truth.
+  const stepTruth = (x: number, z: number): number =>
+    (x >= z ? 2 * x : -1 * z) + 1 * Math.min(x, z) - 2;
+  const examples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) examples.push({ x, z, y: stepTruth(x, z) });
+  }
+  let oracleCalls = 0;
+  const oracle = (x: number, z: number): number => {
+    oracleCalls += 1;
+    return stepTruth(x, z);
+  };
+  const excluded = [{ x: 10, z: 10 }, { x: -10, z: 9 }];
+  const active = induceProgramActiveDiscrimination(examples, oracle, excluded);
+  const stage1 = induceProgramSignatureGraded(examples);
+  assert.deepEqual(active.program, stage1.program);
+  assert.equal(active.signatureGradedAccept, stage1.signatureGradedAccept);
+  assert.equal(active.excludedInputCount, 2);
+  if (stage1.signatureGradedAccept) {
+    assert.equal(active.oracleQueries, 8);
+    assert.equal(oracleCalls, 8);
+    assert.equal(active.probes.length, 8);
+    assert.ok(active.rivals.length >= 1 && active.rivals.length <= 4);
+    const acqKeys = new Set(examples.map((e) => `${e.x},${e.z}`));
+    for (const probe of active.probes) {
+      assert.ok(!acqKeys.has(`${probe.x},${probe.z}`));
+      assert.ok(!excluded.some((e) => e.x === probe.x && e.z === probe.z));
+      assert.ok(Math.abs(probe.x) <= 10 && Math.abs(probe.z) <= 10);
+      assert.equal(probe.oracleAnswer, stepTruth(probe.x, probe.z));
+      assert.equal(
+        probe.absError,
+        Math.abs(probe.oracleAnswer - probe.acceptedPrediction),
+      );
+    }
+    assert.equal(
+      active.activeEvaluations,
+      active.evaluations + active.rivalSearchEvaluations
+        + active.rivalSignatureEvaluations + active.probeSelectionEvaluations,
+    );
+    assert.equal(active.rivalSearchEvaluations, 45969 * examples.length);
+    assert.equal(
+      active.finalAccept,
+      active.probeMeanAbsError !== null && active.probeMeanAbsError <= 0.5,
+    );
+    // The accepted program is not the step_select truth, so exact
+    // probe agreement on all 8 disagreement points would require
+    // functional identity there; a veto is the designed outcome
+    // whenever probe error exceeds the frozen tolerance.
+    if (active.probeMeanAbsError !== null && active.probeMeanAbsError > 0.5) {
+      assert.equal(active.finalAccept, false);
+    }
+  } else {
+    assert.equal(active.oracleQueries, 0);
+    assert.equal(oracleCalls, 0);
+    assert.equal(active.finalAccept, false);
+  }
+
+  // Clean in-grammar truth: stage 1 accepts exactly and probes
+  // confirm with zero error.
+  const truth: InducedProgram = { family: 'gated', params: [2, -1, 1, -3] };
+  const cleanExamples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) {
+      cleanExamples.push({ x, z, y: predictProgram(truth, x, z) });
+    }
+  }
+  const clean = induceProgramActiveDiscrimination(
+    cleanExamples, (x, z) => predictProgram(truth, x, z), [],
+  );
+  assert.equal(clean.signatureGradedAccept, true);
+  assert.equal(clean.oracleQueries, 8);
+  assert.equal(clean.probeMeanAbsError, 0);
+  assert.equal(clean.probeExactMatches, 8);
+  assert.equal(clean.finalAccept, true);
+
+  // No stage-1 acceptance, no spend: shuffled outcomes abstain
+  // and the oracle is never queried.
+  const shuffled = cleanExamples.map(
+    (ex, i) => ({ ...ex, y: cleanExamples[(i + 11) % cleanExamples.length]!.y }),
+  );
+  let shuffledOracleCalls = 0;
+  const shuffledActive = induceProgramActiveDiscrimination(shuffled, (x, z) => {
+    shuffledOracleCalls += 1;
+    return predictProgram(truth, x, z);
+  }, []);
+  if (!shuffledActive.signatureGradedAccept) {
+    assert.equal(shuffledActive.oracleQueries, 0);
+    assert.equal(shuffledOracleCalls, 0);
+    assert.equal(shuffledActive.rivals.length, 0);
+    assert.equal(shuffledActive.activeEvaluations, shuffledActive.evaluations);
+  }
+  assert.equal(
+    shuffledActive.finalAccept,
+    shuffledActive.signatureGradedAccept && shuffledActive.oracleQueries === 8
+      && shuffledActive.probeMeanAbsError !== null
+      && shuffledActive.probeMeanAbsError <= 0.5,
+  );
+  assert.throws(
+    () => induceProgramActiveDiscrimination([], (x, z) => x + z, []),
+    /at least one/,
+  );
+});
+
+test('active discrimination poolBound restricts probes, default unchanged', () => {
+  const truth: InducedProgram = { family: 'gated', params: [2, -1, 1, -3] };
+  const examples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) {
+      examples.push({ x, z, y: predictProgram(truth, x, z) });
+    }
+  }
+  const oracle = (x: number, z: number) => predictProgram(truth, x, z);
+  const square = induceProgramActiveDiscrimination(examples, oracle, [], { poolBound: 6 });
+  assert.equal(square.probePoolBound, 6);
+  assert.equal(square.oracleQueries, 8);
+  assert.equal(square.finalAccept, true);
+  for (const probe of square.probes) {
+    assert.ok(Math.abs(probe.x) <= 6 && Math.abs(probe.z) <= 6);
+  }
+  const dflt = induceProgramActiveDiscrimination(examples, oracle, []);
+  assert.equal(dflt.probePoolBound, 10);
+  assert.equal(dflt.finalAccept, true);
+  assert.throws(
+    () => induceProgramActiveDiscrimination(examples, oracle, [], { poolBound: -1 }),
+    /poolBound/,
+  );
+  assert.throws(
+    () => induceProgramActiveDiscrimination(examples, oracle, [], { poolBound: 2.5 }),
+    /poolBound/,
+  );
+});
+
+test('octant-adaptive probing covers octants, follows up on error only', () => {
+  const truth: InducedProgram = { family: 'gated', params: [3, 2, -2, 2] };
+  const examples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) {
+      examples.push({ x, z, y: predictProgram(truth, x, z) });
+    }
+  }
+  const octantOf = (x: number, z: number): string =>
+    `${x >= 0 ? 1 : 0}${z >= 0 ? 1 : 0}${x >= z ? 1 : 0}`;
+  // Clean oracle equal to the accepted program: round 1 exact,
+  // no follow-up spend, one probe per octant inside the square.
+  let cleanCalls = 0;
+  const clean = induceProgramActiveDiscrimination(
+    examples,
+    (x, z) => { cleanCalls += 1; return predictProgram(truth, x, z); },
+    [],
+    { poolBound: 6, probeSelection: 'octant-adaptive' },
+  );
+  assert.equal(clean.probeSelection, 'octant-adaptive');
+  assert.equal(clean.signatureGradedAccept, true);
+  assert.equal(clean.probeRound1Count, 8);
+  assert.equal(clean.probeFollowupTriggered, false);
+  assert.equal(clean.probeFollowupCount, 0);
+  assert.equal(clean.oracleQueries, 8);
+  assert.equal(cleanCalls, 8);
+  assert.equal(clean.round1ProbeMeanAbsError, 0);
+  assert.equal(clean.probeMeanAbsError, 0);
+  assert.equal(clean.finalAccept, true);
+  // Two octants are geometrically empty (x >= 0, z < 0, x < z and
+  // x < 0, z >= 0, x >= z), so round 1 covers 6 octants and
+  // fills the remaining 2 slots by summed score.
+  assert.equal(new Set(clean.probes.map((p) => octantOf(p.x, p.z))).size, 6);
+  assert.equal(clean.probeFillCount, 2);
+  for (const probe of clean.probes) {
+    assert.ok(Math.abs(probe.x) <= 6 && Math.abs(probe.z) <= 6);
+  }
+  // Oracle is a step_select truth the gated program only
+  // near-fits: a round-1 error triggers same-octant follow-up.
+  const stepTruth = (x: number, z: number): number =>
+    (x >= z ? 3 * x : 2 * z) - 2 * Math.min(x, z) + 2;
+  let stepCalls = 0;
+  const stepped = induceProgramActiveDiscrimination(
+    examples,
+    (x, z) => { stepCalls += 1; return stepTruth(x, z); },
+    [],
+    { poolBound: 6, probeSelection: 'octant-adaptive' },
+  );
+  assert.equal(stepped.signatureGradedAccept, true);
+  assert.ok((stepped.round1ProbeMeanAbsError ?? 0) > 0);
+  assert.equal(stepped.probeFollowupTriggered, true);
+  assert.equal(stepped.probeFollowupCount, 8);
+  assert.equal(stepped.oracleQueries, 16);
+  assert.equal(stepCalls, 16);
+  const erroneousOctants = new Set(
+    stepped.probes.slice(0, 8).filter((p) => p.absError > 0)
+      .map((p) => octantOf(p.x, p.z)),
+  );
+  assert.ok(erroneousOctants.size >= 1);
+  if (stepped.probeFillCount === 0) {
+    for (const probe of stepped.probes.slice(8)) {
+      assert.ok(erroneousOctants.has(octantOf(probe.x, probe.z)));
+    }
+  }
+  assert.equal(
+    stepped.finalAccept,
+    stepped.probeMeanAbsError !== null && stepped.probeMeanAbsError <= 0.5,
+  );
+  assert.equal(
+    stepped.activeEvaluations,
+    stepped.evaluations + stepped.rivalSearchEvaluations
+      + stepped.rivalSignatureEvaluations + stepped.probeSelectionEvaluations,
+  );
+  // Default selection is unchanged and equals explicit 'summed'.
+  const oracle = (x: number, z: number) => predictProgram(truth, x, z);
+  const dflt = induceProgramActiveDiscrimination(examples, oracle, [], { poolBound: 6 });
+  const summed = induceProgramActiveDiscrimination(
+    examples, oracle, [], { poolBound: 6, probeSelection: 'summed' },
+  );
+  assert.equal(dflt.probeSelection, 'summed');
+  assert.deepEqual(
+    dflt.probes.map((p) => [p.x, p.z]),
+    summed.probes.map((p) => [p.x, p.z]),
+  );
+  assert.equal(dflt.probeFollowupTriggered, false);
+  assert.throws(
+    () => induceProgramActiveDiscrimination(
+      examples, oracle, [], { probeSelection: 'bogus' as never },
+    ),
+    /probeSelection/,
+  );
+});
