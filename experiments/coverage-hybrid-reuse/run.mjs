@@ -92,7 +92,7 @@ let maintenanceEvaluations = 0; let maintenanceWallMs = 0;
 const maintenancePerAddition = [];
 let presentation = 0;
 while (covered.size < FAMILIES.length
-  && FAMILIES.some((f) => attemptsPerFamily[f] < 8)) {
+  && FAMILIES.some((f) => !covered.has(f) && attemptsPerFamily[f] < 8)) {
   for (const family of FAMILIES) {
     if (covered.has(family) || attemptsPerFamily[family] >= 8) continue;
     const attempt = attemptsPerFamily[family];
