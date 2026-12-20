@@ -116,3 +116,68 @@ test('acceptance stack flag-off equivalence, flag-on shadow counted', () => {
     assert.ok(Math.abs(probe.x) <= 6 && Math.abs(probe.z) <= 6);
   }
 });
+
+test('near-fit acceptance flag-off equivalence, flag-on shadow counted', () => {
+  const nearFitExamples: RelationshipExample[] = [
+    { x: 4, z: -6, y: 4 },
+    { x: 5, z: -2, y: 12 },
+    { x: 0, z: 6, y: 11 },
+    { x: 6, z: 0, y: 11 },
+    { x: -1, z: -4, y: 6 },
+    { x: 3, z: -4, y: 10 },
+    { x: 3, z: 6, y: 10 },
+    { x: -5, z: 5, y: 13 },
+    { x: 6, z: -5, y: 4 },
+    { x: 1, z: 2, y: 13 },
+    { x: 6, z: -4, y: 7 },
+    { x: 6, z: 6, y: 9 },
+    { x: 2, z: -6, y: 10 },
+    { x: -4, z: -5, y: 2 },
+    { x: 2, z: 2, y: 3 },
+    { x: 4, z: -3, y: 4 },
+    { x: -5, z: 2, y: 15 },
+    { x: 5, z: 6, y: 4 },
+    { x: 3, z: 5, y: 6 },
+    { x: 1, z: -5, y: 10 },
+    { x: -2, z: 0, y: 4 },
+    { x: -6, z: 6, y: 13 },
+    { x: -1, z: -2, y: 14 },
+    { x: -4, z: -3, y: 11 },
+    { x: 4, z: -5, y: 8 },
+    { x: -5, z: 1, y: 9 },
+    { x: 6, z: 3, y: 10 },
+    { x: -1, z: 3, y: 8 },
+    { x: 5, z: 0, y: 7 },
+    { x: -6, z: 5, y: 10 },
+    { x: -6, z: 2, y: 10 },
+    { x: 0, z: 4, y: 3 },
+    { x: 1, z: -1, y: 12 },
+    { x: -1, z: 6, y: 7 },
+    { x: -6, z: -6, y: 4 },
+    { x: 1, z: -4, y: 14 },
+  ];
+  const nearFitTruth = (x: number, z: number) =>
+    ((4 * x + 4 * z - 3) % 13 + 13) % 13 + 3;
+  let oracleCalls = 0;
+  const oracle = (x: number, z: number) => {
+    oracleCalls += 1;
+    return nearFitTruth(x, z);
+  };
+  const before = cognitiveLoopCounters();
+  assert.equal(evaluateProgramAcceptance(nearFitExamples, oracle, [], OFF), null);
+  assert.equal(oracleCalls, 0);
+  assert.deepEqual(cognitiveLoopCounters(), before);
+  const report = evaluateProgramAcceptance(nearFitExamples, oracle, [], ON);
+  assert.ok(report !== null);
+  assert.equal(report.path, 'near_fit');
+  assert.equal(report.nearFitTriggered, true);
+  assert.equal(report.finalAccept, true);
+  assert.equal(report.oracleQueries, 8);
+  assert.equal(oracleCalls, 8);
+  const after = cognitiveLoopCounters();
+  assert.equal(after.acceptanceRuns, before.acceptanceRuns + 1);
+  assert.equal(after.oracleQueries, before.oracleQueries + 8);
+  assert.equal(after.acceptanceNearFitTriggers, before.acceptanceNearFitTriggers + 1);
+  assert.equal(after.acceptanceNearFitAccepts, before.acceptanceNearFitAccepts + 1);
+  assert.equal(after.externalModelCalls, 0);
+});

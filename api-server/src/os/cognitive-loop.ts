@@ -31,11 +31,11 @@
 import { SubstrateStore, emptyShadowReport } from './substrate.js';
 import type { SubstrateShadowReport } from './substrate.js';
 import {
-  induceProgram, induceProgramActiveDiscrimination, predictProgram,
+  induceProgram, induceProgramNearFitAmbiguity, predictProgram,
   readStoredProgram, readStoredProgramStatus, storeInducedProgram,
 } from './substrate-learning.js';
 import type {
-  ActiveDiscriminationOptions, ActiveDiscriminationResult,
+  ActiveDiscriminationOptions, NearFitAmbiguityResult,
   RelationshipExample,
 } from './substrate-learning.js';
 
@@ -61,6 +61,8 @@ export interface CognitiveLoopCounters {
   acceptanceRuns: number;
   oracleQueries: number;
   acceptanceFinalAccepts: number;
+  acceptanceNearFitTriggers: number;
+  acceptanceNearFitAccepts: number;
 }
 
 export interface LearnOutcome {
@@ -83,6 +85,7 @@ const counters: CognitiveLoopCounters = {
   evaluations: 0, bytesScanned: 0, heldOutEvaluated: 0, heldOutCorrect: 0,
   externalModelCalls: 0,
   acceptanceRuns: 0, oracleQueries: 0, acceptanceFinalAccepts: 0,
+  acceptanceNearFitTriggers: 0, acceptanceNearFitAccepts: 0,
 };
 
 export function cognitiveLoopCounters(): Readonly<CognitiveLoopCounters> {
@@ -221,9 +224,15 @@ export function captureRuntimeExperience(
  * Evidence status: item13 clean-oracle/[-10,10]^2 label PARTIALLY
  * VERIFIED scoped; falsifier variants N (noisy oracle) and S
  * (square pool) NOT VERIFIED as scoped on gate 71/72
- * (docs/ACTIVE_FALSIFIERS_EVIDENCE.md on PR #69). Activation /
- * measured runtime use remains gated on Instinct re-review and
- * momen's merge decision; this entry is not activation.
+ * (docs/ACTIVE_FALSIFIERS_EVIDENCE.md on PR #69). Variant B
+ * near-fit ambiguity trigger (item20, gate 448/448, OOG final
+ * FA 1/80, clean 224/224, noisy 128/128 vs A 124/128, PARTIALLY
+ * VERIFIED scoped as registered) is consolidated here behind the
+ * same default-off flag, shadow counted only; the variant A
+ * exact-ambiguity/octant paths are not ported, so no label
+ * upgrade and general native learning NOT VERIFIED. Activation /
+ * measured runtime use remains gated on Instinct re-review
+ * (items 11-20) and momen's merge decision; not activation.
  */
 export function evaluateProgramAcceptance(
   examples: RelationshipExample[],
@@ -231,14 +240,18 @@ export function evaluateProgramAcceptance(
   excludedInputs: Array<{ x: number; z: number }> = [],
   env: NodeJS.ProcessEnv = process.env,
   options: ActiveDiscriminationOptions = {},
-): ActiveDiscriminationResult | null {
+): NearFitAmbiguityResult | null {
   if (!cognitiveLoopEnabled(env)) return null;
-  const result = induceProgramActiveDiscrimination(
+  const result = induceProgramNearFitAmbiguity(
     examples, oracle, excludedInputs, options,
   );
   counters.acceptanceRuns += 1;
   counters.oracleQueries += result.oracleQueries;
   counters.evaluations += result.activeEvaluations;
   if (result.finalAccept) counters.acceptanceFinalAccepts += 1;
+  if (result.nearFitTriggered) {
+    counters.acceptanceNearFitTriggers += 1;
+    if (result.finalAccept) counters.acceptanceNearFitAccepts += 1;
+  }
   return result;
 }

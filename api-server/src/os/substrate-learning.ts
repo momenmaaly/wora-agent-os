@@ -1276,3 +1276,219 @@ export function induceProgramActiveDiscrimination(
       && probeMeanAbsError <= ACTIVE_PROBE_TOLERANCE,
   };
 }
+
+/**
+ * Variant B near-fit ambiguity trigger (mainline consolidation of
+ * docs/ACCEPTANCE_FALSIFIER_PREREG.md, prereg 6eb5136 on PR #69;
+ * evidence docs/ACCEPTANCE_FALSIFIER_EVIDENCE.md, runner+evidence
+ * 90215c5, raw results 4256aaa gzip+base64). Append-only port of
+ * the registered near-fit path only: when the frozen stage-1
+ * signature rule does not accept, signatureMargin === 0,
+ * meanAbsError in (0, 0.5], and at least two distinct tied-best
+ * prediction signatures exist, spend 8 pair-separating clean-oracle
+ * probes in [-6,6]^2 (greedy maximum newly-separated pairs, then
+ * maximum spread, then lexicographic input; acquisition and
+ * caller-excluded inputs blocked) and final-accept only a unique
+ * representative exactly consistent with every probe answer.
+ * Representatives are the minimum-complexity, then
+ * minimum-enumeration-index program per distinct tied-best
+ * signature, ordered by complexity then index, mirroring the
+ * registered runner. Every other case delegates to
+ * induceProgramActiveDiscrimination unchanged (stage-1 acceptance
+ * probing as before; exact-ambiguity and other abstentions spend
+ * zero oracle queries here — the variant A exact-ambiguity /
+ * octant-adaptive paths are NOT ported in this unit, so this entry
+ * is not a re-verification of variant B as a whole).
+ * Evidence label stays PARTIALLY VERIFIED scoped exactly as
+ * registered on PR #69 (gate 448/448, OOG final FA 1/80, clean
+ * 224/224, noisy 128/128 vs A 124/128); no upgrade, general native
+ * learning NOT VERIFIED. Called only through the default-off
+ * WORA_COGNITIVE_LOOP acceptance entry; shadow only.
+ * Accounting note: signature evaluations count every tied-best
+ * candidate actually signed here (the lab runner counted only
+ * representatives from precomputed signatures); outcomes and
+ * probe selection mirror the registered rule.
+ */
+export const NEAR_FIT_PROBE_BUDGET = 8;
+export const NEAR_FIT_POOL_BOUND = 6;
+
+export interface NearFitProbeRecord
+  extends Omit<ActiveProbeRecord, 'disagreementScore'> {
+  disagreementScore: number | null;
+}
+
+export type NearFitAmbiguityResult =
+  Omit<ActiveDiscriminationResult, 'probes'> & {
+    probes: NearFitProbeRecord[];
+    path: 'stage1_active' | 'near_fit' | 'abstain';
+    nearFitTriggered: boolean;
+    nearFitRepresentatives: InducedProgram[];
+    nearFitSurvivors: InducedProgram[];
+    nearFitReason: 'unique_survivor' | 'no_exact_signature_survives'
+      | 'unresolved_ambiguity' | 'not_triggered';
+    nearFitPairsTotal: number;
+    nearFitPairsSeparated: number;
+    nearFitSearchEvaluations: number;
+    nearFitSignatureEvaluations: number;
+    nearFitSelectionEvaluations: number;
+    acceptedProgramChanged: boolean;
+  };
+
+export function induceProgramNearFitAmbiguity(
+  examples: RelationshipExample[],
+  oracle: (x: number, z: number) => number,
+  excludedInputs: Array<{ x: number; z: number }> = [],
+  options: ActiveDiscriminationOptions = {},
+): NearFitAmbiguityResult {
+  const base = induceProgramActiveDiscrimination(
+    examples, oracle, excludedInputs, options,
+  );
+  const notTriggered: NearFitAmbiguityResult = {
+    ...base,
+    path: base.signatureGradedAccept ? 'stage1_active' : 'abstain',
+    nearFitTriggered: false,
+    nearFitRepresentatives: [],
+    nearFitSurvivors: [],
+    nearFitReason: 'not_triggered',
+    nearFitPairsTotal: 0,
+    nearFitPairsSeparated: 0,
+    nearFitSearchEvaluations: 0,
+    nearFitSignatureEvaluations: 0,
+    nearFitSelectionEvaluations: 0,
+    acceptedProgramChanged: false,
+  };
+  const trigger = !base.signatureGradedAccept
+    && base.signatureMargin === 0
+    && base.meanAbsError > 0
+    && base.meanAbsError <= GRADED_MEAN_ABS_ERROR_TOLERANCE;
+  if (!trigger) return notTriggered;
+
+  // Re-score the full grammar (counted) to recover every tied-best
+  // candidate; stage-1 code stays unmodified.
+  const candidates = enumerateCandidates();
+  let nearFitSearchEvaluations = 0;
+  const tied: Array<{ program: InducedProgram; index: number }> = [];
+  candidates.forEach((program, index) => {
+    let error = 0;
+    for (const ex of examples) {
+      nearFitSearchEvaluations += 1;
+      error += Math.abs(predictProgram(program, ex.x, ex.z) - ex.y);
+    }
+    if (error === base.totalAbsError) tied.push({ program, index });
+  });
+  let nearFitSignatureEvaluations = 0;
+  const bySignature = new Map<string, { program: InducedProgram; index: number }>();
+  for (const entry of tied) {
+    const sig = probeGridSignature(entry.program);
+    nearFitSignatureEvaluations += sig.evaluations;
+    const current = bySignature.get(sig.signature);
+    if (current === undefined
+      || programComplexity(entry.program) < programComplexity(current.program)
+      || (programComplexity(entry.program) === programComplexity(current.program)
+        && entry.index < current.index)) {
+      bySignature.set(sig.signature, entry);
+    }
+  }
+  if (bySignature.size < 2) return notTriggered;
+  const representatives = [...bySignature.values()]
+    .sort((u, v) => (programComplexity(u.program) - programComplexity(v.program))
+      || (u.index - v.index))
+    .map((entry) => entry.program);
+
+  const blocked = new Set<string>();
+  for (const ex of examples) blocked.add(`${ex.x},${ex.z}`);
+  for (const ex of excludedInputs) blocked.add(`${ex.x},${ex.z}`);
+  const pool: Array<{ x: number; z: number }> = [];
+  for (let x = -NEAR_FIT_POOL_BOUND; x <= NEAR_FIT_POOL_BOUND; x += 1) {
+    for (let z = -NEAR_FIT_POOL_BOUND; z <= NEAR_FIT_POOL_BOUND; z += 1) {
+      if (!blocked.has(`${x},${z}`)) pool.push({ x, z });
+    }
+  }
+  const pairs: Array<[number, number]> = [];
+  for (let a = 0; a < representatives.length; a += 1) {
+    for (let b = a + 1; b < representatives.length; b += 1) pairs.push([a, b]);
+  }
+  let nearFitSelectionEvaluations = 0;
+  const poolPredictions = pool.map((point) => representatives.map((program) => {
+    nearFitSelectionEvaluations += 1;
+    return predictProgram(program, point.x, point.z);
+  }));
+  const separated = new Set<number>();
+  const selected: number[] = [];
+  while (selected.length < NEAR_FIT_PROBE_BUDGET
+    && selected.length < pool.length) {
+    let bestJ = -1;
+    let bestNew = -1;
+    let bestSpread = -1;
+    for (let j = 0; j < pool.length; j += 1) {
+      if (selected.includes(j)) continue;
+      let newly = 0;
+      let spread = 0;
+      pairs.forEach(([a, b], pairIndex) => {
+        const diff = Math.abs(poolPredictions[j]![a]! - poolPredictions[j]![b]!);
+        spread += diff;
+        if (diff > 0 && !separated.has(pairIndex)) newly += 1;
+      });
+      const better = newly > bestNew
+        || (newly === bestNew && spread > bestSpread)
+        || (newly === bestNew && spread === bestSpread && bestJ >= 0
+          && (pool[j]!.x < pool[bestJ]!.x
+            || (pool[j]!.x === pool[bestJ]!.x && pool[j]!.z < pool[bestJ]!.z)));
+      if (better) { bestJ = j; bestNew = newly; bestSpread = spread; }
+    }
+    selected.push(bestJ);
+    pairs.forEach(([a, b], pairIndex) => {
+      if (poolPredictions[bestJ]![a] !== poolPredictions[bestJ]![b]) {
+        separated.add(pairIndex);
+      }
+    });
+  }
+  const probes: NearFitProbeRecord[] = selected.map((j) => {
+    const point = pool[j]!;
+    const acceptedPrediction = predictProgram(base.program, point.x, point.z);
+    const oracleAnswer = oracle(point.x, point.z);
+    return {
+      x: point.x,
+      z: point.z,
+      disagreementScore: null,
+      acceptedPrediction,
+      oracleAnswer,
+      absError: Math.abs(oracleAnswer - acceptedPrediction),
+    };
+  });
+  const survivors = representatives.filter((program) => probes.every(
+    (probe) => predictProgram(program, probe.x, probe.z) === probe.oracleAnswer,
+  ));
+  const finalAccept = probes.length === NEAR_FIT_PROBE_BUDGET
+    && survivors.length === 1;
+  const accepted = finalAccept ? survivors[0]! : base.program;
+  return {
+    ...base,
+    path: 'near_fit',
+    program: accepted,
+    probes,
+    probeMeanAbsError: probes.length
+      ? probes.reduce((sum, probe) => sum + probe.absError, 0) / probes.length
+      : null,
+    probeExactMatches: probes.filter((probe) => probe.absError === 0).length,
+    oracleQueries: probes.length,
+    probePoolBound: NEAR_FIT_POOL_BOUND,
+    probePoolSize: pool.length,
+    activeEvaluations: base.evaluations + nearFitSearchEvaluations
+      + nearFitSignatureEvaluations + nearFitSelectionEvaluations,
+    finalAccept,
+    nearFitTriggered: true,
+    nearFitRepresentatives: representatives,
+    nearFitSurvivors: survivors,
+    nearFitReason: finalAccept ? 'unique_survivor'
+      : survivors.length === 0 ? 'no_exact_signature_survives'
+        : 'unresolved_ambiguity',
+    nearFitPairsTotal: pairs.length,
+    nearFitPairsSeparated: separated.size,
+    nearFitSearchEvaluations,
+    nearFitSignatureEvaluations,
+    nearFitSelectionEvaluations,
+    acceptedProgramChanged: finalAccept
+      && JSON.stringify(accepted) !== JSON.stringify(base.program),
+  };
+}

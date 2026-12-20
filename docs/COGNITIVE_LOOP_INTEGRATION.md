@@ -94,3 +94,39 @@ evidence `docs/ACTIVE_FALSIFIERS_EVIDENCE.md` on that branch.
 Measured runtime use / activation remains gated on Instinct
 re-review items 11-14 and momen's merge decision. Rollback:
 revert this commit; flag-off behaviour is unchanged either way.
+
+## Variant B near-fit trigger consolidation (2026-12-20)
+
+Append-only port of the registered near-fit ambiguity trigger
+only (`induceProgramNearFitAmbiguity` in `substrate-learning.ts`)
+into the same `evaluateProgramAcceptance` entry, behind the same
+default-off `WORA_COGNITIVE_LOOP=1` flag. Trigger: stage-1
+signature rule does not accept, `signatureMargin === 0`,
+`meanAbsError` in (0, 0.5], at least two distinct tied-best
+signatures; then 8 pair-separating clean-oracle probes in
+[-6,6]^2 and final acceptance only for a unique representative
+exactly consistent with every probe. All other cases delegate to
+the existing active-discrimination entry unchanged; the variant A
+exact-ambiguity / octant-adaptive paths are not ported, so this
+unit does not re-verify variant B as a whole. Flag off: null,
+oracle uncalled, counters/store unchanged (test-proven, incl. on
+a recorded near-fit case). Flag on: shadow report counted only
+(acceptanceNearFitTriggers/acceptanceNearFitAccepts added),
+nothing stored as learned, planner shadow dormant, no
+merge/activation/deployment.
+
+Evidence (PR #69 item20, prereg 6eb5136, runner+evidence
+90215c5, raw results 4256aaa gzip+base64, comment 7886991724):
+gate 448/448 excess-over-mode (excess max 0.20625, pooled excess
+-0.0653041295, pooled mean 0.0543945313; old statistic
+descriptive 5/448), invariants 912/912; B PARTIALLY VERIFIED
+scoped as registered — OOG stage-1 FA 4/80, clean exact
+ambiguity 1/224 resolved truth 40/40, noisy near-fit 4/128
+resolved 4/4 to truth, OOG B final FA 1/80 Wilson
+[0.0022,0.0675] (idx69 S3 path, A identical), clean 224/224,
+noisy B 128/128 vs A 124/128, continual 16/16+16/16, queries
+B3136 vs A3104. No label upgrade; storage/retrieval/
+acquisition/native learning remain separate, general native
+learning NOT VERIFIED. Measured use gated on Instinct items
+11-20 + momen merge decision. Rollback: revert this commit;
+flag-off behaviour unchanged either way.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SubstrateStore } from './substrate.js';
 import {
   induceBilinearSchema, induceProgram, induceProgramActiveDiscrimination,
-  induceProgramGraded, induceProgramGuided,
+  induceProgramGraded, induceProgramGuided, induceProgramNearFitAmbiguity,
   induceProgramGuidedBucketed, induceProgramSignatureGraded, predictComposed,
   predictProgram, predictProgramAggregated, predictProgramComposed,
   predictSchema, readStoredProgram, readStoredProgramStatus, readStoredSchema,
@@ -466,4 +466,118 @@ test('active discrimination poolBound restricts probes, default unchanged', () =
     () => induceProgramActiveDiscrimination(examples, oracle, [], { poolBound: 2.5 }),
     /poolBound/,
   );
+});
+
+// Recorded variant B near-fit case (PR #69 item20, noisy index 22,
+// seed 3139979339): stage-1 signatureMargin 0, meanAbsError
+// 12/36, tied-best representatives modular [4,4,-2,13,2] and
+// truth [4,4,-3,13,3]; 8 pair-separating probes in [-6,6]^2
+// resolve to the unique exact survivor (truth).
+const NEAR_FIT_EXAMPLES: RelationshipExample[] = [
+    { x: 4, z: -6, y: 4 },
+    { x: 5, z: -2, y: 12 },
+    { x: 0, z: 6, y: 11 },
+    { x: 6, z: 0, y: 11 },
+    { x: -1, z: -4, y: 6 },
+    { x: 3, z: -4, y: 10 },
+    { x: 3, z: 6, y: 10 },
+    { x: -5, z: 5, y: 13 },
+    { x: 6, z: -5, y: 4 },
+    { x: 1, z: 2, y: 13 },
+    { x: 6, z: -4, y: 7 },
+    { x: 6, z: 6, y: 9 },
+    { x: 2, z: -6, y: 10 },
+    { x: -4, z: -5, y: 2 },
+    { x: 2, z: 2, y: 3 },
+    { x: 4, z: -3, y: 4 },
+    { x: -5, z: 2, y: 15 },
+    { x: 5, z: 6, y: 4 },
+    { x: 3, z: 5, y: 6 },
+    { x: 1, z: -5, y: 10 },
+    { x: -2, z: 0, y: 4 },
+    { x: -6, z: 6, y: 13 },
+    { x: -1, z: -2, y: 14 },
+    { x: -4, z: -3, y: 11 },
+    { x: 4, z: -5, y: 8 },
+    { x: -5, z: 1, y: 9 },
+    { x: 6, z: 3, y: 10 },
+    { x: -1, z: 3, y: 8 },
+    { x: 5, z: 0, y: 7 },
+    { x: -6, z: 5, y: 10 },
+    { x: -6, z: 2, y: 10 },
+    { x: 0, z: 4, y: 3 },
+    { x: 1, z: -1, y: 12 },
+    { x: -1, z: 6, y: 7 },
+    { x: -6, z: -6, y: 4 },
+    { x: 1, z: -4, y: 14 },
+];
+const NEAR_FIT_TRUTH: InducedProgram = { family: 'modular', params: [4, 4, -3, 13, 3] };
+
+test('near-fit trigger resolves tied-best signatures to unique survivor', () => {
+  let oracleCalls = 0;
+  const result = induceProgramNearFitAmbiguity(NEAR_FIT_EXAMPLES, (x, z) => {
+    oracleCalls += 1;
+    return predictProgram(NEAR_FIT_TRUTH, x, z);
+  }, []);
+  assert.equal(result.signatureGradedAccept, false);
+  assert.equal(result.signatureMargin, 0);
+  assert.equal(result.meanAbsError, 12 / 36);
+  assert.equal(result.path, 'near_fit');
+  assert.equal(result.nearFitTriggered, true);
+  assert.deepEqual(result.nearFitRepresentatives, [
+    { family: 'modular', params: [4, 4, -2, 13, 2] },
+    NEAR_FIT_TRUTH,
+  ]);
+  assert.deepEqual(result.nearFitSurvivors, [NEAR_FIT_TRUTH]);
+  assert.equal(result.nearFitReason, 'unique_survivor');
+  assert.equal(result.oracleQueries, 8);
+  assert.equal(oracleCalls, 8);
+  assert.deepEqual(
+    result.probes.map((probe) => [probe.x, probe.z]),
+    [[-6, 0], [-5, -1], [-4, -2], [-3, -3], [-2, -4], [-1, -5], [0, -6], [1, 6]],
+  );
+  for (const probe of result.probes) {
+    assert.ok(Math.abs(probe.x) <= 6 && Math.abs(probe.z) <= 6);
+    assert.equal(probe.disagreementScore, null);
+  }
+  assert.equal(result.nearFitPairsTotal, 1);
+  assert.equal(result.nearFitPairsSeparated, 1);
+  assert.equal(result.finalAccept, true);
+  assert.deepEqual(result.program, NEAR_FIT_TRUTH);
+  assert.equal(result.activeEvaluations, result.evaluations
+    + result.nearFitSearchEvaluations
+    + result.nearFitSignatureEvaluations
+    + result.nearFitSelectionEvaluations);
+});
+
+test('near-fit trigger abstains when no signature survives probes', () => {
+  const result = induceProgramNearFitAmbiguity(
+    NEAR_FIT_EXAMPLES, () => 999, [],
+  );
+  assert.equal(result.path, 'near_fit');
+  assert.equal(result.nearFitTriggered, true);
+  assert.deepEqual(result.nearFitSurvivors, []);
+  assert.equal(result.nearFitReason, 'no_exact_signature_survives');
+  assert.equal(result.oracleQueries, 8);
+  assert.equal(result.finalAccept, false);
+  assert.equal(result.acceptedProgramChanged, false);
+});
+
+test('near-fit path does not trigger on stage-1 acceptance', () => {
+  const truth: InducedProgram = { family: 'gated', params: [2, -1, 1, -3] };
+  const examples: RelationshipExample[] = [];
+  for (let x = -6; x <= 6; x += 1) {
+    for (let z = -6; z <= 6; z += 2) {
+      examples.push({ x, z, y: predictProgram(truth, x, z) });
+    }
+  }
+  const result = induceProgramNearFitAmbiguity(
+    examples, (x, z) => predictProgram(truth, x, z), [],
+  );
+  assert.equal(result.signatureGradedAccept, true);
+  assert.equal(result.path, 'stage1_active');
+  assert.equal(result.nearFitTriggered, false);
+  assert.equal(result.nearFitReason, 'not_triggered');
+  assert.equal(result.oracleQueries, 8);
+  assert.equal(result.finalAccept, true);
 });
