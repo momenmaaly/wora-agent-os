@@ -1352,17 +1352,19 @@ export function runCausalEvaluation(input: { workspaceId: string; actor?: string
   const recordedKnowledge: string[] = [];
   const db = getOsDb();
   const summary = `budget ${tight}: candidate SHD ${candidateTight.shd.toFixed(2)} | random ${randomTight.shd.toFixed(2)} | observational ${observational.shd.toFixed(2)} | chance ${chanceShd.toFixed(2)} | active-blind ${blindTight.shd.toFixed(2)}`;
+  // A bounded subset run must not mint a proven improvement, even if its checks pass.
+  const fullCriteria = CAUSAL_SEEDS.every((seed) => seeds.includes(seed)) && CAUSAL_BUDGETS.every((budget) => budgets.includes(budget));
   try {
     const record = recordKnowledge({
       workspaceId: input.workspaceId,
-      kind: accepted ? 'proven_improvement' : 'failed_approach',
+      kind: !accepted ? 'failed_approach' : fullCriteria ? 'proven_improvement' : 'unverified_improvement',
       title: accepted ? 'Interventional causal discovery beats observational and random-intervention baselines' : 'Interventional causal discovery did not clear its pre-registered thresholds',
       content: `${summary}. Holdout families: ${HOLDOUT_FAMILIES.join(', ')}. Effect-prediction MAE ${candidateTight.effectMae.toFixed(3)} vs observational ${observational.effectMae.toFixed(3)}.`,
       provenance: `causal-lab ${CAUSAL_SCHEMA_VERSION}`,
-      confidence: accepted ? 0.7 : 0.4,
+      confidence: accepted && fullCriteria ? 0.7 : 0.4,
       relatedType: 'causal-evaluation',
       relatedId: evaluationId,
-      evidence: { checks, contrasts, table, noiseControl },
+      evidence: { evidenceScope: fullCriteria ? 'full-criteria' : 'subset', seeds, budgets, checks, contrasts, table, noiseControl },
       actor,
     });
     recordedKnowledge.push(record.id);

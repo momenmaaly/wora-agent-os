@@ -670,16 +670,18 @@ export function runLatentEvaluation(input: { workspaceId: string; actor?: string
   const evaluationId = newId('lae');
   const recordedKnowledge: string[] = [];
   const summary = `soundness per graph: sufficient-variable ${naiveRate.toFixed(2)} vs candidate ${candidateRate.toFixed(2)} false directions; correct directions ${candidateCorrect.toFixed(2)}; circles ${candidateCircles.toFixed(2)} -> ${interventionalCircles.toFixed(2)} with one intervention`;
+  // A bounded subset run must not mint a proven improvement, even if its checks pass.
+  const fullCriteria = LATENT_SEEDS.every((seed) => seeds.includes(seed)) && LATENT_BUDGETS.every((budget) => budgets.includes(budget));
   try {
     const record = recordKnowledge({
       workspaceId: input.workspaceId,
-      kind: accepted ? 'proven_improvement' : 'failed_approach',
+      kind: !accepted ? 'failed_approach' : fullCriteria ? 'proven_improvement' : 'unverified_improvement',
       title: accepted ? 'Latent-aware causal discovery refuses to orient confounded structure' : 'Latent-aware causal discovery did not clear its pre-registered criteria',
       content: `${summary}. Families: ${LATENT_DEV_FAMILIES.join(', ')} (dev), ${LATENT_HOLDOUT_FAMILIES.join(', ')} (holdout).`,
       provenance: `causal-latent-lab ${LATENT_SCHEMA_VERSION}`,
-      confidence: accepted ? 0.65 : 0.35,
+      confidence: accepted && fullCriteria ? 0.65 : 0.35,
       relatedType: 'causal-latent-evaluation', relatedId: evaluationId,
-      evidence: { checks, table, perFamily }, actor,
+      evidence: { evidenceScope: fullCriteria ? 'full-criteria' : 'subset', seeds, budgets, checks, table, perFamily }, actor,
     });
     recordedKnowledge.push(record.id);
   } catch {

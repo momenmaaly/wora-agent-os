@@ -12,7 +12,10 @@ export const KNOWLEDGE_SCHEMA_VERSION = '1.0';
 
 export type KnowledgeKind =
   | 'observation' | 'document' | 'verified_fact' | 'hypothesis'
-  | 'experiment_result' | 'engineering_decision' | 'failed_approach' | 'proven_improvement';
+  | 'experiment_result' | 'engineering_decision' | 'failed_approach' | 'proven_improvement'
+  // Accepted on a bounded subset of the pre-registered design: real evidence,
+  // explicitly not a proven improvement until the full criteria run.
+  | 'unverified_improvement';
 export type KnowledgeStatus = 'candidate' | 'active' | 'revoked';
 
 export interface KnowledgeRecord {
@@ -48,7 +51,7 @@ export interface KnowledgeInput {
   actor?: string;
 }
 
-const KINDS: KnowledgeKind[] = ['observation', 'document', 'verified_fact', 'hypothesis', 'experiment_result', 'engineering_decision', 'failed_approach', 'proven_improvement'];
+const KINDS: KnowledgeKind[] = ['observation', 'document', 'verified_fact', 'hypothesis', 'experiment_result', 'engineering_decision', 'failed_approach', 'proven_improvement', 'unverified_improvement'];
 const MAX_TEXT = 20_000;
 
 function clean(value: unknown, label: string, max = MAX_TEXT): string {
