@@ -1,0 +1,655 @@
+acquisition presentation 1 done
+acquisition presentation 2 done
+acquisition presentation 3 done
+acquisition presentation 4 done
+acquisition presentation 5 done
+acquisition presentation 6 done
+acquisition presentation 7 done
+acquisition presentation 8 done
+acquisition presentation 9 done
+acquisition presentation 10 done
+acquisition presentation 11 done
+acquisition presentation 12 done
+acquisition presentation 13 done
+acquisition presentation 14 done
+wrong-library construction 1 done
+wrong-library construction 2 done
+wrong-library construction 3 done
+wrong-library construction 4 done
+wrong-library construction 5 done
+wrong-library construction 6 done
+wrong-library construction 7 done
+wrong-library construction 8 done
+wrong-library construction 9 done
+wrong-library construction 10 done
+wrong-library construction 11 done
+wrong-library construction 12 done
+wrong-library construction 13 done
+wrong-library construction 14 done
+composition seed 1/24 done
+composition seed 2/24 done
+composition seed 3/24 done
+composition seed 4/24 done
+composition seed 5/24 done
+composition seed 6/24 done
+composition seed 7/24 done
+composition seed 8/24 done
+composition seed 9/24 done
+composition seed 10/24 done
+composition seed 11/24 done
+composition seed 12/24 done
+composition seed 13/24 done
+composition seed 14/24 done
+composition seed 15/24 done
+composition seed 16/24 done
+composition seed 17/24 done
+composition seed 18/24 done
+composition seed 19/24 done
+composition seed 20/24 done
+composition seed 21/24 done
+composition seed 22/24 done
+composition seed 23/24 done
+composition seed 24/24 done
+diagnostic presentation 2 done
+diagnostic presentation 3 done
+diagnostic presentation 5 done
+=== GATE (before arm accuracy) ===
+{
+ "certificatesPass": true,
+ "certificateCount": 38,
+ "overlapZero": true,
+ "exactKeyHitsZero": true,
+ "suppliedAbstainsAcquisition": true,
+ "suppliedAbstainsComposition": true,
+ "emptyPooledAccuracy": 0.00625,
+ "emptyPooledBound": 0.025,
+ "emptyPerPairAccuracy": {
+  "cubic_mixed+abs_bilinear": 0.0125,
+  "cubic_mixed+maxmin_square": 0.00625,
+  "cubic_mixed+quartic_interaction": 0,
+  "abs_bilinear+maxmin_square": 0.0125,
+  "abs_bilinear+quartic_interaction": 0,
+  "maxmin_square+quartic_interaction": 0.00625
+ },
+ "emptyPerPairBound": 0.0625,
+ "shuffledPooledMeanExcess": -0.08020833333333335,
+ "shuffledPerPairMeanExcess": {
+  "cubic_mixed+abs_bilinear": -0.09374999999999999,
+  "cubic_mixed+maxmin_square": -0.056249999999999994,
+  "cubic_mixed+quartic_interaction": -0.125,
+  "abs_bilinear+maxmin_square": -0.0625,
+  "abs_bilinear+quartic_interaction": -0.09375,
+  "maxmin_square+quartic_interaction": -0.05
+ },
+ "shuffledAbstains": 24,
+ "shuffledMeanAccuracy": 0.0062499999999999995,
+ "invariants": {
+  "hybridIdenticalAndFallbackIffAbstain": true,
+  "cardinalitiesEqual": true,
+  "noCapExceeded": true,
+  "seedDerivationReverified": true,
+  "auditFirstParams": {
+   "cubic_mixed": [
+    -2,
+    -1,
+    2,
+    -2,
+    -2,
+    -1,
+    2,
+    2
+   ],
+   "abs_bilinear": [
+    -2,
+    -2,
+    1,
+    2,
+    -1,
+    -1,
+    2,
+    2
+   ],
+   "maxmin_square": [
+    -1,
+    1,
+    -2,
+    2,
+    -2,
+    1,
+    -2,
+    1
+   ],
+   "quartic_interaction": [
+    2,
+    -2,
+    2,
+    -2,
+    1,
+    -2,
+    2,
+    -1
+   ]
+  },
+  "storageVerified": true,
+  "serializedProgramsVerify": true
+ },
+ "pass": true,
+ "verifyOutput": "programs checked=185 mismatches=0"
+}
+=== CLAIMS D/R/H/C ===
+{
+ "D": {
+  "perFamily": {
+   "cubic_mixed": {
+    "attempts": 1,
+    "exact": 1,
+    "coreCovered": true,
+    "statusBreakdown": {
+     "exact": 1
+    }
+   },
+   "abs_bilinear": {
+    "attempts": 2,
+    "exact": 2,
+    "coreCovered": true,
+    "statusBreakdown": {
+     "exact": 2
+    }
+   },
+   "maxmin_square": {
+    "attempts": 3,
+    "exact": 1,
+    "coreCovered": true,
+    "statusBreakdown": {
+     "no_exact_fit": 2,
+     "exact": 1
+    }
+   },
+   "quartic_interaction": {
+    "attempts": 8,
+    "exact": 7,
+    "coreCovered": false,
+    "statusBreakdown": {
+     "ambiguous_exact_fits": 1,
+     "exact": 7
+    }
+   }
+  },
+  "allCovered": false,
+  "attemptsPerFamily": {
+   "cubic_mixed": 1,
+   "abs_bilinear": 2,
+   "maxmin_square": 3,
+   "quartic_interaction": 8
+  },
+  "totalAttempts": 14,
+  "continuationPresentations": 10,
+  "pass": false
+ },
+ "R": {
+  "reuseSolved": 18,
+  "reuseSolvedPerPair": {
+   "cubic_mixed+abs_bilinear": 4,
+   "cubic_mixed+maxmin_square": 4,
+   "cubic_mixed+quartic_interaction": 3,
+   "abs_bilinear+maxmin_square": 4,
+   "abs_bilinear+quartic_interaction": 2,
+   "maxmin_square+quartic_interaction": 1
+  },
+  "reuseWilson95": [
+   0.55100555994846,
+   0.8800063377140499
+  ],
+  "fromScratchSolved": 12,
+  "reuseMinusFromScratch": 6,
+  "wrongSolved": 0,
+  "wrongPerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "randomSolved": 0,
+  "randomPerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "controlMeanAccuracy": {
+   "supplied_family": 0.004166666666666667,
+   "retrieval_only": 0.0062499999999999995,
+   "memorization_nn": 0.03854166666666667
+  },
+  "controlMeanAccuracyPerPair": {
+   "supplied_family": {
+    "cubic_mixed+abs_bilinear": 0.0125,
+    "cubic_mixed+maxmin_square": 0,
+    "cubic_mixed+quartic_interaction": 0,
+    "abs_bilinear+maxmin_square": 0.0125,
+    "abs_bilinear+quartic_interaction": 0,
+    "maxmin_square+quartic_interaction": 0
+   },
+   "retrieval_only": {
+    "cubic_mixed+abs_bilinear": 0.0125,
+    "cubic_mixed+maxmin_square": 0.00625,
+    "cubic_mixed+quartic_interaction": 0,
+    "abs_bilinear+maxmin_square": 0.0125,
+    "abs_bilinear+quartic_interaction": 0,
+    "maxmin_square+quartic_interaction": 0.00625
+   },
+   "memorization_nn": {
+    "cubic_mixed+abs_bilinear": 0.049999999999999996,
+    "cubic_mixed+maxmin_square": 0.0125,
+    "cubic_mixed+quartic_interaction": 0.06875,
+    "abs_bilinear+maxmin_square": 0.018750000000000003,
+    "abs_bilinear+quartic_interaction": 0.075,
+    "maxmin_square+quartic_interaction": 0.00625
+   }
+  },
+  "reuseFalseAcceptance": 0,
+  "representable": 12,
+  "reuseSolvedRepresentable": 12,
+  "reuseSolvedUnrepresentable": 6,
+  "pass": false
+ },
+ "H": {
+  "hybridSolved": 21,
+  "hybridSolvedPerPair": {
+   "cubic_mixed+abs_bilinear": 4,
+   "cubic_mixed+maxmin_square": 4,
+   "cubic_mixed+quartic_interaction": 4,
+   "abs_bilinear+maxmin_square": 4,
+   "abs_bilinear+quartic_interaction": 2,
+   "maxmin_square+quartic_interaction": 3
+  },
+  "hybridWilson95": [
+   0.6899611872949993,
+   0.9565566591987655
+  ],
+  "reuseSolved": 18,
+  "fromScratchSolved": 12,
+  "hybridMinusFromScratch": 9,
+  "fallbackTriggered": 6,
+  "fallbackRescued": 3,
+  "hybridFalseAcceptance": 0,
+  "pass": true,
+  "unexercised": false
+ },
+ "C": {
+  "acquisitionEvaluations": 166359198,
+  "acquisitionWallMs": 70466.107126,
+  "storage": {
+   "bytes": 343,
+   "wallMs": 0.25533299999369774,
+   "evaluations": 29,
+   "verified": true,
+   "sha256": "76fb320878a3febbc2577af4943c4a4cb8dafe6a2875821ba662e26f2a717530",
+   "definition": "evaluations = renders reload-verified against the 429-term library"
+  },
+  "maintenanceEvaluations": 41,
+  "maintenanceWallMs": 0.40818399998806854,
+  "maintenancePerAddition": [
+   {
+    "presentation": 0,
+    "termsExamined": 4,
+    "librarySizeBefore": 3,
+    "librarySizeAfter": 7,
+    "wallMs": 0.06406599999991158
+   },
+   {
+    "presentation": 1,
+    "termsExamined": 3,
+    "librarySizeBefore": 7,
+    "librarySizeAfter": 10,
+    "wallMs": 0.03054599999995844
+   },
+   {
+    "presentation": 4,
+    "termsExamined": 4,
+    "librarySizeBefore": 10,
+    "librarySizeAfter": 14,
+    "wallMs": 0.030264999997598352
+   },
+   {
+    "presentation": 6,
+    "termsExamined": 3,
+    "librarySizeBefore": 14,
+    "librarySizeAfter": 16,
+    "wallMs": 0.08113199999934295
+   },
+   {
+    "presentation": 7,
+    "termsExamined": 4,
+    "librarySizeBefore": 16,
+    "librarySizeAfter": 19,
+    "wallMs": 0.06477799999993294
+   },
+   {
+    "presentation": 8,
+    "termsExamined": 4,
+    "librarySizeBefore": 19,
+    "librarySizeAfter": 22,
+    "wallMs": 0.018207999994046986
+   },
+   {
+    "presentation": 9,
+    "termsExamined": 4,
+    "librarySizeBefore": 22,
+    "librarySizeAfter": 24,
+    "wallMs": 0.022753999997803476
+   },
+   {
+    "presentation": 10,
+    "termsExamined": 5,
+    "librarySizeBefore": 24,
+    "librarySizeAfter": 28,
+    "wallMs": 0.025267999997595325
+   },
+   {
+    "presentation": 11,
+    "termsExamined": 4,
+    "librarySizeBefore": 28,
+    "librarySizeAfter": 29,
+    "wallMs": 0.024367000005440786
+   },
+   {
+    "presentation": 12,
+    "termsExamined": 3,
+    "librarySizeBefore": 29,
+    "librarySizeAfter": 29,
+    "wallMs": 0.02287400000204798
+   },
+   {
+    "presentation": 13,
+    "termsExamined": 3,
+    "librarySizeBefore": 29,
+    "librarySizeAfter": 29,
+    "wallMs": 0.023925999994389713
+   }
+  ],
+  "fixedEvaluations": 166359268,
+  "fixedWallMs": 70466.77064299998,
+  "hybridMarginalEvaluationsPerTask": 5042131,
+  "hybridMarginalWallMsPerTask": 2093.842635333333,
+  "fromScratchEvaluationsPerTask": 15432057.958333334,
+  "fromScratchWallMsPerTask": 6803.753860625001,
+  "reuseMarginalEvaluationsPerTask": 1241661.7083333333,
+  "reuseMarginalWallMsPerTask": 434.62936762500004,
+  "wrongLibraryConstructionEvaluations": 225188028,
+  "wrongLibraryConstructionWallMs": 105015.188107,
+  "diagnosticEvaluations": 174607738,
+  "diagnosticWallMs": 92264.393526,
+  "amortisedHybridEvaluationsPerTask": 11973767.166666668,
+  "amortisedHybridWallMsPerTask": 5029.958078791666,
+  "breakEvenTasksEvaluations": 17,
+  "breakEvenTasksWall": 15,
+  "pass": true
+ }
+}
+=== LABELS ===
+{
+ "labels": {
+  "D": "NOT VERIFIED as scoped",
+  "R": "NOT VERIFIED as scoped",
+  "H": "PARTIALLY VERIFIED scoped",
+  "C": "PARTIALLY VERIFIED scoped",
+  "scope": "four designer-supplied-primitive families, additive core-pair compositions, stated caps; general compositional/discovery/native learning NOT VERIFIED regardless of outcome"
+ },
+ "overall": "NOT VERIFIED as scoped"
+}
+=== ARM SUMMARY ===
+{
+ "from_scratch": {
+  "exactSolve": 12,
+  "exactSolvePerPair": {
+   "cubic_mixed+abs_bilinear": 4,
+   "cubic_mixed+maxmin_square": 1,
+   "cubic_mixed+quartic_interaction": 2,
+   "abs_bilinear+maxmin_square": 1,
+   "abs_bilinear+quartic_interaction": 1,
+   "maxmin_square+quartic_interaction": 3
+  },
+  "wilson95": [
+   0.3142742581957335,
+   0.6857257418042665
+  ],
+  "meanHeldOutAccuracy": 0.6385416666666667,
+  "statusBreakdown": {
+   "exact": 12,
+   "no_exact_fit": 10,
+   "ambiguous_exact_fits": 2
+  },
+  "falseAcceptance": 0,
+  "meanEvaluations": 15432057.958333334,
+  "totalEvaluations": 370369391,
+  "meanChildWallMs": 6803.753860625001,
+  "peakRssBytesMax": 592510976
+ },
+ "reuse_only": {
+  "exactSolve": 18,
+  "exactSolvePerPair": {
+   "cubic_mixed+abs_bilinear": 4,
+   "cubic_mixed+maxmin_square": 4,
+   "cubic_mixed+quartic_interaction": 3,
+   "abs_bilinear+maxmin_square": 4,
+   "abs_bilinear+quartic_interaction": 2,
+   "maxmin_square+quartic_interaction": 1
+  },
+  "wilson95": [
+   0.55100555994846,
+   0.8800063377140499
+  ],
+  "meanHeldOutAccuracy": 0.7531249999999999,
+  "statusBreakdown": {
+   "exact": 18,
+   "no_exact_fit": 6
+  },
+  "falseAcceptance": 0,
+  "meanEvaluations": 1241661.7083333333,
+  "totalEvaluations": 29799881,
+  "meanChildWallMs": 434.62936762500004,
+  "peakRssBytesMax": 167559168
+ },
+ "hybrid": {
+  "exactSolve": 21,
+  "exactSolvePerPair": {
+   "cubic_mixed+abs_bilinear": 4,
+   "cubic_mixed+maxmin_square": 4,
+   "cubic_mixed+quartic_interaction": 4,
+   "abs_bilinear+maxmin_square": 4,
+   "abs_bilinear+quartic_interaction": 2,
+   "maxmin_square+quartic_interaction": 3
+  },
+  "wilson95": [
+   0.6899611872949993,
+   0.9565566591987655
+  ],
+  "meanHeldOutAccuracy": 0.8833333333333333,
+  "statusBreakdown": {
+   "exact": 21,
+   "no_exact_fit": 3
+  },
+  "falseAcceptance": 0,
+  "meanEvaluations": 5042131,
+  "totalEvaluations": 121011144,
+  "meanChildWallMs": 2093.842635333333,
+  "peakRssBytesMax": 633761792
+ },
+ "wrong_library": {
+  "exactSolve": 0,
+  "exactSolvePerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.13797620467498017
+  ],
+  "meanHeldOutAccuracy": 0.008333333333333333,
+  "statusBreakdown": {
+   "no_exact_fit": 24
+  },
+  "falseAcceptance": 0,
+  "meanEvaluations": 1263294,
+  "totalEvaluations": 30319056,
+  "meanChildWallMs": 476.63129024999995,
+  "peakRssBytesMax": 166912000
+ },
+ "random_library": {
+  "exactSolve": 0,
+  "exactSolvePerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.13797620467498017
+  ],
+  "meanHeldOutAccuracy": 0.0031250000000000006,
+  "statusBreakdown": {
+   "no_exact_fit": 24
+  },
+  "falseAcceptance": 0,
+  "meanEvaluations": 1261872,
+  "totalEvaluations": 30284928,
+  "meanChildWallMs": 471.66928633333333,
+  "peakRssBytesMax": 169480192
+ },
+ "supplied_family": {
+  "exactSolve": 0,
+  "exactSolvePerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.13797620467498017
+  ],
+  "meanHeldOutAccuracy": 0.004166666666666667,
+  "statusBreakdown": {
+   "no_exact_fit": 24
+  },
+  "falseAcceptance": 0,
+  "meanEvaluations": 1654884,
+  "totalEvaluations": 39717216,
+  "meanChildWallMs": 143.75188895833335,
+  "peakRssBytesMax": 81133568
+ },
+ "retrieval_only": {
+  "exactSolve": 0,
+  "exactSolvePerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.13797620467498017
+  ],
+  "meanHeldOutAccuracy": 0.0062499999999999995,
+  "statusBreakdown": {
+   "retrieval": 24
+  },
+  "falseAcceptance": 0,
+  "meanEvaluations": 36,
+  "totalEvaluations": 864,
+  "meanChildWallMs": 42.808128666666654,
+  "peakRssBytesMax": 75444224
+ },
+ "memorization_nn": {
+  "exactSolve": 0,
+  "exactSolvePerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.13797620467498017
+  ],
+  "meanHeldOutAccuracy": 0.03854166666666667,
+  "statusBreakdown": {
+   "memorization": 24
+  },
+  "falseAcceptance": 0,
+  "meanEvaluations": 1440,
+  "totalEvaluations": 34560,
+  "meanChildWallMs": 44.916685708333326,
+  "peakRssBytesMax": 75583488
+ },
+ "shuffled": {
+  "exactSolve": 0,
+  "exactSolvePerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.13797620467498017
+  ],
+  "meanHeldOutAccuracy": 0.0062499999999999995,
+  "statusBreakdown": {
+   "no_exact_fit": 24
+  },
+  "falseAcceptance": 0,
+  "meanEvaluations": 1258749,
+  "totalEvaluations": 30209976,
+  "meanChildWallMs": 479.93875024999994,
+  "peakRssBytesMax": 168841216
+ },
+ "empty": {
+  "exactSolve": 0,
+  "exactSolvePerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.13797620467498017
+  ],
+  "meanHeldOutAccuracy": 0.0062499999999999995,
+  "statusBreakdown": {
+   "no_examples": 24
+  },
+  "falseAcceptance": 0,
+  "meanEvaluations": 229878,
+  "totalEvaluations": 5517072,
+  "meanChildWallMs": 42.41426104166667,
+  "peakRssBytesMax": 75616256
+ },
+ "llm_assisted": {
+  "status": "NOT_RUN"
+ }
+}
+exit=0
