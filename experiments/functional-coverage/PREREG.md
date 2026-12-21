@@ -550,3 +550,15 @@ mainline component (canonical extraction, functional-coverage
 acquisition, hybrid fallback) only after Instinct review and a
 separate integration decision; single mainline continuation, no
 competing continuation created.
+
+## Amendment 2026-12-21 (before implementation landing, before data)
+
+Audit transcription correction, found by test.mjs assertions before
+any experiment data: the composition first-coefficient list for
+abs+quartic above reads [-1,-2,-1,1,-1,-1,-1,2]; the correct
+generator-only audit value is [1,-2,-1,1,-1,-1,-1,2] (first value
+sign; distinct count 4 unchanged). Seeds are frozen by the
+derivation formula regardless of audit values, so no seed, design
+parameter, bound, or arm changes. test.mjs and run.mjs audit
+constants use the corrected value; the gate seed-audit check
+compares against the corrected value.
