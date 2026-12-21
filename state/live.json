@@ -1,7 +1,46 @@
 {
-  "writtenAt": "2026-12-21T10:15:13.770Z",
-  "runId": "50775466629",
+  "writtenAt": "2026-12-21T15:15:20.579Z",
+  "runId": "50828840530",
   "missions": [
+    {
+      "id": "msn_ad61821ca6ab4060",
+      "status": "completed",
+      "updatedAt": "2026-12-21T15:03:48.567Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_f8badb9a4fce4ebf",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_03ebf2598d3b4dd9",
+      "status": "completed",
+      "updatedAt": "2026-12-21T15:03:48.363Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_b4dea76e6f914277",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_066043e3491743ae",
+      "status": "completed",
+      "updatedAt": "2026-12-21T15:03:48.133Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_c6ee34adfd224498",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
     {
       "id": "msn_95da80d736a04365",
       "status": "completed",
@@ -118,49 +157,10 @@
           "status": "completed"
         }
       ]
-    },
-    {
-      "id": "msn_b637bc36c3424ca9",
-      "status": "completed",
-      "updatedAt": "2026-12-20T18:54:53.095Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_eebc33a33cd94af0",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "id": "msn_ea6c7ee3db4148c9",
-      "status": "completed",
-      "updatedAt": "2026-12-20T18:54:52.940Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_39477e82605943ad",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "id": "msn_594462ad14cb4e92",
-      "status": "completed",
-      "updatedAt": "2026-12-20T18:54:52.803Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_16a1af41ee0e4345",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
     }
   ],
   "queue": {
-    "depth": 3
+    "depth": 2
   },
   "agents": [
     {
