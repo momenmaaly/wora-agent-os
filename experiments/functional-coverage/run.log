@@ -1,0 +1,925 @@
+acquisition presentation 1 done
+acquisition presentation 2 done
+acquisition presentation 3 done
+acquisition presentation 4 done
+storage reload done
+wrong-library construction 1 done
+wrong-library construction 2 done
+wrong-library construction 3 done
+wrong-library construction 4 done
+composition seed 1/48 done
+composition seed 2/48 done
+composition seed 3/48 done
+composition seed 4/48 done
+composition seed 5/48 done
+composition seed 6/48 done
+composition seed 7/48 done
+composition seed 8/48 done
+composition seed 9/48 done
+composition seed 10/48 done
+composition seed 11/48 done
+composition seed 12/48 done
+composition seed 13/48 done
+composition seed 14/48 done
+composition seed 15/48 done
+composition seed 16/48 done
+composition seed 17/48 done
+composition seed 18/48 done
+composition seed 19/48 done
+composition seed 20/48 done
+composition seed 21/48 done
+composition seed 22/48 done
+composition seed 23/48 done
+composition seed 24/48 done
+composition seed 25/48 done
+composition seed 26/48 done
+composition seed 27/48 done
+composition seed 28/48 done
+composition seed 29/48 done
+composition seed 30/48 done
+composition seed 31/48 done
+composition seed 32/48 done
+composition seed 33/48 done
+composition seed 34/48 done
+composition seed 35/48 done
+composition seed 36/48 done
+composition seed 37/48 done
+composition seed 38/48 done
+composition seed 39/48 done
+composition seed 40/48 done
+composition seed 41/48 done
+composition seed 42/48 done
+composition seed 43/48 done
+composition seed 44/48 done
+composition seed 45/48 done
+composition seed 46/48 done
+composition seed 47/48 done
+composition seed 48/48 done
+=== GATE (before arm accuracy) ===
+{
+ "certificatesPass": true,
+ "certificateCount": 52,
+ "acquisitionCertificateCount": 4,
+ "compositionCertificateCount": 48,
+ "overlapZero": true,
+ "exactKeyHitsZero": true,
+ "suppliedAbstainsAcquisition": true,
+ "suppliedAbstainsComposition": true,
+ "emptyPooledAccuracy": 0.0067708333333333336,
+ "emptyPooledBound": 0.025,
+ "emptyPerPairAccuracy": {
+  "cubic_mixed+abs_bilinear": 0.0125,
+  "cubic_mixed+maxmin_square": 0.003125,
+  "cubic_mixed+quartic_interaction": 0.003125,
+  "abs_bilinear+maxmin_square": 0.003125,
+  "abs_bilinear+quartic_interaction": 0.015625,
+  "maxmin_square+quartic_interaction": 0.003125
+ },
+ "emptyPerPairBound": 0.0625,
+ "shuffledPooledMeanExcess": -0.07499999999999998,
+ "shuffledPerPairMeanExcess": {
+  "cubic_mixed+abs_bilinear": -0.134375,
+  "cubic_mixed+maxmin_square": -0.053125,
+  "cubic_mixed+quartic_interaction": -0.09687499999999999,
+  "abs_bilinear+maxmin_square": -0.046875,
+  "abs_bilinear+quartic_interaction": -0.08125,
+  "maxmin_square+quartic_interaction": -0.0375
+ },
+ "shuffledAbstains": 48,
+ "shuffledMeanAccuracy": 0.0026041666666666665,
+ "invariants": {
+  "exactReexpressionAllExact": true,
+  "exactProgramCount": 4,
+  "storageReloadVerified": true,
+  "tamperRejected": true,
+  "hybridIdenticalAndFallbackIffAbstain": true,
+  "cardinalitiesEqual": true,
+  "cardinalities": {
+   "canonical": 11,
+   "wrong": 11,
+   "random": 11,
+   "render": 17
+  },
+  "noCapExceeded": true,
+  "seedAuditMatches": true,
+  "auditAcqFirst": {
+   "cubic_mixed": [
+    -1,
+    -1,
+    -2,
+    2,
+    1,
+    -2,
+    2,
+    -2
+   ],
+   "abs_bilinear": [
+    -1,
+    -2,
+    -2,
+    -2,
+    -1,
+    1,
+    -2,
+    2
+   ],
+   "maxmin_square": [
+    1,
+    -2,
+    1,
+    2,
+    2,
+    2,
+    -1,
+    -1
+   ],
+   "quartic_interaction": [
+    -2,
+    -2,
+    2,
+    -2,
+    1,
+    2,
+    1,
+    2
+   ]
+  },
+  "auditCompFirst": {
+   "cubic_mixed+abs_bilinear": [
+    -2,
+    1,
+    -1,
+    -1,
+    -2,
+    -1,
+    2,
+    -2
+   ],
+   "cubic_mixed+maxmin_square": [
+    1,
+    -1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    -2
+   ],
+   "cubic_mixed+quartic_interaction": [
+    -1,
+    -1,
+    1,
+    1,
+    -2,
+    1,
+    -1,
+    -1
+   ],
+   "abs_bilinear+maxmin_square": [
+    1,
+    1,
+    -1,
+    1,
+    -2,
+    2,
+    1,
+    1
+   ],
+   "abs_bilinear+quartic_interaction": [
+    1,
+    -2,
+    -1,
+    1,
+    -1,
+    -1,
+    -1,
+    2
+   ],
+   "maxmin_square+quartic_interaction": [
+    1,
+    2,
+    2,
+    1,
+    -1,
+    -2,
+    2,
+    1
+   ]
+  },
+  "derivedSeedsDistinct": 162,
+  "parserRoundTrip429": true,
+  "parserRoundTripCount": 429,
+  "serializedProgramsVerify": true
+ },
+ "pass": true,
+ "verifyOutput": "programs checked=393 mismatches=0"
+}
+=== CLAIMS D/K/S/R/H/C ===
+{
+ "D": {
+  "perFamily": {
+   "cubic_mixed": {
+    "attempts": 1,
+    "exact": 1,
+    "exactSolve": 1,
+    "functionallyCovered": true,
+    "functionalCoveredAtAttempt": 0,
+    "attemptsToFunctionalCoverage": 1,
+    "renderCovered": true,
+    "renderCoveredAtAttempt": 0,
+    "renderCoverageCensoredAtFunctionalStopping": true,
+    "statusBreakdown": {
+     "exact": 1
+    }
+   },
+   "abs_bilinear": {
+    "attempts": 1,
+    "exact": 1,
+    "exactSolve": 1,
+    "functionallyCovered": true,
+    "functionalCoveredAtAttempt": 0,
+    "attemptsToFunctionalCoverage": 1,
+    "renderCovered": true,
+    "renderCoveredAtAttempt": 0,
+    "renderCoverageCensoredAtFunctionalStopping": true,
+    "statusBreakdown": {
+     "exact": 1
+    }
+   },
+   "maxmin_square": {
+    "attempts": 1,
+    "exact": 1,
+    "exactSolve": 1,
+    "functionallyCovered": true,
+    "functionalCoveredAtAttempt": 0,
+    "attemptsToFunctionalCoverage": 1,
+    "renderCovered": true,
+    "renderCoveredAtAttempt": 0,
+    "renderCoverageCensoredAtFunctionalStopping": true,
+    "statusBreakdown": {
+     "exact": 1
+    }
+   },
+   "quartic_interaction": {
+    "attempts": 1,
+    "exact": 1,
+    "exactSolve": 1,
+    "functionallyCovered": true,
+    "functionalCoveredAtAttempt": 0,
+    "attemptsToFunctionalCoverage": 1,
+    "renderCovered": false,
+    "renderCoveredAtAttempt": null,
+    "renderCoverageCensoredAtFunctionalStopping": true,
+    "statusBreakdown": {
+     "exact": 1
+    }
+   }
+  },
+  "allFunctionallyCovered": true,
+  "attemptsPerFamily": {
+   "cubic_mixed": 1,
+   "abs_bilinear": 1,
+   "maxmin_square": 1,
+   "quartic_interaction": 1
+  },
+  "totalAttempts": 4,
+  "totalExact": 4,
+  "quartic": {
+   "attempts": 1,
+   "exact": 1,
+   "exactSolve": 1,
+   "functionallyCovered": true,
+   "functionalCoveredAtAttempt": 0,
+   "attemptsToFunctionalCoverage": 1,
+   "renderCovered": false,
+   "renderCoveredAtAttempt": null,
+   "renderCoverageCensoredAtFunctionalStopping": true,
+   "statusBreakdown": {
+    "exact": 1
+   }
+  },
+  "pass": true
+ },
+ "K": {
+  "coreRendersPresent": {
+   "(sq(x)*z)": true,
+   "(sq(z)*x)": true,
+   "(abs(x)*z)": true,
+   "(abs(z)*x)": true,
+   "sq(max(x,z))": true,
+   "sq(min(x,z))": true,
+   "sq((x*z))": true,
+   "(x*z)": true
+  },
+  "canonicalLibrarySize": 11,
+  "renderLibrarySize": 17,
+  "atomsAddedVsRender": [
+   "(x*z)"
+  ],
+  "rendersRemovedVsRender": [
+   "((1+1)+x)",
+   "((x*z)-z)",
+   "((x+z)-1)",
+   "((x-1)-1)",
+   "((z-1)-1)",
+   "(1+1)",
+   "(z-1)"
+  ],
+  "exactReexpression": [
+   {
+    "presentation": 0,
+    "family": "cubic_mixed",
+    "attempt": 0,
+    "gridAgreement961": 961,
+    "pass": true
+   },
+   {
+    "presentation": 1,
+    "family": "abs_bilinear",
+    "attempt": 0,
+    "gridAgreement961": 961,
+    "pass": true
+   },
+   {
+    "presentation": 2,
+    "family": "maxmin_square",
+    "attempt": 0,
+    "gridAgreement961": 961,
+    "pass": true
+   },
+   {
+    "presentation": 3,
+    "family": "quartic_interaction",
+    "attempt": 0,
+    "gridAgreement961": 961,
+    "pass": true
+   }
+  ],
+  "pass": true
+ },
+ "S": {
+  "reloadVerified": true,
+  "tamperRejected": true,
+  "retrievalAgreement429": 429,
+  "retrievalHits": 11,
+  "bytes": 125,
+  "pass": true
+ },
+ "R": {
+  "reuseCanonicalSolved": 48,
+  "reuseCanonicalPerPair": {
+   "cubic_mixed+abs_bilinear": 8,
+   "cubic_mixed+maxmin_square": 8,
+   "cubic_mixed+quartic_interaction": 8,
+   "abs_bilinear+maxmin_square": 8,
+   "abs_bilinear+quartic_interaction": 8,
+   "maxmin_square+quartic_interaction": 8
+  },
+  "reuseCanonicalWilson95": [
+   0.9258998703338824,
+   1
+  ],
+  "fromScratchSolved": 30,
+  "marginOverScratch": 18,
+  "reuseRenderSolved": 30,
+  "reuseRenderPerPair": {
+   "cubic_mixed+abs_bilinear": 8,
+   "cubic_mixed+maxmin_square": 8,
+   "cubic_mixed+quartic_interaction": 1,
+   "abs_bilinear+maxmin_square": 8,
+   "abs_bilinear+quartic_interaction": 3,
+   "maxmin_square+quartic_interaction": 2
+  },
+  "ablationGainOverRender": 18,
+  "wrongSolved": 0,
+  "wrongPerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "randomSolved": 0,
+  "randomPerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "suppliedMeanAccuracy": 0.009895833333333335,
+  "retrievalMeanAccuracy": 0.006770833333333334,
+  "memorizationMeanAccuracy": 0.02604166666666666,
+  "suppliedPerPair": {
+   "cubic_mixed+abs_bilinear": 0.003125,
+   "cubic_mixed+maxmin_square": 0.01875,
+   "cubic_mixed+quartic_interaction": 0.00625,
+   "abs_bilinear+maxmin_square": 0.028124999999999997,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0.003125
+  },
+  "retrievalPerPair": {
+   "cubic_mixed+abs_bilinear": 0.0125,
+   "cubic_mixed+maxmin_square": 0.003125,
+   "cubic_mixed+quartic_interaction": 0.003125,
+   "abs_bilinear+maxmin_square": 0.003125,
+   "abs_bilinear+quartic_interaction": 0.015625,
+   "maxmin_square+quartic_interaction": 0.003125
+  },
+  "memorizationPerPair": {
+   "cubic_mixed+abs_bilinear": 0.040625,
+   "cubic_mixed+maxmin_square": 0.00625,
+   "cubic_mixed+quartic_interaction": 0.046875,
+   "abs_bilinear+maxmin_square": 0.00625,
+   "abs_bilinear+quartic_interaction": 0.049999999999999996,
+   "maxmin_square+quartic_interaction": 0.00625
+  },
+  "reuseCanonicalFalseAcceptance": 0,
+  "representableCanonical": 48,
+  "representableRender": 24,
+  "solvedRepresentableCanonical": 48,
+  "solvedRepresentableRender": 24,
+  "solvedUnrepresentableRender": 6,
+  "solvedUnrepresentableCanonical": 0,
+  "pass": true
+ },
+ "H": {
+  "hybridSolved": 48,
+  "hybridPerPair": {
+   "cubic_mixed+abs_bilinear": 8,
+   "cubic_mixed+maxmin_square": 8,
+   "cubic_mixed+quartic_interaction": 8,
+   "abs_bilinear+maxmin_square": 8,
+   "abs_bilinear+quartic_interaction": 8,
+   "maxmin_square+quartic_interaction": 8
+  },
+  "hybridWilson95": [
+   0.9258998703338824,
+   1
+  ],
+  "reuseCanonicalSolved": 48,
+  "marginOverScratch": 18,
+  "fallbackTriggered": 0,
+  "fallbackRescued": 0,
+  "fallbackExercisedMinimum": 2,
+  "hybridFalseAcceptance": 0,
+  "pass": false,
+  "unexercised": true
+ },
+ "C": {
+  "acquisitionEvaluations": 44695270,
+  "acquisitionWallMs": 20001.445753,
+  "acquisitionAttempts": 4,
+  "canonicalisationEvaluations": 278750,
+  "canonicalisationWallMs": 28.086553999998614,
+  "storageEvaluations": 13750,
+  "storageWallMs": 42.61702899999936,
+  "maintenanceEvaluations": 33126,
+  "maintenanceWallMs": 8.365982000002987,
+  "maintenanceDefinition": "render+canonical extraction examinations and library updates per exact program + exact re-expression verification evaluations + 429 retrieval lookups",
+  "maintenancePerAddition": [
+   {
+    "presentation": 0,
+    "termsExamined": 6,
+    "renderLibrarySizeBefore": 3,
+    "renderLibrarySizeAfter": 7,
+    "canonicalLibrarySizeBefore": 3,
+    "canonicalLibrarySizeAfter": 5,
+    "wallMs": 0.088713999999527
+   },
+   {
+    "presentation": 1,
+    "termsExamined": 5,
+    "renderLibrarySizeBefore": 7,
+    "renderLibrarySizeAfter": 10,
+    "canonicalLibrarySizeBefore": 5,
+    "canonicalLibrarySizeAfter": 7,
+    "wallMs": 0.023044999999910942
+   },
+   {
+    "presentation": 2,
+    "termsExamined": 6,
+    "renderLibrarySizeBefore": 10,
+    "renderLibrarySizeAfter": 13,
+    "canonicalLibrarySizeBefore": 7,
+    "canonicalLibrarySizeAfter": 9,
+    "wallMs": 0.02810200000021723
+   },
+   {
+    "presentation": 3,
+    "termsExamined": 6,
+    "renderLibrarySizeBefore": 13,
+    "renderLibrarySizeAfter": 17,
+    "canonicalLibrarySizeBefore": 9,
+    "canonicalLibrarySizeAfter": 11,
+    "wallMs": 0.04155299999911222
+   }
+  ],
+  "fixedEvaluations": 45020896,
+  "fixedWallMs": 20080.515318,
+  "hybridMarginalEvaluationsPerTask": 549578.8333333334,
+  "hybridMarginalWallMsPerTask": 146.0494584375,
+  "reuseCanonicalMarginalEvaluationsPerTask": 549578.8333333334,
+  "reuseCanonicalMarginalWallMsPerTask": 150.65602824999996,
+  "reuseRenderMarginalEvaluationsPerTask": 800198.5416666666,
+  "reuseRenderMarginalWallMsPerTask": 282.66381554166657,
+  "fromScratchEvaluationsPerTask": 15021899.458333334,
+  "fromScratchWallMsPerTask": 6845.655592958335,
+  "amortisedHybridEvaluationsPerTask48": 1487514.1666666667,
+  "amortisedHybridWallMsPerTask48": 564.3935275625,
+  "breakEvenTasksEvaluations": 4,
+  "breakEvenTasksWall": 3,
+  "wrongLibraryConstructionEvaluations": 64339776,
+  "wrongLibraryConstructionWallMs": 31476.655102999997,
+  "pass": true
+ }
+}
+=== LABELS ===
+{
+ "labels": {
+  "D": "PARTIALLY VERIFIED scoped",
+  "K": "PARTIALLY VERIFIED scoped",
+  "S": "PARTIALLY VERIFIED scoped (infrastructure)",
+  "R": "PARTIALLY VERIFIED scoped",
+  "H": "NOT VERIFIED as scoped",
+  "C": "PARTIALLY VERIFIED scoped",
+  "scope": "four designer-supplied-primitive families, designer-supplied canonicaliser algebra and functional-coverage stopping scaffolding, additive core-pair compositions, stated caps; general compositional/native learning and general retention NOT VERIFIED"
+ },
+ "overall": "PARTIALLY VERIFIED scoped"
+}
+=== ARM SUMMARY ===
+{
+ "from_scratch": {
+  "solved": 30,
+  "solvedPerPair": {
+   "cubic_mixed+abs_bilinear": 6,
+   "cubic_mixed+maxmin_square": 5,
+   "cubic_mixed+quartic_interaction": 7,
+   "abs_bilinear+maxmin_square": 3,
+   "abs_bilinear+quartic_interaction": 5,
+   "maxmin_square+quartic_interaction": 4
+  },
+  "wilson95": [
+   0.4836276351921527,
+   0.747847332391318
+  ],
+  "meanAccuracy": 0.7265625000000001,
+  "meanAccuracyPerPair": {
+   "cubic_mixed+abs_bilinear": 0.875,
+   "cubic_mixed+maxmin_square": 0.634375,
+   "cubic_mixed+quartic_interaction": 0.875,
+   "abs_bilinear+maxmin_square": 0.675,
+   "abs_bilinear+quartic_interaction": 0.78125,
+   "maxmin_square+quartic_interaction": 0.51875
+  },
+  "falseAcceptance": 0,
+  "abstains": 18,
+  "statusCounts": {
+   "exact": 30,
+   "no_exact_fit": 17,
+   "ambiguous_exact_fits": 1
+  },
+  "structuralRecovery": 1,
+  "meanEvaluations": 15021899.458333334,
+  "meanChildWallMs": 6845.655592958335,
+  "maxPeakRssBytes": 591859712
+ },
+ "reuse_canonical": {
+  "solved": 48,
+  "solvedPerPair": {
+   "cubic_mixed+abs_bilinear": 8,
+   "cubic_mixed+maxmin_square": 8,
+   "cubic_mixed+quartic_interaction": 8,
+   "abs_bilinear+maxmin_square": 8,
+   "abs_bilinear+quartic_interaction": 8,
+   "maxmin_square+quartic_interaction": 8
+  },
+  "wilson95": [
+   0.9258998703338824,
+   1
+  ],
+  "meanAccuracy": 1,
+  "meanAccuracyPerPair": {
+   "cubic_mixed+abs_bilinear": 1,
+   "cubic_mixed+maxmin_square": 1,
+   "cubic_mixed+quartic_interaction": 1,
+   "abs_bilinear+maxmin_square": 1,
+   "abs_bilinear+quartic_interaction": 1,
+   "maxmin_square+quartic_interaction": 1
+  },
+  "falseAcceptance": 0,
+  "abstains": 0,
+  "statusCounts": {
+   "exact": 48
+  },
+  "structuralRecovery": 40,
+  "meanEvaluations": 549578.8333333334,
+  "meanChildWallMs": 150.65602824999996,
+  "maxPeakRssBytes": 101167104
+ },
+ "reuse_render": {
+  "solved": 30,
+  "solvedPerPair": {
+   "cubic_mixed+abs_bilinear": 8,
+   "cubic_mixed+maxmin_square": 8,
+   "cubic_mixed+quartic_interaction": 1,
+   "abs_bilinear+maxmin_square": 8,
+   "abs_bilinear+quartic_interaction": 3,
+   "maxmin_square+quartic_interaction": 2
+  },
+  "wilson95": [
+   0.4836276351921527,
+   0.747847332391318
+  ],
+  "meanAccuracy": 0.6281249999999999,
+  "meanAccuracyPerPair": {
+   "cubic_mixed+abs_bilinear": 1,
+   "cubic_mixed+maxmin_square": 1,
+   "cubic_mixed+quartic_interaction": 0.134375,
+   "abs_bilinear+maxmin_square": 1,
+   "abs_bilinear+quartic_interaction": 0.384375,
+   "maxmin_square+quartic_interaction": 0.25
+  },
+  "falseAcceptance": 0,
+  "abstains": 18,
+  "statusCounts": {
+   "exact": 30,
+   "no_exact_fit": 18
+  },
+  "structuralRecovery": 16,
+  "meanEvaluations": 800198.5416666666,
+  "meanChildWallMs": 282.66381554166657,
+  "maxPeakRssBytes": 125825024
+ },
+ "hybrid_canonical": {
+  "solved": 48,
+  "solvedPerPair": {
+   "cubic_mixed+abs_bilinear": 8,
+   "cubic_mixed+maxmin_square": 8,
+   "cubic_mixed+quartic_interaction": 8,
+   "abs_bilinear+maxmin_square": 8,
+   "abs_bilinear+quartic_interaction": 8,
+   "maxmin_square+quartic_interaction": 8
+  },
+  "wilson95": [
+   0.9258998703338824,
+   1
+  ],
+  "meanAccuracy": 1,
+  "meanAccuracyPerPair": {
+   "cubic_mixed+abs_bilinear": 1,
+   "cubic_mixed+maxmin_square": 1,
+   "cubic_mixed+quartic_interaction": 1,
+   "abs_bilinear+maxmin_square": 1,
+   "abs_bilinear+quartic_interaction": 1,
+   "maxmin_square+quartic_interaction": 1
+  },
+  "falseAcceptance": 0,
+  "abstains": 0,
+  "statusCounts": {
+   "exact": 48
+  },
+  "structuralRecovery": 40,
+  "meanEvaluations": 549578.8333333334,
+  "meanChildWallMs": 146.0494584375,
+  "maxPeakRssBytes": 101056512
+ },
+ "wrong_library": {
+  "solved": 0,
+  "solvedPerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.07410012966611748
+  ],
+  "meanAccuracy": 0.009375000000000001,
+  "meanAccuracyPerPair": {
+   "cubic_mixed+abs_bilinear": 0.00625,
+   "cubic_mixed+maxmin_square": 0.003125,
+   "cubic_mixed+quartic_interaction": 0.009375000000000001,
+   "abs_bilinear+maxmin_square": 0.028125,
+   "abs_bilinear+quartic_interaction": 0.003125,
+   "maxmin_square+quartic_interaction": 0.00625
+  },
+  "falseAcceptance": 0,
+  "abstains": 48,
+  "statusCounts": {
+   "no_exact_fit": 48
+  },
+  "structuralRecovery": 0,
+  "meanEvaluations": 566491.5,
+  "meanChildWallMs": 176.1567688125,
+  "maxPeakRssBytes": 106397696
+ },
+ "random_library": {
+  "solved": 0,
+  "solvedPerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.07410012966611748
+  ],
+  "meanAccuracy": 0.008333333333333333,
+  "meanAccuracyPerPair": {
+   "cubic_mixed+abs_bilinear": 0.003125,
+   "cubic_mixed+maxmin_square": 0.00625,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0.025,
+   "abs_bilinear+quartic_interaction": 0.009375,
+   "maxmin_square+quartic_interaction": 0.00625
+  },
+  "falseAcceptance": 0,
+  "abstains": 48,
+  "statusCounts": {
+   "no_exact_fit": 48
+  },
+  "structuralRecovery": 0,
+  "meanEvaluations": 562612.5,
+  "meanChildWallMs": 160.3921291875,
+  "maxPeakRssBytes": 102645760
+ },
+ "supplied_family": {
+  "solved": 0,
+  "solvedPerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.07410012966611748
+  ],
+  "meanAccuracy": 0.009895833333333335,
+  "meanAccuracyPerPair": {
+   "cubic_mixed+abs_bilinear": 0.003125,
+   "cubic_mixed+maxmin_square": 0.01875,
+   "cubic_mixed+quartic_interaction": 0.00625,
+   "abs_bilinear+maxmin_square": 0.028124999999999997,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0.003125
+  },
+  "falseAcceptance": 0,
+  "abstains": 48,
+  "statusCounts": {
+   "no_exact_fit": 48
+  },
+  "structuralRecovery": 0,
+  "meanEvaluations": 1654884,
+  "meanChildWallMs": 138.7368835833333,
+  "maxPeakRssBytes": 81182720
+ },
+ "retrieval_only": {
+  "solved": 0,
+  "solvedPerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.07410012966611748
+  ],
+  "meanAccuracy": 0.006770833333333334,
+  "meanAccuracyPerPair": {
+   "cubic_mixed+abs_bilinear": 0.0125,
+   "cubic_mixed+maxmin_square": 0.003125,
+   "cubic_mixed+quartic_interaction": 0.003125,
+   "abs_bilinear+maxmin_square": 0.003125,
+   "abs_bilinear+quartic_interaction": 0.015625,
+   "maxmin_square+quartic_interaction": 0.003125
+  },
+  "falseAcceptance": 0,
+  "abstains": 0,
+  "statusCounts": {
+   "retrieval": 48
+  },
+  "structuralRecovery": 0,
+  "meanEvaluations": 36,
+  "meanChildWallMs": 43.81461522916666,
+  "maxPeakRssBytes": 76419072
+ },
+ "memorization_nn": {
+  "solved": 0,
+  "solvedPerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.07410012966611748
+  ],
+  "meanAccuracy": 0.02604166666666666,
+  "meanAccuracyPerPair": {
+   "cubic_mixed+abs_bilinear": 0.040625,
+   "cubic_mixed+maxmin_square": 0.00625,
+   "cubic_mixed+quartic_interaction": 0.046875,
+   "abs_bilinear+maxmin_square": 0.00625,
+   "abs_bilinear+quartic_interaction": 0.049999999999999996,
+   "maxmin_square+quartic_interaction": 0.00625
+  },
+  "falseAcceptance": 0,
+  "abstains": 0,
+  "statusCounts": {
+   "memorization": 48
+  },
+  "structuralRecovery": 0,
+  "meanEvaluations": 1440,
+  "meanChildWallMs": 45.588029666666664,
+  "maxPeakRssBytes": 75993088
+ },
+ "shuffled": {
+  "solved": 0,
+  "solvedPerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.07410012966611748
+  ],
+  "meanAccuracy": 0.0026041666666666665,
+  "meanAccuracyPerPair": {
+   "cubic_mixed+abs_bilinear": 0.00625,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0.003125,
+   "abs_bilinear+maxmin_square": 0.00625,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "falseAcceptance": 0,
+  "abstains": 48,
+  "statusCounts": {
+   "no_exact_fit": 48
+  },
+  "structuralRecovery": 0,
+  "meanEvaluations": 551686.5,
+  "meanChildWallMs": 160.65170137500004,
+  "maxPeakRssBytes": 103612416
+ },
+ "empty": {
+  "solved": 0,
+  "solvedPerPair": {
+   "cubic_mixed+abs_bilinear": 0,
+   "cubic_mixed+maxmin_square": 0,
+   "cubic_mixed+quartic_interaction": 0,
+   "abs_bilinear+maxmin_square": 0,
+   "abs_bilinear+quartic_interaction": 0,
+   "maxmin_square+quartic_interaction": 0
+  },
+  "wilson95": [
+   0,
+   0.07410012966611748
+  ],
+  "meanAccuracy": 0.006770833333333334,
+  "meanAccuracyPerPair": {
+   "cubic_mixed+abs_bilinear": 0.0125,
+   "cubic_mixed+maxmin_square": 0.003125,
+   "cubic_mixed+quartic_interaction": 0.003125,
+   "abs_bilinear+maxmin_square": 0.003125,
+   "abs_bilinear+quartic_interaction": 0.015625,
+   "maxmin_square+quartic_interaction": 0.003125
+  },
+  "falseAcceptance": 0,
+  "abstains": 48,
+  "statusCounts": {
+   "no_examples": 48
+  },
+  "structuralRecovery": 0,
+  "meanEvaluations": 229878,
+  "meanChildWallMs": 45.29211572916665,
+  "maxPeakRssBytes": 75616256
+ },
+ "llm_assisted": {
+  "status": "NOT_RUN",
+  "reason": "no-spending boundary"
+ }
+}
+gate pass=true D=true K=true S=true R=true H=false C=true overall=PARTIALLY VERIFIED scoped
