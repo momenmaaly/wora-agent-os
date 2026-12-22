@@ -1,0 +1,23 @@
+transfer-day5 frozen run started 2026-12-22T09:38:41.593Z prereg sha256 fb7d818be0971013af312cdf770f354d68243e0d9d5714fa86e364d797ba8f4e
+generated 256 tasks
+wrong library ["(abs(z)-z)","(z-abs(x))","(z-sq(z))","1","max((1-z),x)","min((x-1),1)","min((x-z),1)","min(sq(x),sq(z))","sq((abs(x)+z))","x","z"] random library ["((1+z)*x)","((x+x)*x)","(1-1)","(abs(z)+sq(x))","(max(x,z)-x)","(min(1,x)+z)","1","min(1,min(x,z))","min(1,x)","x","z"]
+certify 24/96
+certify 48/96
+certify 72/96
+certify 96/96
+G1 {"t2Certified":96,"t2Total":96,"t2ZeroMatching":96,"t1Certified":32,"t1Total":32,"t1Representable":32,"pass":true}
+G2 pre-arm {"overlap":0,"exactKeyHits":0,"compositionAggregationTrainCoincidences":591,"probeViolations":null,"seedFormulaVerified":256,"seedFormulaTotal":256,"derivedSeedsDistinct":562,"derivedSeedsTotal":562,"libraryReloadIdentical":true,"tamperRejected":true}
+arm jobs 32/256
+arm jobs 64/256
+arm jobs 96/256
+arm jobs 128/256
+arm jobs 160/256
+arm jobs 192/256
+arm jobs 224/256
+arm jobs 256/256
+G2 {"overlap":0,"exactKeyHits":0,"compositionAggregationTrainCoincidences":591,"probeViolations":0,"seedFormulaVerified":256,"seedFormulaTotal":256,"derivedSeedsDistinct":562,"derivedSeedsTotal":562,"libraryReloadIdentical":true,"tamperRejected":true,"pass":true}
+G3 {"emptyPooledExcess":{"t0":-0.038281249999999975,"t1":-0.03593750000000002,"t2":-0.045833333333333344,"t3a":-0.05234375,"t3b":-0.055468750000000004},"shuffledPooledExcess":{"t0":-0.076953125,"t1":-0.06796875000000001,"t2":-0.056249999999999994,"t3a":-0.08203124999999996,"t3b":-0.07031249999999999},"emptyPerFamilyMax":0,"shuffledPerFamilyMax":-0.029166666666666678,"shuffledSolvedByTier":{"t0":1,"t1":0,"t2":0,"t3a":0,"t3b":0},"shuffledFalseAcceptanceT2":0,"pass":false}
+G4 {"maxOracleProbes":16,"maxReuseEvaluations":694026,"maxDiscoveryEvaluations":3999978,"stageEvalCap":4000000,"budgetExhaustedStages":454,"maxStageWallMs":4870.635460999998,"stageWallCapMs":120000,"wallCapBinds":false,"canonicalLibrarySize":11,"discoveryLibrarySize":429,"totalEvaluations":4871428941,"envelopeEvaluations":3000000000,"envelopeExceeded":true,"peakRssBytes":532090880}
+G5 {"t1Representable":32,"t1RepresentableOk":true,"t1Differing":32,"t1DifferingOk":true,"t2Stage1FalseAccepts":6,"t3aSurfaceChanged":32,"t3aTotal":32,"t0ExtrapolationPerFamily":{"bilinear":16,"modular":16,"gated":16,"quadratic":16},"t2Stage1FalseAcceptsOk":true,"t3aOk":true,"t0Ok":true}
+hard gates FAIL
+HARD GATE FAILURE; arm scores suppressed, nonzero exit

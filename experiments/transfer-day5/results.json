@@ -1,0 +1,1167 @@
+{
+  "provenance": {
+    "runId": "transfer-day5-2026-12-22T09:38:41.593Z",
+    "preregSha256": "fb7d818be0971013af312cdf770f354d68243e0d9d5714fa86e364d797ba8f4e",
+    "preregBytes": 16628,
+    "seedFormula": "seed(kind,i) = uint32BE(SHA256(\"wora-sprint-day5-transfer-v1:\" + kind + \":\" + i))",
+    "seedDomain": "wora-sprint-day5-transfer-v1",
+    "smoke": false,
+    "branch": "research/transfer-day5 (stacked on integration/runtime-learning-day4)",
+    "branchBase": "integration/runtime-learning-day4 (Day-4 prereg f6152c8 on PR #74 head 9f75261)",
+    "acceptanceBImport": "../../api-server/src/os/substrate-learning.ts (actual runtime module; staging copy mirrors repo layout)",
+    "environment": {
+      "node": "v24.22.1",
+      "platform": "linux",
+      "arch": "x64",
+      "cpus": 4
+    },
+    "workers": 4,
+    "startedAt": "2026-12-22T09:38:41.593Z",
+    "finishedAt": "2026-12-22T09:47:52.203Z",
+    "wallMs": 550599.3648209999,
+    "wallCapMs": 14400000
+  },
+  "designTable": {
+    "t0": {
+      "bilinear": {
+        "n": 16,
+        "distinctFunctions": 16,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.053125000000000006,
+        "paramDistributions": {
+          "0": {
+            "1": 5,
+            "2": 5,
+            "-2": 4,
+            "-1": 2
+          },
+          "1": {
+            "0": 4,
+            "1": 1,
+            "2": 1,
+            "3": 1,
+            "-1": 3,
+            "-2": 5,
+            "-3": 1
+          },
+          "2": {
+            "0": 3,
+            "1": 2,
+            "2": 2,
+            "3": 3,
+            "-3": 2,
+            "-1": 2,
+            "-2": 2
+          },
+          "3": {
+            "0": 2,
+            "1": 1,
+            "2": 1,
+            "3": 3,
+            "4": 1,
+            "5": 3,
+            "-2": 2,
+            "-1": 1,
+            "-5": 1,
+            "-4": 1
+          }
+        }
+      },
+      "modular": {
+        "n": 16,
+        "distinctFunctions": 16,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.14999999999999997,
+        "paramDistributions": {
+          "0": {
+            "2": 3,
+            "3": 4,
+            "4": 3,
+            "-2": 3,
+            "-3": 1,
+            "-4": 2
+          },
+          "1": {
+            "2": 1,
+            "3": 2,
+            "4": 4,
+            "-2": 3,
+            "-4": 3,
+            "-3": 3
+          },
+          "2": {
+            "1": 1,
+            "2": 2,
+            "3": 2,
+            "5": 3,
+            "-4": 2,
+            "-1": 2,
+            "-5": 3,
+            "-2": 1
+          },
+          "3": {
+            "7": 4,
+            "11": 7,
+            "13": 5
+          },
+          "4": {
+            "1": 7,
+            "2": 3,
+            "3": 2,
+            "-2": 1,
+            "-3": 1,
+            "-1": 2
+          }
+        }
+      },
+      "gated": {
+        "n": 16,
+        "distinctFunctions": 16,
+        "degenerateConstantFraction": 0.0625,
+        "meanHeldoutModeShare": 0.1796875,
+        "paramDistributions": {
+          "0": {
+            "1": 4,
+            "2": 1,
+            "3": 1,
+            "-2": 4,
+            "-3": 3,
+            "-1": 3
+          },
+          "1": {
+            "1": 2,
+            "2": 2,
+            "3": 2,
+            "-3": 3,
+            "-2": 5,
+            "-1": 2
+          },
+          "2": {
+            "0": 3,
+            "1": 4,
+            "3": 1,
+            "-1": 5,
+            "-2": 2,
+            "-3": 1
+          },
+          "3": {
+            "0": 4,
+            "3": 1,
+            "4": 1,
+            "5": 3,
+            "-5": 2,
+            "-4": 2,
+            "-3": 1,
+            "-1": 1,
+            "-2": 1
+          }
+        }
+      },
+      "quadratic": {
+        "n": 16,
+        "distinctFunctions": 16,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.05156250000000002,
+        "paramDistributions": {
+          "0": {
+            "1": 2,
+            "2": 4,
+            "-1": 5,
+            "-2": 5
+          },
+          "1": {
+            "1": 5,
+            "2": 3,
+            "-1": 2,
+            "-2": 6
+          },
+          "2": {
+            "0": 2,
+            "1": 1,
+            "2": 5,
+            "3": 1,
+            "-1": 1,
+            "-3": 3,
+            "-2": 3
+          },
+          "3": {
+            "0": 1,
+            "1": 2,
+            "2": 4,
+            "3": 3,
+            "-3": 2,
+            "-1": 2,
+            "-2": 2
+          },
+          "4": {
+            "2": 2,
+            "4": 4,
+            "5": 5,
+            "-5": 3,
+            "-1": 1,
+            "-2": 1
+          }
+        }
+      }
+    },
+    "t1": {
+      "cubic_mixed+abs_bilinear": {
+        "n": 4,
+        "distinctFunctions": 4,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.1375,
+        "paramDistributions": {
+          "0": {
+            "2": 3,
+            "-2": 1
+          },
+          "1": {
+            "2": 2,
+            "-1": 1,
+            "-2": 1
+          },
+          "2": {
+            "2": 2,
+            "-1": 1,
+            "-2": 1
+          },
+          "3": {
+            "1": 2,
+            "2": 1,
+            "-1": 1
+          },
+          "4": {
+            "1": 1,
+            "4": 1,
+            "-5": 1,
+            "-2": 1
+          }
+        }
+      },
+      "cubic_mixed+maxmin_square": {
+        "n": 4,
+        "distinctFunctions": 4,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.056249999999999994,
+        "paramDistributions": {
+          "0": {
+            "2": 2,
+            "-2": 2
+          },
+          "1": {
+            "2": 1,
+            "-2": 2,
+            "-1": 1
+          },
+          "2": {
+            "1": 1,
+            "-1": 3
+          },
+          "3": {
+            "2": 1,
+            "-2": 2,
+            "-1": 1
+          },
+          "4": {
+            "0": 1,
+            "3": 1,
+            "-1": 1,
+            "-2": 1
+          }
+        }
+      },
+      "cubic_mixed+quartic_interaction": {
+        "n": 3,
+        "distinctFunctions": 3,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.13333333333333333,
+        "paramDistributions": {
+          "0": {
+            "1": 2,
+            "-2": 1
+          },
+          "1": {
+            "2": 1,
+            "-1": 1,
+            "-2": 1
+          },
+          "2": {
+            "1": 1,
+            "2": 1,
+            "-2": 1
+          },
+          "3": {
+            "1": 1,
+            "-2": 2
+          },
+          "4": {
+            "0": 2,
+            "-4": 1
+          }
+        }
+      },
+      "abs_bilinear+maxmin_square": {
+        "n": 3,
+        "distinctFunctions": 3,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.06666666666666667,
+        "paramDistributions": {
+          "0": {
+            "1": 2,
+            "2": 1
+          },
+          "1": {
+            "2": 2,
+            "-1": 1
+          },
+          "2": {
+            "1": 1,
+            "2": 1,
+            "-2": 1
+          },
+          "3": {
+            "2": 1,
+            "-1": 2
+          },
+          "4": {
+            "0": 1,
+            "2": 1,
+            "3": 1
+          }
+        }
+      },
+      "abs_bilinear+quartic_interaction": {
+        "n": 3,
+        "distinctFunctions": 3,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.10833333333333334,
+        "paramDistributions": {
+          "0": {
+            "1": 1,
+            "2": 2
+          },
+          "1": {
+            "1": 2,
+            "-2": 1
+          },
+          "2": {
+            "1": 1,
+            "2": 1,
+            "-1": 1
+          },
+          "3": {
+            "2": 2,
+            "-2": 1
+          },
+          "4": {
+            "2": 1,
+            "5": 1,
+            "-2": 1
+          }
+        }
+      },
+      "maxmin_square+quartic_interaction": {
+        "n": 3,
+        "distinctFunctions": 3,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.041666666666666664,
+        "paramDistributions": {
+          "0": {
+            "2": 2,
+            "-1": 1
+          },
+          "1": {
+            "2": 1,
+            "-1": 2
+          },
+          "2": {
+            "2": 2,
+            "-1": 1
+          },
+          "3": {
+            "1": 1,
+            "-1": 2
+          },
+          "4": {
+            "5": 2,
+            "-4": 1
+          }
+        }
+      },
+      "cubic_mixed+abs_bilinear+maxmin_square": {
+        "n": 3,
+        "distinctFunctions": 3,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.05000000000000001,
+        "paramDistributions": {
+          "0": {
+            "1": 1,
+            "-2": 2
+          },
+          "1": {
+            "2": 1,
+            "-1": 2
+          },
+          "2": {
+            "2": 1,
+            "-1": 1,
+            "-2": 1
+          },
+          "3": {
+            "1": 1,
+            "-1": 1,
+            "-2": 1
+          },
+          "4": {
+            "1": 1,
+            "2": 1,
+            "-2": 1
+          },
+          "5": {
+            "1": 1,
+            "-2": 2
+          },
+          "6": {
+            "3": 1,
+            "5": 2
+          }
+        }
+      },
+      "cubic_mixed+abs_bilinear+quartic_interaction": {
+        "n": 3,
+        "distinctFunctions": 3,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.09166666666666667,
+        "paramDistributions": {
+          "0": {
+            "2": 1,
+            "-1": 2
+          },
+          "1": {
+            "1": 2,
+            "-1": 1
+          },
+          "2": {
+            "-2": 1,
+            "-1": 2
+          },
+          "3": {
+            "2": 2,
+            "-1": 1
+          },
+          "4": {
+            "2": 3
+          },
+          "5": {
+            "1": 1,
+            "2": 1,
+            "-2": 1
+          },
+          "6": {
+            "1": 1,
+            "-4": 2
+          }
+        }
+      },
+      "cubic_mixed+maxmin_square+quartic_interaction": {
+        "n": 3,
+        "distinctFunctions": 3,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.049999999999999996,
+        "paramDistributions": {
+          "0": {
+            "1": 2,
+            "-2": 1
+          },
+          "1": {
+            "1": 1,
+            "2": 1,
+            "-1": 1
+          },
+          "2": {
+            "1": 1,
+            "-1": 2
+          },
+          "3": {
+            "1": 1,
+            "2": 1,
+            "-2": 1
+          },
+          "4": {
+            "1": 1,
+            "-1": 2
+          },
+          "5": {
+            "1": 1,
+            "2": 1,
+            "-2": 1
+          },
+          "6": {
+            "4": 2,
+            "-2": 1
+          }
+        }
+      },
+      "abs_bilinear+maxmin_square+quartic_interaction": {
+        "n": 3,
+        "distinctFunctions": 3,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.05000000000000001,
+        "paramDistributions": {
+          "0": {
+            "1": 1,
+            "2": 2
+          },
+          "1": {
+            "1": 1,
+            "2": 1,
+            "-2": 1
+          },
+          "2": {
+            "-1": 1,
+            "-2": 2
+          },
+          "3": {
+            "1": 1,
+            "-2": 1,
+            "-1": 1
+          },
+          "4": {
+            "2": 1,
+            "-2": 2
+          },
+          "5": {
+            "1": 2,
+            "-2": 1
+          },
+          "6": {
+            "0": 1,
+            "3": 1,
+            "-4": 1
+          }
+        }
+      }
+    },
+    "t2": {
+      "cubic_cross": {
+        "n": 24,
+        "distinctFunctions": 24,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.032291666666666684,
+        "paramDistributions": {
+          "0": {
+            "1": 12,
+            "-1": 12
+          },
+          "1": {
+            "0": 4,
+            "1": 4,
+            "3": 2,
+            "-2": 4,
+            "-1": 5,
+            "-3": 5
+          },
+          "2": {
+            "0": 3,
+            "1": 4,
+            "2": 5,
+            "3": 4,
+            "-2": 4,
+            "-3": 1,
+            "-1": 3
+          },
+          "3": {
+            "0": 1,
+            "1": 6,
+            "2": 2,
+            "3": 2,
+            "4": 2,
+            "5": 3,
+            "-4": 4,
+            "-3": 1,
+            "-2": 2,
+            "-5": 1
+          }
+        }
+      },
+      "abs_diff": {
+        "n": 24,
+        "distinctFunctions": 24,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.078125,
+        "paramDistributions": {
+          "0": {
+            "2": 5,
+            "3": 6,
+            "-3": 6,
+            "-2": 7
+          },
+          "1": {
+            "0": 7,
+            "1": 7,
+            "2": 4,
+            "-2": 4,
+            "-1": 2
+          },
+          "2": {
+            "0": 3,
+            "1": 8,
+            "2": 7,
+            "-2": 4,
+            "-1": 2
+          },
+          "3": {
+            "0": 2,
+            "1": 3,
+            "2": 4,
+            "5": 4,
+            "-3": 2,
+            "-4": 3,
+            "-1": 4,
+            "-5": 2
+          }
+        }
+      },
+      "step_select": {
+        "n": 24,
+        "distinctFunctions": 24,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.07604166666666666,
+        "paramDistributions": {
+          "0": {
+            "1": 3,
+            "2": 5,
+            "3": 3,
+            "-1": 5,
+            "-2": 4,
+            "-3": 4
+          },
+          "1": {
+            "1": 3,
+            "2": 5,
+            "3": 7,
+            "-1": 2,
+            "-2": 3,
+            "-3": 4
+          },
+          "2": {
+            "0": 7,
+            "1": 5,
+            "2": 3,
+            "-1": 2,
+            "-2": 7
+          },
+          "3": {
+            "0": 1,
+            "1": 4,
+            "2": 4,
+            "3": 2,
+            "4": 2,
+            "5": 1,
+            "-1": 3,
+            "-2": 5,
+            "-4": 2
+          }
+        }
+      },
+      "mod5_linear": {
+        "n": 24,
+        "distinctFunctions": 24,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.07916666666666665,
+        "paramDistributions": {
+          "0": {
+            "2": 7,
+            "3": 4,
+            "-2": 6,
+            "-3": 7
+          },
+          "1": {
+            "1": 4,
+            "2": 8,
+            "-1": 5,
+            "-2": 7
+          },
+          "2": {
+            "0": 5,
+            "1": 5,
+            "2": 2,
+            "-2": 6,
+            "-1": 6
+          },
+          "3": {
+            "1": 4,
+            "2": 1,
+            "3": 3,
+            "4": 2,
+            "5": 3,
+            "-1": 1,
+            "-4": 3,
+            "-5": 4,
+            "-3": 3
+          }
+        }
+      }
+    },
+    "t3a": {
+      "bilinear": {
+        "n": 8,
+        "distinctFunctions": 8,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.053125,
+        "paramDistributions": {
+          "0": {
+            "1": 2,
+            "2": 2,
+            "-1": 3,
+            "-2": 1
+          },
+          "1": {
+            "0": 1,
+            "1": 1,
+            "2": 1,
+            "3": 4,
+            "-3": 1
+          },
+          "2": {
+            "0": 1,
+            "2": 1,
+            "3": 1,
+            "-1": 3,
+            "-2": 1,
+            "-3": 1
+          },
+          "3": {
+            "0": 1,
+            "1": 2,
+            "2": 1,
+            "4": 2,
+            "-3": 2
+          }
+        }
+      },
+      "modular": {
+        "n": 8,
+        "distinctFunctions": 8,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.16249999999999998,
+        "paramDistributions": {
+          "0": {
+            "2": 2,
+            "4": 2,
+            "-2": 3,
+            "-4": 1
+          },
+          "1": {
+            "2": 1,
+            "3": 1,
+            "4": 3,
+            "-4": 1,
+            "-2": 2
+          },
+          "2": {
+            "2": 1,
+            "4": 1,
+            "5": 1,
+            "-5": 2,
+            "-4": 1,
+            "-2": 2
+          },
+          "3": {
+            "7": 2,
+            "9": 2,
+            "11": 3,
+            "13": 1
+          },
+          "4": {
+            "0": 1,
+            "1": 1,
+            "2": 2,
+            "-1": 2,
+            "-3": 1,
+            "-2": 1
+          }
+        }
+      },
+      "gated": {
+        "n": 8,
+        "distinctFunctions": 8,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.128125,
+        "paramDistributions": {
+          "0": {
+            "1": 1,
+            "2": 3,
+            "-1": 3,
+            "-3": 1
+          },
+          "1": {
+            "1": 1,
+            "2": 2,
+            "3": 2,
+            "-2": 1,
+            "-1": 1,
+            "-3": 1
+          },
+          "2": {
+            "0": 2,
+            "3": 1,
+            "-2": 2,
+            "-3": 3
+          },
+          "3": {
+            "0": 2,
+            "1": 2,
+            "3": 1,
+            "4": 1,
+            "-2": 1,
+            "-4": 1
+          }
+        }
+      },
+      "quadratic": {
+        "n": 8,
+        "distinctFunctions": 8,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.040625,
+        "paramDistributions": {
+          "0": {
+            "1": 2,
+            "2": 2,
+            "-1": 3,
+            "-2": 1
+          },
+          "1": {
+            "1": 2,
+            "2": 5,
+            "-2": 1
+          },
+          "2": {
+            "1": 3,
+            "2": 1,
+            "3": 1,
+            "-3": 1,
+            "-1": 2
+          },
+          "3": {
+            "1": 1,
+            "3": 2,
+            "-3": 1,
+            "-1": 1,
+            "-2": 3
+          },
+          "4": {
+            "3": 2,
+            "4": 1,
+            "-2": 2,
+            "-1": 1,
+            "-4": 2
+          }
+        }
+      }
+    },
+    "t3b": {
+      "bilinear": {
+        "n": 8,
+        "distinctFunctions": 8,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.059375,
+        "paramDistributions": {
+          "0": {
+            "2": 1,
+            "-1": 3,
+            "-2": 4
+          },
+          "1": {
+            "0": 2,
+            "1": 3,
+            "2": 2,
+            "-1": 1
+          },
+          "2": {
+            "0": 1,
+            "1": 1,
+            "2": 2,
+            "-3": 2,
+            "-1": 2
+          },
+          "3": {
+            "2": 2,
+            "3": 2,
+            "-5": 3,
+            "-2": 1
+          }
+        }
+      },
+      "modular": {
+        "n": 8,
+        "distinctFunctions": 8,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.17812499999999998,
+        "paramDistributions": {
+          "0": {
+            "2": 3,
+            "3": 1,
+            "4": 1,
+            "-4": 3
+          },
+          "1": {
+            "2": 1,
+            "3": 1,
+            "4": 2,
+            "-4": 2,
+            "-2": 1,
+            "-3": 1
+          },
+          "2": {
+            "0": 1,
+            "1": 1,
+            "2": 1,
+            "4": 1,
+            "-1": 2,
+            "-4": 2
+          },
+          "3": {
+            "7": 1,
+            "9": 3,
+            "11": 3,
+            "13": 1
+          },
+          "4": {
+            "3": 1,
+            "-3": 4,
+            "-2": 2,
+            "-1": 1
+          }
+        }
+      },
+      "gated": {
+        "n": 8,
+        "distinctFunctions": 8,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.1125,
+        "paramDistributions": {
+          "0": {
+            "1": 1,
+            "2": 1,
+            "3": 1,
+            "-2": 3,
+            "-1": 2
+          },
+          "1": {
+            "1": 3,
+            "3": 1,
+            "-3": 3,
+            "-2": 1
+          },
+          "2": {
+            "0": 2,
+            "-3": 3,
+            "-2": 3
+          },
+          "3": {
+            "0": 1,
+            "1": 1,
+            "5": 1,
+            "-1": 1,
+            "-2": 1,
+            "-5": 1,
+            "-4": 2
+          }
+        }
+      },
+      "quadratic": {
+        "n": 8,
+        "distinctFunctions": 8,
+        "degenerateConstantFraction": 0,
+        "meanHeldoutModeShare": 0.053125,
+        "paramDistributions": {
+          "0": {
+            "1": 5,
+            "-1": 3
+          },
+          "1": {
+            "1": 2,
+            "2": 3,
+            "-2": 2,
+            "-1": 1
+          },
+          "2": {
+            "1": 2,
+            "2": 4,
+            "-2": 1,
+            "-3": 1
+          },
+          "3": {
+            "0": 1,
+            "1": 3,
+            "3": 1,
+            "-1": 2,
+            "-3": 1
+          },
+          "4": {
+            "2": 1,
+            "3": 1,
+            "4": 2,
+            "-1": 1,
+            "-5": 1,
+            "-2": 1,
+            "-4": 1
+          }
+        }
+      }
+    }
+  },
+  "gates": {
+    "G1": {
+      "t2Certified": 96,
+      "t2Total": 96,
+      "t2ZeroMatching": 96,
+      "t1Certified": 32,
+      "t1Total": 32,
+      "t1Representable": 32,
+      "pass": true
+    },
+    "G2": {
+      "overlap": 0,
+      "exactKeyHits": 0,
+      "compositionAggregationTrainCoincidences": 591,
+      "probeViolations": 0,
+      "seedFormulaVerified": 256,
+      "seedFormulaTotal": 256,
+      "derivedSeedsDistinct": 562,
+      "derivedSeedsTotal": 562,
+      "libraryReloadIdentical": true,
+      "tamperRejected": true,
+      "pass": true
+    },
+    "G3": {
+      "emptyPooledExcess": {
+        "t0": -0.038281249999999975,
+        "t1": -0.03593750000000002,
+        "t2": -0.045833333333333344,
+        "t3a": -0.05234375,
+        "t3b": -0.055468750000000004
+      },
+      "shuffledPooledExcess": {
+        "t0": -0.076953125,
+        "t1": -0.06796875000000001,
+        "t2": -0.056249999999999994,
+        "t3a": -0.08203124999999996,
+        "t3b": -0.07031249999999999
+      },
+      "emptyPerFamilyMax": 0,
+      "shuffledPerFamilyMax": -0.029166666666666678,
+      "shuffledSolvedByTier": {
+        "t0": 1,
+        "t1": 0,
+        "t2": 0,
+        "t3a": 0,
+        "t3b": 0
+      },
+      "shuffledFalseAcceptanceT2": 0,
+      "pass": false
+    },
+    "G4": {
+      "maxOracleProbes": 16,
+      "maxReuseEvaluations": 694026,
+      "maxDiscoveryEvaluations": 3999978,
+      "stageEvalCap": 4000000,
+      "budgetExhaustedStages": 454,
+      "maxStageWallMs": 4870.635460999998,
+      "stageWallCapMs": 120000,
+      "wallCapBinds": false,
+      "canonicalLibrarySize": 11,
+      "discoveryLibrarySize": 429,
+      "totalEvaluations": 4871428941,
+      "envelopeEvaluations": 3000000000,
+      "envelopeExceeded": true,
+      "peakRssBytes": 532090880
+    },
+    "G5": {
+      "t1Representable": 32,
+      "t1RepresentableOk": true,
+      "t1Differing": 32,
+      "t1DifferingOk": true,
+      "t2Stage1FalseAccepts": 6,
+      "t3aSurfaceChanged": 32,
+      "t3aTotal": 32,
+      "t0ExtrapolationPerFamily": {
+        "bilinear": 16,
+        "modular": 16,
+        "gated": 16,
+        "quadratic": 16
+      },
+      "t2Stage1FalseAcceptsOk": true,
+      "t3aOk": true,
+      "t0Ok": true
+    },
+    "hardPass": false
+  },
+  "storage": {
+    "renders": [
+      "(abs(x)*z)",
+      "(abs(z)*x)",
+      "(sq(x)*z)",
+      "(sq(z)*x)",
+      "(x*z)",
+      "1",
+      "sq((x*z))",
+      "sq(max(x,z))",
+      "sq(min(x,z))",
+      "x",
+      "z"
+    ],
+    "bytes": 125,
+    "sha256": "fbd4aceed8af6cfc25f8a22443487ca4f27cdccb69dff69a9ffcb92eb6e8f07b",
+    "reloadIdentical": true,
+    "reloadEvaluations": 13750,
+    "tamperRejected": true,
+    "tamperIndex": 0,
+    "tamperReplacement": "abs(x)",
+    "tamperEvaluations": 2
+  },
+  "wrongLibrary": {
+    "renders": [
+      "(abs(z)-z)",
+      "(z-abs(x))",
+      "(z-sq(z))",
+      "1",
+      "max((1-z),x)",
+      "min((x-1),1)",
+      "min((x-z),1)",
+      "min(sq(x),sq(z))",
+      "sq((abs(x)+z))",
+      "x",
+      "z"
+    ],
+    "adjustAction": "subsample",
+    "constructionEvaluations": 31999824,
+    "constructionWallMs": 36725.84571,
+    "acquisitionTasks": 8
+  },
+  "randomLibrary": {
+    "renders": [
+      "((1+z)*x)",
+      "((x+x)*x)",
+      "(1-1)",
+      "(abs(z)+sq(x))",
+      "(max(x,z)-x)",
+      "(min(1,x)+z)",
+      "1",
+      "min(1,min(x,z))",
+      "min(1,x)",
+      "x",
+      "z"
+    ]
+  },
+  "llmAssisted": {
+    "status": "NOT_RUN",
+    "reason": "no-spending; never simulated"
+  },
+  "t3c": {
+    "status": "NOT_RUN",
+    "label": "adapter-assisted/deferred, NOT VERIFIED"
+  },
+  "gateFailure": "hard gate failure; arm scores suppressed per prereg section 4"
+}
