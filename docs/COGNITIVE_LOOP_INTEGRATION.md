@@ -162,3 +162,37 @@ VERIFIED scoped as registered, general native learning NOT
 VERIFIED. Measured use gated on Instinct items 11-21 + momen
 merge decision. Rollback: revert the port commit; flag-off
 behaviour unchanged either way.
+
+## Day-4 bounded runtime-learning wiring (2026-12-22, stacked)
+
+Branch `integration/runtime-learning-day4` stacked on this PR's
+head `9f75261`; prereg `docs/RUNTIME_LEARNING_DAY4_PREREG.md`
+landed alone `f6152c8` before implementation/data; evidence
+`docs/RUNTIME_LEARNING_DAY4_EVIDENCE.md`. Merge order: this PR
+(#74) first after Instinct re-review + momen decision, Day-4 unit
+only after with its own Instinct package; draft PR base is this
+branch, verification vehicle only.
+
+Wired, flag-gated (`WORA_COGNITIVE_LOOP=1` AND
+`WORA_COGNITIVE_STORE_PATH` for durability): one store identity
+shared with the planner shadow (dormant by default, explicit
+injection takes precedence, report never alters the plan);
+durable load/save via substrate-persistence (corrupt load fails
+closed to shadow-off, file untouched, counters; atomic save;
+capacity bound default 10,000 with counted drops; single-writer
+limitation stated); one honest operator-fed example producer
+(`WORA_COGNITIVE_EXAMPLES_PATH`, schema/key discipline in prereg
+§4, no LLM-authored examples as native evidence); shadow use
+measured vs retrieval-only/empty-store/shuffled-store at equal
+query count across restart (native 12/12, controls 0/12 each in
+the frozen harness); minimal demotion wiring (one contradiction
+on verified ground truth → `setEvidenceStatus` demoted, counted,
+excluded from prediction, history kept). Flag-off equivalence
+test-proven (no file read/created, counters zero).
+
+Labels: persistence+retrieval+shadow-use wiring PARTIALLY
+VERIFIED scoped only; native learning PARTIALLY VERIFIED scoped
+to designer grammar; general native learning NOT VERIFIED;
+decision improvement NOT VERIFIED. No merge/activation/
+deployment; production flag/path setting is momen's approval.
+Rollback: flag off, unset path, or revert the Day-4 commits.
