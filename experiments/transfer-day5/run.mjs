@@ -1,5 +1,12 @@
-// Sprint Day 5 transfer T0-T3 runner. See PREREG.md (sha256
-// fb7d818b..., frozen before this code/data). Gate figures print
+// Sprint Day 5 transfer T0-T3 runner, v2 redesigned rerun. See
+// PREREG-V2.md (sha256 27911ff8..., frozen before v2 changes/data;
+// v1 PREREG.md fb7d818b... and its G3 hard-gate failure preserved,
+// never reinterpreted; v1 results.json/EVIDENCE.md/run.log in this
+// directory are left unchanged, v2 writes results-v2.json /
+// EVIDENCE-V2.md / run-v2.log). Registered v2 changes only: seed
+// domain wora-sprint-day5-transfer-v2 everywhere (incl. auxiliary
+// streams), degenerate constant-truth exclusion in generator.mjs,
+// counted-evaluation envelope 6,000,000,000. Gate figures print
 // before arm accuracy. Hard-gate failure: results written with the
 // gate failure, no arm scores emitted, nonzero exit.
 //
@@ -42,7 +49,7 @@ import { induceProgramAcceptanceB } from '../../api-server/src/os/substrate-lear
 
 export const STAGE_EVAL_CAP = 4_000_000;
 export const STAGE_WALL_CAP_MS = 120_000;
-export const ENVELOPE_EVALUATIONS = 3_000_000_000;
+export const ENVELOPE_EVALUATIONS = 6_000_000_000;
 export const WALL_CAP_MS_TOTAL = 4 * 60 * 60 * 1000;
 const REUSE_OPTS = { beamWidth: 64, maxDepth: 7, evalCap: STAGE_EVAL_CAP, wallCapMs: STAGE_WALL_CAP_MS };
 const DISCOVERY_OPTS = { beamWidth: 32, maxDepth: 5, evalCap: STAGE_EVAL_CAP, wallCapMs: STAGE_WALL_CAP_MS };
@@ -565,6 +572,8 @@ function designTable(tasks) {
       out[tier][family] = {
         n: rows.length,
         distinctFunctions: signatures.size,
+        excludedDegenerateDraws: rows.reduce(
+          (sum, t) => sum + (t.excludedDraws ?? 0), 0),
         degenerateConstantFraction: degenerate / rows.length,
         meanHeldoutModeShare: modeShareSum / rows.length,
         paramDistributions,
@@ -680,12 +689,12 @@ function fmtWilson(w) { return `[${w[0].toFixed(3)}, ${w[1].toFixed(3)}]`; }
 function buildEvidence(results) {
   const { provenance, gates, summaries, labels, criteria } = results;
   const lines = [];
-  lines.push('# Sprint Day 5 — Generalization / transfer T0–T3 (evidence)');
+  lines.push('# Sprint Day 5 — Generalization / transfer T0–T3 (evidence, v2 redesigned rerun)');
   lines.push('');
   lines.push(`Run id: ${provenance.runId}. Preregistration sha256 `
     + `\`${provenance.preregSha256}\` (${provenance.preregBytes} B), frozen before `
     + 'implementation/data. Seed formula: '
-    + '`seed(kind,i) = uint32BE(SHA256("wora-sprint-day5-transfer-v1:" + kind + ":" + i))`. '
+    + '`seed(kind,i) = uint32BE(SHA256("wora-sprint-day5-transfer-v2:" + kind + ":" + i))`. '
     + `Environment: node ${provenance.environment.node}, ${provenance.environment.platform}/`
     + `${provenance.environment.arch}, ${provenance.environment.cpus} cpus, `
     + `${provenance.workers} workers. Started ${provenance.startedAt}, `
@@ -698,6 +707,36 @@ function buildEvidence(results) {
     + 'integration decision CONSOLIDATE evidence, no merge to main, no activation. '
     + '`llm_assisted` NOT RUN (no-spending, never simulated). T3c NOT RUN '
     + '(adapter-assisted/deferred, excluded from native claim).');
+  lines.push('');
+  lines.push('V1 failure preserved, not reinterpreted: v1 (PREREG.md sha256 '
+    + '`fb7d818be0971013af312cdf770f354d68243e0d9d5714fa86e364d797ba8f4e`, 256 tasks, '
+    + 'wall 550.6 s, exit 1) failed hard gate G3 — shuffled solved T0 1 vs bound 0 — '
+    + 'because task t0-35 gated params [-1,-1,1,5] is functionally constant '
+    + '(f(x,z)=5 on Z^2), so shuffling was identity. No v1 arm scores were emitted '
+    + 'or extracted; all v1 tier claims NOT VERIFIED. V1 artifacts '
+    + '(results.json, EVIDENCE.md, run.log in this directory, and the preserved '
+    + 'snapshot copy under transfer-day5-v1-staging/) are unchanged. Registered v2 '
+    + 'changes only: fresh seed domain `wora-sprint-day5-transfer-v2` everywhere '
+    + 'including auxiliary streams; degenerate constant-truth exclusion (truth '
+    + 'constant on witness [-15,15]^2 redrawn within the same task stream, every '
+    + 'tier including T1 compositions and T3 presented surfaces, excluded draws '
+    + 'counted per family in the design-input table below); counted-evaluation '
+    + 'envelope 6,000,000,000. Code changed between v1 and v2: generator.mjs '
+    + '(seed domain + exclusion), run.mjs (seed domain, envelope, v2 output '
+    + 'filenames, excluded-draw reporting), test.mjs (v2 domain + exclusion test), '
+    + 'verify-v2.mjs (new; v1 verify.mjs unchanged). lib.mjs unchanged. '
+    + 'The v1 snapshot copy preserves v1 code and results.');
+  lines.push('');
+  lines.push('Design-input table, excluded degenerate draws per tier/family '
+    + '(degenerateConstantFraction must be 0 after exclusion):');
+  for (const tier of TIERS) {
+    for (const [family, d] of Object.entries(results.designTable[tier])) {
+      lines.push(`- ${tier} ${family}: n=${d.n}, excludedDegenerateDraws=`
+        + `${d.excludedDegenerateDraws}, distinctFunctions=${d.distinctFunctions}, `
+        + `degenerateConstantFraction=${d.degenerateConstantFraction}, `
+        + `meanHeldoutModeShare=${d.meanHeldoutModeShare.toFixed(4)}.`);
+    }
+  }
   lines.push('');
   lines.push('## Gates (printed before arm accuracy)');
   lines.push('');
@@ -777,8 +816,8 @@ function buildEvidence(results) {
     + `Criteria ${JSON.stringify(criteria.t2)}. Mechanism attribution (full arm, T2): `
     + `${JSON.stringify(summaries.t2MechanismAttribution)}. Library-representable T2 tasks `
     + `${summaries.t2LibraryRepresentable} (attributed to reuse, not discovery). `
-    + `Structural recovery / grid equivalence reported per task in results.json `
-    + `(gridAgreement961, structuralRecovery).`);
+    + `Structural recovery / grid equivalence reported per task `
+    + `(gridAgreement961, structuralRecovery) in results-v2.json.`);
   lines.push(`- T3a: ${labels.t3a}. Criteria ${JSON.stringify(criteria.t3a)}.`);
   lines.push(`- T3b: ${labels.t3b}. Criteria ${JSON.stringify(criteria.t3b)}.`);
   lines.push(`- T3c: ${labels.t3c}. llm_assisted: ${labels.llmAssisted}.`);
@@ -821,14 +860,14 @@ function buildEvidence(results) {
   lines.push('');
   lines.push('```');
   lines.push('node experiments/transfer-day5/test.mjs');
-  lines.push('node experiments/transfer-day5/run.mjs --smoke --out /tmp/transfer-day5-smoke.json');
-  lines.push('node experiments/transfer-day5/run.mjs 2>&1 | tee experiments/transfer-day5/run.log');
-  lines.push('node experiments/transfer-day5/verify.mjs');
+  lines.push('node experiments/transfer-day5/run.mjs --smoke --out /tmp/transfer-day5-smoke-v2.json');
+  lines.push('node experiments/transfer-day5/run.mjs 2>&1 | tee experiments/transfer-day5/run-v2.log');
+  lines.push('node experiments/transfer-day5/verify-v2.mjs');
   lines.push('```');
   lines.push('');
   lines.push('Negatives preserved as they fall; no threshold weakening after results. '
     + 'Per-task raw rows, stage breakdowns, probe inputs, and counted costs are in '
-    + 'results.json with provenance inside the artifact.');
+    + 'results-v2.json with provenance inside the artifact.');
   lines.push('');
   return lines.join('\n');
 }
@@ -838,13 +877,13 @@ async function main() {
   const smoke = args.includes('--smoke');
   const outIdx = args.indexOf('--out');
   const outPath = outIdx >= 0 ? args[outIdx + 1]
-    : new URL('./results.json', import.meta.url).pathname;
+    : new URL('./results-v2.json', import.meta.url).pathname;
   const workersIdx = args.indexOf('--workers');
   const workerCount = workersIdx >= 0 ? Number(args[workersIdx + 1]) : 4;
-  const domain = smoke ? 'wora-sprint-day5-transfer-smoke-v1' : SEED_DOMAIN;
+  const domain = smoke ? 'wora-sprint-day5-transfer-smoke-v2' : SEED_DOMAIN;
   const startedAt = new Date().toISOString();
   const runT0 = performance.now();
-  const preregBytes = readFileSync(new URL('./PREREG.md', import.meta.url));
+  const preregBytes = readFileSync(new URL('./PREREG-V2.md', import.meta.url));
   const preregSha256 = createHash('sha256').update(preregBytes).digest('hex');
   console.log(`transfer-day5 ${smoke ? 'SMOKE (disjoint seeds, not evidence)' : 'frozen run'} `
     + `started ${startedAt} prereg sha256 ${preregSha256}`);
@@ -1216,7 +1255,15 @@ async function main() {
       provenance: {
         runId: `transfer-day5-${startedAt}`,
         preregSha256, preregBytes: preregBytes.length,
-        seedFormula: 'seed(kind,i) = uint32BE(SHA256("wora-sprint-day5-transfer-v1:" + kind + ":" + i))',
+        preregFile: 'PREREG-V2.md',
+        v1PreregSha256: 'fb7d818be0971013af312cdf770f354d68243e0d9d5714fa86e364d797ba8f4e',
+        v1Outcome: 'hard gate G3 FAILED (shuffled solved T0 1 vs bound 0; degenerate constant gated truth t0-35); no v1 arm scores emitted or extracted; v1 tier claims NOT VERIFIED; preserved, not reinterpreted',
+        registeredV2Changes: [
+          'seed domain wora-sprint-day5-transfer-v2 everywhere incl auxiliary streams',
+          'degenerate constant-truth exclusion on witness [-15,15]^2, redraw within same task stream, every tier incl T1 compositions and T3 presented surfaces, excluded draws counted per family',
+          'counted-evaluation envelope 6000000000',
+        ],
+        seedFormula: 'seed(kind,i) = uint32BE(SHA256("wora-sprint-day5-transfer-v2:" + kind + ":" + i))',
         seedDomain: domain, smoke,
         branch: 'research/transfer-day5 (stacked on integration/runtime-learning-day4)',
         branchBase: 'integration/runtime-learning-day4 (Day-4 prereg f6152c8 on PR #74 head 9f75261)',
@@ -1249,6 +1296,7 @@ async function main() {
         representable: t.representable ?? null,
         surfaceIdentical: t.surfaceIdentical ?? null,
         noisyCount: t.noisyCount ?? null,
+        excludedDraws: t.excludedDraws ?? null,
         certificate: t.certificate ?? null,
         libraryRepresentability: t.libraryRepresentability ?? null,
         training: t.training, heldout: t.heldout, arms: t.arms,
@@ -1281,7 +1329,7 @@ async function main() {
     console.log(`total evaluations ${totalEvaluations} wall ${(wallMs / 1000).toFixed(1)}s `
       + `peak RSS ${peakRssBytes}`);
     if (!smoke) {
-      const evidencePath = new URL('./EVIDENCE.md', import.meta.url).pathname;
+      const evidencePath = new URL('./EVIDENCE-V2.md', import.meta.url).pathname;
       writeFileSync(evidencePath, buildEvidence(results));
       console.log(`wrote ${evidencePath}`);
     }

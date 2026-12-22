@@ -1,5 +1,5 @@
-// Synthetic / disjoint-seed pipeline tests for transfer-day5.
-// Never touches the frozen seed set outcomes. See PREREG.md.
+// Synthetic / disjoint-seed pipeline tests for transfer-day5 v2.
+// Never touches the frozen seed set outcomes. See PREREG-V2.md.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
@@ -8,6 +8,7 @@ import {
 } from './lib.mjs';
 import {
   deriveSeed, generateAllTasks, truthFnFromDescriptor, SEED_DOMAIN,
+  isConstantOnWitness, drawNonDegenerateTruth, applyTruth,
 } from './generator.mjs';
 import { runPipeline, runReuseOnly, STAGE_EVAL_CAP } from './run.mjs';
 
@@ -21,9 +22,9 @@ function check(name, fn) {
 // Seed formula exact.
 check('seed formula', () => {
   const expect = createHash('sha256')
-    .update('wora-sprint-day5-transfer-v1:t0-bilinear:0').digest().readUInt32BE(0);
+    .update('wora-sprint-day5-transfer-v2:t0-bilinear:0').digest().readUInt32BE(0);
   assert.equal(deriveSeed('t0-bilinear', 0), expect);
-  assert.equal(SEED_DOMAIN, 'wora-sprint-day5-transfer-v1');
+  assert.equal(SEED_DOMAIN, 'wora-sprint-day5-transfer-v2');
   assert.notEqual(deriveSeed('t0-bilinear', 0), deriveSeed('t0-bilinear', 1));
   assert.notEqual(deriveSeed('shuffle-t0', 0), deriveSeed('t0-bilinear', 0));
 });
@@ -31,7 +32,7 @@ check('seed formula', () => {
 // Smoke-domain generation: counts, overlap, held-out kinds.
 check('smoke generation counts and overlap', () => {
   const { tasks, derivedSeeds } = generateAllTasks({
-    domain: 'wora-sprint-day5-transfer-test-v1', smoke: true,
+    domain: 'wora-sprint-day5-transfer-test-v2', smoke: true,
   });
   assert.equal(tasks.filter((t) => t.tier === 't0').length, 8);
   assert.equal(tasks.filter((t) => t.tier === 't1').length, 10);
@@ -153,6 +154,35 @@ check('pipeline acceptance synthetic', () => {
 check('empty mode', () => {
   assert.equal(emptyMode([{ y: 2 }, { y: 1 }, { y: 2 }, { y: 1 }]).mode, 1);
   assert.equal(emptyMode([{ y: 5 }, { y: 5 }, { y: 1 }]).mode, 5);
+});
+
+// Degenerate constant-truth exclusion (PREREG-V2 registered change 2):
+// the v1 failure shape gated [-1,-1,1,5] is constant on the witness
+// grid; redraw within the same stream excludes it and counts it;
+// every generated (smoke-domain) task truth is non-constant on the
+// witness grid, including T1 compositions and T3a presented surface.
+check('degenerate constant-truth exclusion', () => {
+  const constantFn = (x, z) => applyTruth(
+    { family: 'gated', params: [-1, -1, 1, 5] }, x, z);
+  assert.equal(isConstantOnWitness(constantFn), true);
+  assert.equal(isConstantOnWitness((x, z) => x + z), false);
+  // Stub rng: first gated draw [-1,-1,1,5] (constant), second [1,2,0,0].
+  const seq = [0.34, 0.34, 0.58, 0.95, 0.51, 0.68, 0.43, 0.46];
+  let i = 0;
+  const stub = () => seq[i++];
+  const drawn = drawNonDegenerateTruth(stub, 'gated');
+  assert.equal(drawn.excludedDraws, 1);
+  assert.deepEqual(drawn.truth.params, [1, 2, 0, 0]);
+  assert.equal(isConstantOnWitness(drawn.fn), false);
+  const { tasks } = generateAllTasks({
+    domain: 'wora-sprint-day5-transfer-test-v2', smoke: true,
+  });
+  for (const t of tasks) {
+    assert.equal(typeof t.excludedDraws, 'number', t.id);
+    assert.ok(t.excludedDraws >= 0, t.id);
+    assert.equal(
+      isConstantOnWitness(truthFnFromDescriptor(t.descriptor)), false, t.id);
+  }
 });
 
 console.log(`test.mjs: ${passed} checks passed`);

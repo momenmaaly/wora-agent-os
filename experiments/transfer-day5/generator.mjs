@@ -1,10 +1,11 @@
 // Evaluator/generator only. Learner receives examples only (plus
 // counted oracle probes answering the clean presented truth in the
-// acceptance-B stage). See PREREG.md (sha256 fb7d818b..., frozen
-// before this code/data).
+// acceptance-B stage). See PREREG-V2.md (sha256 27911ff8..., frozen
+// before v2 implementation changes/data; v1 PREREG.md fb7d818b...
+// preserved, v1 hard-gate G3 failure not reinterpreted).
 //
-// Seed formula (prereg section 2): seed(kind,i) =
-// uint32BE(SHA256("wora-sprint-day5-transfer-v1:" + kind + ":" + i)).
+// Seed formula (prereg-v2 section 2): seed(kind,i) =
+// uint32BE(SHA256("wora-sprint-day5-transfer-v2:" + kind + ":" + i)).
 // Smoke runs use a disjoint domain string and are never evidence.
 // Auxiliary streams derive by domain separation (kind strings
 // shuffle-*, noise-*, wrong-lib, random-lib), never seed+constant.
@@ -21,7 +22,7 @@
 import { createHash } from 'node:crypto';
 import { mulberry32, CANONICAL_RENDERS } from './lib.mjs';
 
-export const SEED_DOMAIN = 'wora-sprint-day5-transfer-v1';
+export const SEED_DOMAIN = 'wora-sprint-day5-transfer-v2';
 export const G0_FAMILIES = ['bilinear', 'modular', 'gated', 'quadratic'];
 export const OOG_FAMILIES = ['cubic_cross', 'abs_diff', 'step_select', 'mod5_linear'];
 export const DISCOVERY_FAMILIES = ['cubic_mixed', 'abs_bilinear', 'maxmin_square', 'quartic_interaction'];
@@ -121,6 +122,36 @@ export function truthFnFromDescriptor(desc) {
   throw new Error(`unknown descriptor type ${desc.type}`);
 }
 
+/** PREREG-V2 registered change 2: degenerate constant-truth
+ *  exclusion. A drawn truth constant on witness grid [-15,15]^2 is
+ *  excluded and params redrawn within the same task stream (next
+ *  draws, no outcome selection; learner outputs never consulted).
+ *  Applies every tier/family, including T1 compositions and the T3a
+ *  presented surface. Excluded draw counts are reported per family
+ *  in the design-input table. */
+export function isConstantOnWitness(fn) {
+  const v = fn(-15, -15);
+  for (let x = -15; x <= 15; x += 1) {
+    for (let z = -15; z <= 15; z += 1) {
+      if (fn(x, z) !== v) return false;
+    }
+  }
+  return true;
+}
+
+/** Draw a G0/OOG truth, redrawing within the same rng stream while
+ *  the (presented, for T3a) truth is constant on the witness grid. */
+export function drawNonDegenerateTruth(rng, family, constantRange = null, presented = false) {
+  let excludedDraws = 0;
+  for (;;) {
+    const truth = drawTruth(rng, family, constantRange);
+    const desc = { type: presented ? 't3a' : 'g0oog', ...truth };
+    const fn = truthFnFromDescriptor(desc);
+    if (!isConstantOnWitness(fn)) return { truth, desc, fn, excludedDraws };
+    excludedDraws += 1;
+  }
+}
+
 function sampleTraining(rng, fn, bound = 6) {
   const seen = new Set(); const training = [];
   while (training.length < 36) {
@@ -192,21 +223,27 @@ export function shuffledExamples(examples, seed) {
   return examples.map((e, i) => ({ x: e.x, z: e.z, y: ys[i] }));
 }
 
-function compositionTask(seed, families) {
+function compositionTask(seed, families, { excludeDegenerate = true } = {}) {
   const rng = mulberry32(seed);
-  const coeffs = [];
-  for (const fam of families) {
-    let a; let b;
-    if (fam === 'abs_bilinear') {
-      do { a = pick(rng, [-2, -1, 1, 2]); b = pick(rng, [-2, -1, 1, 2]); } while (a + b === 0);
-    } else if (fam === 'maxmin_square') {
-      do { a = pick(rng, [-2, -1, 1, 2]); b = pick(rng, [-2, -1, 1, 2]); } while (a === b);
-    } else { a = pick(rng, [-2, -1, 1, 2]); b = pick(rng, [-2, -1, 1, 2]); }
-    coeffs.push([a, b]);
+  let coeffs; let constant; let desc; let fn;
+  let excludedDraws = 0;
+  for (;;) {
+    coeffs = [];
+    for (const fam of families) {
+      let a; let b;
+      if (fam === 'abs_bilinear') {
+        do { a = pick(rng, [-2, -1, 1, 2]); b = pick(rng, [-2, -1, 1, 2]); } while (a + b === 0);
+      } else if (fam === 'maxmin_square') {
+        do { a = pick(rng, [-2, -1, 1, 2]); b = pick(rng, [-2, -1, 1, 2]); } while (a === b);
+      } else { a = pick(rng, [-2, -1, 1, 2]); b = pick(rng, [-2, -1, 1, 2]); }
+      coeffs.push([a, b]);
+    }
+    constant = range(rng, -5, 5);
+    desc = { type: 'composition', families, coeffs, constant };
+    fn = truthFnFromDescriptor(desc);
+    if (!excludeDegenerate || !isConstantOnWitness(fn)) break;
+    excludedDraws += 1;
   }
-  const constant = range(rng, -5, 5);
-  const desc = { type: 'composition', families, coeffs, constant };
-  const fn = truthFnFromDescriptor(desc);
   const { training, trainKeys } = sampleTraining(rng, fn, 6);
   const heldout = extrapInterpHeldout(rng, fn, trainKeys);
   const truthTerms = [];
@@ -221,14 +258,14 @@ function compositionTask(seed, families) {
     && truthTerms.every((t) => (t.render === '1'
       ? t.coeff >= -5 && t.coeff <= 5 && t.coeff !== 0
       : [-2, -1, 1, 2].includes(t.coeff)));
-  return { desc, fn, training, heldout, truthTerms, representable };
+  return { desc, fn, training, heldout, truthTerms, representable, excludedDraws };
 }
 
 /** Disjoint acquisition task for wrong-library construction
  *  (functional-coverage pattern): single discovery family, shuffled
  *  by the caller with a hashed shuffle stream before discovery. */
 export function generateWrongLibAcquisition(seed, family) {
-  const built = compositionTask(seed, [family]);
+  const built = compositionTask(seed, [family], { excludeDegenerate: false });
   return { descriptor: built.desc, training: built.training };
 }
 
@@ -270,12 +307,11 @@ export function generateAllTasks({ domain = SEED_DOMAIN, smoke = false } = {}) {
     for (let i = 0; i < t0Per; i += 1) {
       const seed = deriveSeed(`t0-${family}`, i, domain);
       const rng = mulberry32(seed);
-      const truth = drawTruth(rng, family);
-      const desc = { type: 'g0oog', ...truth };
-      const fn = truthFnFromDescriptor(desc);
+      const { desc, fn, excludedDraws } = drawNonDegenerateTruth(rng, family);
       const { training, trainKeys } = sampleTraining(rng, fn, 6);
       const heldout = misspecHeldout(rng, fn, trainKeys);
-      addTask('t0', family, idx, `t0-${family}`, i, { desc, training, heldout });
+      addTask('t0', family, idx, `t0-${family}`, i, { desc, training, heldout },
+        { excludedDraws });
       idx += 1;
     }
   }
@@ -290,7 +326,7 @@ export function generateAllTasks({ domain = SEED_DOMAIN, smoke = false } = {}) {
     const built = compositionTask(seed, families);
     addTask('t1', families.join('+'), idx, 't1', idx, built, {
       depth: 2, families, truthTerms: built.truthTerms,
-      representable: built.representable,
+      representable: built.representable, excludedDraws: built.excludedDraws,
     });
     idx += 1;
   }
@@ -300,7 +336,7 @@ export function generateAllTasks({ domain = SEED_DOMAIN, smoke = false } = {}) {
     const built = compositionTask(seed, families);
     addTask('t1', families.join('+'), idx, 't1', idx, built, {
       depth: 3, families, truthTerms: built.truthTerms,
-      representable: built.representable,
+      representable: built.representable, excludedDraws: built.excludedDraws,
     });
     idx += 1;
   }
@@ -312,12 +348,11 @@ export function generateAllTasks({ domain = SEED_DOMAIN, smoke = false } = {}) {
     for (let i = 0; i < t2Per; i += 1) {
       const seed = deriveSeed(`t2-${family}`, i, domain);
       const rng = mulberry32(seed);
-      const truth = drawTruth(rng, family);
-      const desc = { type: 'g0oog', ...truth };
-      const fn = truthFnFromDescriptor(desc);
+      const { desc, fn, excludedDraws } = drawNonDegenerateTruth(rng, family);
       const { training, trainKeys } = sampleTraining(rng, fn, 6);
       const heldout = misspecHeldout(rng, fn, trainKeys);
-      addTask('t2', family, idx, `t2-${family}`, i, { desc, training, heldout });
+      addTask('t2', family, idx, `t2-${family}`, i, { desc, training, heldout },
+        { excludedDraws });
       idx += 1;
     }
   }
@@ -329,9 +364,8 @@ export function generateAllTasks({ domain = SEED_DOMAIN, smoke = false } = {}) {
     for (let i = 0; i < t3Per; i += 1) {
       const seed = deriveSeed(`t3a-${family}`, i, domain);
       const rng = mulberry32(seed);
-      const truth = drawTruth(rng, family, T3A_CONSTANT_RANGES[family]);
-      const desc = { type: 't3a', ...truth };
-      const fn = truthFnFromDescriptor(desc);
+      const { truth, desc, fn, excludedDraws } = drawNonDegenerateTruth(
+        rng, family, T3A_CONSTANT_RANGES[family], true);
       const { training, trainKeys } = sampleTraining(rng, fn, 6);
       const heldout = misspecHeldout(rng, fn, trainKeys);
       // Surface-changed check: presented truth function vs source truth
@@ -343,7 +377,7 @@ export function generateAllTasks({ domain = SEED_DOMAIN, smoke = false } = {}) {
         }
       }
       addTask('t3a', family, idx, `t3a-${family}`, i, { desc, training, heldout }, {
-        surfaceIdentical: identical,
+        surfaceIdentical: identical, excludedDraws,
       });
       idx += 1;
     }
@@ -356,9 +390,7 @@ export function generateAllTasks({ domain = SEED_DOMAIN, smoke = false } = {}) {
     for (let i = 0; i < t3Per; i += 1) {
       const seed = deriveSeed(`t3b-${family}`, i, domain);
       const rng = mulberry32(seed);
-      const truth = drawTruth(rng, family);
-      const desc = { type: 'g0oog', ...truth };
-      const fn = truthFnFromDescriptor(desc);
+      const { desc, fn, excludedDraws } = drawNonDegenerateTruth(rng, family);
       const { training: clean, trainKeys } = sampleTraining(rng, fn, 9);
       const noiseSeed = seedOf('noise-t3b', idx);
       const noiseRng = mulberry32(noiseSeed);
@@ -373,7 +405,7 @@ export function generateAllTasks({ domain = SEED_DOMAIN, smoke = false } = {}) {
         extrapLo: 10, extrapHi: 15, interpBound: 9,
       });
       addTask('t3b', family, idx, `t3b-${family}`, i, { desc, training, heldout }, {
-        noiseSeed, noisyCount,
+        noiseSeed, noisyCount, excludedDraws,
       });
       idx += 1;
     }
