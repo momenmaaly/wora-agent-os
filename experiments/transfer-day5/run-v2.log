@@ -1,0 +1,31 @@
+transfer-day5 frozen run started 2026-12-22T11:12:14.964Z prereg sha256 27911ff8029e58d44aa33ffbfafe4df09f1266db0d83b022351cb39cab8bfdcc
+generated 256 tasks
+wrong library ["((x+z)*z)","(abs(z)+z)","(min(1,x)*x)","1","min((1+z),x)","min((x*z),1)","sq((abs(x)+x))","sq((z+z))","sq(sq((1+1)))","x","z"] random library ["((z+z)+z)","(abs(z)+sq(x))","1","abs((1-abs(z)))","max((1-z),1)","max((1-z),x)","max((x+z),1)","min((x+z),1)","sq((x-z))","x","z"]
+certify 24/96
+certify 48/96
+certify 72/96
+certify 96/96
+G1 {"t2Certified":96,"t2Total":96,"t2ZeroMatching":96,"t1Certified":32,"t1Total":32,"t1Representable":32,"pass":true}
+G2 pre-arm {"overlap":0,"exactKeyHits":0,"compositionAggregationTrainCoincidences":558,"probeViolations":null,"seedFormulaVerified":256,"seedFormulaTotal":256,"derivedSeedsDistinct":562,"derivedSeedsTotal":562,"libraryReloadIdentical":true,"tamperRejected":true}
+arm jobs 32/256
+arm jobs 64/256
+arm jobs 96/256
+arm jobs 128/256
+arm jobs 160/256
+arm jobs 192/256
+arm jobs 224/256
+arm jobs 256/256
+G2 {"overlap":0,"exactKeyHits":0,"compositionAggregationTrainCoincidences":558,"probeViolations":0,"seedFormulaVerified":256,"seedFormulaTotal":256,"derivedSeedsDistinct":562,"derivedSeedsTotal":562,"libraryReloadIdentical":true,"tamperRejected":true,"pass":true}
+G3 {"emptyPooledExcess":{"t0":-0.04921874999999998,"t1":-0.029687500000000012,"t2":-0.04739583333333333,"t3a":-0.052343749999999994,"t3b":-0.04687500000000001},"shuffledPooledExcess":{"t0":-0.07539062500000002,"t1":-0.06640624999999999,"t2":-0.05182291666666667,"t3a":-0.07968749999999998,"t3b":-0.09140624999999997},"emptyPerFamilyMax":0,"shuffledPerFamilyMax":-0.025000000000000005,"shuffledSolvedByTier":{"t0":0,"t1":0,"t2":0,"t3a":0,"t3b":0},"shuffledFalseAcceptanceT2":0,"pass":true}
+G4 {"maxOracleProbes":16,"maxReuseEvaluations":691434,"maxDiscoveryEvaluations":3999978,"stageEvalCap":4000000,"budgetExhaustedStages":450,"maxStageWallMs":4935.239601000001,"stageWallCapMs":120000,"wallCapBinds":false,"canonicalLibrarySize":11,"discoveryLibrarySize":429,"totalEvaluations":4836949700,"envelopeEvaluations":6000000000,"envelopeExceeded":false,"peakRssBytes":545488896}
+G5 {"t1Representable":32,"t1RepresentableOk":true,"t1Differing":32,"t1DifferingOk":true,"t2Stage1FalseAccepts":4,"t3aSurfaceChanged":32,"t3aTotal":32,"t0ExtrapolationPerFamily":{"bilinear":16,"modular":16,"gated":16,"quadratic":16},"t2Stage1FalseAcceptsOk":true,"t3aOk":true,"t0Ok":true}
+hard gates PASS
+wrote /home/hatch/workspace/goals/wora-autonomous-research-mission/hidden_files/transfer-day5-staging/experiments/transfer-day5/results-v2.json
+t0: full solved 64/64 from_scratch 64/64 reuse_only 11/64 shuffled 0/64 supplied 63/64 label PARTIALLY VERIFIED scoped in-grammar generalization
+t1: full solved 32/32 from_scratch 0/32 reuse_only 32/32 shuffled 0/32 supplied 0/32 label PARTIALLY VERIFIED scoped compositional reuse
+t2: full solved 17/96 success 94/96 from_scratch 8/96 reuse_only 11/96 shuffled 0/96 supplied 0/96 label NOT VERIFIED
+t3a: full solved 32/32 from_scratch 32/32 reuse_only 6/32 shuffled 0/32 supplied 32/32 label PARTIALLY VERIFIED scoped surface transfer
+t3b: full solved 32/32 from_scratch 32/32 reuse_only 0/32 shuffled 0/32 supplied 0/32 label PARTIALLY VERIFIED scoped domain transfer
+labels {"t0":"PARTIALLY VERIFIED scoped in-grammar generalization","t1":"PARTIALLY VERIFIED scoped compositional reuse","t2":"NOT VERIFIED","t2Veto":"PARTIALLY VERIFIED scoped acceptance-B veto","t3a":"PARTIALLY VERIFIED scoped surface transfer","t3b":"PARTIALLY VERIFIED scoped domain transfer","t3c":"NOT VERIFIED (NOT RUN, adapter-assisted/deferred)","llmAssisted":"NOT RUN (no-spending; never simulated)","generalNativeLearning":"NOT VERIFIED"}
+total evaluations 4836949700 wall 535.3s peak RSS 545488896
+wrote /home/hatch/workspace/goals/wora-autonomous-research-mission/hidden_files/transfer-day5-staging/experiments/transfer-day5/EVIDENCE-V2.md
