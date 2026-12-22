@@ -31,6 +31,7 @@ import { isChatCapableModel } from './model-capability.js';
 import { anchorArtifactToRepository, anchorExecToRepository } from './plan-working-directory.js';
 import { emptyShadowReport, SubstrateStore, type SubstrateShadowReport } from './substrate.js';
 import { loadSubstrateStore } from './substrate-persistence.js';
+import { sharedCognitiveLoopStore } from './cognitive-loop.js';
 
 /**
  * Shadow-mode substrate injection. Default: no store, every planner
@@ -39,9 +40,15 @@ import { loadSubstrateStore } from './substrate-persistence.js';
  * retrieval report; the report never alters tasks, prompts, provider
  * choice, or execution (behaviourChanged is always false).
  *
- * DORMANT: no runtime caller injects a store; the default stays null
- * and nothing here activates shadow mode. Injection is a test/lab
- * seam only until a separate activation decision is made.
+ * DORMANT by default: the default stays null and nothing here
+ * activates shadow mode. Day-4 runtime-learning wiring
+ * (docs/RUNTIME_LEARNING_DAY4_PREREG.md): when the operator has
+ * enabled WORA_COGNITIVE_LOOP=1, the planner shadow reads the one
+ * shared integrity-verified cognitive-loop store (explicit
+ * injection above takes precedence); flag off it returns null and
+ * the report is the empty unqueried report exactly as before.
+ * The report never alters the plan in either case. Setting the
+ * flag in production remains momen's activation decision.
  *
  * Injection boundary (Instinct RETURN item 3): only a real
  * SubstrateStore whose integrity verifies at injection time is
@@ -104,9 +111,17 @@ export function setPlannerSubstrateStoreFromFile(path: string): SubstrateStore {
  * the real SubstrateStore query is hard-bounded instead.
  */
 function substrateShadowFor(objective: string): SubstrateShadowReport {
-  if (!plannerSubstrateStore) return emptyShadowReport();
+  let active = plannerSubstrateStore;
+  if (!active) {
+    try {
+      active = sharedCognitiveLoopStore();
+    } catch {
+      active = null;
+    }
+  }
+  if (!active) return emptyShadowReport();
   try {
-    return plannerSubstrateStore.shadowQuery(objective);
+    return active.shadowQuery(objective);
   } catch {
     return { ...emptyShadowReport(), queried: true, error: 'shadow_query_failed' };
   }
