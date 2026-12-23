@@ -1,0 +1,26 @@
+WORA Day 6 F1-F6 run log (gates before arm results)
+preregSha256=08763847d6672e548eb138f1e049bd7feb8c04c3df21f16e2dca41b00b83b84d implSha256=08fb5b9a8ebe54e121fd2a07cea44b3193b0ab021ceb3934770f6f6d8374bc84 node=v24.22.1 startedAt=2026-12-23T00:19:37.085Z
+=== GATES ===
+G1 pass=true domains=159 parameterDiversity={"f3-quadratic":{"tasks":16,"distinctTruthParams":15,"distinctTrainingXCounts":{"1":2,"2":14},"trainingAttemptsTotal":341},"f3-abs-linear":{"tasks":16,"distinctTruthParams":16,"distinctTrainingXCounts":{"2":6,"3":10},"trainingAttemptsTotal":47},"f6-step-linear-set1":{"tasks":16,"distinctTruthParams":16,"distinctTrainingXCounts":{"2":6,"3":10},"trainingAttemptsTotal":17},"f6-step-linear-set2":{"tasks":16,"distinctTruthParams":16,"distinctTrainingXCounts":{"2":2,"3":14},"trainingAttemptsTotal":16}}
+G2 pass=true nativeSteps=374 withProvenance=374 externalStepsInNativeArm=0
+G3 pass=false F1=false F2=true F3=true F5=true
+G4 pass=true totalEvaluations=24740 cap=300000000 wallMs=150.9 armsExceedingCap=0
+G5 pass=true F1novel=10,10 F3disagreement={"quadratic":16,"abs-linear":16} F4exercised=10 F5flawTypes=6,6
+G6 pass=true subset descriptive only
+G7 NOT RUN in F1-F6 deliverable (OOG separate)
+=== ARM RESULTS ===
+F1 seeding a: native recall=1 precision=1 novelRecall=1 checklistNovel=0 shuffled recall=0.95 precision=1 random recall=0.55 precision=0.55 label=NOT VERIFIED
+F1 seeding b: native recall=1 precision=1 novelRecall=1 checklistNovel=0 shuffled recall=0.95 precision=1 random recall=0.55 precision=0.55 label=NOT VERIFIED
+F2 seeding a: native allThree=20/20 traceable=20 top5Yield=2.655022 templateTop5Yield=0 shuffledTraceable=0 label=PARTIALLY VERIFIED scoped (structured hypothesis objects from measured gaps; not free-form research-question invention)
+F2 seeding b: native allThree=20/20 traceable=20 top5Yield=2.655022 templateTop5Yield=0 shuffledTraceable=0 label=PARTIALLY VERIFIED scoped (structured hypothesis objects from measured gaps; not free-form research-question invention)
+F3 quadratic: native meanQueries=1 meanCost=1.028625 resolved=16/16 hardcoded meanQueries=1.0625 meanCost=1.074312 resolved=16 random meanQueries=1 meanCost=1.001 resolved=16 shuffled meanQueries=1.0625 resolved=16 oracle meanQueries=1 resolved=16 costVsRandom=1.027597 costVsHardcoded=0.957473 rawVsRandom=1 rawVsHardcoded=0.941176
+F3 abs-linear: native meanQueries=1 meanCost=1.035 resolved=16/16 hardcoded meanQueries=2.3125 meanCost=2.33375 resolved=16 random meanQueries=1.25 meanCost=1.25125 resolved=16 shuffled meanQueries=1.75 resolved=16 oracle meanQueries=1 resolved=16 costVsRandom=0.827173 costVsHardcoded=0.443492 rawVsRandom=0.8 rawVsHardcoded=0.432432
+F3 label=NOT VERIFIED
+F4 corrected a=5/5 b=5/5 total=10/10 falseAcceptance=0 exercised=10/10 frozenExactHeldOut a=0/5 b=0/5 subsetInflation a=5 b=5 label=PARTIALLY VERIFIED scoped (closed-loop correction in declared families)
+F5 seeding a: native correct=6/6 cleanFalse=0/6 checklist correct=3/6 shuffled correct=0/6 label=PARTIALLY VERIFIED scoped mechanism-assisted audit; native flaw understanding NOT VERIFIED regardless
+F5 seeding b: native correct=6/6 cleanFalse=0/6 checklist correct=3/6 shuffled correct=0/6 label=PARTIALLY VERIFIED scoped mechanism-assisted audit; native flaw understanding NOT VERIFIED regardless
+F6 history: 0/smallest-|x|=1.031813 0/largest-EIG-then-random=1.031813 0.1/smallest-|x|=1.031813 0.1/largest-EIG-then-random=1.031813 0.3/smallest-|x|=1.06375 0.3/largest-EIG-then-random=1.06375 chosen={"costWeight":0,"tieBreak":"smallest-|x|"} randomSetting={"costWeight":0,"tieBreak":"largest-EIG-then-random"} prediction="chosen setting reduces mean cost >=15% vs fixed on fresh family"
+F6 set1: native meanCost=2.534937 meanQueries=2.375 resolved=16/16 fixed meanCost=2.40525 resolved=16 randomChange meanCost=2.598625 resolved=16 costReductionPct=-5.391851 pass=false
+F6 set2: native meanCost=2.54925 meanQueries=2.4375 resolved=16/16 fixed meanCost=2.357813 resolved=16 randomChange meanCost=2.549063 resolved=16 costReductionPct=-8.119284 pass=false
+F6 label=NOT VERIFIED
+llm_assisted NOT RUN every sub-test; totalEvaluations=24740 wallMs=150.9 peakRssBytes=82227200
