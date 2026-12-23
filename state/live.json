@@ -1,7 +1,46 @@
 {
-  "writtenAt": "2026-12-23T02:30:19.433Z",
-  "runId": "51226556330",
+  "writtenAt": "2026-12-23T07:32:44.673Z",
+  "runId": "51274718793",
   "missions": [
+    {
+      "id": "msn_0ddcc3f384674d5a",
+      "status": "completed",
+      "updatedAt": "2026-12-23T07:21:41.092Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_2efbe564fc7142a6",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_97b9ced0e57a4ce9",
+      "status": "completed",
+      "updatedAt": "2026-12-23T07:21:40.848Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_3ff75cfc718f4b9b",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "msn_e3f58ee760db477b",
+      "status": "completed",
+      "updatedAt": "2026-12-23T07:21:40.555Z",
+      "taskCount": 1,
+      "tasks": [
+        {
+          "id": "tsk_cbd387252b96493b",
+          "tool": "text.extract_summary",
+          "status": "completed"
+        }
+      ]
+    },
     {
       "id": "msn_174884e23bed4d5c",
       "status": "completed",
@@ -114,45 +153,6 @@
       "tasks": [
         {
           "id": "tsk_556b098b3ca64eae",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "id": "msn_a18ebc2e589c4a4e",
-      "status": "completed",
-      "updatedAt": "2026-12-22T11:12:07.294Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_84a3a470b5d04416",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "id": "msn_d2ce8d9c9cf04da6",
-      "status": "completed",
-      "updatedAt": "2026-12-22T11:12:07.119Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_ddd40e4e1cde418a",
-          "tool": "text.extract_summary",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "id": "msn_ecd9dd4b74044f62",
-      "status": "completed",
-      "updatedAt": "2026-12-22T11:12:06.911Z",
-      "taskCount": 1,
-      "tasks": [
-        {
-          "id": "tsk_6e06157445a04e07",
           "tool": "text.extract_summary",
           "status": "completed"
         }
