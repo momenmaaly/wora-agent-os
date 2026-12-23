@@ -56,6 +56,7 @@ import { verifyMissionOutcome, getMissionOutcome } from './outcome-verification.
 import { recordTerminalEvidence } from './mission-evidence.js';
 import { buildDeterministicReasoning, filterReasoningForActor, summarizeReasoning, updateReasoningWithEvidence } from './reasoning-engine.js';
 import { saveReasoningModel, getReasoningModel, recordOutcomeReasoningEvidence } from './reasoning-store.js';
+import { captureRuntimeExperience, cognitiveShadowReport } from './cognitive-loop.js';
 import type { ClarificationAnswer } from './clarification.js';
 import { extractUrls, findingFromToolOutput, planResearch, synthesizeResearch } from './research.js';
 import { formulateScientificProblem, type FormulationKind } from './scientific-formulation.js';
@@ -1073,6 +1074,9 @@ printedLine: ${printedLine}`
     source: 'deterministic', tasks: deterministic(), provider: null, model: null, latencyMs: 0,
     fallbackReason, validationErrors: [], promptHash: null, modelPlanAccepted: false, usage: null,
   });
+  // Cognitive loop shadow retrieval (flag-gated, default off): read-only,
+  // result discarded, never alters planning. See cognitive-loop.ts.
+  try { cognitiveShadowReport(planningObjective); } catch { /* shadow only */ }
   let outcome: PlannerOutcome;
   if (input.plannerMode === 'deterministic') outcome = deterministicOutcome('deterministic_requested');
   else if (input.track === 'composite' || input.track === 'generic') outcome = deterministicOutcome('not_applicable');
@@ -1153,6 +1157,11 @@ printedLine: ${printedLine}`
     }
     throw refusal;
   }
+  // Cognitive loop experience capture (flag-gated, default off):
+  // mechanical acquisition record only, outside mission transaction.
+  try {
+    captureRuntimeExperience({ missionId, objective, plannerSource: outcome.source });
+  } catch { /* capture must never break mission creation */ }
   return { missionId, planner: plannerRecord(outcome) };
 }
 
