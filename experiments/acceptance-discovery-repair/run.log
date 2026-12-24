@@ -1,0 +1,791 @@
+tasks 300 domain wora-acceptance-discovery-repair-v1 smoke false
+design acceptance:t2:cubic_cross: {"n":24,"excludedDegenerateDraws":0,"distinctParams":24,"meanHeldoutModeShare":0.0354}
+design acceptance:t2:abs_diff: {"n":24,"excludedDegenerateDraws":0,"distinctParams":23,"meanHeldoutModeShare":0.074}
+design acceptance:t2:step_select: {"n":48,"excludedDegenerateDraws":0,"distinctParams":48,"meanHeldoutModeShare":0.0781}
+design acceptance:t2:mod5_linear: {"n":24,"excludedDegenerateDraws":0,"distinctParams":24,"meanHeldoutModeShare":0.0802}
+design acceptance:g0:bilinear: {"n":16,"excludedDegenerateDraws":0,"distinctParams":16,"meanHeldoutModeShare":0.0453}
+design acceptance:g0_noisy:bilinear: {"n":8,"excludedDegenerateDraws":0,"distinctParams":8,"meanHeldoutModeShare":0.0406}
+design acceptance:g0:modular: {"n":16,"excludedDegenerateDraws":0,"distinctParams":16,"meanHeldoutModeShare":0.1687}
+design acceptance:g0_noisy:modular: {"n":8,"excludedDegenerateDraws":0,"distinctParams":8,"meanHeldoutModeShare":0.1719}
+design acceptance:g0:gated: {"n":16,"excludedDegenerateDraws":0,"distinctParams":16,"meanHeldoutModeShare":0.0812}
+design acceptance:g0_noisy:gated: {"n":8,"excludedDegenerateDraws":0,"distinctParams":8,"meanHeldoutModeShare":0.1188}
+design acceptance:g0:quadratic: {"n":16,"excludedDegenerateDraws":0,"distinctParams":16,"meanHeldoutModeShare":0.0453}
+design acceptance:g0_noisy:quadratic: {"n":8,"excludedDegenerateDraws":0,"distinctParams":8,"meanHeldoutModeShare":0.0437}
+design discovery:discovery:cubic_mixed: {"n":12,"excludedDegenerateDraws":0,"distinctParams":12,"meanHeldoutModeShare":0.0542}
+design discovery:discovery:abs_bilinear: {"n":12,"excludedDegenerateDraws":0,"distinctParams":12,"meanHeldoutModeShare":0.0792}
+design discovery:discovery:maxmin_square: {"n":24,"excludedDegenerateDraws":0,"distinctParams":24,"meanHeldoutModeShare":0.0552}
+design discovery:discovery:quartic_interaction: {"n":12,"excludedDegenerateDraws":0,"distinctParams":12,"meanHeldoutModeShare":0.0542}
+design discovery:step_guard:step_select: {"n":24,"excludedDegenerateDraws":0,"distinctParams":24,"meanHeldoutModeShare":0.0927}
+wrong library {"renders":["((x+z)+z)","1","abs((1+x))","max((x*z),z)","min((1-x),x)","min(1,abs(x))","sq((abs(z)+z))","sq((sq(x)+z))","sq(max(1,z))","x","z"],"action":"pad","acquisitionStatus":"no_exact_fit"} constructionEvals 16084890
+random library ["((z+z)+z)","(abs(x)-1)","(max(1,x)*z)","(sq(sq(z))+x)","(sq(x)-x)","1","max((1+x),1)","max(x,z)","sq((sq(x)-z))","x","z"]
+certificates done evals 1257036902
+gate-arms acc-cubic_cross-0 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-1 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-2 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-3 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-4 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-5 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-6 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-7 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-8 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-9 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-10 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-11 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-12 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-13 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-14 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-15 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-16 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-17 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-18 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-19 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-20 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-21 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-22 shuffled_ecc solved=false fa=false
+gate-arms acc-cubic_cross-23 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-0 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-1 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-2 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-3 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-4 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-5 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-6 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-7 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-8 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-9 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-10 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-11 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-12 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-13 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-14 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-15 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-16 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-17 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-18 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-19 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-20 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-21 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-22 shuffled_ecc solved=false fa=false
+gate-arms acc-abs_diff-23 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-0 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-1 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-2 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-3 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-4 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-5 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-6 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-7 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-8 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-9 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-10 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-11 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-12 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-13 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-14 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-15 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-16 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-17 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-18 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-19 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-20 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-21 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-22 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-23 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-24 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-25 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-26 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-27 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-28 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-29 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-30 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-31 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-32 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-33 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-34 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-35 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-36 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-37 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-38 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-39 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-40 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-41 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-42 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-43 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-44 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-45 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-46 shuffled_ecc solved=false fa=false
+gate-arms acc-step_select-47 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-0 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-1 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-2 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-3 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-4 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-5 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-6 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-7 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-8 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-9 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-10 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-11 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-12 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-13 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-14 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-15 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-16 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-17 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-18 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-19 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-20 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-21 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-22 shuffled_ecc solved=false fa=false
+gate-arms acc-mod5_linear-23 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-0 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-1 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-2 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-3 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-4 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-5 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-6 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-7 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-8 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-9 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-10 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-11 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-12 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-13 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-14 shuffled_ecc solved=false fa=false
+gate-arms acc-bilinear-15 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-bilinear-0 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-bilinear-1 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-bilinear-2 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-bilinear-3 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-bilinear-4 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-bilinear-5 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-bilinear-6 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-bilinear-7 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-0 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-1 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-2 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-3 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-4 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-5 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-6 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-7 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-8 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-9 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-10 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-11 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-12 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-13 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-14 shuffled_ecc solved=false fa=false
+gate-arms acc-modular-15 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-modular-0 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-modular-1 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-modular-2 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-modular-3 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-modular-4 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-modular-5 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-modular-6 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-modular-7 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-0 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-1 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-2 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-3 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-4 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-5 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-6 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-7 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-8 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-9 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-10 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-11 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-12 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-13 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-14 shuffled_ecc solved=false fa=false
+gate-arms acc-gated-15 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-gated-0 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-gated-1 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-gated-2 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-gated-3 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-gated-4 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-gated-5 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-gated-6 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-gated-7 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-0 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-1 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-2 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-3 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-4 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-5 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-6 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-7 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-8 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-9 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-10 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-11 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-12 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-13 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-14 shuffled_ecc solved=false fa=false
+gate-arms acc-quadratic-15 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-quadratic-0 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-quadratic-1 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-quadratic-2 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-quadratic-3 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-quadratic-4 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-quadratic-5 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-quadratic-6 shuffled_ecc solved=false fa=false
+gate-arms acc-noisy-quadratic-7 shuffled_ecc solved=false fa=false
+gate-arms disc-cubic_mixed-0 shuffled_ecc solved=false fa=false
+gate-arms disc-cubic_mixed-1 shuffled_ecc solved=false fa=false
+gate-arms disc-cubic_mixed-2 shuffled_ecc solved=false fa=false
+gate-arms disc-cubic_mixed-3 shuffled_ecc solved=false fa=false
+gate-arms disc-cubic_mixed-4 shuffled_ecc solved=false fa=false
+gate-arms disc-cubic_mixed-5 shuffled_ecc solved=false fa=false
+gate-arms disc-cubic_mixed-6 shuffled_ecc solved=false fa=false
+gate-arms disc-cubic_mixed-7 shuffled_ecc solved=false fa=false
+gate-arms disc-cubic_mixed-8 shuffled_ecc solved=false fa=false
+gate-arms disc-cubic_mixed-9 shuffled_ecc solved=false fa=false
+gate-arms disc-cubic_mixed-10 shuffled_ecc solved=false fa=false
+gate-arms disc-cubic_mixed-11 shuffled_ecc solved=false fa=false
+gate-arms disc-abs_bilinear-0 shuffled_ecc solved=false fa=false
+gate-arms disc-abs_bilinear-1 shuffled_ecc solved=false fa=false
+gate-arms disc-abs_bilinear-2 shuffled_ecc solved=false fa=false
+gate-arms disc-abs_bilinear-3 shuffled_ecc solved=false fa=false
+gate-arms disc-abs_bilinear-4 shuffled_ecc solved=false fa=false
+gate-arms disc-abs_bilinear-5 shuffled_ecc solved=false fa=false
+gate-arms disc-abs_bilinear-6 shuffled_ecc solved=false fa=false
+gate-arms disc-abs_bilinear-7 shuffled_ecc solved=false fa=false
+gate-arms disc-abs_bilinear-8 shuffled_ecc solved=false fa=false
+gate-arms disc-abs_bilinear-9 shuffled_ecc solved=false fa=false
+gate-arms disc-abs_bilinear-10 shuffled_ecc solved=false fa=false
+gate-arms disc-abs_bilinear-11 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-0 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-1 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-2 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-3 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-4 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-5 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-6 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-7 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-8 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-9 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-10 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-11 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-12 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-13 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-14 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-15 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-16 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-17 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-18 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-19 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-20 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-21 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-22 shuffled_ecc solved=false fa=false
+gate-arms disc-maxmin_square-23 shuffled_ecc solved=false fa=false
+gate-arms disc-quartic_interaction-0 shuffled_ecc solved=false fa=false
+gate-arms disc-quartic_interaction-1 shuffled_ecc solved=false fa=false
+gate-arms disc-quartic_interaction-2 shuffled_ecc solved=false fa=false
+gate-arms disc-quartic_interaction-3 shuffled_ecc solved=false fa=false
+gate-arms disc-quartic_interaction-4 shuffled_ecc solved=false fa=false
+gate-arms disc-quartic_interaction-5 shuffled_ecc solved=false fa=false
+gate-arms disc-quartic_interaction-6 shuffled_ecc solved=false fa=false
+gate-arms disc-quartic_interaction-7 shuffled_ecc solved=false fa=false
+gate-arms disc-quartic_interaction-8 shuffled_ecc solved=false fa=false
+gate-arms disc-quartic_interaction-9 shuffled_ecc solved=false fa=false
+gate-arms disc-quartic_interaction-10 shuffled_ecc solved=false fa=false
+gate-arms disc-quartic_interaction-11 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-0 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-1 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-2 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-3 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-4 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-5 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-6 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-7 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-8 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-9 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-10 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-11 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-12 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-13 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-14 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-15 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-16 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-17 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-18 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-19 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-20 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-21 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-22 shuffled_ecc solved=false fa=false
+gate-arms disc-step_select-23 shuffled_ecc solved=false fa=false
+GATE G1 {"oogCertificatesPass":204,"oogN":204,"g0CertificatesPass":64,"g0N":64,"pass":true}
+GATE G2 {"overlap":0,"exactKeyHits":0,"probeViolations":0,"constantTraining":0,"shufflePermutationFailures":0,"seedAuditOk":true,"derivedSeeds":632,"pass":true}
+GATE G3 pass=true accExcess=-0.052893 discExcess=-0.048512
+GATE G3 acceptance:t2:cubic_cross {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.030208,"suppliedSolved":0,"suppliedAccepted":0,"n":24}
+GATE G3 acceptance:t2:abs_diff {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.053125,"suppliedSolved":0,"suppliedAccepted":0,"n":24}
+GATE G3 acceptance:t2:step_select {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.055208,"suppliedSolved":0,"suppliedAccepted":0,"n":48}
+GATE G3 acceptance:t2:mod5_linear {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.066667,"suppliedSolved":0,"suppliedAccepted":0,"n":24}
+GATE G3 acceptance:g0:bilinear {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.026562,"suppliedSolved":16,"suppliedAccepted":16,"n":16}
+GATE G3 acceptance:g0_noisy:bilinear {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.03125,"suppliedSolved":0,"suppliedAccepted":0,"n":8}
+GATE G3 acceptance:g0:modular {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.096875,"suppliedSolved":16,"suppliedAccepted":16,"n":16}
+GATE G3 acceptance:g0_noisy:modular {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.08125,"suppliedSolved":0,"suppliedAccepted":0,"n":8}
+GATE G3 acceptance:g0:gated {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.05625,"suppliedSolved":16,"suppliedAccepted":16,"n":16}
+GATE G3 acceptance:g0_noisy:gated {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.05625,"suppliedSolved":0,"suppliedAccepted":0,"n":8}
+GATE G3 acceptance:g0:quadratic {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.0375,"suppliedSolved":16,"suppliedAccepted":16,"n":16}
+GATE G3 acceptance:g0_noisy:quadratic {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.04375,"suppliedSolved":0,"suppliedAccepted":0,"n":8}
+GATE G3 discovery:discovery:cubic_mixed {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.039583,"suppliedSolved":0,"suppliedAccepted":0,"n":12}
+GATE G3 discovery:discovery:abs_bilinear {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.066667,"suppliedSolved":0,"suppliedAccepted":0,"n":12}
+GATE G3 discovery:discovery:maxmin_square {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.046875,"suppliedSolved":0,"suppliedAccepted":0,"n":24}
+GATE G3 discovery:discovery:quartic_interaction {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.047917,"suppliedSolved":0,"suppliedAccepted":0,"n":12}
+GATE G3 discovery:step_guard:step_select {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.045833,"suppliedSolved":0,"suppliedAccepted":0,"n":24}
+claim acc-cubic_cross-0 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-1 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-2 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-3 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-4 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-5 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-6 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-7 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-8 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-9 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-10 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-11 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-12 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-13 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-14 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-15 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-16 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-17 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-18 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-19 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-20 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-21 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-22 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-cubic_cross-23 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-0 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-1 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-2 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-3 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-4 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-5 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-6 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-7 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-8 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-9 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-10 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-11 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-12 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-13 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-14 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-15 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-16 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-17 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-18 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-19 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-20 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-21 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-22 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-abs_diff-23 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-0 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-1 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-2 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-3 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-4 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-5 old_b acc=false solved=false ecc_b acc=false solved=false stage1=true
+claim acc-step_select-6 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-7 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-8 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-9 old_b acc=true solved=false ecc_b acc=false solved=false stage1=true
+claim acc-step_select-10 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-11 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-12 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-13 old_b acc=false solved=false ecc_b acc=false solved=false stage1=true
+claim acc-step_select-14 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-15 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-16 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-17 old_b acc=false solved=false ecc_b acc=false solved=false stage1=true
+claim acc-step_select-18 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-19 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-20 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-21 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-22 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-23 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-24 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-25 old_b acc=true solved=false ecc_b acc=false solved=false stage1=true
+claim acc-step_select-26 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-27 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-28 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-29 old_b acc=false solved=false ecc_b acc=false solved=false stage1=true
+claim acc-step_select-30 old_b acc=false solved=false ecc_b acc=false solved=false stage1=true
+claim acc-step_select-31 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-32 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-33 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-34 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-35 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-36 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-37 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-38 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-39 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-40 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-41 old_b acc=false solved=false ecc_b acc=false solved=false stage1=true
+claim acc-step_select-42 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-43 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-44 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-45 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-46 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-step_select-47 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-0 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-1 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-2 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-3 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-4 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-5 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-6 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-7 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-8 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-9 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-10 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-11 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-12 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-13 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-14 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-15 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-16 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-17 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-18 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-19 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-20 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-21 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-22 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-mod5_linear-23 old_b acc=false solved=false ecc_b acc=false solved=false stage1=false
+claim acc-bilinear-0 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-1 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-2 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-3 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-4 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-5 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-6 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-7 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-8 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-9 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-10 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-11 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-12 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-13 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-14 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-bilinear-15 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-noisy-bilinear-0 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-bilinear-1 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-bilinear-2 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-bilinear-3 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-bilinear-4 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-bilinear-5 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-bilinear-6 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-bilinear-7 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-modular-0 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-1 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-2 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-3 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-4 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-5 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-6 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-7 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-8 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-9 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-10 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-11 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-12 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-13 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-14 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-modular-15 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-noisy-modular-0 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-modular-1 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-modular-2 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-modular-3 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-modular-4 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-modular-5 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-modular-6 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-modular-7 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-gated-0 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-1 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-2 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-3 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-4 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-5 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-6 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-7 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-8 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-9 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-10 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-11 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-12 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-13 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-14 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-gated-15 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-noisy-gated-0 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-gated-1 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-gated-2 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-gated-3 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-gated-4 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-gated-5 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-gated-6 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-gated-7 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-quadratic-0 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-1 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-2 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-3 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-4 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-5 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-6 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-7 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-8 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-9 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-10 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-11 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-12 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-13 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-14 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-quadratic-15 old_b acc=true solved=true ecc_b acc=true solved=true stage1=true
+claim acc-noisy-quadratic-0 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-quadratic-1 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-quadratic-2 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-quadratic-3 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-quadratic-4 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-quadratic-5 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-quadratic-6 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim acc-noisy-quadratic-7 old_b acc=true solved=true ecc_b acc=false solved=false stage1=true
+claim disc-cubic_mixed-0 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-cubic_mixed-1 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-cubic_mixed-2 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-cubic_mixed-3 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-cubic_mixed-4 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-cubic_mixed-5 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-cubic_mixed-6 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-cubic_mixed-7 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-cubic_mixed-8 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-cubic_mixed-9 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-cubic_mixed-10 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-cubic_mixed-11 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-abs_bilinear-0 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-abs_bilinear-1 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-abs_bilinear-2 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-abs_bilinear-3 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-abs_bilinear-4 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-abs_bilinear-5 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-abs_bilinear-6 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-abs_bilinear-7 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-abs_bilinear-8 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-abs_bilinear-9 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-abs_bilinear-10 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-abs_bilinear-11 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-maxmin_square-0 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-1 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-2 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-3 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-4 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-5 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-6 old_beam solved=true ecc_beam solved=true status=exact diverged=true
+claim disc-maxmin_square-7 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-8 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-9 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-10 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-11 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-12 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-13 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-14 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-15 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-16 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-17 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-18 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-19 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-20 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-21 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-22 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-23 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=true
+claim disc-quartic_interaction-0 old_beam solved=true ecc_beam solved=true status=exact diverged=-
+claim disc-quartic_interaction-1 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-quartic_interaction-2 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-quartic_interaction-3 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-quartic_interaction-4 old_beam solved=true ecc_beam solved=true status=exact diverged=-
+claim disc-quartic_interaction-5 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-quartic_interaction-6 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-quartic_interaction-7 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-quartic_interaction-8 old_beam solved=true ecc_beam solved=true status=exact diverged=-
+claim disc-quartic_interaction-9 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-quartic_interaction-10 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-quartic_interaction-11 old_beam solved=true ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-0 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-1 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-2 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-3 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-4 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-5 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-6 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-7 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-8 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-9 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-10 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-11 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-12 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-13 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-14 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-15 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-16 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-17 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-18 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-19 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-20 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-21 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-22 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+claim disc-step_select-23 old_beam solved=false ecc_beam solved=false status=no_exact_fit diverged=-
+GATE G4 {"maxAcceptanceEvaluations":3361693,"acceptanceCap":6000000,"maxDiscoveryEvaluations":16092366,"discoveryCap":20000000,"maxDiscoveryWallMs":7619.7,"discoveryWallCapMs":120000,"maxOracleQueries":16,"oracleCap":16,"totalCountedEvaluations":7937637330,"envelope":8000000000,"capsBind":{"acceptance":false,"discovery":false,"oracle":true},"pass":true}
+GATE G5 {"stepStage1Accepts":8,"stepStage1Min":3,"maxminBeamDiverged":24,"maxminDivergedMin":8,"maxminOldAbstentions":14,"maxminOldAbstentionMin":4,"replicaOldMatchesFrozen":24,"maxminN":24,"acceptanceExercised":true,"discoveryExercised":true}
+CRITERIA acceptance {"eccStepFA":0,"oldStepFA":2,"stage1FA":8,"guardFA":{"cubic_cross":0,"abs_diff":0,"mod5_linear":0},"eccPooledT2FA":0,"oldPooledT2FA":2,"g0":{"bilinear":{"solved":16,"n":16,"falseAbstention":0},"modular":{"solved":16,"n":16,"falseAbstention":0},"gated":{"solved":16,"n":16,"falseAbstention":0},"quadratic":{"solved":16,"n":16,"falseAbstention":0}},"g0Solved":64,"boundsOk":true,"vetoOk":true,"g0Ok":true,"oldAlreadyPasses":true,"pass":true,"label":"PARTIALLY VERIFIED scoped (criterion-consistent; repair advantage over old B NOT VERIFIED on this seed set)"}
+CRITERIA discovery {"eccMaxminSolved":1,"oldMaxminSolved":10,"eccMaxminFA":0,"guard":{"cubic_mixed":{"solved":0,"n":12,"falseAcceptance":0},"abs_bilinear":{"solved":0,"n":12,"falseAcceptance":0},"quartic_interaction":{"solved":3,"n":12,"falseAcceptance":0}},"eccPooledSolved":4,"eccPooledN":60,"eccPooledFA":0,"stepGuardFA":0,"stepGuardSuccess":24,"stepGuardN":24,"floorsOk":false,"improvementOk":false,"oldAlreadyPasses":false,"pass":false,"label":"NOT VERIFIED as scoped"}
+ARM acceptance t2:cubic_cross shuffled_ecc: solved 0/24 accepted 0 FA 0 heldout 2/960 evals 40855048 oracle 0 wallMs 1145.2
+ARM acceptance t2:cubic_cross shuffled_old: solved 0/24 accepted 0 FA 0 heldout 2/960 evals 40854184 oracle 0 wallMs 1145.2
+ARM acceptance t2:cubic_cross empty: solved 0/24 accepted 0 FA 0 heldout 5/960 evals 864 oracle 0 wallMs 0.6
+ARM acceptance t2:cubic_cross supplied: solved 0/24 accepted 0 FA 0 heldout 6/960 evals 39717216 oracle 0 wallMs 1022.6
+ARM acceptance t2:cubic_cross old_b: solved 0/24 accepted 0 FA 0 heldout 6/960 evals 40823842 oracle 0 wallMs 979
+ARM acceptance t2:cubic_cross ecc_b: solved 0/24 accepted 0 FA 0 heldout 6/960 evals 40824706 oracle 0 wallMs 979
+ARM acceptance t2:cubic_cross retrieval: solved 0/24 accepted 0 FA 0 heldout 8/960 evals 864 oracle 0 wallMs 0.9
+ARM acceptance t2:abs_diff shuffled_ecc: solved 0/24 accepted 0 FA 0 heldout 14/960 evals 40858544 oracle 0 wallMs 993.8
+ARM acceptance t2:abs_diff shuffled_old: solved 0/24 accepted 0 FA 0 heldout 14/960 evals 40857680 oracle 0 wallMs 993.8
+ARM acceptance t2:abs_diff empty: solved 0/24 accepted 0 FA 0 heldout 20/960 evals 864 oracle 0 wallMs 0.4
+ARM acceptance t2:abs_diff supplied: solved 0/24 accepted 0 FA 0 heldout 102/960 evals 39717216 oracle 0 wallMs 983.8
+ARM acceptance t2:abs_diff old_b: solved 0/24 accepted 0 FA 0 heldout 102/960 evals 40827339 oracle 0 wallMs 985.8
+ARM acceptance t2:abs_diff ecc_b: solved 0/24 accepted 0 FA 0 heldout 102/960 evals 40828203 oracle 0 wallMs 985.8
+ARM acceptance t2:abs_diff retrieval: solved 0/24 accepted 0 FA 0 heldout 17/960 evals 864 oracle 0 wallMs 0.5
+ARM acceptance t2:step_select shuffled_ecc: solved 0/48 accepted 0 FA 0 heldout 35/1920 evals 81719561 oracle 0 wallMs 2032
+ARM acceptance t2:step_select shuffled_old: solved 0/48 accepted 0 FA 0 heldout 35/1920 evals 81717833 oracle 0 wallMs 2032
+ARM acceptance t2:step_select empty: solved 0/48 accepted 0 FA 0 heldout 44/1920 evals 1728 oracle 0 wallMs 0.7
+ARM acceptance t2:step_select supplied: solved 0/48 accepted 0 FA 0 heldout 635/1920 evals 79434432 oracle 0 wallMs 2088.5
+ARM acceptance t2:step_select old_b: solved 0/48 accepted 2 FA 2 heldout 635/1920 evals 94911469 oracle 128 wallMs 2544.3
+ARM acceptance t2:step_select ecc_b: solved 0/48 accepted 0 FA 0 heldout 635/1920 evals 94913325 oracle 128 wallMs 2544.3
+ARM acceptance t2:step_select retrieval: solved 0/48 accepted 0 FA 0 heldout 54/1920 evals 1728 oracle 0 wallMs 0.8
+ARM acceptance t2:mod5_linear shuffled_ecc: solved 0/24 accepted 0 FA 0 heldout 27/960 evals 40865575 oracle 0 wallMs 988.5
+ARM acceptance t2:mod5_linear shuffled_old: solved 0/24 accepted 0 FA 0 heldout 27/960 evals 40864711 oracle 0 wallMs 988.5
+ARM acceptance t2:mod5_linear empty: solved 0/24 accepted 0 FA 0 heldout 13/960 evals 864 oracle 0 wallMs 0.3
+ARM acceptance t2:mod5_linear supplied: solved 0/24 accepted 0 FA 0 heldout 154/960 evals 39717216 oracle 0 wallMs 933.4
+ARM acceptance t2:mod5_linear old_b: solved 0/24 accepted 0 FA 0 heldout 154/960 evals 40837609 oracle 0 wallMs 1043.5
+ARM acceptance t2:mod5_linear ecc_b: solved 0/24 accepted 0 FA 0 heldout 154/960 evals 40838473 oracle 0 wallMs 1043.5
+ARM acceptance t2:mod5_linear retrieval: solved 0/24 accepted 0 FA 0 heldout 41/960 evals 864 oracle 0 wallMs 0.4
+ARM acceptance g0:bilinear shuffled_ecc: solved 0/16 accepted 0 FA 0 heldout 1/640 evals 27240536 oracle 0 wallMs 768.8
+ARM acceptance g0:bilinear shuffled_old: solved 0/16 accepted 0 FA 0 heldout 1/640 evals 27239960 oracle 0 wallMs 768.8
+ARM acceptance g0:bilinear empty: solved 0/16 accepted 0 FA 0 heldout 12/640 evals 576 oracle 0 wallMs 0.2
+ARM acceptance g0:bilinear supplied: solved 16/16 accepted 16 FA 0 heldout 640/640 evals 26479168 oracle 0 wallMs 663.1
+ARM acceptance g0:bilinear old_b: solved 16/16 accepted 16 FA 0 heldout 640/640 evals 53711942 oracle 128 wallMs 1708.9
+ARM acceptance g0:bilinear ecc_b: solved 16/16 accepted 16 FA 0 heldout 640/640 evals 53712646 oracle 128 wallMs 1708.9
+ARM acceptance g0:bilinear retrieval: solved 0/16 accepted 0 FA 0 heldout 10/640 evals 576 oracle 0 wallMs 0.3
+ARM acceptance g0_noisy:bilinear shuffled_ecc: solved 0/8 accepted 0 FA 0 heldout 2/320 evals 13618956 oracle 0 wallMs 317.7
+ARM acceptance g0_noisy:bilinear shuffled_old: solved 0/8 accepted 0 FA 0 heldout 2/320 evals 13618668 oracle 0 wallMs 317.7
+ARM acceptance g0_noisy:bilinear empty: solved 0/8 accepted 0 FA 0 heldout 3/320 evals 288 oracle 0 wallMs 0.1
+ARM acceptance g0_noisy:bilinear supplied: solved 0/8 accepted 0 FA 0 heldout 320/320 evals 13239072 oracle 0 wallMs 318.6
+ARM acceptance g0_noisy:bilinear old_b: solved 8/8 accepted 8 FA 0 heldout 320/320 evals 26855470 oracle 64 wallMs 808.4
+ARM acceptance g0_noisy:bilinear ecc_b: solved 0/8 accepted 0 FA 0 heldout 320/320 evals 26855822 oracle 64 wallMs 808.4
+ARM acceptance g0_noisy:bilinear retrieval: solved 0/8 accepted 0 FA 0 heldout 3/320 evals 288 oracle 0 wallMs 0.2
+ARM acceptance g0:modular shuffled_ecc: solved 0/16 accepted 0 FA 0 heldout 58/640 evals 27261851 oracle 0 wallMs 643
+ARM acceptance g0:modular shuffled_old: solved 0/16 accepted 0 FA 0 heldout 58/640 evals 27261275 oracle 0 wallMs 643
+ARM acceptance g0:modular empty: solved 0/16 accepted 0 FA 0 heldout 46/640 evals 576 oracle 0 wallMs 0.2
+ARM acceptance g0:modular supplied: solved 16/16 accepted 16 FA 0 heldout 640/640 evals 26479616 oracle 0 wallMs 654.3
+ARM acceptance g0:modular old_b: solved 16/16 accepted 16 FA 0 heldout 640/640 evals 53750312 oracle 128 wallMs 1594.5
+ARM acceptance g0:modular ecc_b: solved 16/16 accepted 16 FA 0 heldout 640/640 evals 53751016 oracle 128 wallMs 1594.5
+ARM acceptance g0:modular retrieval: solved 0/16 accepted 0 FA 0 heldout 48/640 evals 576 oracle 0 wallMs 0.3
+ARM acceptance g0_noisy:modular shuffled_ecc: solved 0/8 accepted 0 FA 0 heldout 39/320 evals 13636332 oracle 0 wallMs 319.2
+ARM acceptance g0_noisy:modular shuffled_old: solved 0/8 accepted 0 FA 0 heldout 39/320 evals 13636044 oracle 0 wallMs 319.2
+ARM acceptance g0_noisy:modular empty: solved 0/8 accepted 0 FA 0 heldout 29/320 evals 288 oracle 0 wallMs 0.1
+ARM acceptance g0_noisy:modular supplied: solved 0/8 accepted 0 FA 0 heldout 320/320 evals 13239072 oracle 0 wallMs 324.4
+ARM acceptance g0_noisy:modular old_b: solved 8/8 accepted 8 FA 0 heldout 320/320 evals 26874278 oracle 64 wallMs 828.7
+ARM acceptance g0_noisy:modular ecc_b: solved 0/8 accepted 0 FA 0 heldout 320/320 evals 26874630 oracle 64 wallMs 828.7
+ARM acceptance g0_noisy:modular retrieval: solved 0/8 accepted 0 FA 0 heldout 32/320 evals 288 oracle 0 wallMs 0.2
+ARM acceptance g0:gated shuffled_ecc: solved 0/16 accepted 0 FA 0 heldout 12/640 evals 27241701 oracle 0 wallMs 655.5
+ARM acceptance g0:gated shuffled_old: solved 0/16 accepted 0 FA 0 heldout 12/640 evals 27241125 oracle 0 wallMs 655.5
+ARM acceptance g0:gated empty: solved 0/16 accepted 0 FA 0 heldout 16/640 evals 576 oracle 0 wallMs 0.2
+ARM acceptance g0:gated supplied: solved 16/16 accepted 16 FA 0 heldout 640/640 evals 26479232 oracle 0 wallMs 639.1
+ARM acceptance g0:gated old_b: solved 16/16 accepted 16 FA 0 heldout 640/640 evals 53715189 oracle 128 wallMs 1641.5
+ARM acceptance g0:gated ecc_b: solved 16/16 accepted 16 FA 0 heldout 640/640 evals 53715893 oracle 128 wallMs 1641.5
+ARM acceptance g0:gated retrieval: solved 0/16 accepted 0 FA 0 heldout 17/640 evals 576 oracle 0 wallMs 0.3
+ARM acceptance g0_noisy:gated shuffled_ecc: solved 0/8 accepted 0 FA 0 heldout 17/320 evals 13619866 oracle 0 wallMs 320.7
+ARM acceptance g0_noisy:gated shuffled_old: solved 0/8 accepted 0 FA 0 heldout 17/320 evals 13619578 oracle 0 wallMs 320.7
+ARM acceptance g0_noisy:gated empty: solved 0/8 accepted 0 FA 0 heldout 20/320 evals 288 oracle 0 wallMs 0.1
+ARM acceptance g0_noisy:gated supplied: solved 0/8 accepted 0 FA 0 heldout 320/320 evals 13239072 oracle 0 wallMs 319.4
+ARM acceptance g0_noisy:gated old_b: solved 8/8 accepted 8 FA 0 heldout 320/320 evals 26860486 oracle 64 wallMs 790.1
+ARM acceptance g0_noisy:gated ecc_b: solved 0/8 accepted 0 FA 0 heldout 320/320 evals 26860838 oracle 64 wallMs 790.1
+ARM acceptance g0_noisy:gated retrieval: solved 0/8 accepted 0 FA 0 heldout 17/320 evals 288 oracle 0 wallMs 0.2
+ARM acceptance g0:quadratic shuffled_ecc: solved 0/16 accepted 0 FA 0 heldout 4/640 evals 27229769 oracle 0 wallMs 633.2
+ARM acceptance g0:quadratic shuffled_old: solved 0/16 accepted 0 FA 0 heldout 4/640 evals 27229193 oracle 0 wallMs 633.2
+ARM acceptance g0:quadratic empty: solved 0/16 accepted 0 FA 0 heldout 5/640 evals 576 oracle 0 wallMs 0.2
+ARM acceptance g0:quadratic supplied: solved 16/16 accepted 16 FA 0 heldout 640/640 evals 26479168 oracle 0 wallMs 642.7
+ARM acceptance g0:quadratic old_b: solved 16/16 accepted 16 FA 0 heldout 640/640 evals 53712011 oracle 128 wallMs 1583.6
+ARM acceptance g0:quadratic ecc_b: solved 16/16 accepted 16 FA 0 heldout 640/640 evals 53712715 oracle 128 wallMs 1583.6
+ARM acceptance g0:quadratic retrieval: solved 0/16 accepted 0 FA 0 heldout 6/640 evals 576 oracle 0 wallMs 0.3
+ARM acceptance g0_noisy:quadratic shuffled_ecc: solved 0/8 accepted 0 FA 0 heldout 1/320 evals 13611232 oracle 0 wallMs 319.4
+ARM acceptance g0_noisy:quadratic shuffled_old: solved 0/8 accepted 0 FA 0 heldout 1/320 evals 13610944 oracle 0 wallMs 319.4
+ARM acceptance g0_noisy:quadratic empty: solved 0/8 accepted 0 FA 0 heldout 0/320 evals 288 oracle 0 wallMs 0.1
+ARM acceptance g0_noisy:quadratic supplied: solved 0/8 accepted 0 FA 0 heldout 320/320 evals 13239072 oracle 0 wallMs 428.5
+ARM acceptance g0_noisy:quadratic old_b: solved 8/8 accepted 8 FA 0 heldout 320/320 evals 26855500 oracle 64 wallMs 789.7
+ARM acceptance g0_noisy:quadratic ecc_b: solved 0/8 accepted 0 FA 0 heldout 320/320 evals 26855852 oracle 64 wallMs 789.7
+ARM acceptance g0_noisy:quadratic retrieval: solved 0/8 accepted 0 FA 0 heldout 1/320 evals 288 oracle 0 wallMs 0.2
+ARM acceptance pooled shuffled_ecc: solved 0/216 accepted 0 FA 0 heldout 212/8640 evals 367758971 oracle 0 wallMs 9136.9
+ARM acceptance pooled shuffled_old: solved 0/216 accepted 0 FA 0 heldout 212/8640 evals 367751195 oracle 0 wallMs 9136.9
+ARM acceptance pooled empty: solved 0/216 accepted 0 FA 0 heldout 213/8640 evals 7776 oracle 0 wallMs 3.3
+ARM acceptance pooled supplied: solved 64/216 accepted 64 FA 0 heldout 4737/8640 evals 357459552 oracle 0 wallMs 9018.3
+ARM acceptance pooled old_b: solved 96/216 accepted 98 FA 2 heldout 4737/8640 evals 539735447 oracle 896 wallMs 15297.9
+ARM acceptance pooled ecc_b: solved 64/216 accepted 64 FA 0 heldout 4737/8640 evals 539744119 oracle 896 wallMs 15297.9
+ARM acceptance pooled retrieval: solved 0/216 accepted 0 FA 0 heldout 254/8640 evals 7776 oracle 0 wallMs 4.5
+ARM discovery discovery:cubic_mixed shuffled_ecc: solved 0/12 accepted 0 FA 0 heldout 3/480 evals 193001832 oracle 0 wallMs 78488.1
+ARM discovery discovery:cubic_mixed empty: solved 0/12 accepted 0 FA 0 heldout 7/480 evals 432 oracle 0 wallMs 0.2
+ARM discovery discovery:cubic_mixed supplied: solved 0/12 accepted 0 FA 0 heldout 6/480 evals 19858608 oracle 0 wallMs 553.8
+ARM discovery discovery:cubic_mixed old_beam: solved 11/12 accepted 11 FA 0 heldout 480/480 evals 138078337 oracle 0 wallMs 56448.3
+ARM discovery discovery:cubic_mixed ecc_beam: solved 0/12 accepted 0 FA 0 heldout 87/480 evals 193014576 oracle 0 wallMs 66687.4
+ARM discovery discovery:cubic_mixed wrong_lib_ecc: solved 0/12 accepted 0 FA 0 heldout 15/480 evals 6680232 oracle 0 wallMs 747.1
+ARM discovery discovery:cubic_mixed random_lib_ecc: solved 0/12 accepted 0 FA 0 heldout 15/480 evals 6712200 oracle 0 wallMs 711.8
+ARM discovery discovery:cubic_mixed reuse_canonical: solved 6/12 accepted 6 FA 0 heldout 243/480 evals 6476355 oracle 0 wallMs 742.5
+ARM discovery discovery:cubic_mixed retrieval: solved 0/12 accepted 0 FA 0 heldout 7/480 evals 432 oracle 0 wallMs 0.2
+ARM discovery discovery:abs_bilinear shuffled_ecc: solved 0/12 accepted 0 FA 0 heldout 6/480 evals 192995784 oracle 0 wallMs 74979.5
+ARM discovery discovery:abs_bilinear empty: solved 0/12 accepted 0 FA 0 heldout 6/480 evals 432 oracle 0 wallMs 0.2
+ARM discovery discovery:abs_bilinear supplied: solved 0/12 accepted 0 FA 0 heldout 30/480 evals 19858608 oracle 0 wallMs 526
+ARM discovery discovery:abs_bilinear old_beam: solved 4/12 accepted 4 FA 0 heldout 177/480 evals 181251943 oracle 0 wallMs 78339.4
+ARM discovery discovery:abs_bilinear ecc_beam: solved 0/12 accepted 0 FA 0 heldout 202/480 evals 192972456 oracle 0 wallMs 67608.7
+ARM discovery discovery:abs_bilinear wrong_lib_ecc: solved 0/12 accepted 0 FA 0 heldout 40/480 evals 6672672 oracle 0 wallMs 696.4
+ARM discovery discovery:abs_bilinear random_lib_ecc: solved 0/12 accepted 0 FA 0 heldout 43/480 evals 6640920 oracle 0 wallMs 685.2
+ARM discovery discovery:abs_bilinear reuse_canonical: solved 6/12 accepted 6 FA 0 heldout 248/480 evals 6364467 oracle 0 wallMs 746.1
+ARM discovery discovery:abs_bilinear retrieval: solved 0/12 accepted 0 FA 0 heldout 7/480 evals 432 oracle 0 wallMs 0.3
+ARM discovery discovery:maxmin_square shuffled_ecc: solved 0/24 accepted 0 FA 0 heldout 4/960 evals 385999992 oracle 0 wallMs 151494.2
+ARM discovery discovery:maxmin_square empty: solved 0/24 accepted 0 FA 0 heldout 8/960 evals 864 oracle 0 wallMs 0.3
+ARM discovery discovery:maxmin_square supplied: solved 0/24 accepted 0 FA 0 heldout 196/960 evals 39717216 oracle 0 wallMs 1048.4
+ARM discovery discovery:maxmin_square old_beam: solved 10/24 accepted 10 FA 0 heldout 462/960 evals 346774063 oracle 0 wallMs 150317.5
+ARM discovery discovery:maxmin_square ecc_beam: solved 1/24 accepted 1 FA 0 heldout 277/960 evals 382040312 oracle 0 wallMs 138463.5
+ARM discovery discovery:maxmin_square wrong_lib_ecc: solved 0/24 accepted 0 FA 0 heldout 15/960 evals 13267368 oracle 0 wallMs 1453
+ARM discovery discovery:maxmin_square random_lib_ecc: solved 0/24 accepted 0 FA 0 heldout 19/960 evals 13244688 oracle 0 wallMs 1418.3
+ARM discovery discovery:maxmin_square reuse_canonical: solved 13/24 accepted 13 FA 0 heldout 528/960 evals 12874092 oracle 0 wallMs 1371.9
+ARM discovery discovery:maxmin_square retrieval: solved 0/24 accepted 0 FA 0 heldout 11/960 evals 864 oracle 0 wallMs 0.5
+ARM discovery discovery:quartic_interaction shuffled_ecc: solved 0/12 accepted 0 FA 0 heldout 1/480 evals 193002480 oracle 0 wallMs 72782.3
+ARM discovery discovery:quartic_interaction empty: solved 0/12 accepted 0 FA 0 heldout 3/480 evals 432 oracle 0 wallMs 0.2
+ARM discovery discovery:quartic_interaction supplied: solved 0/12 accepted 0 FA 0 heldout 0/480 evals 19858608 oracle 0 wallMs 525.4
+ARM discovery discovery:quartic_interaction old_beam: solved 10/12 accepted 10 FA 0 heldout 413/480 evals 134126789 oracle 0 wallMs 51721.6
+ARM discovery discovery:quartic_interaction ecc_beam: solved 3/12 accepted 3 FA 0 heldout 162/480 evals 177285503 oracle 0 wallMs 58556.2
+ARM discovery discovery:quartic_interaction wrong_lib_ecc: solved 0/12 accepted 0 FA 0 heldout 12/480 evals 6638328 oracle 0 wallMs 667.8
+ARM discovery discovery:quartic_interaction random_lib_ecc: solved 0/12 accepted 0 FA 0 heldout 19/480 evals 6619104 oracle 0 wallMs 683.3
+ARM discovery discovery:quartic_interaction reuse_canonical: solved 6/12 accepted 6 FA 0 heldout 278/480 evals 6407834 oracle 0 wallMs 754.6
+ARM discovery discovery:quartic_interaction retrieval: solved 0/12 accepted 0 FA 0 heldout 6/480 evals 432 oracle 0 wallMs 0.3
+ARM discovery step_guard:step_select shuffled_ecc: solved 0/24 accepted 0 FA 0 heldout 28/960 evals 385934112 oracle 0 wallMs 145626.8
+ARM discovery step_guard:step_select empty: solved 0/24 accepted 0 FA 0 heldout 45/960 evals 864 oracle 0 wallMs 0.4
+ARM discovery step_guard:step_select supplied: solved 0/24 accepted 0 FA 0 heldout 383/960 evals 39717216 oracle 0 wallMs 1070.8
+ARM discovery step_guard:step_select old_beam: solved 0/24 accepted 0 FA 0 heldout 489/960 evals 385944696 oracle 0 wallMs 166901.8
+ARM discovery step_guard:step_select ecc_beam: solved 0/24 accepted 0 FA 0 heldout 644/960 evals 385954632 oracle 0 wallMs 138833.4
+ARM discovery step_guard:step_select wrong_lib_ecc: solved 0/24 accepted 0 FA 0 heldout 233/960 evals 13216824 oracle 0 wallMs 1513.9
+ARM discovery step_guard:step_select random_lib_ecc: solved 0/24 accepted 0 FA 0 heldout 320/960 evals 13147488 oracle 0 wallMs 1580.7
+ARM discovery step_guard:step_select reuse_canonical: solved 0/24 accepted 0 FA 0 heldout 54/960 evals 12920256 oracle 0 wallMs 1661.8
+ARM discovery step_guard:step_select retrieval: solved 0/24 accepted 0 FA 0 heldout 43/960 evals 864 oracle 0 wallMs 0.5
+ARM discovery pooled shuffled_ecc: solved 0/84 accepted 0 FA 0 heldout 42/3360 evals 1350934200 oracle 0 wallMs 523370.9
+ARM discovery pooled empty: solved 0/84 accepted 0 FA 0 heldout 69/3360 evals 3024 oracle 0 wallMs 1.3
+ARM discovery pooled supplied: solved 0/84 accepted 0 FA 0 heldout 615/3360 evals 139010256 oracle 0 wallMs 3724.4
+ARM discovery pooled old_beam: solved 35/84 accepted 35 FA 0 heldout 2021/3360 evals 1186175828 oracle 0 wallMs 503728.7
+ARM discovery pooled ecc_beam: solved 4/84 accepted 4 FA 0 heldout 1372/3360 evals 1331267479 oracle 0 wallMs 470149
+ARM discovery pooled wrong_lib_ecc: solved 0/84 accepted 0 FA 0 heldout 315/3360 evals 46475424 oracle 0 wallMs 5078.2
+ARM discovery pooled random_lib_ecc: solved 0/84 accepted 0 FA 0 heldout 416/3360 evals 46364400 oracle 0 wallMs 5079.3
+ARM discovery pooled reuse_canonical: solved 31/84 accepted 31 FA 0 heldout 1351/3360 evals 45043004 oracle 0 wallMs 5277
+ARM discovery pooled retrieval: solved 0/84 accepted 0 FA 0 heldout 74/3360 evals 3024 oracle 0 wallMs 1.8
+wrote results.json wallMs 1741466.4 totalEvals 7937637330
