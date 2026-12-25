@@ -1,0 +1,92 @@
+tasks 6 domain wora-discovery-replication-v1-smoke smoke true
+design discovery:discovery:cubic_mixed: {"n":1,"excludedDegenerateDraws":0,"distinctParams":1,"firstParamDistribution":{"-2":1},"meanHeldoutModeShare":0.05}
+design discovery:discovery:abs_bilinear: {"n":1,"excludedDegenerateDraws":0,"distinctParams":1,"firstParamDistribution":{"-1":1},"meanHeldoutModeShare":0.05}
+design discovery:discovery:maxmin_square: {"n":2,"excludedDegenerateDraws":0,"distinctParams":2,"firstParamDistribution":{"-2":1,"-1":1},"meanHeldoutModeShare":0.05}
+design discovery:discovery:quartic_interaction: {"n":1,"excludedDegenerateDraws":0,"distinctParams":1,"firstParamDistribution":{"2":1},"meanHeldoutModeShare":0.05}
+design discovery:step_guard:step_select: {"n":1,"excludedDegenerateDraws":0,"distinctParams":1,"firstParamDistribution":{"2":1},"meanHeldoutModeShare":0.075}
+wrong library {"renders":["(max(x,z)*z)","(min(1,z)+z)","1","abs((abs(x)+z))","max((z-x),x)","min(sq(x),sq(z))","min(sq(x),z)","sq((1+sq(x)))","sq((1+x))","x","z"],"action":"pad","acquisitionStatus":"no_exact_fit"} constructionEvals 16085106
+random library ["((1-1)-1)","((1-z)*x)","(abs(z)+sq(z))","1","abs((1+x))","max((x-z),x)","max(1,max(x,z))","max(sq(z),x)","sq(sq(x))","x","z"]
+certificates done evals 13697176
+gate-arms disc-cubic_mixed-0 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-0 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-0 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-1 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-0 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-0 shuffled_diverse solved=false fa=false status=no_exact_fit
+GATE G1 {"oogCertificatesPass":6,"oogN":6,"pass":true}
+GATE G2 {"overlap":0,"exactKeyHits":0,"probeViolations":0,"constantTraining":0,"shufflePermutationFailures":0,"seedAuditOk":true,"derivedSeeds":12,"pass":true}
+GATE G3 pass=true discExcess=-0.0375
+GATE G3 discovery:discovery:cubic_mixed {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.025,"suppliedSolved":0,"suppliedAccepted":0,"n":1}
+GATE G3 discovery:discovery:abs_bilinear {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.05,"suppliedSolved":0,"suppliedAccepted":0,"n":1}
+GATE G3 discovery:discovery:maxmin_square {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.05,"suppliedSolved":0,"suppliedAccepted":0,"n":2}
+GATE G3 discovery:discovery:quartic_interaction {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.025,"suppliedSolved":0,"suppliedAccepted":0,"n":1}
+GATE G3 discovery:step_guard:step_select {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.025,"suppliedSolved":0,"suppliedAccepted":0,"n":1}
+claim disc-cubic_mixed-0 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-0 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-maxmin_square-0 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-1 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-quartic_interaction-0 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-step_select-0 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+GATE G4 {"maxDiscoveryEvaluations":16412418,"discoveryCap":20000000,"maxDiscoveryWallMs":8925.2,"discoveryWallCapMs":120000,"maxOracleQueries":0,"oracleCap":0,"totalCountedEvaluations":371556634,"envelope":7000000000,"scanBound":2048,"shuffledBudgetExhausted":0,"shuffledN":6,"boundedScanTruncationTasks":0,"capsBind":{"discovery":false,"oracle":false},"pass":true}
+GATE G5 {"maxminBeamDiverged":2,"maxminDivergedMin":8,"maxminCapSkipTasks":2,"maxminCapSkipMin":8,"maxminOldAbstentions":0,"maxminOldAbstentionMin":4,"replicaOldMatchesFrozen":2,"maxminN":2,"discoveryExercised":false}
+CRITERIA discovery {"diverseMaxminSolved":2,"oldMaxminSolved":2,"diverseMaxminFA":0,"guard":{"cubic_mixed":{"solved":1,"n":1,"falseAcceptance":0,"floor":1},"abs_bilinear":{"solved":0,"n":1,"falseAcceptance":0,"floor":1},"quartic_interaction":{"solved":1,"n":1,"falseAcceptance":0,"floor":1}},"diversePooledSolved":4,"diversePooledN":5,"diversePooledFloor":45,"oldPooledSolved":4,"diversePooledFA":0,"stepGuardFA":0,"stepGuardSuccess":1,"stepGuardN":1,"floorsOk":true,"improvementOk":false,"oldAlreadyPasses":false,"pass":false,"label":"NOT VERIFIED as scoped"}
+ARM discovery discovery:cubic_mixed shuffled_diverse: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 16356546 oracle 0 wallMs 8925.2
+ARM discovery discovery:cubic_mixed empty: solved 0/1 accepted 0 FA 0 heldout 1/40 evals 36 oracle 0 wallMs 0.1
+ARM discovery discovery:cubic_mixed supplied: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 1654884 oracle 0 wallMs 78.6
+ARM discovery discovery:cubic_mixed old_beam: solved 1/1 accepted 1 FA 0 heldout 40/40 evals 8215368 oracle 0 wallMs 3760.4
+ARM discovery discovery:cubic_mixed diverse_bounded: solved 1/1 accepted 1 FA 0 heldout 40/40 evals 8308500 oracle 0 wallMs 3591.9
+ARM discovery discovery:cubic_mixed diverse_uncapped: solved 1/1 accepted 1 FA 0 heldout 40/40 evals 8308500 oracle 0 wallMs 3607.3
+ARM discovery discovery:cubic_mixed wrong_lib_diverse: solved 0/1 accepted 0 FA 0 heldout 1/40 evals 721746 oracle 0 wallMs 119.1
+ARM discovery discovery:cubic_mixed random_lib_diverse: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 749754 oracle 0 wallMs 112.5
+ARM discovery discovery:cubic_mixed reuse_canonical: solved 1/1 accepted 1 FA 0 heldout 40/40 evals 489742 oracle 0 wallMs 61
+ARM discovery discovery:cubic_mixed retrieval: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 36 oracle 0 wallMs 0.2
+ARM discovery discovery:abs_bilinear shuffled_diverse: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 16192818 oracle 0 wallMs 8526.1
+ARM discovery discovery:abs_bilinear empty: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 36 oracle 0 wallMs 0
+ARM discovery discovery:abs_bilinear supplied: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 1654884 oracle 0 wallMs 64.5
+ARM discovery discovery:abs_bilinear old_beam: solved 0/1 accepted 0 FA 0 heldout 9/40 evals 16085106 oracle 0 wallMs 8275
+ARM discovery discovery:abs_bilinear diverse_bounded: solved 0/1 accepted 0 FA 0 heldout 9/40 evals 16100442 oracle 0 wallMs 7819.1
+ARM discovery discovery:abs_bilinear diverse_uncapped: solved 0/1 accepted 0 FA 0 heldout 9/40 evals 16100442 oracle 0 wallMs 7662.5
+ARM discovery discovery:abs_bilinear wrong_lib_diverse: solved 0/1 accepted 0 FA 0 heldout 1/40 evals 575658 oracle 0 wallMs 73.7
+ARM discovery discovery:abs_bilinear random_lib_diverse: solved 0/1 accepted 0 FA 0 heldout 1/40 evals 580050 oracle 0 wallMs 78.3
+ARM discovery discovery:abs_bilinear reuse_canonical: solved 0/1 accepted 0 FA 0 heldout 1/40 evals 545346 oracle 0 wallMs 82.8
+ARM discovery discovery:abs_bilinear retrieval: solved 0/1 accepted 0 FA 0 heldout 1/40 evals 36 oracle 0 wallMs 0.1
+ARM discovery discovery:maxmin_square shuffled_diverse: solved 0/2 accepted 0 FA 0 heldout 0/80 evals 32270364 oracle 0 wallMs 17159.6
+ARM discovery discovery:maxmin_square empty: solved 0/2 accepted 0 FA 0 heldout 0/80 evals 72 oracle 0 wallMs 0.1
+ARM discovery discovery:maxmin_square supplied: solved 0/2 accepted 0 FA 0 heldout 0/80 evals 3309768 oracle 0 wallMs 170
+ARM discovery discovery:maxmin_square old_beam: solved 2/2 accepted 2 FA 0 heldout 80/80 evals 20381103 oracle 0 wallMs 9690
+ARM discovery discovery:maxmin_square diverse_bounded: solved 2/2 accepted 2 FA 0 heldout 80/80 evals 20461619 oracle 0 wallMs 9860.4
+ARM discovery discovery:maxmin_square diverse_uncapped: solved 2/2 accepted 2 FA 0 heldout 80/80 evals 20461619 oracle 0 wallMs 9125.2
+ARM discovery discovery:maxmin_square wrong_lib_diverse: solved 0/2 accepted 0 FA 0 heldout 0/80 evals 1242648 oracle 0 wallMs 156.1
+ARM discovery discovery:maxmin_square random_lib_diverse: solved 0/2 accepted 0 FA 0 heldout 0/80 evals 1310220 oracle 0 wallMs 312.4
+ARM discovery discovery:maxmin_square reuse_canonical: solved 1/2 accepted 1 FA 0 heldout 42/80 evals 1035304 oracle 0 wallMs 166.9
+ARM discovery discovery:maxmin_square retrieval: solved 0/2 accepted 0 FA 0 heldout 0/80 evals 72 oracle 0 wallMs 0.1
+ARM discovery discovery:quartic_interaction shuffled_diverse: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 16412418 oracle 0 wallMs 7954.4
+ARM discovery discovery:quartic_interaction empty: solved 0/1 accepted 0 FA 0 heldout 1/40 evals 36 oracle 0 wallMs 0.1
+ARM discovery discovery:quartic_interaction supplied: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 1654884 oracle 0 wallMs 66.5
+ARM discovery discovery:quartic_interaction old_beam: solved 1/1 accepted 1 FA 0 heldout 40/40 evals 12157386 oracle 0 wallMs 5724.5
+ARM discovery discovery:quartic_interaction diverse_bounded: solved 1/1 accepted 1 FA 0 heldout 40/40 evals 12184638 oracle 0 wallMs 5863.3
+ARM discovery discovery:quartic_interaction diverse_uncapped: solved 1/1 accepted 1 FA 0 heldout 40/40 evals 12184638 oracle 0 wallMs 5379.9
+ARM discovery discovery:quartic_interaction wrong_lib_diverse: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 756810 oracle 0 wallMs 78.7
+ARM discovery discovery:quartic_interaction random_lib_diverse: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 752130 oracle 0 wallMs 76.6
+ARM discovery discovery:quartic_interaction reuse_canonical: solved 0/1 accepted 0 FA 0 heldout 1/40 evals 555498 oracle 0 wallMs 169.2
+ARM discovery discovery:quartic_interaction retrieval: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 36 oracle 0 wallMs 0
+ARM discovery step_guard:step_select shuffled_diverse: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 16107246 oracle 0 wallMs 8580.3
+ARM discovery step_guard:step_select empty: solved 0/1 accepted 0 FA 0 heldout 2/40 evals 36 oracle 0 wallMs 0
+ARM discovery step_guard:step_select supplied: solved 0/1 accepted 0 FA 0 heldout 31/40 evals 1654884 oracle 0 wallMs 68.7
+ARM discovery step_guard:step_select old_beam: solved 0/1 accepted 0 FA 0 heldout 23/40 evals 16081650 oracle 0 wallMs 7655.9
+ARM discovery step_guard:step_select diverse_bounded: solved 0/1 accepted 0 FA 0 heldout 23/40 evals 16105662 oracle 0 wallMs 8583.9
+ARM discovery step_guard:step_select wrong_lib_diverse: solved 0/1 accepted 0 FA 0 heldout 16/40 evals 562626 oracle 0 wallMs 80
+ARM discovery step_guard:step_select random_lib_diverse: solved 0/1 accepted 0 FA 0 heldout 21/40 evals 571050 oracle 0 wallMs 77.4
+ARM discovery step_guard:step_select reuse_canonical: solved 0/1 accepted 0 FA 0 heldout 1/40 evals 538866 oracle 0 wallMs 73.5
+ARM discovery step_guard:step_select retrieval: solved 0/1 accepted 0 FA 0 heldout 2/40 evals 36 oracle 0 wallMs 0
+ARM discovery pooled shuffled_diverse: solved 0/6 accepted 0 FA 0 heldout 0/240 evals 97339392 oracle 0 wallMs 51145.7
+ARM discovery pooled empty: solved 0/6 accepted 0 FA 0 heldout 4/240 evals 216 oracle 0 wallMs 0.3
+ARM discovery pooled supplied: solved 0/6 accepted 0 FA 0 heldout 31/240 evals 9929304 oracle 0 wallMs 448.3
+ARM discovery pooled old_beam: solved 4/6 accepted 4 FA 0 heldout 192/240 evals 72920613 oracle 0 wallMs 35105.8
+ARM discovery pooled diverse_bounded: solved 4/6 accepted 4 FA 0 heldout 192/240 evals 73160861 oracle 0 wallMs 35718.6
+ARM discovery pooled diverse_uncapped: solved 4/5 accepted 4 FA 0 heldout 169/200 evals 57055199 oracle 0 wallMs 25774.9
+ARM discovery pooled wrong_lib_diverse: solved 0/6 accepted 0 FA 0 heldout 18/240 evals 3859488 oracle 0 wallMs 507.6
+ARM discovery pooled random_lib_diverse: solved 0/6 accepted 0 FA 0 heldout 22/240 evals 3963204 oracle 0 wallMs 657.2
+ARM discovery pooled reuse_canonical: solved 2/6 accepted 2 FA 0 heldout 85/240 evals 3164756 oracle 0 wallMs 553.4
+ARM discovery pooled retrieval: solved 0/6 accepted 0 FA 0 heldout 3/240 evals 216 oracle 0 wallMs 0.4
+wrote results-smoke.json wallMs 170226.9 totalEvals 371556634
