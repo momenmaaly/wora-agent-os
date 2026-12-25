@@ -1,0 +1,4128 @@
+{
+ "provenance": {
+  "preregPath": "PREREG.md",
+  "preregSha256": "962fbcb47b96c69bda7d2dcb942ce7f4767222ed62574eb8959350b93cec1452",
+  "preregCommit": null,
+  "preregCommitNote": "recorded in EVIDENCE.md/comment after landing; prereg lands alone before code/results in frozen order",
+  "branch": "research/discovery-replication",
+  "baseBranch": "research/discovery-search-redesign",
+  "baseCommit": "landed discovery head (pending; discovery branch at 8f31b7f3f46f50d0cf8b53a173b77de681897544 before its payloads land)",
+  "priorPreregSha256": "bc811b0afffb154f10b64fbb4812043cc0e847628e95247ffccbe31db853e0e6",
+  "priorPreregV2Sha256": "650211f794d0cd3c298f80511304867795f369d540d17c0462e25074f01d7301",
+  "seedDomain": "wora-discovery-replication-v1-smoke",
+  "seedFormula": "uint32BE(SHA256(\"wora-discovery-replication-v1-smoke:\"+kind+\":\"+i))",
+  "signatureCap": 8,
+  "scanBound": 2048,
+  "codeSha256": {
+   "lib.mjs": "c41d1a68827f807fcc95a8aca56013b5131b4f01d2a60165632820a0c8ec5059",
+   "generator.mjs": "17ef25ae410cf9b63bfa9c565edf3d0a5f7ce3ff54f001c8c34928cc779794af",
+   "diverse.mjs": "525991742de69eb88ac27964f1e802ef9be1c79a3d424276fcab2818f76f5655",
+   "run.mjs": "79dbb8344132d4a239834339c12eac2fed331145ee12bb221b2136473f662e7a"
+  },
+  "libNote": "lib.mjs byte-identical to prior discovery staging lib; discovery-only scope, pipeline ECC attribution not re-run",
+  "nodeVersion": "v24.22.1",
+  "platform": "linux",
+  "arch": "x64",
+  "cpus": 4,
+  "startedAt": "2026-12-24T16:13:39.189Z",
+  "smoke": true,
+  "armsNotRun": {
+   "llm_assisted": "NOT RUN (no spending authorization; never simulated)"
+  },
+  "wrongLibrary": {
+   "renders": [
+    "(max(x,z)*z)",
+    "(min(1,z)+z)",
+    "1",
+    "abs((abs(x)+z))",
+    "max((z-x),x)",
+    "min(sq(x),sq(z))",
+    "min(sq(x),z)",
+    "sq((1+sq(x)))",
+    "sq((1+x))",
+    "x",
+    "z"
+   ],
+   "action": "pad",
+   "acquisitionStatus": "no_exact_fit"
+  },
+  "randomLibrary": {
+   "renders": [
+    "((1-1)-1)",
+    "((1-z)*x)",
+    "(abs(z)+sq(z))",
+    "1",
+    "abs((1+x))",
+    "max((x-z),x)",
+    "max(1,max(x,z))",
+    "max(sq(z),x)",
+    "sq(sq(x))",
+    "x",
+    "z"
+   ]
+  },
+  "wrongConstructionEvals": 16085106,
+  "reuseAcquisitionFixedCostEvaluations": 45020896
+ },
+ "designTable": {
+  "discovery:discovery:cubic_mixed": {
+   "n": 1,
+   "excludedDegenerateDraws": 0,
+   "distinctParams": 1,
+   "firstParamDistribution": {
+    "-2": 1
+   },
+   "meanHeldoutModeShare": 0.05
+  },
+  "discovery:discovery:abs_bilinear": {
+   "n": 1,
+   "excludedDegenerateDraws": 0,
+   "distinctParams": 1,
+   "firstParamDistribution": {
+    "-1": 1
+   },
+   "meanHeldoutModeShare": 0.05
+  },
+  "discovery:discovery:maxmin_square": {
+   "n": 2,
+   "excludedDegenerateDraws": 0,
+   "distinctParams": 2,
+   "firstParamDistribution": {
+    "-2": 1,
+    "-1": 1
+   },
+   "meanHeldoutModeShare": 0.05
+  },
+  "discovery:discovery:quartic_interaction": {
+   "n": 1,
+   "excludedDegenerateDraws": 0,
+   "distinctParams": 1,
+   "firstParamDistribution": {
+    "2": 1
+   },
+   "meanHeldoutModeShare": 0.05
+  },
+  "discovery:step_guard:step_select": {
+   "n": 1,
+   "excludedDegenerateDraws": 0,
+   "distinctParams": 1,
+   "firstParamDistribution": {
+    "2": 1
+   },
+   "meanHeldoutModeShare": 0.075
+  }
+ },
+ "gate": {
+  "G1": {
+   "oogCertificatesPass": 6,
+   "oogN": 6,
+   "pass": true
+  },
+  "G2": {
+   "overlap": 0,
+   "exactKeyHits": 0,
+   "probeViolations": 0,
+   "constantTraining": 0,
+   "shufflePermutationFailures": 0,
+   "seedAuditOk": true,
+   "derivedSeeds": 12,
+   "pass": true,
+   "probeViolationsAfterClaim": 0
+  },
+  "G3": {
+   "families": {
+    "discovery:discovery:cubic_mixed": {
+     "shuffledSolved": 0,
+     "shuffledFA": 0,
+     "emptyMeanExcess": -0.025,
+     "suppliedSolved": 0,
+     "suppliedAccepted": 0,
+     "n": 1
+    },
+    "discovery:discovery:abs_bilinear": {
+     "shuffledSolved": 0,
+     "shuffledFA": 0,
+     "emptyMeanExcess": -0.05,
+     "suppliedSolved": 0,
+     "suppliedAccepted": 0,
+     "n": 1
+    },
+    "discovery:discovery:maxmin_square": {
+     "shuffledSolved": 0,
+     "shuffledFA": 0,
+     "emptyMeanExcess": -0.05,
+     "suppliedSolved": 0,
+     "suppliedAccepted": 0,
+     "n": 2
+    },
+    "discovery:discovery:quartic_interaction": {
+     "shuffledSolved": 0,
+     "shuffledFA": 0,
+     "emptyMeanExcess": -0.025,
+     "suppliedSolved": 0,
+     "suppliedAccepted": 0,
+     "n": 1
+    },
+    "discovery:step_guard:step_select": {
+     "shuffledSolved": 0,
+     "shuffledFA": 0,
+     "emptyMeanExcess": -0.025,
+     "suppliedSolved": 0,
+     "suppliedAccepted": 0,
+     "n": 1
+    }
+   },
+   "pass": true,
+   "discoveryEmptyPooledExcess": -0.0375
+  },
+  "G4": {
+   "maxDiscoveryEvaluations": 16412418,
+   "discoveryCap": 20000000,
+   "maxDiscoveryWallMs": 8925.2,
+   "discoveryWallCapMs": 120000,
+   "maxOracleQueries": 0,
+   "oracleCap": 0,
+   "totalCountedEvaluations": 371556634,
+   "envelope": 7000000000,
+   "scanBound": 2048,
+   "shuffledBudgetExhausted": 0,
+   "shuffledN": 6,
+   "boundedScanTruncationTasks": 0,
+   "capsBind": {
+    "discovery": false,
+    "oracle": false
+   },
+   "pass": true
+  },
+  "G5": {
+   "maxminBeamDiverged": 2,
+   "maxminDivergedMin": 8,
+   "maxminCapSkipTasks": 2,
+   "maxminCapSkipMin": 8,
+   "maxminOldAbstentions": 0,
+   "maxminOldAbstentionMin": 4,
+   "replicaOldMatchesFrozen": 2,
+   "maxminN": 2,
+   "discoveryExercised": false
+  }
+ },
+ "hardGatePass": true,
+ "summary": {
+  "discovery": {
+   "discovery:cubic_mixed": {
+    "shuffled_diverse": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 16356546,
+     "oracleQueries": 0,
+     "wallMs": 8925.2,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 7244,
+     "signatureEvaluations": 271440,
+     "scannedCandidates": 7540,
+     "scanTruncations": 2,
+     "scanTruncationTasks": 1,
+     "maxScannedPerDepth": 2048,
+     "budgetExhausted": 0
+    },
+    "empty": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 1,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.1,
+     "meanExcessOverMode": -0.025,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "supplied": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 1654884,
+     "oracleQueries": 0,
+     "wallMs": 78.6,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "old_beam": {
+     "n": 1,
+     "solved": 1,
+     "accepted": 1,
+     "abstained": 0,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 40,
+     "evaluations": 8215368,
+     "oracleQueries": 0,
+     "wallMs": 3760.4,
+     "meanExcessOverMode": 0.95,
+     "wilsonSolved": [
+      0.20654931437723745,
+      1
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "diverse_bounded": {
+     "n": 1,
+     "solved": 1,
+     "accepted": 1,
+     "abstained": 0,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 40,
+     "evaluations": 8308500,
+     "oracleQueries": 0,
+     "wallMs": 3591.9,
+     "meanExcessOverMode": 0.95,
+     "wilsonSolved": [
+      0.20654931437723745,
+      1
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 2395,
+     "signatureEvaluations": 93132,
+     "scannedCandidates": 2587,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 1362,
+     "budgetExhausted": 0
+    },
+    "diverse_uncapped": {
+     "n": 1,
+     "solved": 1,
+     "accepted": 1,
+     "abstained": 0,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 40,
+     "evaluations": 8308500,
+     "oracleQueries": 0,
+     "wallMs": 3607.3,
+     "meanExcessOverMode": 0.95,
+     "wilsonSolved": [
+      0.20654931437723745,
+      1
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 2395,
+     "signatureEvaluations": 93132,
+     "scannedCandidates": 2587,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 1362,
+     "budgetExhausted": 0
+    },
+    "wrong_lib_diverse": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 1,
+     "evaluations": 721746,
+     "oracleQueries": 0,
+     "wallMs": 119.1,
+     "meanExcessOverMode": -0.025,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 4046,
+     "signatureEvaluations": 155448,
+     "scannedCandidates": 4318,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 1142,
+     "budgetExhausted": 0
+    },
+    "random_lib_diverse": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 749754,
+     "oracleQueries": 0,
+     "wallMs": 112.5,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 4760,
+     "signatureEvaluations": 181296,
+     "scannedCandidates": 5036,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 1390,
+     "budgetExhausted": 0
+    },
+    "reuse_canonical": {
+     "n": 1,
+     "solved": 1,
+     "accepted": 1,
+     "abstained": 0,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 40,
+     "evaluations": 489742,
+     "oracleQueries": 0,
+     "wallMs": 61,
+     "meanExcessOverMode": 0.95,
+     "wilsonSolved": [
+      0.20654931437723745,
+      1
+     ],
+     "structuralRecovery": 1,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "retrieval": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.2,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    }
+   },
+   "discovery:abs_bilinear": {
+    "shuffled_diverse": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 16192818,
+     "oracleQueries": 0,
+     "wallMs": 8526.1,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 2696,
+     "signatureEvaluations": 108576,
+     "scannedCandidates": 3016,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 1125,
+     "budgetExhausted": 0
+    },
+    "empty": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "supplied": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 1654884,
+     "oracleQueries": 0,
+     "wallMs": 64.5,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "old_beam": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 9,
+     "evaluations": 16085106,
+     "oracleQueries": 0,
+     "wallMs": 8275,
+     "meanExcessOverMode": 0.175,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "diverse_bounded": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 9,
+     "evaluations": 16100442,
+     "oracleQueries": 0,
+     "wallMs": 7819.1,
+     "meanExcessOverMode": 0.175,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 106,
+     "signatureEvaluations": 15336,
+     "scannedCandidates": 426,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 141,
+     "budgetExhausted": 0
+    },
+    "diverse_uncapped": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 9,
+     "evaluations": 16100442,
+     "oracleQueries": 0,
+     "wallMs": 7662.5,
+     "meanExcessOverMode": 0.175,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 106,
+     "signatureEvaluations": 15336,
+     "scannedCandidates": 426,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 141,
+     "budgetExhausted": 0
+    },
+    "wrong_lib_diverse": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 1,
+     "evaluations": 575658,
+     "oracleQueries": 0,
+     "wallMs": 73.7,
+     "meanExcessOverMode": -0.025,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 215,
+     "signatureEvaluations": 18000,
+     "scannedCandidates": 500,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 160,
+     "budgetExhausted": 0
+    },
+    "random_lib_diverse": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 1,
+     "evaluations": 580050,
+     "oracleQueries": 0,
+     "wallMs": 78.3,
+     "meanExcessOverMode": -0.025,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 275,
+     "signatureEvaluations": 20232,
+     "scannedCandidates": 562,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 275,
+     "budgetExhausted": 0
+    },
+    "reuse_canonical": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 1,
+     "evaluations": 545346,
+     "oracleQueries": 0,
+     "wallMs": 82.8,
+     "meanExcessOverMode": -0.025,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "retrieval": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 1,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.1,
+     "meanExcessOverMode": -0.025,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    }
+   },
+   "discovery:maxmin_square": {
+    "shuffled_diverse": {
+     "n": 2,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 2,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 32270364,
+     "oracleQueries": 0,
+     "wallMs": 17159.6,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.6576197724933469
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 2184,
+     "signatureEvaluations": 101664,
+     "scannedCandidates": 2824,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 601,
+     "budgetExhausted": 0
+    },
+    "empty": {
+     "n": 2,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 2,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 72,
+     "oracleQueries": 0,
+     "wallMs": 0.1,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.6576197724933469
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "supplied": {
+     "n": 2,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 2,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 3309768,
+     "oracleQueries": 0,
+     "wallMs": 170,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.6576197724933469
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "old_beam": {
+     "n": 2,
+     "solved": 2,
+     "accepted": 2,
+     "abstained": 0,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 80,
+     "evaluations": 20381103,
+     "oracleQueries": 0,
+     "wallMs": 9690,
+     "meanExcessOverMode": 0.95,
+     "wilsonSolved": [
+      0.34238022750665303,
+      1
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "diverse_bounded": {
+     "n": 2,
+     "solved": 2,
+     "accepted": 2,
+     "abstained": 0,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 80,
+     "evaluations": 20461619,
+     "oracleQueries": 0,
+     "wallMs": 9860.4,
+     "meanExcessOverMode": 0.95,
+     "wilsonSolved": [
+      0.34238022750665303,
+      1
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 1802,
+     "signatureEvaluations": 81000,
+     "scannedCandidates": 2250,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 998,
+     "budgetExhausted": 0
+    },
+    "diverse_uncapped": {
+     "n": 2,
+     "solved": 2,
+     "accepted": 2,
+     "abstained": 0,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 80,
+     "evaluations": 20461619,
+     "oracleQueries": 0,
+     "wallMs": 9125.2,
+     "meanExcessOverMode": 0.95,
+     "wilsonSolved": [
+      0.34238022750665303,
+      1
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 1802,
+     "signatureEvaluations": 81000,
+     "scannedCandidates": 2250,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 998,
+     "budgetExhausted": 0
+    },
+    "wrong_lib_diverse": {
+     "n": 2,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 2,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 1242648,
+     "oracleQueries": 0,
+     "wallMs": 156.1,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.6576197724933469
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 2537,
+     "signatureEvaluations": 111348,
+     "scannedCandidates": 3093,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 823,
+     "budgetExhausted": 0
+    },
+    "random_lib_diverse": {
+     "n": 2,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 2,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 1310220,
+     "oracleQueries": 0,
+     "wallMs": 312.4,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.6576197724933469
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 4412,
+     "signatureEvaluations": 178920,
+     "scannedCandidates": 4970,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 838,
+     "budgetExhausted": 0
+    },
+    "reuse_canonical": {
+     "n": 2,
+     "solved": 1,
+     "accepted": 1,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 42,
+     "evaluations": 1035304,
+     "oracleQueries": 0,
+     "wallMs": 166.9,
+     "meanExcessOverMode": 0.475,
+     "wilsonSolved": [
+      0.09453120573423074,
+      0.9054687942657693
+     ],
+     "structuralRecovery": 1,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "retrieval": {
+     "n": 2,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 2,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 72,
+     "oracleQueries": 0,
+     "wallMs": 0.1,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.6576197724933469
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    }
+   },
+   "discovery:quartic_interaction": {
+    "shuffled_diverse": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 16412418,
+     "oracleQueries": 0,
+     "wallMs": 7954.4,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 8816,
+     "signatureEvaluations": 327312,
+     "scannedCandidates": 9092,
+     "scanTruncations": 3,
+     "scanTruncationTasks": 1,
+     "maxScannedPerDepth": 2048,
+     "budgetExhausted": 0
+    },
+    "empty": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 1,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.1,
+     "meanExcessOverMode": -0.025,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "supplied": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 1654884,
+     "oracleQueries": 0,
+     "wallMs": 66.5,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "old_beam": {
+     "n": 1,
+     "solved": 1,
+     "accepted": 1,
+     "abstained": 0,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 40,
+     "evaluations": 12157386,
+     "oracleQueries": 0,
+     "wallMs": 5724.5,
+     "meanExcessOverMode": 0.95,
+     "wilsonSolved": [
+      0.20654931437723745,
+      1
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "diverse_bounded": {
+     "n": 1,
+     "solved": 1,
+     "accepted": 1,
+     "abstained": 0,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 40,
+     "evaluations": 12184638,
+     "oracleQueries": 0,
+     "wallMs": 5863.3,
+     "meanExcessOverMode": 0.95,
+     "wilsonSolved": [
+      0.20654931437723745,
+      1
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 501,
+     "signatureEvaluations": 27252,
+     "scannedCandidates": 757,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 484,
+     "budgetExhausted": 0
+    },
+    "diverse_uncapped": {
+     "n": 1,
+     "solved": 1,
+     "accepted": 1,
+     "abstained": 0,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 40,
+     "evaluations": 12184638,
+     "oracleQueries": 0,
+     "wallMs": 5379.9,
+     "meanExcessOverMode": 0.95,
+     "wilsonSolved": [
+      0.20654931437723745,
+      1
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 501,
+     "signatureEvaluations": 27252,
+     "scannedCandidates": 757,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 484,
+     "budgetExhausted": 0
+    },
+    "wrong_lib_diverse": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 756810,
+     "oracleQueries": 0,
+     "wallMs": 78.7,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 5109,
+     "signatureEvaluations": 193752,
+     "scannedCandidates": 5382,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 1479,
+     "budgetExhausted": 0
+    },
+    "random_lib_diverse": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 752130,
+     "oracleQueries": 0,
+     "wallMs": 76.6,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 5169,
+     "signatureEvaluations": 195768,
+     "scannedCandidates": 5438,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 1537,
+     "budgetExhausted": 0
+    },
+    "reuse_canonical": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 1,
+     "evaluations": 555498,
+     "oracleQueries": 0,
+     "wallMs": 169.2,
+     "meanExcessOverMode": -0.025,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "retrieval": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    }
+   },
+   "step_guard:step_select": {
+    "shuffled_diverse": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 16107246,
+     "oracleQueries": 0,
+     "wallMs": 8580.3,
+     "meanExcessOverMode": -0.075,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 295,
+     "signatureEvaluations": 22140,
+     "scannedCandidates": 615,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 145,
+     "budgetExhausted": 0
+    },
+    "empty": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 2,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0,
+     "meanExcessOverMode": -0.025,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "supplied": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 31,
+     "evaluations": 1654884,
+     "oracleQueries": 0,
+     "wallMs": 68.7,
+     "meanExcessOverMode": 0.7,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "old_beam": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 23,
+     "evaluations": 16081650,
+     "oracleQueries": 0,
+     "wallMs": 7655.9,
+     "meanExcessOverMode": 0.5,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "diverse_bounded": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 23,
+     "evaluations": 16105662,
+     "oracleQueries": 0,
+     "wallMs": 8583.9,
+     "meanExcessOverMode": 0.5,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 287,
+     "signatureEvaluations": 21852,
+     "scannedCandidates": 607,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 179,
+     "budgetExhausted": 0
+    },
+    "wrong_lib_diverse": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 16,
+     "evaluations": 562626,
+     "oracleQueries": 0,
+     "wallMs": 80,
+     "meanExcessOverMode": 0.325,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 57,
+     "signatureEvaluations": 12960,
+     "scannedCandidates": 360,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 113,
+     "budgetExhausted": 0
+    },
+    "random_lib_diverse": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 21,
+     "evaluations": 571050,
+     "oracleQueries": 0,
+     "wallMs": 77.4,
+     "meanExcessOverMode": 0.45,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 106,
+     "signatureEvaluations": 14688,
+     "scannedCandidates": 408,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 156,
+     "budgetExhausted": 0
+    },
+    "reuse_canonical": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 1,
+     "evaluations": 538866,
+     "oracleQueries": 0,
+     "wallMs": 73.5,
+     "meanExcessOverMode": -0.05,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "retrieval": {
+     "n": 1,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 2,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0,
+     "meanExcessOverMode": -0.025,
+     "wilsonSolved": [
+      0,
+      0.7934506856227626
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    }
+   },
+   "pooled": {
+    "shuffled_diverse": {
+     "n": 6,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 6,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 0,
+     "evaluations": 97339392,
+     "oracleQueries": 0,
+     "wallMs": 51145.7,
+     "meanExcessOverMode": -0.054167,
+     "wilsonSolved": [
+      0,
+      0.3903342879021653
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 21235,
+     "signatureEvaluations": 831132,
+     "scannedCandidates": 23087,
+     "scanTruncations": 5,
+     "scanTruncationTasks": 2,
+     "maxScannedPerDepth": 2048,
+     "budgetExhausted": 0
+    },
+    "empty": {
+     "n": 6,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 6,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 4,
+     "evaluations": 216,
+     "oracleQueries": 0,
+     "wallMs": 0.3,
+     "meanExcessOverMode": -0.0375,
+     "wilsonSolved": [
+      0,
+      0.3903342879021653
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "supplied": {
+     "n": 6,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 6,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 31,
+     "evaluations": 9929304,
+     "oracleQueries": 0,
+     "wallMs": 448.3,
+     "meanExcessOverMode": 0.075,
+     "wilsonSolved": [
+      0,
+      0.3903342879021653
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "old_beam": {
+     "n": 6,
+     "solved": 4,
+     "accepted": 4,
+     "abstained": 2,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 192,
+     "evaluations": 72920613,
+     "oracleQueries": 0,
+     "wallMs": 35105.8,
+     "meanExcessOverMode": 0.745833,
+     "wilsonSolved": [
+      0.299993315138392,
+      0.9032285888942195
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "diverse_bounded": {
+     "n": 6,
+     "solved": 4,
+     "accepted": 4,
+     "abstained": 2,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 192,
+     "evaluations": 73160861,
+     "oracleQueries": 0,
+     "wallMs": 35718.6,
+     "meanExcessOverMode": 0.745833,
+     "wilsonSolved": [
+      0.299993315138392,
+      0.9032285888942195
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 5091,
+     "signatureEvaluations": 238572,
+     "scannedCandidates": 6627,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 1362,
+     "budgetExhausted": 0
+    },
+    "diverse_uncapped": {
+     "n": 5,
+     "solved": 4,
+     "accepted": 4,
+     "abstained": 1,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 169,
+     "evaluations": 57055199,
+     "oracleQueries": 0,
+     "wallMs": 25774.9,
+     "meanExcessOverMode": 0.795,
+     "wilsonSolved": [
+      0.37553462976252533,
+      0.9637758913675698
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 4804,
+     "signatureEvaluations": 216720,
+     "scannedCandidates": 6020,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 1362,
+     "budgetExhausted": 0
+    },
+    "wrong_lib_diverse": {
+     "n": 6,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 6,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 18,
+     "evaluations": 3859488,
+     "oracleQueries": 0,
+     "wallMs": 507.6,
+     "meanExcessOverMode": 0.020833,
+     "wilsonSolved": [
+      0,
+      0.3903342879021653
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 11964,
+     "signatureEvaluations": 491508,
+     "scannedCandidates": 13653,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 1479,
+     "budgetExhausted": 0
+    },
+    "random_lib_diverse": {
+     "n": 6,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 6,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 22,
+     "evaluations": 3963204,
+     "oracleQueries": 0,
+     "wallMs": 657.2,
+     "meanExcessOverMode": 0.0375,
+     "wilsonSolved": [
+      0,
+      0.3903342879021653
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 14722,
+     "signatureEvaluations": 590904,
+     "scannedCandidates": 16414,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 1537,
+     "budgetExhausted": 0
+    },
+    "reuse_canonical": {
+     "n": 6,
+     "solved": 2,
+     "accepted": 2,
+     "abstained": 4,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 85,
+     "evaluations": 3164756,
+     "oracleQueries": 0,
+     "wallMs": 553.4,
+     "meanExcessOverMode": 0.3,
+     "wilsonSolved": [
+      0.09677141110578041,
+      0.700006684861608
+     ],
+     "structuralRecovery": 2,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    },
+    "retrieval": {
+     "n": 6,
+     "solved": 0,
+     "accepted": 0,
+     "abstained": 6,
+     "falseAcceptance": 0,
+     "heldoutCorrect": 3,
+     "evaluations": 216,
+     "oracleQueries": 0,
+     "wallMs": 0.4,
+     "meanExcessOverMode": -0.041667,
+     "wilsonSolved": [
+      0,
+      0.3903342879021653
+     ],
+     "structuralRecovery": 0,
+     "capSkips": 0,
+     "signatureEvaluations": 0,
+     "scannedCandidates": 0,
+     "scanTruncations": 0,
+     "scanTruncationTasks": 0,
+     "maxScannedPerDepth": 0,
+     "budgetExhausted": 0
+    }
+   }
+  }
+ },
+ "criteria": {
+  "discovery": {
+   "diverseMaxminSolved": 2,
+   "oldMaxminSolved": 2,
+   "diverseMaxminFA": 0,
+   "guard": {
+    "cubic_mixed": {
+     "solved": 1,
+     "n": 1,
+     "falseAcceptance": 0,
+     "floor": 1
+    },
+    "abs_bilinear": {
+     "solved": 0,
+     "n": 1,
+     "falseAcceptance": 0,
+     "floor": 1
+    },
+    "quartic_interaction": {
+     "solved": 1,
+     "n": 1,
+     "falseAcceptance": 0,
+     "floor": 1
+    }
+   },
+   "diversePooledSolved": 4,
+   "diversePooledN": 5,
+   "diversePooledFloor": 45,
+   "oldPooledSolved": 4,
+   "diversePooledFA": 0,
+   "stepGuardFA": 0,
+   "stepGuardSuccess": 1,
+   "stepGuardN": 1,
+   "floorsOk": true,
+   "improvementOk": false,
+   "oldAlreadyPasses": false,
+   "pass": false,
+   "label": "NOT VERIFIED as scoped"
+  }
+ },
+ "labels": {
+  "discoveryClaim": "NOT VERIFIED as scoped",
+  "pipelineAttribution": "not re-run in this experiment; prior ECC label unchanged, clean-data scope",
+  "generalNativeLearning": "NOT VERIFIED",
+  "generalAutonomousResearch": "NOT VERIFIED",
+  "storage": "NOT SCORED here (no store written)",
+  "retrieval": "control only, infrastructure",
+  "acquisition": "NOT SCORED here (oracle queries 0); autonomous acquisition NOT VERIFIED",
+  "llm": "NOT RUN"
+ },
+ "rows": [
+  {
+   "id": "disc-cubic_mixed-0",
+   "subtest": "discovery",
+   "group": "discovery",
+   "family": "cubic_mixed",
+   "index": 0,
+   "seedKind": "disc-cubic_mixed",
+   "seed": 3121192502,
+   "params": [
+    -2,
+    -1,
+    -1,
+    2,
+    0
+   ],
+   "truthTerms": [
+    {
+     "render": "(sq(x)*z)",
+     "coeff": -2
+    },
+    {
+     "render": "(sq(z)*x)",
+     "coeff": -1
+    },
+    {
+     "render": "x",
+     "coeff": -1
+    },
+    {
+     "render": "z",
+     "coeff": 2
+    }
+   ],
+   "excludedDraws": 0,
+   "arms": {
+    "shuffled_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(max(x,z)*x)",
+       "coeff": -1
+      },
+      {
+       "render": "min((1+z),1)",
+       "coeff": 2
+      },
+      {
+       "render": "min((z-x),1)",
+       "coeff": 2
+      },
+      {
+       "render": "min(sq(x),sq(z))",
+       "coeff": 1
+      },
+      {
+       "render": "sq((x-z))",
+       "coeff": 1
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 1,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 16356546,
+     "oracleQueries": 0,
+     "wallMs": 8925.217,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 7244,
+     "scanTruncations": 2,
+     "maxScannedPerDepth": 2048,
+     "scannedCandidates": 7540,
+     "signatureEvaluations": 271440,
+     "selectionComparisons": 6512524,
+     "memoryDeltaBytes": 47075328
+    },
+    "empty": {
+     "accepted": false,
+     "abstain": true,
+     "status": "empty_mode",
+     "program": null,
+     "heldoutCorrect": 1,
+     "heldoutTotal": 40,
+     "gridMatches": 8,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.025,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.094,
+     "mode": -2
+    },
+    "supplied": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       1,
+       -3,
+       -3,
+       -2
+      ]
+     },
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 5,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 1654884,
+     "oracleQueries": 0,
+     "wallMs": 78.617,
+     "exactFitCount": 0
+    },
+    "old_beam": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "((x-z)-z)",
+       "coeff": -1
+      },
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": -1
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 8215368,
+     "oracleQueries": 0,
+     "wallMs": 3760.397,
+     "exactFitsInBeam": 2,
+     "exactFitsFoundAtDepth": 2,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": null,
+     "scanTruncations": null,
+     "maxScannedPerDepth": null,
+     "scannedCandidates": null,
+     "signatureEvaluations": null,
+     "selectionComparisons": null,
+     "memoryDeltaBytes": 872448
+    },
+    "diverse_bounded": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "((x-z)-z)",
+       "coeff": -1
+      },
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": -1
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 8308500,
+     "oracleQueries": 0,
+     "wallMs": 3591.94,
+     "exactFitsInBeam": 2,
+     "exactFitsFoundAtDepth": 2,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 2395,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 1362,
+     "scannedCandidates": 2587,
+     "signatureEvaluations": 93132,
+     "selectionComparisons": 3162257,
+     "memoryDeltaBytes": 0
+    },
+    "diverse_uncapped": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "((x-z)-z)",
+       "coeff": -1
+      },
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": -1
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 8308500,
+     "oracleQueries": 0,
+     "wallMs": 3607.265,
+     "exactFitsInBeam": 2,
+     "exactFitsFoundAtDepth": 2,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 2395,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 1362,
+     "scannedCandidates": 2587,
+     "signatureEvaluations": 93132,
+     "selectionComparisons": 3162257,
+     "memoryDeltaBytes": 0
+    },
+    "wrong_lib_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(min(1,z)+z)",
+       "coeff": -2
+      },
+      {
+       "render": "min(sq(x),sq(z))",
+       "coeff": 2
+      },
+      {
+       "render": "min(sq(x),z)",
+       "coeff": -2
+      },
+      {
+       "render": "x",
+       "coeff": -2
+      },
+      {
+       "render": "z",
+       "coeff": -2
+      }
+     ],
+     "heldoutCorrect": 1,
+     "heldoutTotal": 40,
+     "gridMatches": 4,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.025,
+     "evaluations": 721746,
+     "oracleQueries": 0,
+     "wallMs": 119.14,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": 4046,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 1142,
+     "scannedCandidates": 4318,
+     "signatureEvaluations": 155448,
+     "selectionComparisons": 68697,
+     "memoryDeltaBytes": 5529600
+    },
+    "random_lib_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "((1-z)*x)",
+       "coeff": -2
+      },
+      {
+       "render": "max(1,max(x,z))",
+       "coeff": -1
+      },
+      {
+       "render": "max(sq(z),x)",
+       "coeff": 2
+      },
+      {
+       "render": "x",
+       "coeff": -2
+      },
+      {
+       "render": "z",
+       "coeff": -2
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 1,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 749754,
+     "oracleQueries": 0,
+     "wallMs": 112.531,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": 4760,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 1390,
+     "scannedCandidates": 5036,
+     "signatureEvaluations": 181296,
+     "selectionComparisons": 64210,
+     "memoryDeltaBytes": 0
+    },
+    "reuse_canonical": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "(sq(x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": -1
+      },
+      {
+       "render": "x",
+       "coeff": -1
+      },
+      {
+       "render": "z",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 489742,
+     "oracleQueries": 0,
+     "wallMs": 60.99,
+     "exactFitsInBeam": 1,
+     "exactFitsFoundAtDepth": 1,
+     "librarySize": 11,
+     "structuralRecovery": true,
+     "capSkips": null,
+     "scanTruncations": null,
+     "maxScannedPerDepth": null,
+     "scannedCandidates": null,
+     "signatureEvaluations": null,
+     "selectionComparisons": null,
+     "memoryDeltaBytes": 131072
+    },
+    "retrieval": {
+     "accepted": false,
+     "abstain": true,
+     "status": "retrieval",
+     "program": null,
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 36,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.155
+    }
+   },
+   "certificate": {
+    "matchingPrograms": 0,
+    "programsEnumerated": 45969,
+    "evaluations": 6918139,
+    "minMaxAbsDiff": 10020
+   }
+  },
+  {
+   "id": "disc-abs_bilinear-0",
+   "subtest": "discovery",
+   "group": "discovery",
+   "family": "abs_bilinear",
+   "index": 0,
+   "seedKind": "disc-abs_bilinear",
+   "seed": 1608856932,
+   "params": [
+    -1,
+    -1,
+    3,
+    -2,
+    0
+   ],
+   "truthTerms": [
+    {
+     "render": "(abs(x)*z)",
+     "coeff": -1
+    },
+    {
+     "render": "(abs(z)*x)",
+     "coeff": -1
+    },
+    {
+     "render": "x",
+     "coeff": 3
+    },
+    {
+     "render": "z",
+     "coeff": -2
+    }
+   ],
+   "excludedDraws": 0,
+   "arms": {
+    "shuffled_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(min(1,z)*x)",
+       "coeff": -1
+      },
+      {
+       "render": "max((x+x),z)",
+       "coeff": -1
+      },
+      {
+       "render": "min((z-x),1)",
+       "coeff": 2
+      },
+      {
+       "render": "min(1,max(x,z))",
+       "coeff": 1
+      },
+      {
+       "render": "min(abs(x),z)",
+       "coeff": -2
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 3,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 16192818,
+     "oracleQueries": 0,
+     "wallMs": 8526.138,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 2696,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 1125,
+     "scannedCandidates": 3016,
+     "signatureEvaluations": 108576,
+     "selectionComparisons": 6560982,
+     "memoryDeltaBytes": 7708672
+    },
+    "empty": {
+     "accepted": false,
+     "abstain": true,
+     "status": "empty_mode",
+     "program": null,
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 7,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.048,
+     "mode": -24
+    },
+    "supplied": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": {
+      "family": "bilinear",
+      "params": [
+       0,
+       1,
+       -3,
+       -2
+      ]
+     },
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 17,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 1654884,
+     "oracleQueries": 0,
+     "wallMs": 64.526,
+     "exactFitCount": 0
+    },
+    "old_beam": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(max(1,x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(max(1,x)-1)",
+       "coeff": -2
+      },
+      {
+       "render": "(min(1,z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "abs(max(x,z))",
+       "coeff": 2
+      },
+      {
+       "render": "min((x-z),1)",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 9,
+     "heldoutTotal": 40,
+     "gridMatches": 262,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": 0.175,
+     "evaluations": 16085106,
+     "oracleQueries": 0,
+     "wallMs": 8275.028,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": null,
+     "scanTruncations": null,
+     "maxScannedPerDepth": null,
+     "scannedCandidates": null,
+     "signatureEvaluations": null,
+     "selectionComparisons": null,
+     "memoryDeltaBytes": 18726912
+    },
+    "diverse_bounded": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(max(1,x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(max(1,x)-1)",
+       "coeff": -2
+      },
+      {
+       "render": "(min(1,z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "abs(max(x,z))",
+       "coeff": 2
+      },
+      {
+       "render": "min((x-z),1)",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 9,
+     "heldoutTotal": 40,
+     "gridMatches": 262,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": 0.175,
+     "evaluations": 16100442,
+     "oracleQueries": 0,
+     "wallMs": 7819.115,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 106,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 141,
+     "scannedCandidates": 426,
+     "signatureEvaluations": 15336,
+     "selectionComparisons": 6540171,
+     "memoryDeltaBytes": 0
+    },
+    "diverse_uncapped": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(max(1,x)*z)",
+       "coeff": -2
+      },
+      {
+       "render": "(max(1,x)-1)",
+       "coeff": -2
+      },
+      {
+       "render": "(min(1,z)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "abs(max(x,z))",
+       "coeff": 2
+      },
+      {
+       "render": "min((x-z),1)",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 9,
+     "heldoutTotal": 40,
+     "gridMatches": 262,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": 0.175,
+     "evaluations": 16100442,
+     "oracleQueries": 0,
+     "wallMs": 7662.504,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 106,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 141,
+     "scannedCandidates": 426,
+     "signatureEvaluations": 15336,
+     "selectionComparisons": 6540171,
+     "memoryDeltaBytes": 0
+    },
+    "wrong_lib_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(min(1,z)+z)",
+       "coeff": -1
+      },
+      {
+       "render": "abs((abs(x)+z))",
+       "coeff": -2
+      },
+      {
+       "render": "min(sq(x),sq(z))",
+       "coeff": 1
+      },
+      {
+       "render": "min(sq(x),z)",
+       "coeff": -2
+      },
+      {
+       "render": "z",
+       "coeff": -1
+      }
+     ],
+     "heldoutCorrect": 1,
+     "heldoutTotal": 40,
+     "gridMatches": 9,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.025,
+     "evaluations": 575658,
+     "oracleQueries": 0,
+     "wallMs": 73.664,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": 215,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 160,
+     "scannedCandidates": 500,
+     "signatureEvaluations": 18000,
+     "selectionComparisons": 66978,
+     "memoryDeltaBytes": 0
+    },
+    "random_lib_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "((1-1)-1)",
+       "coeff": -1
+      },
+      {
+       "render": "max((x-z),x)",
+       "coeff": 2
+      },
+      {
+       "render": "max(1,max(x,z))",
+       "coeff": -2
+      },
+      {
+       "render": "x",
+       "coeff": -1
+      },
+      {
+       "render": "z",
+       "coeff": -2
+      }
+     ],
+     "heldoutCorrect": 1,
+     "heldoutTotal": 40,
+     "gridMatches": 0,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.025,
+     "evaluations": 580050,
+     "oracleQueries": 0,
+     "wallMs": 78.324,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": 275,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 275,
+     "scannedCandidates": 562,
+     "signatureEvaluations": 20232,
+     "selectionComparisons": 60525,
+     "memoryDeltaBytes": 0
+    },
+    "reuse_canonical": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(abs(x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": -1
+      },
+      {
+       "render": "1",
+       "coeff": -1
+      },
+      {
+       "render": "x",
+       "coeff": 2
+      },
+      {
+       "render": "z",
+       "coeff": -2
+      }
+     ],
+     "heldoutCorrect": 1,
+     "heldoutTotal": 40,
+     "gridMatches": 31,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.025,
+     "evaluations": 545346,
+     "oracleQueries": 0,
+     "wallMs": 82.813,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": null,
+     "scanTruncations": null,
+     "maxScannedPerDepth": null,
+     "scannedCandidates": null,
+     "signatureEvaluations": null,
+     "selectionComparisons": null,
+     "memoryDeltaBytes": 7208960
+    },
+    "retrieval": {
+     "accepted": false,
+     "abstain": true,
+     "status": "retrieval",
+     "program": null,
+     "heldoutCorrect": 1,
+     "heldoutTotal": 40,
+     "gridMatches": 39,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.025,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.062
+    }
+   },
+   "certificate": {
+    "matchingPrograms": 0,
+    "programsEnumerated": 45969,
+    "evaluations": 1434163,
+    "minMaxAbsDiff": 345
+   }
+  },
+  {
+   "id": "disc-maxmin_square-0",
+   "subtest": "discovery",
+   "group": "discovery",
+   "family": "maxmin_square",
+   "index": 0,
+   "seedKind": "disc-maxmin_square",
+   "seed": 3688844272,
+   "params": [
+    -2,
+    2,
+    0,
+    -1,
+    -2
+   ],
+   "truthTerms": [
+    {
+     "render": "sq(max(x,z))",
+     "coeff": -2
+    },
+    {
+     "render": "sq(min(x,z))",
+     "coeff": 2
+    },
+    {
+     "render": "z",
+     "coeff": -1
+    },
+    {
+     "render": "1",
+     "coeff": -2
+    }
+   ],
+   "excludedDraws": 0,
+   "arms": {
+    "shuffled_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(1+min(1,x))",
+       "coeff": 2
+      },
+      {
+       "render": "(abs(z)*x)",
+       "coeff": -1
+      },
+      {
+       "render": "(abs(z)+x)",
+       "coeff": 2
+      },
+      {
+       "render": "(max(1,z)*x)",
+       "coeff": -1
+      },
+      {
+       "render": "(min(x,z)*x)",
+       "coeff": -1
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 1,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 16103106,
+     "oracleQueries": 0,
+     "wallMs": 8701.461,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 192,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 139,
+     "scannedCandidates": 512,
+     "signatureEvaluations": 18432,
+     "selectionComparisons": 6537251,
+     "memoryDeltaBytes": 17698816
+    },
+    "empty": {
+     "accepted": false,
+     "abstain": true,
+     "status": "empty_mode",
+     "program": null,
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 2,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.044,
+     "mode": -62
+    },
+    "supplied": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": {
+      "family": "quadratic",
+      "params": [
+       1,
+       -1,
+       -3,
+       -3,
+       -2
+      ]
+     },
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 5,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 1654884,
+     "oracleQueries": 0,
+     "wallMs": 103.159,
+     "exactFitCount": 0
+    },
+    "old_beam": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "((1+1)+z)",
+       "coeff": -1
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 8215005,
+     "oracleQueries": 0,
+     "wallMs": 3692.297,
+     "exactFitsInBeam": 1,
+     "exactFitsFoundAtDepth": 1,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": null,
+     "scanTruncations": null,
+     "maxScannedPerDepth": null,
+     "scannedCandidates": null,
+     "signatureEvaluations": null,
+     "selectionComparisons": null,
+     "memoryDeltaBytes": 0
+    },
+    "diverse_bounded": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "((1+1)+z)",
+       "coeff": -1
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 8256261,
+     "oracleQueries": 0,
+     "wallMs": 3948.816,
+     "exactFitsInBeam": 1,
+     "exactFitsFoundAtDepth": 1,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 954,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 998,
+     "scannedCandidates": 1146,
+     "signatureEvaluations": 41256,
+     "selectionComparisons": 3279227,
+     "memoryDeltaBytes": 0
+    },
+    "diverse_uncapped": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "((1+1)+z)",
+       "coeff": -1
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 8256261,
+     "oracleQueries": 0,
+     "wallMs": 3504.98,
+     "exactFitsInBeam": 1,
+     "exactFitsFoundAtDepth": 1,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 954,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 998,
+     "scannedCandidates": 1146,
+     "signatureEvaluations": 41256,
+     "selectionComparisons": 3279227,
+     "memoryDeltaBytes": 18989056
+    },
+    "wrong_lib_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(max(x,z)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(min(1,z)+z)",
+       "coeff": -2
+      },
+      {
+       "render": "abs((abs(x)+z))",
+       "coeff": 2
+      },
+      {
+       "render": "x",
+       "coeff": -2
+      },
+      {
+       "render": "z",
+       "coeff": -2
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 10,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 642906,
+     "oracleQueries": 0,
+     "wallMs": 80.748,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": 1809,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 823,
+     "scannedCandidates": 2086,
+     "signatureEvaluations": 75096,
+     "selectionComparisons": 68947,
+     "memoryDeltaBytes": 0
+    },
+    "random_lib_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "abs((1+x))",
+       "coeff": 2
+      },
+      {
+       "render": "max((x-z),x)",
+       "coeff": -2
+      },
+      {
+       "render": "max(1,max(x,z))",
+       "coeff": -2
+      },
+      {
+       "render": "x",
+       "coeff": -2
+      },
+      {
+       "render": "z",
+       "coeff": -2
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 5,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 664074,
+     "oracleQueries": 0,
+     "wallMs": 79.039,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": 2451,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 838,
+     "scannedCandidates": 2728,
+     "signatureEvaluations": 98208,
+     "selectionComparisons": 66173,
+     "memoryDeltaBytes": 0
+    },
+    "reuse_canonical": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "1",
+       "coeff": -2
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": -2
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      },
+      {
+       "render": "z",
+       "coeff": -1
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 486070,
+     "oracleQueries": 0,
+     "wallMs": 56.334,
+     "exactFitsInBeam": 1,
+     "exactFitsFoundAtDepth": 1,
+     "librarySize": 11,
+     "structuralRecovery": true,
+     "capSkips": null,
+     "scanTruncations": null,
+     "maxScannedPerDepth": null,
+     "scannedCandidates": null,
+     "signatureEvaluations": null,
+     "selectionComparisons": null,
+     "memoryDeltaBytes": 0
+    },
+    "retrieval": {
+     "accepted": false,
+     "abstain": true,
+     "status": "retrieval",
+     "program": null,
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 39,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.044
+    }
+   },
+   "certificate": {
+    "matchingPrograms": 0,
+    "programsEnumerated": 45969,
+    "evaluations": 1692880,
+    "minMaxAbsDiff": 420
+   },
+   "beamDiverged": true,
+   "capSkipTask": true,
+   "replicaOldMatchesFrozen": true
+  },
+  {
+   "id": "disc-maxmin_square-1",
+   "subtest": "discovery",
+   "group": "discovery",
+   "family": "maxmin_square",
+   "index": 1,
+   "seedKind": "disc-maxmin_square",
+   "seed": 333120182,
+   "params": [
+    -1,
+    2,
+    0,
+    -3,
+    -1
+   ],
+   "truthTerms": [
+    {
+     "render": "sq(max(x,z))",
+     "coeff": -1
+    },
+    {
+     "render": "sq(min(x,z))",
+     "coeff": 2
+    },
+    {
+     "render": "z",
+     "coeff": -3
+    },
+    {
+     "render": "1",
+     "coeff": -1
+    }
+   ],
+   "excludedDraws": 0,
+   "arms": {
+    "shuffled_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(abs(z)-abs(x))",
+       "coeff": -1
+      },
+      {
+       "render": "(max(1,z)-1)",
+       "coeff": -1
+      },
+      {
+       "render": "(min(1,x)*x)",
+       "coeff": 1
+      },
+      {
+       "render": "max((x-z),1)",
+       "coeff": 2
+      },
+      {
+       "render": "sq((1-abs(z)))",
+       "coeff": -1
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 10,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 16167258,
+     "oracleQueries": 0,
+     "wallMs": 8458.157,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 1992,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 601,
+     "scannedCandidates": 2312,
+     "signatureEvaluations": 83232,
+     "selectionComparisons": 6544712,
+     "memoryDeltaBytes": 0
+    },
+    "empty": {
+     "accepted": false,
+     "abstain": true,
+     "status": "empty_mode",
+     "program": null,
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 6,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.039,
+     "mode": -5
+    },
+    "supplied": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": {
+      "family": "quadratic",
+      "params": [
+       1,
+       0,
+       -3,
+       -3,
+       -4
+      ]
+     },
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 6,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 1654884,
+     "oracleQueries": 0,
+     "wallMs": 66.857,
+     "exactFitCount": 0
+    },
+    "old_beam": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "((1+1)+z)",
+       "coeff": -1
+      },
+      {
+       "render": "((z+z)-1)",
+       "coeff": -1
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": -1
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 12166098,
+     "oracleQueries": 0,
+     "wallMs": 5997.663,
+     "exactFitsInBeam": 24,
+     "exactFitsFoundAtDepth": 24,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": null,
+     "scanTruncations": null,
+     "maxScannedPerDepth": null,
+     "scannedCandidates": null,
+     "signatureEvaluations": null,
+     "selectionComparisons": null,
+     "memoryDeltaBytes": 0
+    },
+    "diverse_bounded": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "((1+1)+z)",
+       "coeff": -1
+      },
+      {
+       "render": "((z+z)-1)",
+       "coeff": -1
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": -1
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 12205358,
+     "oracleQueries": 0,
+     "wallMs": 5911.545,
+     "exactFitsInBeam": 23,
+     "exactFitsFoundAtDepth": 23,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 848,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 880,
+     "scannedCandidates": 1104,
+     "signatureEvaluations": 39744,
+     "selectionComparisons": 4937885,
+     "memoryDeltaBytes": 2134016
+    },
+    "diverse_uncapped": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "((1+1)+z)",
+       "coeff": -1
+      },
+      {
+       "render": "((z+z)-1)",
+       "coeff": -1
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": -1
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 12205358,
+     "oracleQueries": 0,
+     "wallMs": 5620.223,
+     "exactFitsInBeam": 23,
+     "exactFitsFoundAtDepth": 23,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 848,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 880,
+     "scannedCandidates": 1104,
+     "signatureEvaluations": 39744,
+     "selectionComparisons": 4937885,
+     "memoryDeltaBytes": 5718016
+    },
+    "wrong_lib_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(max(x,z)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(min(1,z)+z)",
+       "coeff": -2
+      },
+      {
+       "render": "1",
+       "coeff": -1
+      },
+      {
+       "render": "min(sq(x),sq(z))",
+       "coeff": 2
+      },
+      {
+       "render": "x",
+       "coeff": -2
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 11,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 599742,
+     "oracleQueries": 0,
+     "wallMs": 75.38,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": 728,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 433,
+     "scannedCandidates": 1007,
+     "signatureEvaluations": 36252,
+     "selectionComparisons": 67597,
+     "memoryDeltaBytes": 0
+    },
+    "random_lib_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "((1-1)-1)",
+       "coeff": -2
+      },
+      {
+       "render": "(abs(z)+sq(z))",
+       "coeff": 1
+      },
+      {
+       "render": "max(1,max(x,z))",
+       "coeff": -2
+      },
+      {
+       "render": "x",
+       "coeff": -2
+      },
+      {
+       "render": "z",
+       "coeff": -2
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 31,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 646146,
+     "oracleQueries": 0,
+     "wallMs": 233.409,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": 1961,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 656,
+     "scannedCandidates": 2242,
+     "signatureEvaluations": 80712,
+     "selectionComparisons": 65513,
+     "memoryDeltaBytes": 0
+    },
+    "reuse_canonical": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "1",
+       "coeff": -1
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": -1
+      },
+      {
+       "render": "sq(min(x,z))",
+       "coeff": 2
+      },
+      {
+       "render": "x",
+       "coeff": -1
+      },
+      {
+       "render": "z",
+       "coeff": -2
+      }
+     ],
+     "heldoutCorrect": 2,
+     "heldoutTotal": 40,
+     "gridMatches": 31,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": 0,
+     "evaluations": 549234,
+     "oracleQueries": 0,
+     "wallMs": 110.534,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": null,
+     "scanTruncations": null,
+     "maxScannedPerDepth": null,
+     "scannedCandidates": null,
+     "signatureEvaluations": null,
+     "selectionComparisons": null,
+     "memoryDeltaBytes": 0
+    },
+    "retrieval": {
+     "accepted": false,
+     "abstain": true,
+     "status": "retrieval",
+     "program": null,
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 39,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.04
+    }
+   },
+   "certificate": {
+    "matchingPrograms": 0,
+    "programsEnumerated": 45969,
+    "evaluations": 2026183,
+    "minMaxAbsDiff": 399
+   },
+   "beamDiverged": true,
+   "capSkipTask": true,
+   "replicaOldMatchesFrozen": true
+  },
+  {
+   "id": "disc-quartic_interaction-0",
+   "subtest": "discovery",
+   "group": "discovery",
+   "family": "quartic_interaction",
+   "index": 0,
+   "seedKind": "disc-quartic_interaction",
+   "seed": 789376807,
+   "params": [
+    2,
+    1,
+    -3,
+    -3,
+    -3
+   ],
+   "truthTerms": [
+    {
+     "render": "sq((x*z))",
+     "coeff": 2
+    },
+    {
+     "render": "(x*z)",
+     "coeff": 1
+    },
+    {
+     "render": "x",
+     "coeff": -3
+    },
+    {
+     "render": "z",
+     "coeff": -3
+    },
+    {
+     "render": "1",
+     "coeff": -3
+    }
+   ],
+   "excludedDraws": 0,
+   "arms": {
+    "shuffled_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(sq(x)*x)",
+       "coeff": -1
+      },
+      {
+       "render": "(sq(z)*x)",
+       "coeff": 2
+      },
+      {
+       "render": "sq((x+x))",
+       "coeff": 2
+      },
+      {
+       "render": "sq((x+z))",
+       "coeff": 2
+      },
+      {
+       "render": "sq(min(abs(z),x))",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 0,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 16412418,
+     "oracleQueries": 0,
+     "wallMs": 7954.361,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 8816,
+     "scanTruncations": 3,
+     "maxScannedPerDepth": 2048,
+     "scannedCandidates": 9092,
+     "signatureEvaluations": 327312,
+     "selectionComparisons": 6219770,
+     "memoryDeltaBytes": 0
+    },
+    "empty": {
+     "accepted": false,
+     "abstain": true,
+     "status": "empty_mode",
+     "program": null,
+     "heldoutCorrect": 1,
+     "heldoutTotal": 40,
+     "gridMatches": 6,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.025,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.06,
+     "mode": 30
+    },
+    "supplied": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": {
+      "family": "quadratic",
+      "params": [
+       2,
+       2,
+       -3,
+       2,
+       5
+      ]
+     },
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 2,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 1654884,
+     "oracleQueries": 0,
+     "wallMs": 66.502,
+     "exactFitCount": 0
+    },
+    "old_beam": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "((1+x)+z)",
+       "coeff": -2
+      },
+      {
+       "render": "((1-x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(1+x)",
+       "coeff": -1
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 12157386,
+     "oracleQueries": 0,
+     "wallMs": 5724.532,
+     "exactFitsInBeam": 6,
+     "exactFitsFoundAtDepth": 6,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": null,
+     "scanTruncations": null,
+     "maxScannedPerDepth": null,
+     "scannedCandidates": null,
+     "signatureEvaluations": null,
+     "selectionComparisons": null,
+     "memoryDeltaBytes": 7299072
+    },
+    "diverse_bounded": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "((1+x)+z)",
+       "coeff": -2
+      },
+      {
+       "render": "((1-x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(1+x)",
+       "coeff": -1
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 12184638,
+     "oracleQueries": 0,
+     "wallMs": 5863.292,
+     "exactFitsInBeam": 6,
+     "exactFitsFoundAtDepth": 6,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 501,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 484,
+     "scannedCandidates": 757,
+     "signatureEvaluations": 27252,
+     "selectionComparisons": 4752261,
+     "memoryDeltaBytes": 143360
+    },
+    "diverse_uncapped": {
+     "accepted": true,
+     "abstain": false,
+     "status": "exact",
+     "program": [
+      {
+       "render": "((1+x)+z)",
+       "coeff": -2
+      },
+      {
+       "render": "((1-x)*z)",
+       "coeff": -1
+      },
+      {
+       "render": "(1+x)",
+       "coeff": -1
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 40,
+     "heldoutTotal": 40,
+     "gridMatches": 961,
+     "solved": true,
+     "falseAcceptance": false,
+     "excessOverMode": 0.95,
+     "evaluations": 12184638,
+     "oracleQueries": 0,
+     "wallMs": 5379.917,
+     "exactFitsInBeam": 6,
+     "exactFitsFoundAtDepth": 6,
+     "librarySize": 429,
+     "structuralRecovery": false,
+     "capSkips": 501,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 484,
+     "scannedCandidates": 757,
+     "signatureEvaluations": 27252,
+     "selectionComparisons": 4752261,
+     "memoryDeltaBytes": 8585216
+    },
+    "wrong_lib_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(max(x,z)*z)",
+       "coeff": 2
+      },
+      {
+       "render": "max((z-x),x)",
+       "coeff": -2
+      },
+      {
+       "render": "min(sq(x),sq(z))",
+       "coeff": 2
+      },
+      {
+       "render": "sq((1+sq(x)))",
+       "coeff": 1
+      },
+      {
+       "render": "sq((1+x))",
+       "coeff": -2
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 1,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 756810,
+     "oracleQueries": 0,
+     "wallMs": 78.655,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": 5109,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 1479,
+     "scannedCandidates": 5382,
+     "signatureEvaluations": 193752,
+     "selectionComparisons": 52693,
+     "memoryDeltaBytes": 0
+    },
+    "random_lib_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(abs(z)+sq(z))",
+       "coeff": 2
+      },
+      {
+       "render": "1",
+       "coeff": -5
+      },
+      {
+       "render": "abs((1+x))",
+       "coeff": -2
+      },
+      {
+       "render": "max(sq(z),x)",
+       "coeff": 2
+      },
+      {
+       "render": "sq(sq(x))",
+       "coeff": 1
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 4,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 752130,
+     "oracleQueries": 0,
+     "wallMs": 76.579,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": 5169,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 1537,
+     "scannedCandidates": 5438,
+     "signatureEvaluations": 195768,
+     "selectionComparisons": 51629,
+     "memoryDeltaBytes": 0
+    },
+    "reuse_canonical": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(x*z)",
+       "coeff": 1
+      },
+      {
+       "render": "1",
+       "coeff": -3
+      },
+      {
+       "render": "sq((x*z))",
+       "coeff": 2
+      },
+      {
+       "render": "x",
+       "coeff": -2
+      },
+      {
+       "render": "z",
+       "coeff": -2
+      }
+     ],
+     "heldoutCorrect": 1,
+     "heldoutTotal": 40,
+     "gridMatches": 31,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.025,
+     "evaluations": 555498,
+     "oracleQueries": 0,
+     "wallMs": 169.172,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": false,
+     "capSkips": null,
+     "scanTruncations": null,
+     "maxScannedPerDepth": null,
+     "scannedCandidates": null,
+     "signatureEvaluations": null,
+     "selectionComparisons": null,
+     "memoryDeltaBytes": 372736
+    },
+    "retrieval": {
+     "accepted": false,
+     "abstain": true,
+     "status": "retrieval",
+     "program": null,
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 40,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.048
+    }
+   },
+   "certificate": {
+    "matchingPrograms": 0,
+    "programsEnumerated": 45969,
+    "evaluations": 166629,
+    "minMaxAbsDiff": 100567
+   }
+  },
+  {
+   "id": "disc-step_select-0",
+   "subtest": "discovery",
+   "group": "step_guard",
+   "family": "step_select",
+   "index": 0,
+   "seedKind": "disc-step_select",
+   "seed": 1384251437,
+   "params": [
+    2,
+    3,
+    2,
+    2
+   ],
+   "truthTerms": null,
+   "excludedDraws": 0,
+   "arms": {
+    "shuffled_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(1-max(1,z))",
+       "coeff": 2
+      },
+      {
+       "render": "(max(1,z)-1)",
+       "coeff": -2
+      },
+      {
+       "render": "abs(min(sq(x),z))",
+       "coeff": 2
+      },
+      {
+       "render": "min(1,abs(x))",
+       "coeff": -2
+      },
+      {
+       "render": "min(abs(x),abs(z))",
+       "coeff": 1
+      }
+     ],
+     "heldoutCorrect": 0,
+     "heldoutTotal": 40,
+     "gridMatches": 11,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.075,
+     "evaluations": 16107246,
+     "oracleQueries": 0,
+     "wallMs": 8580.346,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": null,
+     "capSkips": 295,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 145,
+     "scannedCandidates": 615,
+     "signatureEvaluations": 22140,
+     "selectionComparisons": 6596406,
+     "memoryDeltaBytes": 0
+    },
+    "empty": {
+     "accepted": false,
+     "abstain": true,
+     "status": "empty_mode",
+     "program": null,
+     "heldoutCorrect": 2,
+     "heldoutTotal": 40,
+     "gridMatches": 20,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.025,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.038,
+     "mode": -2
+    },
+    "supplied": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": {
+      "family": "gated",
+      "params": [
+       2,
+       3,
+       2,
+       2
+      ]
+     },
+     "heldoutCorrect": 31,
+     "heldoutTotal": 40,
+     "gridMatches": 886,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": 0.7,
+     "evaluations": 1654884,
+     "oracleQueries": 0,
+     "wallMs": 68.677,
+     "exactFitCount": 0
+    },
+    "old_beam": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(1-max(1,z))",
+       "coeff": -1
+      },
+      {
+       "render": "(max(1,z)-1)",
+       "coeff": -1
+      },
+      {
+       "render": "(min(1,x)+z)",
+       "coeff": 2
+      },
+      {
+       "render": "max((1-1),z)",
+       "coeff": 1
+      },
+      {
+       "render": "max(1,x)",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 23,
+     "heldoutTotal": 40,
+     "gridMatches": 736,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": 0.5,
+     "evaluations": 16081650,
+     "oracleQueries": 0,
+     "wallMs": 7655.893,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": null,
+     "capSkips": null,
+     "scanTruncations": null,
+     "maxScannedPerDepth": null,
+     "scannedCandidates": null,
+     "signatureEvaluations": null,
+     "selectionComparisons": null,
+     "memoryDeltaBytes": 0
+    },
+    "diverse_bounded": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(1-max(1,z))",
+       "coeff": 1
+      },
+      {
+       "render": "(max(1,z)-1)",
+       "coeff": -1
+      },
+      {
+       "render": "(min(1,x)+z)",
+       "coeff": 2
+      },
+      {
+       "render": "max((1-1),z)",
+       "coeff": 1
+      },
+      {
+       "render": "max(1,max(x,z))",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 23,
+     "heldoutTotal": 40,
+     "gridMatches": 659,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": 0.5,
+     "evaluations": 16105662,
+     "oracleQueries": 0,
+     "wallMs": 8583.858,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 429,
+     "structuralRecovery": null,
+     "capSkips": 287,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 179,
+     "scannedCandidates": 607,
+     "signatureEvaluations": 21852,
+     "selectionComparisons": 6537050,
+     "memoryDeltaBytes": 8622080
+    },
+    "wrong_lib_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(min(1,z)+z)",
+       "coeff": 1
+      },
+      {
+       "render": "1",
+       "coeff": 2
+      },
+      {
+       "render": "min(sq(x),z)",
+       "coeff": -1
+      },
+      {
+       "render": "x",
+       "coeff": 2
+      },
+      {
+       "render": "z",
+       "coeff": 1
+      }
+     ],
+     "heldoutCorrect": 16,
+     "heldoutTotal": 40,
+     "gridMatches": 407,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": 0.325,
+     "evaluations": 562626,
+     "oracleQueries": 0,
+     "wallMs": 80.049,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": null,
+     "capSkips": 57,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 113,
+     "scannedCandidates": 360,
+     "signatureEvaluations": 12960,
+     "selectionComparisons": 66455,
+     "memoryDeltaBytes": 0
+    },
+    "random_lib_diverse": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "1",
+       "coeff": 3
+      },
+      {
+       "render": "abs((1+x))",
+       "coeff": -1
+      },
+      {
+       "render": "max(1,max(x,z))",
+       "coeff": 1
+      },
+      {
+       "render": "x",
+       "coeff": 2
+      },
+      {
+       "render": "z",
+       "coeff": 2
+      }
+     ],
+     "heldoutCorrect": 21,
+     "heldoutTotal": 40,
+     "gridMatches": 416,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": 0.45,
+     "evaluations": 571050,
+     "oracleQueries": 0,
+     "wallMs": 77.359,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": null,
+     "capSkips": 106,
+     "scanTruncations": 0,
+     "maxScannedPerDepth": 156,
+     "scannedCandidates": 408,
+     "signatureEvaluations": 14688,
+     "selectionComparisons": 63255,
+     "memoryDeltaBytes": 0
+    },
+    "reuse_canonical": {
+     "accepted": false,
+     "abstain": true,
+     "status": "no_exact_fit",
+     "program": [
+      {
+       "render": "(abs(x)*z)",
+       "coeff": 1
+      },
+      {
+       "render": "1",
+       "coeff": -4
+      },
+      {
+       "render": "sq(max(x,z))",
+       "coeff": 1
+      },
+      {
+       "render": "x",
+       "coeff": 1
+      },
+      {
+       "render": "z",
+       "coeff": -1
+      }
+     ],
+     "heldoutCorrect": 1,
+     "heldoutTotal": 40,
+     "gridMatches": 40,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.05,
+     "evaluations": 538866,
+     "oracleQueries": 0,
+     "wallMs": 73.531,
+     "exactFitsInBeam": 0,
+     "exactFitsFoundAtDepth": 0,
+     "librarySize": 11,
+     "structuralRecovery": null,
+     "capSkips": null,
+     "scanTruncations": null,
+     "maxScannedPerDepth": null,
+     "scannedCandidates": null,
+     "signatureEvaluations": null,
+     "selectionComparisons": null,
+     "memoryDeltaBytes": 0
+    },
+    "retrieval": {
+     "accepted": false,
+     "abstain": true,
+     "status": "retrieval",
+     "program": null,
+     "heldoutCorrect": 2,
+     "heldoutTotal": 40,
+     "gridMatches": 53,
+     "solved": false,
+     "falseAcceptance": false,
+     "excessOverMode": -0.025,
+     "evaluations": 36,
+     "oracleQueries": 0,
+     "wallMs": 0.038
+    }
+   },
+   "certificate": {
+    "matchingPrograms": 0,
+    "programsEnumerated": 45969,
+    "evaluations": 1459182,
+    "minMaxAbsDiff": 8
+   }
+  }
+ ],
+ "finishedAt": "2026-12-24T16:15:27.007Z",
+ "wallMs": 170226.9,
+ "peakRssBytes": 653893632
+}
