@@ -1,0 +1,272 @@
+tasks 96 domain wora-discovery-replication-v1 smoke false
+design discovery:discovery:cubic_mixed: {"n":12,"excludedDegenerateDraws":0,"distinctParams":12,"firstParamDistribution":{"1":1,"2":3,"-2":5,"-1":3},"meanHeldoutModeShare":0.0479}
+design discovery:discovery:abs_bilinear: {"n":24,"excludedDegenerateDraws":0,"distinctParams":24,"firstParamDistribution":{"1":5,"2":7,"-2":5,"-1":7},"meanHeldoutModeShare":0.075}
+design discovery:discovery:maxmin_square: {"n":24,"excludedDegenerateDraws":0,"distinctParams":24,"firstParamDistribution":{"1":5,"2":7,"-1":5,"-2":7},"meanHeldoutModeShare":0.0563}
+design discovery:discovery:quartic_interaction: {"n":12,"excludedDegenerateDraws":0,"distinctParams":12,"firstParamDistribution":{"1":3,"2":4,"-2":1,"-1":4},"meanHeldoutModeShare":0.0646}
+design discovery:step_guard:step_select: {"n":24,"excludedDegenerateDraws":0,"distinctParams":23,"firstParamDistribution":{"1":1,"2":8,"3":3,"-2":7,"-1":3,"-3":2},"meanHeldoutModeShare":0.1104}
+wrong library {"renders":["(1-abs(x))","(max(1,x)+z)","(sq(sq(z))+z)","1","abs((abs(x)+z))","abs((x+z))","max(1,z)","sq((1+x))","sq(max(1,z))","x","z"],"action":"pad","acquisitionStatus":"no_exact_fit"} constructionEvals 16084242
+random library ["(1+sq(sq(x)))","(max(x,z)+x)","(x-abs(z))","1","max((x+z),1)","max((z-1),1)","max(sq(x),z)","min((z-x),1)","min(sq(sq(z)),x)","x","z"]
+certificates done evals 512928857
+gate-arms disc-cubic_mixed-0 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-cubic_mixed-1 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-cubic_mixed-2 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-cubic_mixed-3 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-cubic_mixed-4 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-cubic_mixed-5 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-cubic_mixed-6 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-cubic_mixed-7 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-cubic_mixed-8 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-cubic_mixed-9 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-cubic_mixed-10 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-cubic_mixed-11 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-0 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-1 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-2 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-3 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-4 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-5 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-6 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-7 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-8 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-9 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-10 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-11 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-12 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-13 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-14 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-15 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-16 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-17 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-18 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-19 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-20 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-21 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-22 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-23 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-0 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-1 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-2 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-3 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-4 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-5 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-6 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-7 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-8 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-9 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-10 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-11 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-12 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-13 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-14 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-15 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-16 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-17 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-18 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-19 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-20 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-21 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-22 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-23 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-0 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-1 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-2 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-3 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-4 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-5 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-6 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-7 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-8 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-9 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-10 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-quartic_interaction-11 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-0 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-1 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-2 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-3 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-4 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-5 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-6 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-7 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-8 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-9 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-10 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-11 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-12 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-13 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-14 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-15 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-16 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-17 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-18 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-19 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-20 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-21 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-22 shuffled_diverse solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-23 shuffled_diverse solved=false fa=false status=no_exact_fit
+GATE G1 {"oogCertificatesPass":96,"oogN":96,"pass":true}
+GATE G2 {"overlap":0,"exactKeyHits":0,"probeViolations":0,"constantTraining":0,"shufflePermutationFailures":0,"seedAuditOk":true,"derivedSeeds":192,"pass":true}
+GATE G3 pass=true discExcess=-0.050781
+GATE G3 discovery:discovery:cubic_mixed {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.039583,"suppliedSolved":0,"suppliedAccepted":0,"n":12}
+GATE G3 discovery:discovery:abs_bilinear {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.046875,"suppliedSolved":0,"suppliedAccepted":0,"n":24}
+GATE G3 discovery:discovery:maxmin_square {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.042708,"suppliedSolved":0,"suppliedAccepted":0,"n":24}
+GATE G3 discovery:discovery:quartic_interaction {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.039583,"suppliedSolved":0,"suppliedAccepted":0,"n":12}
+GATE G3 discovery:step_guard:step_select {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.073958,"suppliedSolved":0,"suppliedAccepted":0,"n":24}
+claim disc-cubic_mixed-0 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-cubic_mixed-1 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-cubic_mixed-2 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-cubic_mixed-3 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-cubic_mixed-4 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-cubic_mixed-5 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-cubic_mixed-6 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-cubic_mixed-7 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-cubic_mixed-8 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-cubic_mixed-9 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-cubic_mixed-10 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-cubic_mixed-11 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-0 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-abs_bilinear-1 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-2 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-abs_bilinear-3 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-4 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-5 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-abs_bilinear-6 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-7 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-abs_bilinear-8 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-9 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-10 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-11 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-abs_bilinear-12 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-13 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-abs_bilinear-14 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-abs_bilinear-15 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-abs_bilinear-16 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-abs_bilinear-17 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-abs_bilinear-18 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-abs_bilinear-19 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-20 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-21 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-22 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-abs_bilinear-23 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-maxmin_square-0 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=true
+claim disc-maxmin_square-1 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=true
+claim disc-maxmin_square-2 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-3 old_beam solved=false diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-4 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-5 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-6 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-7 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-8 old_beam solved=false diverse_bounded solved=false status=ambiguous_exact_fits uncapped=false diverged=true
+claim disc-maxmin_square-9 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-10 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-11 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-12 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-13 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=true
+claim disc-maxmin_square-14 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-15 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-16 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=true
+claim disc-maxmin_square-17 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-18 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=true
+claim disc-maxmin_square-19 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=true
+claim disc-maxmin_square-20 old_beam solved=false diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-21 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-22 old_beam solved=false diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-maxmin_square-23 old_beam solved=false diverse_bounded solved=true status=exact uncapped=true diverged=true
+claim disc-quartic_interaction-0 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-quartic_interaction-1 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-quartic_interaction-2 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-quartic_interaction-3 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=false diverged=-
+claim disc-quartic_interaction-4 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-quartic_interaction-5 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-quartic_interaction-6 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-quartic_interaction-7 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-quartic_interaction-8 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-quartic_interaction-9 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-quartic_interaction-10 old_beam solved=true diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-quartic_interaction-11 old_beam solved=false diverse_bounded solved=true status=exact uncapped=true diverged=-
+claim disc-step_select-0 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-1 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-2 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-3 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-4 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-5 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-6 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-7 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-8 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-9 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-10 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-11 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-12 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-13 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-14 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-15 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-16 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-17 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-18 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-19 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-20 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-21 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-22 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+claim disc-step_select-23 old_beam solved=false diverse_bounded solved=false status=no_exact_fit uncapped=- diverged=-
+GATE G4 {"maxDiscoveryEvaluations":16437150,"discoveryCap":20000000,"maxDiscoveryWallMs":9399.4,"discoveryWallCapMs":120000,"maxOracleQueries":0,"oracleCap":0,"totalCountedEvaluations":6311962337,"envelope":7000000000,"scanBound":2048,"shuffledBudgetExhausted":0,"shuffledN":96,"boundedScanTruncationTasks":0,"capsBind":{"discovery":false,"oracle":false},"pass":true}
+GATE G5 {"maxminBeamDiverged":24,"maxminDivergedMin":8,"maxminCapSkipTasks":24,"maxminCapSkipMin":8,"maxminOldAbstentions":11,"maxminOldAbstentionMin":4,"replicaOldMatchesFrozen":24,"maxminN":24,"discoveryExercised":true}
+CRITERIA discovery {"diverseMaxminSolved":17,"oldMaxminSolved":13,"diverseMaxminFA":0,"guard":{"cubic_mixed":{"solved":12,"n":12,"falseAcceptance":0,"floor":6},"abs_bilinear":{"solved":13,"n":24,"falseAcceptance":0,"floor":12},"quartic_interaction":{"solved":11,"n":12,"falseAcceptance":0,"floor":6}},"diversePooledSolved":53,"diversePooledN":72,"diversePooledFloor":45,"oldPooledSolved":48,"diversePooledFA":0,"stepGuardFA":0,"stepGuardSuccess":24,"stepGuardN":24,"floorsOk":true,"improvementOk":true,"oldAlreadyPasses":true,"pass":true,"label":"PARTIALLY VERIFIED scoped (bounded-scan residual-signature-diverse beam retention, designer discovery families, clean examples, fresh-seed replication)"}
+ARM discovery discovery:cubic_mixed shuffled_diverse: solved 0/12 accepted 0 FA 0 heldout 0/480 evals 196242012 oracle 0 wallMs 104296.4
+ARM discovery discovery:cubic_mixed empty: solved 0/12 accepted 0 FA 0 heldout 4/480 evals 432 oracle 0 wallMs 0.6
+ARM discovery discovery:cubic_mixed supplied: solved 0/12 accepted 0 FA 0 heldout 12/480 evals 19858608 oracle 0 wallMs 829.3
+ARM discovery discovery:cubic_mixed old_beam: solved 12/12 accepted 12 FA 0 heldout 480/480 evals 138037992 oracle 0 wallMs 71138.1
+ARM discovery discovery:cubic_mixed diverse_bounded: solved 12/12 accepted 12 FA 0 heldout 480/480 evals 138890924 oracle 0 wallMs 69674.6
+ARM discovery discovery:cubic_mixed diverse_uncapped: solved 12/12 accepted 12 FA 0 heldout 480/480 evals 138890924 oracle 0 wallMs 69556.4
+ARM discovery discovery:cubic_mixed wrong_lib_diverse: solved 0/12 accepted 0 FA 0 heldout 3/480 evals 8749332 oracle 0 wallMs 1199
+ARM discovery discovery:cubic_mixed random_lib_diverse: solved 0/12 accepted 0 FA 0 heldout 3/480 evals 8762256 oracle 0 wallMs 1205.8
+ARM discovery discovery:cubic_mixed reuse_canonical: solved 6/12 accepted 6 FA 0 heldout 250/480 evals 6616205 oracle 0 wallMs 1070
+ARM discovery discovery:cubic_mixed retrieval: solved 0/12 accepted 0 FA 0 heldout 10/480 evals 432 oracle 0 wallMs 3
+ARM discovery discovery:abs_bilinear shuffled_diverse: solved 0/24 accepted 0 FA 0 heldout 14/960 evals 389047212 oracle 0 wallMs 208239.9
+ARM discovery discovery:abs_bilinear empty: solved 0/24 accepted 0 FA 0 heldout 27/960 evals 864 oracle 0 wallMs 1.2
+ARM discovery discovery:abs_bilinear supplied: solved 0/24 accepted 0 FA 0 heldout 36/960 evals 39717216 oracle 0 wallMs 1593
+ARM discovery discovery:abs_bilinear old_beam: solved 13/24 accepted 13 FA 0 heldout 595/960 evals 331108906 oracle 0 wallMs 171025.2
+ARM discovery discovery:abs_bilinear diverse_bounded: solved 13/24 accepted 13 FA 0 heldout 600/960 evals 331568010 oracle 0 wallMs 170746.7
+ARM discovery discovery:abs_bilinear diverse_uncapped: solved 13/24 accepted 13 FA 0 heldout 600/960 evals 331568010 oracle 0 wallMs 172397.1
+ARM discovery discovery:abs_bilinear wrong_lib_diverse: solved 0/24 accepted 0 FA 0 heldout 16/960 evals 14119812 oracle 0 wallMs 2194.7
+ARM discovery discovery:abs_bilinear random_lib_diverse: solved 0/24 accepted 0 FA 0 heldout 12/960 evals 14314392 oracle 0 wallMs 2279.6
+ARM discovery discovery:abs_bilinear reuse_canonical: solved 15/24 accepted 15 FA 0 heldout 612/960 evals 12748101 oracle 0 wallMs 1772.7
+ARM discovery discovery:abs_bilinear retrieval: solved 0/24 accepted 0 FA 0 heldout 25/960 evals 864 oracle 0 wallMs 1.6
+ARM discovery discovery:maxmin_square shuffled_diverse: solved 0/24 accepted 0 FA 0 heldout 1/960 evals 387424224 oracle 0 wallMs 214226.2
+ARM discovery discovery:maxmin_square empty: solved 0/24 accepted 0 FA 0 heldout 13/960 evals 864 oracle 0 wallMs 1.2
+ARM discovery discovery:maxmin_square supplied: solved 0/24 accepted 0 FA 0 heldout 139/960 evals 39717216 oracle 0 wallMs 1614.7
+ARM discovery discovery:maxmin_square old_beam: solved 13/24 accepted 13 FA 0 heldout 564/960 evals 331070632 oracle 0 wallMs 173264.1
+ARM discovery discovery:maxmin_square diverse_bounded: solved 17/24 accepted 17 FA 0 heldout 776/960 evals 312025806 oracle 0 wallMs 163827.2
+ARM discovery discovery:maxmin_square diverse_uncapped: solved 17/24 accepted 17 FA 0 heldout 776/960 evals 312025806 oracle 0 wallMs 163466.4
+ARM discovery discovery:maxmin_square wrong_lib_diverse: solved 0/24 accepted 0 FA 0 heldout 14/960 evals 14577660 oracle 0 wallMs 2074.2
+ARM discovery discovery:maxmin_square random_lib_diverse: solved 0/24 accepted 0 FA 0 heldout 9/960 evals 14861988 oracle 0 wallMs 2165.2
+ARM discovery discovery:maxmin_square reuse_canonical: solved 12/24 accepted 12 FA 0 heldout 486/960 evals 12858727 oracle 0 wallMs 1688.6
+ARM discovery discovery:maxmin_square retrieval: solved 0/24 accepted 0 FA 0 heldout 15/960 evals 864 oracle 0 wallMs 1.4
+ARM discovery discovery:quartic_interaction shuffled_diverse: solved 0/12 accepted 0 FA 0 heldout 1/480 evals 196376436 oracle 0 wallMs 104996.7
+ARM discovery discovery:quartic_interaction empty: solved 0/12 accepted 0 FA 0 heldout 12/480 evals 432 oracle 0 wallMs 0.6
+ARM discovery discovery:quartic_interaction supplied: solved 0/12 accepted 0 FA 0 heldout 0/480 evals 19858608 oracle 0 wallMs 798.3
+ARM discovery discovery:quartic_interaction old_beam: solved 10/12 accepted 10 FA 0 heldout 405/480 evals 141964494 oracle 0 wallMs 68395.6
+ARM discovery discovery:quartic_interaction diverse_bounded: solved 11/12 accepted 11 FA 0 heldout 440/480 evals 142804897 oracle 0 wallMs 65857.1
+ARM discovery discovery:quartic_interaction diverse_uncapped: solved 11/12 accepted 11 FA 0 heldout 440/480 evals 142804897 oracle 0 wallMs 66893.3
+ARM discovery discovery:quartic_interaction wrong_lib_diverse: solved 0/12 accepted 0 FA 0 heldout 0/480 evals 9291204 oracle 0 wallMs 1006.3
+ARM discovery discovery:quartic_interaction random_lib_diverse: solved 0/12 accepted 0 FA 0 heldout 0/480 evals 9430668 oracle 0 wallMs 1035.3
+ARM discovery discovery:quartic_interaction reuse_canonical: solved 4/12 accepted 4 FA 0 heldout 186/480 evals 6311031 oracle 0 wallMs 794.9
+ARM discovery discovery:quartic_interaction retrieval: solved 0/12 accepted 0 FA 0 heldout 10/480 evals 432 oracle 0 wallMs 0.6
+ARM discovery step_guard:step_select shuffled_diverse: solved 0/24 accepted 0 FA 0 heldout 18/960 evals 386418852 oracle 0 wallMs 211291.4
+ARM discovery step_guard:step_select empty: solved 0/24 accepted 0 FA 0 heldout 35/960 evals 864 oracle 0 wallMs 1.2
+ARM discovery step_guard:step_select supplied: solved 0/24 accepted 0 FA 0 heldout 399/960 evals 39717216 oracle 0 wallMs 1700.4
+ARM discovery step_guard:step_select old_beam: solved 0/24 accepted 0 FA 0 heldout 403/960 evals 385921152 oracle 0 wallMs 202092.4
+ARM discovery step_guard:step_select diverse_bounded: solved 0/24 accepted 0 FA 0 heldout 434/960 evals 386294328 oracle 0 wallMs 207199.2
+ARM discovery step_guard:step_select wrong_lib_diverse: solved 0/24 accepted 0 FA 0 heldout 172/960 evals 13490280 oracle 0 wallMs 1940
+ARM discovery step_guard:step_select random_lib_diverse: solved 0/24 accepted 0 FA 0 heldout 220/960 evals 13476852 oracle 0 wallMs 2031.1
+ARM discovery step_guard:step_select reuse_canonical: solved 0/24 accepted 0 FA 0 heldout 79/960 evals 12908808 oracle 0 wallMs 1822.4
+ARM discovery step_guard:step_select retrieval: solved 0/24 accepted 0 FA 0 heldout 28/960 evals 864 oracle 0 wallMs 1.5
+ARM discovery pooled shuffled_diverse: solved 0/96 accepted 0 FA 0 heldout 34/3840 evals 1555508736 oracle 0 wallMs 843050.6
+ARM discovery pooled empty: solved 0/96 accepted 0 FA 0 heldout 91/3840 evals 3456 oracle 0 wallMs 4.8
+ARM discovery pooled supplied: solved 0/96 accepted 0 FA 0 heldout 586/3840 evals 158868864 oracle 0 wallMs 6535.6
+ARM discovery pooled old_beam: solved 48/96 accepted 48 FA 0 heldout 2447/3840 evals 1328103176 oracle 0 wallMs 685915.6
+ARM discovery pooled diverse_bounded: solved 53/96 accepted 53 FA 0 heldout 2730/3840 evals 1311583965 oracle 0 wallMs 677304.8
+ARM discovery pooled diverse_uncapped: solved 53/72 accepted 53 FA 0 heldout 2296/2880 evals 925289637 oracle 0 wallMs 472313.2
+ARM discovery pooled wrong_lib_diverse: solved 0/96 accepted 0 FA 0 heldout 205/3840 evals 60228288 oracle 0 wallMs 8414.2
+ARM discovery pooled random_lib_diverse: solved 0/96 accepted 0 FA 0 heldout 244/3840 evals 60846156 oracle 0 wallMs 8717
+ARM discovery pooled reuse_canonical: solved 37/96 accepted 37 FA 0 heldout 1613/3840 evals 51442872 oracle 0 wallMs 7148.5
+ARM discovery pooled retrieval: solved 0/96 accepted 0 FA 0 heldout 88/3840 evals 3456 oracle 0 wallMs 8.2
+wrote results.json wallMs 2913738.2 totalEvals 6311962337
