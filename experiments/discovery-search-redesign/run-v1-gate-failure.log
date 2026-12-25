@@ -1,0 +1,224 @@
+tasks 196 domain wora-discovery-search-redesign-v1 smoke false
+design discovery:discovery:cubic_mixed: {"n":12,"excludedDegenerateDraws":0,"distinctParams":12,"firstParamDistribution":{"1":4,"2":4,"-2":3,"-1":1},"meanHeldoutModeShare":0.05}
+design discovery:discovery:abs_bilinear: {"n":12,"excludedDegenerateDraws":0,"distinctParams":12,"firstParamDistribution":{"1":1,"2":1,"-2":8,"-1":2},"meanHeldoutModeShare":0.0812}
+design discovery:discovery:maxmin_square: {"n":24,"excludedDegenerateDraws":0,"distinctParams":24,"firstParamDistribution":{"1":5,"2":5,"-1":3,"-2":11},"meanHeldoutModeShare":0.0531}
+design discovery:discovery:quartic_interaction: {"n":12,"excludedDegenerateDraws":0,"distinctParams":12,"firstParamDistribution":{"2":3,"-2":5,"-1":4},"meanHeldoutModeShare":0.0438}
+design discovery:step_guard:step_select: {"n":24,"excludedDegenerateDraws":0,"distinctParams":24,"firstParamDistribution":{"1":5,"2":1,"3":5,"-1":3,"-2":9,"-3":1},"meanHeldoutModeShare":0.1146}
+design pipeline:step:step_select: {"n":48,"excludedDegenerateDraws":0,"distinctParams":46,"firstParamDistribution":{"1":11,"2":8,"3":7,"-1":5,"-3":8,"-2":9},"meanHeldoutModeShare":0.0755}
+design pipeline:g0:bilinear: {"n":16,"excludedDegenerateDraws":0,"distinctParams":16,"firstParamDistribution":{"1":4,"2":6,"-2":3,"-1":3},"meanHeldoutModeShare":0.0469}
+design pipeline:g0:modular: {"n":16,"excludedDegenerateDraws":0,"distinctParams":16,"firstParamDistribution":{"2":4,"3":2,"4":3,"-2":1,"-3":5,"-4":1},"meanHeldoutModeShare":0.1797}
+design pipeline:g0:gated: {"n":16,"excludedDegenerateDraws":0,"distinctParams":16,"firstParamDistribution":{"1":3,"2":2,"3":2,"-3":2,"-2":4,"-1":3},"meanHeldoutModeShare":0.1172}
+design pipeline:g0:quadratic: {"n":16,"excludedDegenerateDraws":0,"distinctParams":16,"firstParamDistribution":{"1":2,"2":3,"-1":6,"-2":5},"meanHeldoutModeShare":0.0453}
+wrong library {"renders":["((1+z)-x)","(max(1,z)*z)","(min(1,x)*z)","(min(1,z)*x)","(sq(x)-abs(z))","1","abs((abs(x)+z))","sq(max(sq(x),z))","sq(min(abs(z),x))","x","z"],"action":"pad","acquisitionStatus":"no_exact_fit"} constructionEvals 16084242
+random library ["((z+z)*z)","(1+sq(sq(z)))","(abs(x)-z)","(min(1,z)-1)","(sq(sq(x))-z)","1","min((z-1),1)","min(1,x)","sq((sq(x)+x))","x","z"]
+certificates done evals 761239054
+gate-arms disc-cubic_mixed-0 shuffled_diverse solved=false fa=false
+gate-arms disc-cubic_mixed-1 shuffled_diverse solved=false fa=false
+gate-arms disc-cubic_mixed-2 shuffled_diverse solved=false fa=false
+gate-arms disc-cubic_mixed-3 shuffled_diverse solved=false fa=false
+gate-arms disc-cubic_mixed-4 shuffled_diverse solved=false fa=false
+gate-arms disc-cubic_mixed-5 shuffled_diverse solved=false fa=false
+gate-arms disc-cubic_mixed-6 shuffled_diverse solved=false fa=false
+gate-arms disc-cubic_mixed-7 shuffled_diverse solved=false fa=false
+gate-arms disc-cubic_mixed-8 shuffled_diverse solved=false fa=false
+gate-arms disc-cubic_mixed-9 shuffled_diverse solved=false fa=false
+gate-arms disc-cubic_mixed-10 shuffled_diverse solved=false fa=false
+gate-arms disc-cubic_mixed-11 shuffled_diverse solved=false fa=false
+gate-arms disc-abs_bilinear-0 shuffled_diverse solved=false fa=false
+gate-arms disc-abs_bilinear-1 shuffled_diverse solved=false fa=false
+gate-arms disc-abs_bilinear-2 shuffled_diverse solved=false fa=false
+gate-arms disc-abs_bilinear-3 shuffled_diverse solved=false fa=false
+gate-arms disc-abs_bilinear-4 shuffled_diverse solved=false fa=false
+gate-arms disc-abs_bilinear-5 shuffled_diverse solved=false fa=false
+gate-arms disc-abs_bilinear-6 shuffled_diverse solved=false fa=false
+gate-arms disc-abs_bilinear-7 shuffled_diverse solved=false fa=false
+gate-arms disc-abs_bilinear-8 shuffled_diverse solved=false fa=false
+gate-arms disc-abs_bilinear-9 shuffled_diverse solved=false fa=false
+gate-arms disc-abs_bilinear-10 shuffled_diverse solved=false fa=false
+gate-arms disc-abs_bilinear-11 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-0 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-1 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-2 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-3 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-4 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-5 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-6 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-7 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-8 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-9 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-10 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-11 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-12 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-13 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-14 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-15 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-16 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-17 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-18 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-19 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-20 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-21 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-22 shuffled_diverse solved=false fa=false
+gate-arms disc-maxmin_square-23 shuffled_diverse solved=false fa=false
+gate-arms disc-quartic_interaction-0 shuffled_diverse solved=false fa=false
+gate-arms disc-quartic_interaction-1 shuffled_diverse solved=false fa=false
+gate-arms disc-quartic_interaction-2 shuffled_diverse solved=false fa=false
+gate-arms disc-quartic_interaction-3 shuffled_diverse solved=false fa=false
+gate-arms disc-quartic_interaction-4 shuffled_diverse solved=false fa=false
+gate-arms disc-quartic_interaction-5 shuffled_diverse solved=false fa=false
+gate-arms disc-quartic_interaction-6 shuffled_diverse solved=false fa=false
+gate-arms disc-quartic_interaction-7 shuffled_diverse solved=false fa=false
+gate-arms disc-quartic_interaction-8 shuffled_diverse solved=false fa=false
+gate-arms disc-quartic_interaction-9 shuffled_diverse solved=false fa=false
+gate-arms disc-quartic_interaction-10 shuffled_diverse solved=false fa=false
+gate-arms disc-quartic_interaction-11 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-0 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-1 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-2 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-3 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-4 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-5 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-6 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-7 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-8 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-9 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-10 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-11 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-12 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-13 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-14 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-15 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-16 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-17 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-18 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-19 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-20 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-21 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-22 shuffled_diverse solved=false fa=false
+gate-arms disc-step_select-23 shuffled_diverse solved=false fa=false
+gate-arms pipe-step_select-0 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-1 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-2 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-3 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-4 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-5 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-6 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-7 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-8 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-9 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-10 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-11 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-12 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-13 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-14 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-15 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-16 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-17 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-18 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-19 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-20 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-21 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-22 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-23 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-24 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-25 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-26 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-27 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-28 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-29 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-30 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-31 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-32 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-33 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-34 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-35 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-36 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-37 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-38 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-39 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-40 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-41 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-42 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-43 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-44 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-45 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-46 shuffled_ecc solved=false fa=false
+gate-arms pipe-step_select-47 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-0 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-1 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-2 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-3 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-4 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-5 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-6 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-7 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-8 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-9 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-10 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-11 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-12 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-13 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-14 shuffled_ecc solved=false fa=false
+gate-arms pipe-bilinear-15 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-0 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-1 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-2 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-3 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-4 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-5 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-6 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-7 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-8 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-9 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-10 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-11 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-12 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-13 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-14 shuffled_ecc solved=false fa=false
+gate-arms pipe-modular-15 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-0 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-1 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-2 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-3 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-4 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-5 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-6 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-7 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-8 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-9 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-10 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-11 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-12 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-13 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-14 shuffled_ecc solved=false fa=false
+gate-arms pipe-gated-15 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-0 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-1 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-2 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-3 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-4 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-5 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-6 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-7 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-8 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-9 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-10 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-11 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-12 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-13 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-14 shuffled_ecc solved=false fa=false
+gate-arms pipe-quadratic-15 shuffled_ecc solved=false fa=false
+GATE G1 {"oogCertificatesPass":132,"oogN":132,"g0CertificatesPass":64,"g0N":64,"pass":true}
+GATE G2 {"overlap":0,"exactKeyHits":0,"probeViolations":0,"constantTraining":0,"shufflePermutationFailures":0,"seedAuditOk":true,"derivedSeeds":392,"pass":true}
+GATE G3 pass=false discExcess=-0.055655 pipeExcess=-0.048661
+GATE G3 discovery:discovery:cubic_mixed {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.035417,"suppliedSolved":0,"suppliedAccepted":0,"n":12}
+GATE G3 discovery:discovery:abs_bilinear {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.06875,"suppliedSolved":0,"suppliedAccepted":0,"n":12}
+GATE G3 discovery:discovery:maxmin_square {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.05,"suppliedSolved":0,"suppliedAccepted":0,"n":24}
+GATE G3 discovery:discovery:quartic_interaction {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.03125,"suppliedSolved":0,"suppliedAccepted":0,"n":12}
+GATE G3 discovery:step_guard:step_select {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.077083,"suppliedSolved":0,"suppliedAccepted":0,"n":24}
+GATE G3 pipeline:step:step_select {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.055208,"suppliedSolved":0,"suppliedAccepted":1,"n":48}
+GATE G3 pipeline:g0:bilinear {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.025,"suppliedSolved":16,"suppliedAccepted":16,"n":16}
+GATE G3 pipeline:g0:modular {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.085938,"suppliedSolved":16,"suppliedAccepted":16,"n":16}
+GATE G3 pipeline:g0:gated {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.023438,"suppliedSolved":16,"suppliedAccepted":16,"n":16}
+GATE G3 pipeline:g0:quadratic {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.040625,"suppliedSolved":16,"suppliedAccepted":16,"n":16}
+HARD GATE FAILURE — claim arms not run
