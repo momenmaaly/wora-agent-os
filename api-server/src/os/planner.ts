@@ -568,6 +568,19 @@ function extractJson(text: string): unknown {
 }
 
 /** Validate a model plan against the real specialization/tool registry. Returns issues, never partial plans. */
+/** What a deferred patch is validated against, and what it must never be run with. */
+export const DEFERRED_PATCH_PLACEHOLDER = 'PATCH_DEFERRED_TO_EXECUTION';
+
+/**
+ * Whether a repair plan may name code.repair and leave the patch to the candidate draw.
+ *
+ * Off unless the environment says otherwise, so the default behaviour of the planner and of every
+ * mission it plans is unchanged by this existing at all.
+ */
+export function deferredPatchEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return /^(1|true|on|yes)$/iu.test(String(env['WORA_REPAIR_DEFERRED_PATCH'] ?? '').trim());
+}
+
 export function validateModelPlan(raw: unknown, workspaceId = 'wora-preview'): { tasks: PlanTask[]; errors: string[]; assumptions: string[]; risks: string[] } {
   const parsed = modelPlanSchema.safeParse(raw);
   if (!parsed.success) {
@@ -579,13 +592,20 @@ export function validateModelPlan(raw: unknown, workspaceId = 'wora-preview'): {
     const spec = SPECIALIZATION_BY_ID.get(task.specialization);
     if (!spec) { errors.push(`tasks.${index}.specialization: unknown "${task.specialization}"`); continue; }
     const toolId = task.tool ?? null;
+    let patchDeferred = false;
     if (toolId === null) errors.push(`tasks.${index}.tool: model plan tasks must name an executable tool`);
     if (toolId !== null) {
       const tool = getTool(toolId, workspaceId);
       if (!tool) { errors.push(`tasks.${index}.tool: unknown "${toolId}"`); continue; }
       if (!spec.tools.includes(toolId)) { errors.push(`tasks.${index}.tool: "${toolId}" is not granted to specialization "${spec.id}"`); continue; }
       const input = task.toolInput ?? {};
-      const validated = tool.schema.safeParse(input);
+      /* A repair finding with no usable source frame cannot name the file the fix belongs in, and the
+         objective tells the model not to name a path it has not seen - so it cannot write a diff at
+         plan time. With WORA_REPAIR_DEFERRED_PATCH on, a code.repair task may leave the patch out and
+         the candidate draw authors it after the mission starts, from the source it reads then. Off by
+         default: without the flag the schema is exactly what it was. */
+      patchDeferred = toolId === 'code.repair' && input['patch'] === undefined && deferredPatchEnabled();
+      const validated = tool.schema.safeParse(patchDeferred ? { ...input, patch: DEFERRED_PATCH_PLACEHOLDER } : input);
       if (!validated.success) { errors.push(`tasks.${index}.toolInput: ${validated.error.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; ')}`); continue; }
       const requestedTarget = (input as { target?: unknown; requiredCapabilities?: unknown }).target;
       if (requestedTarget === 'local') {
@@ -615,6 +635,10 @@ export function validateModelPlan(raw: unknown, workspaceId = 'wora-preview'): {
       dependsOn,
       acceptance: task.acceptance,
       detail: task.detail ?? `Planned by the model for ${spec.label}.`,
+      /* The placeholder stays in the input so it travels with the task row: execution refuses to run
+         a code.repair still carrying it, which is the only thing that keeps a deferred patch from
+         being executed as if it were a diff. */
+      ...(patchDeferred ? { toolInput: { ...(task.toolInput ?? {}), patch: DEFERRED_PATCH_PLACEHOLDER } } : {}),
     });
   }
   if (errors.length === 0 && tasks.length === 0) errors.push('plan: no executable tasks');

@@ -68,7 +68,7 @@ import { ADVANCED_SCIENTIFIC_KINDS, modelForScientificKind, scientificKindForToo
 import { selectAdaptiveMethod, type AdaptiveMethodDecision } from './adaptive-intelligence.js';
 import { recordMethodEvidence } from './method-evidence.js';
 import { researchUnresolvedMethod } from './method-research.js';
-import { runModelPlanner, plannerRecord, type PlannerOutcome, type PlannerRecord } from './planner.js';
+import { runModelPlanner, plannerRecord, DEFERRED_PATCH_PLACEHOLDER, type PlannerOutcome, type PlannerRecord } from './planner.js';
 import { executionBudgetSnapshot } from './execution-budget.js';
 import { patchFingerprint } from './repo-sync.js';
 import { readExpectation, verdictFor } from './expectation.js';
@@ -87,6 +87,7 @@ export interface PlanTask {
   detail: string;
   /** Optional persisted assignment for capability-guided plans. */
   agentId?: string;
+
   /** Only schema-compatible, already-authorized alternatives; never a silent substitution. */
   fallbackTools?: string[];
   /** Values copied from an earlier task's verified output before execution. */
@@ -1724,6 +1725,15 @@ async function executeMissionInner(missionId: string, actor = 'orchestrator', op
       if (task.tool) {
         try { for (const line of candidateLogLines({ missionId: mission.id, taskId: task.id, tool: task.tool, record: candidates.record })) console.log(line); }
         catch { /* logging never changes the mission */ }
+      }
+      /* A deferred patch that no candidate authored cannot run: code.repair would fail on its own
+         schema and read as a bad input rather than as a missing step. The placeholder is the marker,
+         and it travels with the task row so it survives a restart. */
+      if (plannedInput['patch'] === DEFERRED_PATCH_PLACEHOLDER && !candidates.result) {
+        const why = 'the patch was deferred to the candidate draw and no candidate authored one, so the repair cannot run';
+        recordRunOutcome({ runId, status: 'failed', summary: why, evidence: [], issues: [why] });
+        db.prepare('UPDATE os_tasks SET status = ?, updated_at = ? WHERE id = ?').run('failed', nowIso(), task.id);
+        break;
       }
       const result = candidates.result
         ?? (task.tool
