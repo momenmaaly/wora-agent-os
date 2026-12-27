@@ -96,3 +96,35 @@ Falsifiers:
 - No paid compute, no new providers, no new agents.
 - If the arm plan needs more than a few hours, stop and report the estimate
   instead of starting it.
+
+## 5. Amendment 1, recorded before any arm runs
+
+Correction to section 2. The count stands; the inference drawn from it does not.
+
+- The count is unchanged: 35 of 96 discovery tasks on `wora-discovery-replication-v1`
+  carry a truth coefficient with |coeff| >= 3 on a non-constant term.
+- The inference "unreachable at any beam width" is withdrawn as false. `buildLibrary()`
+  (lib.mjs:51-76) dedupes a 429-term composite library by function signature on a probe
+  grid, and that library contains terms functionally equal to 3x and 3z: exactly one each,
+  `((x+x)+x)` and `((z+z)+z)`, both size 5, each usable at coefficient 1. The coefficient
+  alphabet at lib.mjs:132 constrains the multiplier in front of a library term, not the
+  functions the learner can build.
+- Evidence that it is reachable but costly rather than impossible: three out-of-alphabet
+  cubic tasks (disc-cubic_mixed-0, -2, -5) run at registered settings each ended
+  `no_exact_fit` after about 16.08M evaluations, which is the evaluation cap and not a
+  proof of impossibility. #84's maxmin arm solved 15 of 24 while 12 of 24 maxmin tasks
+  carry such a coefficient, so at least three of them were solved on that line.
+- Therefore barrier one is a search-cost and render-alignment barrier, not an arithmetic
+  one. "Alignment does not recover them" is the observable consequence: the discovered
+  program renders as `((x+x)+x)` rather than `x`, so a check that compares renders cannot
+  align it with the truth even when the function fits.
+- Consequence for the arms: A0/A1 as written in section 2 test the wrong hypothesis and
+  are not run as written. The revised question is (i) solved rate and evaluation cost on
+  the 35 out-of-alphabet tasks against 35 matched controls drawn from the same families
+  without such a coefficient, so the comparison is not confounded by family mix, and
+  (ii) how many tasks are solved exactly but scored as failures because the render does
+  not align. The revised arms are registered in a later commit after the parent approves
+  the design. No arm runs before that.
+- Disclosure added to the record: no arm had run at the time of the initial commit; one
+  unmodified smoke run of the existing harness was timed at 88 s beforehand, purely to
+  price a full run.
