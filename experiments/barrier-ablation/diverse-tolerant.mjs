@@ -144,14 +144,16 @@ export function discoveryBeam(examples, libraryOverride = null, options = {}) {
     }
     if (budgetExhausted) break;
     if (candMap.size === 0) break;
-    const cands = [...candMap.values()]
-      .filter((c) => !tolerant || c.err === 0 || c.err <= epsErr)
-      .sort((p, q) => {
+    const sortedAll = [...candMap.values()].sort((p, q) => {
       selectionComparisons += 1;
       if (p.err !== q.err) return p.err - q.err;
       const rp = stateRender(p.terms, library); const rq = stateRender(q.terms, library);
       return rp < rq ? -1 : rp > rq ? 1 : 0;
     });
+    const filtered = tolerant
+      ? sortedAll.filter((c) => c.err === 0 || c.err <= epsErr)
+      : sortedAll;
+    const cands = filtered.length > 0 ? filtered : sortedAll.slice(0, beamWidth);
     if (ranking === 'diverse') {
       const selected = [];
       const selectedSet = new Set();
@@ -227,7 +229,7 @@ export function discoveryBeam(examples, libraryOverride = null, options = {}) {
     if (sigs.size === 1) { status = 'exact'; chosen = exactFits[0]; }
     else status = 'ambiguous_exact_fits';
   }
-  const best = chosen ?? beam[0];
+  const best = chosen ?? beam[0] ?? { terms: [], residual: null, err: Infinity };
   const program = best.terms
     .map((t) => ({ render: library[t.idx].render, coeff: t.coeff }))
     .sort((p, q) => (p.render < q.render ? -1 : 1));
