@@ -1,0 +1,75 @@
+tasks 5 domain wora-abs-coeff-expansion-v1-smoke smoke true
+design discovery:discovery:abs_bilinear: {"n":2,"excludedDegenerateDraws":0,"distinctParams":2,"firstParamDistribution":{"1":1,"-2":1},"inRange":0,"outOfRange":2,"meanHeldoutModeShare":0.1375}
+design discovery:discovery:maxmin_square: {"n":2,"excludedDegenerateDraws":0,"distinctParams":2,"firstParamDistribution":{"1":1,"2":1},"inRange":0,"outOfRange":2,"meanHeldoutModeShare":0.05}
+design discovery:step_guard:step_select: {"n":1,"excludedDegenerateDraws":0,"distinctParams":1,"firstParamDistribution":{"3":1},"inRange":1,"outOfRange":0,"meanHeldoutModeShare":0.075}
+wrong library {"renders":["(abs(x)*z)","(max(x,z)+x)","(min(1,z)-x)","1","abs((x+z))","max((x*z),z)","max((z+z),x)","sq((sq(x)-x))","sq(min(abs(z),x))","x","z"],"action":"pad","acquisitionStatus":"no_exact_fit"} constructionEvals 16085106
+random library ["((1+x)+z)","((1+z)-x)","(abs(x)+abs(z))","(abs(x)-sq(x))","(min(x,z)+z)","1","min((x*z),x)","sq((1-abs(z)))","sq((1-z))","x","z"]
+certificates done evals 15278180
+gate-arms disc-abs_bilinear-0 shuffled_diverse_expanded solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-1 shuffled_diverse_expanded solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-0 shuffled_diverse_expanded solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-1 shuffled_diverse_expanded solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-0 shuffled_diverse_expanded solved=false fa=false status=no_exact_fit
+GATE G1 {"oogCertificatesPass":5,"oogN":5,"pass":true}
+GATE G2 {"overlap":0,"exactKeyHits":0,"probeViolations":0,"constantTraining":0,"shufflePermutationFailures":0,"seedAuditOk":true,"derivedSeeds":10,"pass":true}
+GATE G3 pass=true discExcess=-0.025
+GATE G3 discovery:discovery:abs_bilinear {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":0,"suppliedSolved":0,"suppliedAccepted":0,"n":2}
+GATE G3 discovery:discovery:maxmin_square {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.025,"suppliedSolved":0,"suppliedAccepted":0,"n":2}
+GATE G3 discovery:step_guard:step_select {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.075,"suppliedSolved":0,"suppliedAccepted":0,"n":1}
+claim disc-abs_bilinear-0 stratum=out old_base=true diverse_base=true old_expanded=true diverse_expanded=true status=exact diverged=true
+claim disc-abs_bilinear-1 stratum=out old_base=false diverse_base=false old_expanded=false diverse_expanded=false status=no_exact_fit diverged=true
+claim disc-maxmin_square-0 stratum=out old_base=false diverse_base=false old_expanded=false diverse_expanded=false status=no_exact_fit diverged=-
+claim disc-maxmin_square-1 stratum=out old_base=false diverse_base=false old_expanded=false diverse_expanded=false status=no_exact_fit diverged=-
+claim disc-step_select-0 stratum=in old_base=- diverse_base=- old_expanded=- diverse_expanded=false status=no_exact_fit diverged=-
+GATE G4 {"maxDiscoveryEvaluations":16160526,"discoveryCap":20000000,"maxDiscoveryWallMs":7699.6,"discoveryWallCapMs":120000,"maxOracleQueries":0,"oracleCap":0,"totalCountedEvaluations":398475356,"envelope":9000000000,"elapsedWallMs":167209.2,"wallEnvelopeMs":10800000,"scanBound":2048,"shuffledBudgetExhausted":0,"shuffledN":5,"perArm":{"shuffled_diverse_expanded":{"n":5,"maxEvaluations":16155378,"maxWallMs":7699.6,"maxScannedPerDepth":389,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"empty":{"n":5,"maxEvaluations":36,"maxWallMs":0.1,"maxScannedPerDepth":0,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"supplied":{"n":5,"maxEvaluations":1654884,"maxWallMs":55.4,"maxScannedPerDepth":0,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"old_base":{"n":4,"maxEvaluations":16085106,"maxWallMs":7345.3,"maxScannedPerDepth":0,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"diverse_base":{"n":4,"maxEvaluations":16123518,"maxWallMs":7310,"maxScannedPerDepth":448,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"old_expanded":{"n":4,"maxEvaluations":16122114,"maxWallMs":7269.6,"maxScannedPerDepth":0,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"diverse_expanded":{"n":5,"maxEvaluations":16160526,"maxWallMs":7338.6,"maxScannedPerDepth":450,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"wrong_lib_diverse_expanded":{"n":2,"maxEvaluations":599022,"maxWallMs":121.4,"maxScannedPerDepth":73,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"random_lib_diverse_expanded":{"n":2,"maxEvaluations":609894,"maxWallMs":107.3,"maxScannedPerDepth":285,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"reuse_canonical":{"n":2,"maxEvaluations":550098,"maxWallMs":152.8,"maxScannedPerDepth":0,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"retrieval":{"n":5,"maxEvaluations":36,"maxWallMs":0.1,"maxScannedPerDepth":0,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0}},"capsBind":{"discoveryEvaluations":false,"discoveryWall":false,"oracle":false,"envelope":false,"wallEnvelope":false,"scanBound":false},"untestedLimits":["discoveryEvaluations","discoveryWall","oracle","envelope","wallEnvelope","scanBound"],"pass":true}
+GATE G5 {"absInRange":0,"absInRangeMin":16,"absOutOfRange":2,"absOutOfRangeMin":16,"absN":2,"absBeamDiverged":2,"absBeamDivergedMin":8,"absCapSkipTasks":2,"absCapSkipMin":8,"replicaOldMatchesFrozen":2,"maxminN":2,"pass":false}
+CRITERIA absCoeffExpansion {"items":{"rangeEffect":{"diverseExpandedAbsSolved":1,"floor":28,"n":2,"diverseBaseAbsSolved":1,"margin":0,"marginMin":4,"pass":false},"stratumAttribution":{"outDiverseExpandedSolved":1,"outN":2,"outDiverseBaseSolved":1,"outMargin":0,"outMarginMin":3,"inDiverseExpandedSolved":0,"inN":0,"inDiverseBaseSolved":0,"inDelta":0,"inDeltaMin":-2,"pass":false},"falseAcceptance":{"diverseExpandedAbsFA":0,"absFAMax":1,"diverseExpandedMaxminFA":0,"maxminFAMax":1,"stepFA":0,"stepFAMax":1,"stepSuccess":1,"stepSuccessMin":20,"stepN":1,"pass":false},"guard":{"diverseExpandedMaxminSolved":0,"floor":12,"n":2,"diverseBaseMaxminSolved":0,"delta":0,"deltaMin":-2,"pass":false},"g5Minima":{"pass":false}},"pass":null,"oldBaseAbsSolved":1,"oldExpandedAbsSolved":1,"diverseExpandedAbsSolved":1,"retentionAttribution":"old_expanded >= diverse_expanded on abs: retention advantage on abs under expanded range NOT VERIFIED; label narrows to range effect only","failureClassification":null,"label":"SMOKE — not evidence"}
+STRATUM abs_bilinear out shuffled_diverse_expanded: solved 0/2 accepted 0 FA 0
+STRATUM abs_bilinear out empty: solved 0/2 accepted 0 FA 0
+STRATUM abs_bilinear out supplied: solved 0/2 accepted 0 FA 0
+STRATUM abs_bilinear out old_base: solved 1/2 accepted 1 FA 0
+STRATUM abs_bilinear out diverse_base: solved 1/2 accepted 1 FA 0
+STRATUM abs_bilinear out old_expanded: solved 1/2 accepted 1 FA 0
+STRATUM abs_bilinear out diverse_expanded: solved 1/2 accepted 1 FA 0
+STRATUM abs_bilinear out wrong_lib_diverse_expanded: solved 0/2 accepted 0 FA 0
+STRATUM abs_bilinear out random_lib_diverse_expanded: solved 0/2 accepted 0 FA 0
+STRATUM abs_bilinear out reuse_canonical: solved 0/2 accepted 0 FA 0
+STRATUM abs_bilinear out retrieval: solved 0/2 accepted 0 FA 0
+STRATUM maxmin_square out shuffled_diverse_expanded: solved 0/2 accepted 0 FA 0
+STRATUM maxmin_square out empty: solved 0/2 accepted 0 FA 0
+STRATUM maxmin_square out supplied: solved 0/2 accepted 0 FA 0
+STRATUM maxmin_square out old_base: solved 0/2 accepted 0 FA 0
+STRATUM maxmin_square out diverse_base: solved 0/2 accepted 0 FA 0
+STRATUM maxmin_square out old_expanded: solved 0/2 accepted 0 FA 0
+STRATUM maxmin_square out diverse_expanded: solved 0/2 accepted 0 FA 0
+STRATUM maxmin_square out retrieval: solved 0/2 accepted 0 FA 0
+STRATUM step_select in shuffled_diverse_expanded: solved 0/1 accepted 0 FA 0
+STRATUM step_select in empty: solved 0/1 accepted 0 FA 0
+STRATUM step_select in supplied: solved 0/1 accepted 0 FA 0
+STRATUM step_select in diverse_expanded: solved 0/1 accepted 0 FA 0
+STRATUM step_select in retrieval: solved 0/1 accepted 0 FA 0
+ARM discovery discovery:abs_bilinear shuffled_diverse_expanded: solved 0/2 accepted 0 FA 0 heldout 0/80 evals 32308200 oracle 0 wallMs 15199.6
+ARM discovery discovery:abs_bilinear empty: solved 0/2 accepted 0 FA 0 heldout 11/80 evals 72 oracle 0 wallMs 0.1
+ARM discovery discovery:abs_bilinear supplied: solved 0/2 accepted 0 FA 0 heldout 1/80 evals 3309768 oracle 0 wallMs 105.4
+ARM discovery discovery:abs_bilinear old_base: solved 1/2 accepted 1 FA 0 heldout 41/80 evals 24299895 oracle 0 wallMs 10759.7
+ARM discovery discovery:abs_bilinear diverse_base: solved 1/2 accepted 1 FA 0 heldout 40/80 evals 24347595 oracle 0 wallMs 10732
+ARM discovery discovery:abs_bilinear old_expanded: solved 1/2 accepted 1 FA 0 heldout 41/80 evals 24355482 oracle 0 wallMs 10113.2
+ARM discovery discovery:abs_bilinear diverse_expanded: solved 1/2 accepted 1 FA 0 heldout 40/80 evals 24403182 oracle 0 wallMs 10511.2
+ARM discovery discovery:abs_bilinear wrong_lib_diverse_expanded: solved 0/2 accepted 0 FA 0 heldout 1/80 evals 1195920 oracle 0 wallMs 192.5
+ARM discovery discovery:abs_bilinear random_lib_diverse_expanded: solved 0/2 accepted 0 FA 0 heldout 0/80 evals 1204164 oracle 0 wallMs 197.7
+ARM discovery discovery:abs_bilinear reuse_canonical: solved 0/2 accepted 0 FA 0 heldout 2/80 evals 1094580 oracle 0 wallMs 283.6
+ARM discovery discovery:abs_bilinear retrieval: solved 0/2 accepted 0 FA 0 heldout 10/80 evals 72 oracle 0 wallMs 0.2
+ARM discovery discovery:maxmin_square shuffled_diverse_expanded: solved 0/2 accepted 0 FA 0 heldout 0/80 evals 32290416 oracle 0 wallMs 14376.8
+ARM discovery discovery:maxmin_square empty: solved 0/2 accepted 0 FA 0 heldout 2/80 evals 72 oracle 0 wallMs 0.1
+ARM discovery discovery:maxmin_square supplied: solved 0/2 accepted 0 FA 0 heldout 18/80 evals 3309768 oracle 0 wallMs 104.7
+ARM discovery discovery:maxmin_square old_base: solved 0/2 accepted 0 FA 0 heldout 30/80 evals 32170212 oracle 0 wallMs 14178.9
+ARM discovery discovery:maxmin_square diverse_base: solved 0/2 accepted 0 FA 0 heldout 30/80 evals 32200704 oracle 0 wallMs 13877.7
+ARM discovery discovery:maxmin_square old_expanded: solved 0/2 accepted 0 FA 0 heldout 30/80 evals 32243940 oracle 0 wallMs 14186.7
+ARM discovery discovery:maxmin_square diverse_expanded: solved 0/2 accepted 0 FA 0 heldout 30/80 evals 32274396 oracle 0 wallMs 14284.8
+ARM discovery discovery:maxmin_square retrieval: solved 0/2 accepted 0 FA 0 heldout 2/80 evals 72 oracle 0 wallMs 0.2
+ARM discovery step_guard:step_select shuffled_diverse_expanded: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 16142850 oracle 0 wallMs 7448.5
+ARM discovery step_guard:step_select empty: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 36 oracle 0 wallMs 0.1
+ARM discovery step_guard:step_select supplied: solved 0/1 accepted 0 FA 0 heldout 1/40 evals 1654884 oracle 0 wallMs 51.1
+ARM discovery step_guard:step_select diverse_expanded: solved 0/1 accepted 0 FA 0 heldout 6/40 evals 16135542 oracle 0 wallMs 7085
+ARM discovery step_guard:step_select retrieval: solved 0/1 accepted 0 FA 0 heldout 0/40 evals 36 oracle 0 wallMs 0
+wrote results-smoke.json wallMs 167210.5 totalEvals 398475356
