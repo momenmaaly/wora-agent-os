@@ -50,3 +50,24 @@ evaluation count to the pinned file (checked on two tasks, recorded in EVIDENCE-
   is the generation barrier rather than the width barrier.
 - No metric is changed and no retention rule is added tonight: if the answer is
   present-and-excluded, the retention arm is a separate registration.
+
+## Amendment 1, before any result row is used
+
+The reference representation R as first defined - the terms of a width-512 run - is
+invalid. On all 19 failing tasks that run ended `budget_exhausted` at the evaluation cap,
+so its returned program is the best partial so far and not a representation of the truth.
+Subset-testing against it would have measured nothing, and the first pass that did so is
+discarded and not reported as a result.
+
+R is therefore redefined, still before any usable row: R is the task's own canonical truth
+decomposition, `task.truthTerms`, which the generator records. A candidate is a correct
+partial when each of its (render, coefficient) pairs appears in `task.truthTerms` with at
+least that multiplicity. No solver is involved and nothing is approximated.
+
+Two consequences, both stated in advance of the run:
+- Where the truth carries a coefficient the learner cannot emit, no candidate can match
+  that entry; the partial test then covers the remaining truth terms only, and the task is
+  reported with its out-of-alphabet flag so the two cases are not conflated.
+- A task whose partials never appear in the pool is absent, which is the generation
+  barrier; a task whose partial appears above rank 64 is present and excluded, which is
+  the width barrier; a task whose partial is kept and still fails is neither.
