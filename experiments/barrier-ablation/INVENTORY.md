@@ -32,8 +32,9 @@ directory.
   known failure. All four chains covered at index 7 because they share attempts 1 through 7,
   so it is one shared draw. It is a robustness-to-a-bad-first-draw result, not the provenance
   of the library. There is no one-in-seven acquisition rate.
-- What follows: acquisition is not the measured bottleneck, and the loss this week is located
-  after the first correct piece.
+- What follows: the single provenance we have was not a late draw, and the reliability of
+  acquisition is unmeasured rather than established. What the week's arms locate is where the
+  loss happens on the tasks that fail, which is after the first correct piece.
 
 ## Records kept, including the failures of method
 
