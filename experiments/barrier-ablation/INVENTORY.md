@@ -23,8 +23,17 @@ directory.
   it is 7 of the 12 affected maxmin tasks solving.
 - Not ruled out, and untested: extension depth, which cannot be reached inside the
   registered cap because depth 5 already spends 81 percent of it.
-- Still standing from before this week: primitive acquisition succeeds on 1 of 7 permitted
-  attempts, and the library everything else rests on came from that one draw.
+- The library everything else rests on came from #79's functional-coverage lot: four
+  families, one attempt each, all four exact, maxmin covered on its first and only attempt,
+  seed 2873500600, exact at 12,160,290 evaluations. The 45,020,896-evaluation fixed
+  acquisition cost carried in #83/#84/#85 provenance matches a four-attempt lot.
+- The "seven" is a different experiment: a maxmin-only seed-lot replication with an
+  eight-attempt per-family budget that stopped at attempt 7, with attempt 0 replaced by a
+  known failure. All four chains covered at index 7 because they share attempts 1 through 7,
+  so it is one shared draw. It is a robustness-to-a-bad-first-draw result, not the provenance
+  of the library. There is no one-in-seven acquisition rate.
+- What follows: acquisition is not the measured bottleneck, and the loss this week is located
+  after the first correct piece.
 
 ## Records kept, including the failures of method
 

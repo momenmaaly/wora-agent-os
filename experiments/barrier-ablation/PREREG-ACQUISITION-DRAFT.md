@@ -7,9 +7,12 @@ rather than guessed.
 
 ## 1. Question
 
-Primitive acquisition currently succeeds on one of seven permitted attempts, and the library
-the whole chain rests on came from that single draw. Does the unchanged acquisition
-procedure, run on eight fresh maxmin seeds, clear a bar of five of eight?
+The library the whole chain rests on came from #79's functional-coverage lot: four families,
+one attempt each, all four exact, maxmin covered on its first and only attempt. The separate
+maxmin-only seed-lot replication that stopped at attempt 7 covered all four chains at index 7
+on one shared draw, which is a robustness-to-a-bad-first-draw result and not an acquisition
+rate. There is no one-in-seven rate. Given that, does the unchanged acquisition procedure,
+run on eight fresh maxmin seeds, clear a bar of five of eight?
 
 ## 2. Seeds, drawn and committed before any attempt
 
@@ -78,11 +81,13 @@ such.
 2. **Maxmin-only or round-robin.** Whether the sprint presents maxmin alone (my reading,
    which makes attempt index equal to seed index) or runs the full round-robin procedure on
    the fresh domain, where a maxmin attempt is one slot in a cycle.
-3. **The reference number.** "One in seven" is his figure from the closeout. I could not
-   reconstruct which lot produced it: #79's EVIDENCE records maxmin covered on attempt 1 of
-   a four-family lot, and a later lot recording maxmin at attempt 3 of eight total attempts.
-   Until he says which lot is the reference, "one in seven" is quoted, not verified, and no
-   comparison is computed against it.
+3. **The reference number, resolved.** Earlier drafts of this section said "one in seven"
+   could not be reconstructed. It is resolved and the rate does not exist: the library came
+   from #79's four-attempt functional-coverage lot with maxmin covered on its first and only
+   attempt (seed 2873500600, exact at 12,160,290 evaluations), and the "seven" is a separate
+   maxmin-only replication that stopped at attempt 7 on one shared draw. No comparison is
+   computed against any rate. Whether this sprint runs at all is now his decision and not a
+   scheduling question.
 4. **The per-attempt cap.** 20,000,000 evaluations and 120 s wall is inherited from the
    discovery arms. If the acquisition arms registered a tighter cap in #79, that number
    governs and this section changes before the run.
