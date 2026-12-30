@@ -1,0 +1,275 @@
+tasks 96 domain wora-abs-retention-cap2-v1 smoke false
+design discovery:discovery:abs_bilinear: {"n":48,"excludedDegenerateDraws":0,"distinctParams":48,"firstParamDistribution":{"1":13,"2":11,"-2":10,"-1":14},"inRange":22,"outOfRange":26,"meanHeldoutModeShare":0.074}
+design discovery:discovery:maxmin_square: {"n":24,"excludedDegenerateDraws":0,"distinctParams":24,"firstParamDistribution":{"1":6,"2":3,"-1":11,"-2":4},"inRange":16,"outOfRange":8,"meanHeldoutModeShare":0.0698}
+design discovery:step_guard:step_select: {"n":24,"excludedDegenerateDraws":0,"distinctParams":24,"firstParamDistribution":{"1":4,"2":3,"3":4,"-1":5,"-2":4,"-3":4},"inRange":14,"outOfRange":10,"meanHeldoutModeShare":0.101}
+wrong library {"renders":["(1-max(1,x))","(abs(x)-x)","(abs(z)-sq(z))","1","max((x*z),x)","max((x+x),z)","max((z-1),1)","min(1,max(x,z))","sq(max(1,x))","x","z"],"action":"pad","acquisitionStatus":"no_exact_fit"} constructionEvals 16083594
+random library ["((1+1)-x)","(1+min(1,x))","(abs(x)-1)","(sq(x)-abs(x))","(z-sq(sq(x)))","1","min((z-x),1)","min((z-x),z)","sq((sq(x)-z))","x","z"]
+certificates done evals 397861659
+gate-arms disc-abs_bilinear-0 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-1 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-2 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-3 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-4 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-5 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-6 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-7 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-8 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-9 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-10 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-11 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-12 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-13 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-14 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-15 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-16 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-17 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-18 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-19 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-20 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-21 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-22 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-23 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-24 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-25 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-26 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-27 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-28 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-29 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-30 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-31 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-32 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-33 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-34 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-35 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-36 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-37 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-38 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-39 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-40 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-41 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-42 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-43 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-44 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-45 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-46 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-abs_bilinear-47 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-0 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-1 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-2 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-3 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-4 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-5 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-6 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-7 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-8 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-9 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-10 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-11 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-12 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-13 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-14 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-15 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-16 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-17 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-18 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-19 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-20 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-21 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-22 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-maxmin_square-23 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-0 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-1 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-2 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-3 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-4 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-5 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-6 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-7 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-8 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-9 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-10 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-11 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-12 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-13 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-14 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-15 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-16 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-17 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-18 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-19 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-20 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-21 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-22 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+gate-arms disc-step_select-23 shuffled_diverse_cap2 solved=false fa=false status=no_exact_fit
+GATE G1 {"oogCertificatesPass":96,"oogN":96,"pass":true}
+GATE G2 {"overlap":0,"exactKeyHits":0,"probeViolations":0,"constantTraining":0,"shufflePermutationFailures":0,"seedAuditOk":true,"derivedSeeds":192,"pass":true}
+GATE G3 pass=true discExcess=-0.047656
+GATE G3 discovery:discovery:abs_bilinear {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.042188,"suppliedSolved":0,"suppliedAccepted":0,"n":48}
+GATE G3 discovery:discovery:maxmin_square {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.045833,"suppliedSolved":0,"suppliedAccepted":0,"n":24}
+GATE G3 discovery:step_guard:step_select {"shuffledSolved":0,"shuffledFA":0,"emptyMeanExcess":-0.060417,"suppliedSolved":0,"suppliedAccepted":0,"n":24}
+claim disc-abs_bilinear-0 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-1 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-2 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-3 stratum=in old_base=false diverse_cap8=false diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-4 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=ambiguous_exact_fits diverged=true
+claim disc-abs_bilinear-5 stratum=out old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-6 stratum=out old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-7 stratum=out old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-8 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-9 stratum=out old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-10 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-11 stratum=in old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-12 stratum=out old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-13 stratum=out old_base=false diverse_cap8=false diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-14 stratum=out old_base=false diverse_cap8=false diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-15 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-16 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-17 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-18 stratum=out old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-19 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-20 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-21 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-22 stratum=in old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-23 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-24 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-25 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-26 stratum=in old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-27 stratum=out old_base=true diverse_cap8=true diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-28 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-29 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-30 stratum=in old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-31 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-32 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-33 stratum=out old_base=true diverse_cap8=true diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-34 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-35 stratum=in old_base=false diverse_cap8=false diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-36 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=ambiguous_exact_fits diverged=true
+claim disc-abs_bilinear-37 stratum=out old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-38 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-39 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-40 stratum=out old_base=false diverse_cap8=false diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-41 stratum=in old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-42 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-43 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-44 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-abs_bilinear-45 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-46 stratum=in old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=true
+claim disc-abs_bilinear-47 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=true
+claim disc-maxmin_square-0 stratum=in old_base=false diverse_cap8=true diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-1 stratum=out old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-2 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-3 stratum=in old_base=false diverse_cap8=false diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-4 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-5 stratum=in old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-maxmin_square-6 stratum=in old_base=false diverse_cap8=false diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-7 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-maxmin_square-8 stratum=in old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-maxmin_square-9 stratum=in old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-maxmin_square-10 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-11 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-maxmin_square-12 stratum=out old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-13 stratum=in old_base=false diverse_cap8=false diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-14 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-15 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-maxmin_square-16 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-17 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-maxmin_square-18 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-19 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-maxmin_square-20 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-21 stratum=out old_base=false diverse_cap8=false diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-maxmin_square-22 stratum=in old_base=false diverse_cap8=true diverse_cap2=true status=exact diverged=-
+claim disc-maxmin_square-23 stratum=in old_base=true diverse_cap8=true diverse_cap2=true status=exact diverged=-
+claim disc-step_select-0 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-1 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-2 stratum=out old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-3 stratum=out old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-4 stratum=out old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-5 stratum=out old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-6 stratum=out old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-7 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-8 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-9 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-10 stratum=out old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-11 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-12 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-13 stratum=out old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-14 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-15 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-16 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-17 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-18 stratum=out old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-19 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-20 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-21 stratum=out old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-22 stratum=in old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+claim disc-step_select-23 stratum=out old_base=- diverse_cap8=- diverse_cap2=false status=no_exact_fit diverged=-
+GATE G4 {"maxDiscoveryEvaluations":16429734,"discoveryCap":20000000,"maxDiscoveryWallMs":7889.8,"discoveryWallCapMs":120000,"maxOracleQueries":0,"oracleCap":0,"totalCountedEvaluations":5941849593,"envelope":9000000000,"elapsedWallMs":2295452.7,"wallEnvelopeMs":10800000,"scanBound":2048,"shuffledBudgetExhausted":0,"shuffledN":96,"perArm":{"shuffled_diverse_cap2":{"n":96,"maxEvaluations":16429734,"maxWallMs":7719.3,"maxScannedPerDepth":2048,"scanTruncations":148,"scanTruncationTasks":51,"budgetExhausted":0},"empty":{"n":96,"maxEvaluations":36,"maxWallMs":0.1,"maxScannedPerDepth":0,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"supplied":{"n":96,"maxEvaluations":1654884,"maxWallMs":57.9,"maxScannedPerDepth":0,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"old_base":{"n":72,"maxEvaluations":16102046,"maxWallMs":7463.9,"maxScannedPerDepth":0,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"diverse_cap8":{"n":72,"maxEvaluations":16132290,"maxWallMs":7889.8,"maxScannedPerDepth":857,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"diverse_cap2":{"n":96,"maxEvaluations":16262730,"maxWallMs":7498.5,"maxScannedPerDepth":2048,"scanTruncations":1,"scanTruncationTasks":1,"budgetExhausted":0},"wrong_lib_diverse_cap2":{"n":48,"maxEvaluations":722034,"maxWallMs":196.9,"maxScannedPerDepth":2004,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"random_lib_diverse_cap2":{"n":48,"maxEvaluations":818010,"maxWallMs":181.8,"maxScannedPerDepth":2048,"scanTruncations":8,"scanTruncationTasks":6,"budgetExhausted":0},"reuse_canonical":{"n":48,"maxEvaluations":554418,"maxWallMs":242.1,"maxScannedPerDepth":0,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0},"retrieval":{"n":96,"maxEvaluations":36,"maxWallMs":0.2,"maxScannedPerDepth":0,"scanTruncations":0,"scanTruncationTasks":0,"budgetExhausted":0}},"capsBind":{"discoveryEvaluations":false,"discoveryWall":false,"oracle":false,"envelope":false,"wallEnvelope":false,"scanBound":true},"untestedLimits":["discoveryEvaluations","discoveryWall","oracle","envelope","wallEnvelope"],"pass":true}
+GATE G5 {"absInRange":22,"absInRangeMin":16,"absOutOfRange":26,"absOutOfRangeMin":16,"absN":48,"absBeamDiverged":48,"absBeamDivergedMin":8,"absCapSkipTasks":48,"absCapSkipMin":8,"replicaOldMatchesFrozen":24,"maxminN":24,"pass":true}
+CRITERIA absRetentionCap2 {"items":{"inRangeRepair":{"cap2InSolved":16,"inN":22,"cap8InSolved":14,"margin":2,"marginMin":4,"cap2InRate":0.727273,"rateMin":0.7,"pass":false},"overallAbs":{"cap2AbsSolved":26,"n":48,"cap8AbsSolved":23,"margin":3,"marginMin":3,"pass":true},"outOfRangeGuard":{"cap2OutSolved":10,"outN":26,"cap8OutSolved":9,"delta":1,"deltaMin":-2,"pass":true},"falseAcceptance":{"cap2AbsFA":0,"absFAMax":1,"cap2MaxminFA":0,"maxminFAMax":1,"stepFA":0,"stepFAMax":1,"stepSuccess":24,"stepSuccessMin":20,"stepN":24,"pass":true},"guard":{"cap2MaxminSolved":15,"floor":12,"n":24,"cap8MaxminSolved":12,"delta":3,"deltaMin":-2,"pass":true},"g5Minima":{"pass":true}},"pass":false,"oldBaseAbsSolved":23,"oldBaseInSolved":14,"cap8AbsSolved":23,"cap2AbsSolved":26,"retentionAttribution":"diverse_cap2 > old_base on abs in-range: diverse-retention advantage on abs reported as scoped descriptive improvement within this design","failureClassification":"learner/mechanism (criteria not met under exercised design)","label":"NOT VERIFIED as scoped"}
+STRATUM abs_bilinear in shuffled_diverse_cap2: solved 0/22 accepted 0 FA 0
+STRATUM abs_bilinear in empty: solved 0/22 accepted 0 FA 0
+STRATUM abs_bilinear in supplied: solved 0/22 accepted 0 FA 0
+STRATUM abs_bilinear in old_base: solved 14/22 accepted 14 FA 0
+STRATUM abs_bilinear in diverse_cap8: solved 14/22 accepted 14 FA 0
+STRATUM abs_bilinear in diverse_cap2: solved 16/22 accepted 16 FA 0
+STRATUM abs_bilinear in wrong_lib_diverse_cap2: solved 0/22 accepted 0 FA 0
+STRATUM abs_bilinear in random_lib_diverse_cap2: solved 0/22 accepted 0 FA 0
+STRATUM abs_bilinear in reuse_canonical: solved 22/22 accepted 22 FA 0
+STRATUM abs_bilinear in retrieval: solved 0/22 accepted 0 FA 0
+STRATUM abs_bilinear out shuffled_diverse_cap2: solved 0/26 accepted 0 FA 0
+STRATUM abs_bilinear out empty: solved 0/26 accepted 0 FA 0
+STRATUM abs_bilinear out supplied: solved 0/26 accepted 0 FA 0
+STRATUM abs_bilinear out old_base: solved 9/26 accepted 9 FA 0
+STRATUM abs_bilinear out diverse_cap8: solved 9/26 accepted 9 FA 0
+STRATUM abs_bilinear out diverse_cap2: solved 10/26 accepted 10 FA 0
+STRATUM abs_bilinear out wrong_lib_diverse_cap2: solved 0/26 accepted 0 FA 0
+STRATUM abs_bilinear out random_lib_diverse_cap2: solved 0/26 accepted 0 FA 0
+STRATUM abs_bilinear out reuse_canonical: solved 0/26 accepted 0 FA 0
+STRATUM abs_bilinear out retrieval: solved 0/26 accepted 0 FA 0
+STRATUM maxmin_square in shuffled_diverse_cap2: solved 0/16 accepted 0 FA 0
+STRATUM maxmin_square in empty: solved 0/16 accepted 0 FA 0
+STRATUM maxmin_square in supplied: solved 0/16 accepted 0 FA 0
+STRATUM maxmin_square in old_base: solved 8/16 accepted 8 FA 0
+STRATUM maxmin_square in diverse_cap8: solved 10/16 accepted 10 FA 0
+STRATUM maxmin_square in diverse_cap2: solved 13/16 accepted 13 FA 0
+STRATUM maxmin_square in retrieval: solved 0/16 accepted 0 FA 0
+STRATUM maxmin_square out shuffled_diverse_cap2: solved 0/8 accepted 0 FA 0
+STRATUM maxmin_square out empty: solved 0/8 accepted 0 FA 0
+STRATUM maxmin_square out supplied: solved 0/8 accepted 0 FA 0
+STRATUM maxmin_square out old_base: solved 2/8 accepted 2 FA 0
+STRATUM maxmin_square out diverse_cap8: solved 2/8 accepted 2 FA 0
+STRATUM maxmin_square out diverse_cap2: solved 2/8 accepted 2 FA 0
+STRATUM maxmin_square out retrieval: solved 0/8 accepted 0 FA 0
+STRATUM step_select in shuffled_diverse_cap2: solved 0/14 accepted 0 FA 0
+STRATUM step_select in empty: solved 0/14 accepted 0 FA 0
+STRATUM step_select in supplied: solved 0/14 accepted 0 FA 0
+STRATUM step_select in diverse_cap2: solved 0/14 accepted 0 FA 0
+STRATUM step_select in retrieval: solved 0/14 accepted 0 FA 0
+STRATUM step_select out shuffled_diverse_cap2: solved 0/10 accepted 0 FA 0
+STRATUM step_select out empty: solved 0/10 accepted 0 FA 0
+STRATUM step_select out supplied: solved 0/10 accepted 0 FA 0
+STRATUM step_select out diverse_cap2: solved 0/10 accepted 0 FA 0
+STRATUM step_select out retrieval: solved 0/10 accepted 0 FA 0
+ARM discovery discovery:abs_bilinear shuffled_diverse_cap2: solved 0/48 accepted 0 FA 0 heldout 22/1920 evals 783449100 oracle 0 wallMs 340670.9
+ARM discovery discovery:abs_bilinear empty: solved 0/48 accepted 0 FA 0 heldout 61/1920 evals 1728 oracle 0 wallMs 2.5
+ARM discovery discovery:abs_bilinear supplied: solved 0/48 accepted 0 FA 0 heldout 77/1920 evals 79434432 oracle 0 wallMs 2374
+ARM discovery discovery:abs_bilinear old_base: solved 23/48 accepted 23 FA 0 heldout 1047/1920 evals 666034931 oracle 0 wallMs 284081.4
+ARM discovery discovery:abs_bilinear diverse_cap8: solved 23/48 accepted 23 FA 0 heldout 1080/1920 evals 667052950 oracle 0 wallMs 283394.6
+ARM discovery discovery:abs_bilinear diverse_cap2: solved 26/48 accepted 26 FA 0 heldout 1176/1920 evals 665347793 oracle 0 wallMs 278717.4
+ARM discovery discovery:abs_bilinear wrong_lib_diverse_cap2: solved 0/48 accepted 0 FA 0 heldout 33/1920 evals 31397904 oracle 0 wallMs 3862.3
+ARM discovery discovery:abs_bilinear random_lib_diverse_cap2: solved 0/48 accepted 0 FA 0 heldout 42/1920 evals 32904540 oracle 0 wallMs 3604.1
+ARM discovery discovery:abs_bilinear reuse_canonical: solved 22/48 accepted 22 FA 0 heldout 910/1920 evals 25822663 oracle 0 wallMs 4159.3
+ARM discovery discovery:abs_bilinear retrieval: solved 0/48 accepted 0 FA 0 heldout 46/1920 evals 1728 oracle 0 wallMs 3.2
+ARM discovery discovery:maxmin_square shuffled_diverse_cap2: solved 0/24 accepted 0 FA 0 heldout 7/960 evals 391895064 oracle 0 wallMs 168045.5
+ARM discovery discovery:maxmin_square empty: solved 0/24 accepted 0 FA 0 heldout 23/960 evals 864 oracle 0 wallMs 1.3
+ARM discovery discovery:maxmin_square supplied: solved 0/24 accepted 0 FA 0 heldout 120/960 evals 39717216 oracle 0 wallMs 1205.5
+ARM discovery discovery:maxmin_square old_base: solved 10/24 accepted 10 FA 0 heldout 474/960 evals 338904567 oracle 0 wallMs 146209.8
+ARM discovery discovery:maxmin_square diverse_cap8: solved 12/24 accepted 12 FA 0 heldout 551/960 evals 331529270 oracle 0 wallMs 141587.6
+ARM discovery discovery:maxmin_square diverse_cap2: solved 15/24 accepted 15 FA 0 heldout 674/960 evals 320972407 oracle 0 wallMs 134739.6
+ARM discovery discovery:maxmin_square retrieval: solved 0/24 accepted 0 FA 0 heldout 13/960 evals 864 oracle 0 wallMs 1.2
+ARM discovery step_guard:step_select shuffled_diverse_cap2: solved 0/24 accepted 0 FA 0 heldout 38/960 evals 388088892 oracle 0 wallMs 168574.3
+ARM discovery step_guard:step_select empty: solved 0/24 accepted 0 FA 0 heldout 39/960 evals 864 oracle 0 wallMs 1.3
+ARM discovery step_guard:step_select supplied: solved 0/24 accepted 0 FA 0 heldout 455/960 evals 39717216 oracle 0 wallMs 1185.2
+ARM discovery step_guard:step_select diverse_cap2: solved 0/24 accepted 0 FA 0 heldout 545/960 evals 386723916 oracle 0 wallMs 168509.1
+ARM discovery step_guard:step_select retrieval: solved 0/24 accepted 0 FA 0 heldout 38/960 evals 864 oracle 0 wallMs 1.4
+wrote results.json wallMs 2295491.9 totalEvals 5941849593
