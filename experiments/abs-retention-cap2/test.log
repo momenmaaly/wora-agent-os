@@ -1,0 +1,10 @@
+residualSignature ok 0+0-000+
+coeffsForRender ok (library 429 terms)
+inRangeStratum ok
+generator ok (smoke 5 tasks, full counts 48/24/24)
+replica equivalence disc-maxmin_square-0 exact evals 8216820
+cap8 default equivalence disc-abs_bilinear-0 no_exact_fit evals 16114986
+diverse beam cap=8 disc-abs_bilinear-0 no_exact_fit evals 16114986 capSkips 534 scanned 854 maxScanned 398 truncations 0
+diverse beam cap=2 disc-abs_bilinear-0 no_exact_fit evals 16175250 capSkips 2184 scanned 2504 maxScanned 976 truncations 0
+bounded scan cap2 ok truncations 5 scanned 350 status no_exact_fit
+ALL TESTS PASS
